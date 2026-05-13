@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate } from '@/lib/utils/date-utils';
 import { HasPermission } from '@/contexts/AdminAuthContext';

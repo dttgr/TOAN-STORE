@@ -22,6 +22,7 @@ import {
   Square,
   Download,
   ArrowDownUp,
+  Globe,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
