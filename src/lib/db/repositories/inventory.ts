@@ -106,7 +106,7 @@ export async function processTransfer(
       .select()
       .from(inventoryTransfers)
       .where(eq(inventoryTransfers.id, transferId))
-      .forUpdate();
+      .for('update');
 
     if (!transfer) throw new Error('Transfer not found');
 

@@ -172,14 +172,17 @@ export default function AccountSettings() {
     if (user) {
       setFormData((prev) => {
         // Tránh reset nếu user đang gõ (chỉ cập nhật nếu form đang rỗng hoặc được tải lại sau khi save)
+        // Ưu tiên giá trị từ server, không fallback về prev nếu server đã trả về dữ liệu (kể cả null)
+        const serverAvatar = (user as any).avatar_url ?? (user as any).avatarUrl ?? null;
+
         return {
-          firstName: user.firstName || prev.firstName || '',
-          lastName: user.lastName || prev.lastName || '',
-          email: user.email || prev.email || '',
-          phone: user.phone || prev.phone || '',
+          firstName: user.firstName ?? prev.firstName ?? '',
+          lastName: user.lastName ?? prev.lastName ?? '',
+          email: user.email ?? prev.email ?? '',
+          phone: user.phone ?? prev.phone ?? '',
           dateOfBirth: formatDateForInput(user.dateOfBirth) || prev.dateOfBirth || '',
-          gender: user.gender || prev.gender || '',
-          avatarUrl: (user as any).avatar_url || (user as any).avatarUrl || prev.avatarUrl || '',
+          gender: user.gender ?? prev.gender ?? '',
+          avatarUrl: serverAvatar ?? '',
         };
       });
 

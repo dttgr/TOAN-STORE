@@ -11,11 +11,12 @@ const envSchema = z.object({
   DB_USER: z.string().min(1),
   DB_NAME: z.string().min(1),
 
-  // SECURITY
+  // SECURITY — [M-04] Ca hai secrets phai ton tai va phai KHAC nhau
   JWT_SECRET: z.string().min(32),
-  ENCRYPTION_KEY: z.string().length(64), // Thường là 32 byte hex = 64 ký tự
+  REFRESH_TOKEN_SECRET: z.string().min(32),
+  ENCRYPTION_KEY: z.string().length(64), // Thuong la 32 byte hex = 64 ky tu
 
-  // REDIS
+  // REDIS — [C-03] Password bat buoc trong production
   REDIS_HOST: z.string().min(1),
   REDIS_PORT: z.string().default('6379'),
 
@@ -25,8 +26,11 @@ const envSchema = z.object({
   // URLS
   NEXT_PUBLIC_APP_URL: z.string().url(),
 
-  // CRON
+  // CRON — [H-01] Secret phai du manh
   CRON_SECRET: z.string().min(16),
+
+  // WEBHOOK — Bat buoc de chong gia mao thanh toan
+  SEPAY_WEBHOOK_SECRET: z.string().min(16),
 });
 
 /**

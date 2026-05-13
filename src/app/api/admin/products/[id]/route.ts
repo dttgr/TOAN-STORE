@@ -10,12 +10,33 @@ import {
   users,
 } from '@/lib/db/schema';
 import { eq, and, sql, desc, isNull } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { sendWishlistSaleEmail } from '@/lib/mail/email-templates';
 import { syncProductToMeilisearch, deleteProductFromMeilisearch } from '@/lib/search/meilisearch';
 import { logAdminAction } from '@/lib/db/repositories/audit';
-import { invalidateCachePattern, invalidateCache } from '@/lib/redis/cache';
+import { invalidateProductCache } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { z } from 'zod';
+import { stripHtmlTags, sanitizeRichContent } from '@/lib/security/sanitize';
+
+const updateProductSchema = z.object({
+  name: z.string().min(1).max(500).optional(),
+  sku: z.string().max(100).optional(),
+  slug: z.string().max(500).optional(),
+  price_cache: z.number().min(0).optional(),
+  msrp_price: z.number().min(0).optional().nullable(),
+  cost_price: z.number().min(0).optional().nullable(),
+  description: z.string().max(50000).optional(),
+  short_description: z.string().max(2000).optional(),
+  category_id: z.number().int().optional(),
+  brand_id: z.number().int().optional(),
+  collection_id: z.number().int().optional().nullable(),
+  is_active: z.boolean().optional(),
+  is_new_arrival: z.boolean().optional(),
+  gender: z.enum(['men', 'women', 'unisex']).optional().nullable(),
+  image_url: z.string().max(2000).optional(),
+  gallery_images: z.array(z.union([z.string(), z.object({ url: z.string() })])).optional(),
+});
 
 /**
  * GET - Lấy chi tiết sản phẩm (Admin).
@@ -91,14 +112,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
  */
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền sửa sản phẩm');
     }
 
     const { id: idStr } = await params;
     const id = parseInt(idStr);
-    const body = await request.json();
+    const rawBody = await request.json();
+
+    // [M-11 FIX] Validate with Zod
+    const parsed = updateProductSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return ResponseWrapper.error(
+        'Dữ liệu không hợp lệ: ' + parsed.error.issues.map((i) => i.message).join(', '),
+        400
+      );
+    }
+
+    const body = parsed.data;
     const { image_url, gallery_images, ...updates } = body;
 
     if (isNaN(id)) {
@@ -126,9 +158,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       setClause.msrpPrice = updates.msrp_price ? String(updates.msrp_price) : null;
     if (updates.cost_price !== undefined)
       setClause.costPrice = updates.cost_price ? String(updates.cost_price) : null;
-    if (updates.description !== undefined) setClause.description = updates.description;
+    if (updates.description !== undefined)
+      setClause.description = sanitizeRichContent(updates.description);
     if (updates.short_description !== undefined)
-      setClause.shortDescription = updates.short_description;
+      setClause.shortDescription = stripHtmlTags(updates.short_description);
     if (updates.category_id !== undefined) setClause.categoryId = updates.category_id;
     if (updates.brand_id !== undefined) setClause.brandId = updates.brand_id;
     if (updates.collection_id !== undefined) setClause.collectionId = updates.collection_id;
@@ -183,9 +216,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     });
 
     // CHECK FOR PRICE DROP AND SEND EMAILS
-    if (updates.msrp_price) {
+    if (updates.msrp_price !== undefined && updates.msrp_price !== null) {
       const oldPrice = parseFloat(currentProduct.msrpPrice || currentProduct.priceCache || '0');
-      const newPrice = parseFloat(updates.msrp_price);
+      const newPrice = Number(updates.msrp_price);
 
       if (newPrice < oldPrice) {
         const interestedUsers = await db
@@ -216,9 +249,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     // Sync & Invalidate
     await syncProductToMeilisearch(id);
-    await invalidateCachePattern('search:query:*');
-    await invalidateCache(`product:detail:${id}`);
-    await invalidateCachePattern('products:list:*');
+    await invalidateProductCache(id);
 
     // Audit Logging
     await logAdminAction(
@@ -226,7 +257,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       'UPDATE_PRODUCT',
       'products',
       id,
-      null,
+      currentProduct,
       { ...setClause, image_url, gallery_images },
       request
     );
@@ -246,9 +277,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('delete:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa sản phẩm');
     }
 
     const { id: idStr } = await params;
@@ -275,9 +306,7 @@ export async function DELETE(
     await deleteProductFromMeilisearch(id);
 
     // Invalidate caches
-    await invalidateCachePattern('search:query:*');
-    await invalidateCache(`product:detail:${id}`);
-    await invalidateCachePattern('products:list:*');
+    await invalidateProductCache(id);
 
     // Audit Logging
     await logAdminAction(
@@ -294,5 +323,47 @@ export async function DELETE(
   } catch (error) {
     console.error('Error deleting product:', error);
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
+  }
+}
+
+/**
+ * PATCH - Cập nhật nhanh (VD: Bật/Tắt trạng thái).
+ */
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const admin = await requirePermission('write:products');
+    if (!admin) return ResponseWrapper.forbidden('Không có quyền sửa sản phẩm');
+
+    const { id: idStr } = await params;
+    const id = parseInt(idStr);
+    const { isActive } = await request.json();
+
+    if (isActive === undefined) return ResponseWrapper.badRequest('Missing isActive');
+
+    await db
+      .update(productsTable)
+      .set({
+        isActive: isActive ? 1 : 0,
+        updatedAt: new Date(),
+      })
+      .where(eq(productsTable.id, id));
+
+    await syncProductToMeilisearch(id);
+    await invalidateProductCache(id);
+
+    await logAdminAction(
+      admin.userId,
+      'TOGGLE_PRODUCT_STATUS',
+      'products',
+      idStr,
+      { isActive: !isActive },
+      { isActive },
+      request
+    );
+
+    return ResponseWrapper.success(null, 'Trạng thái đã cập nhật');
+  } catch (error) {
+    console.error('Error toggling product status:', error);
+    return ResponseWrapper.serverError('Lỗi server', error);
   }
 }

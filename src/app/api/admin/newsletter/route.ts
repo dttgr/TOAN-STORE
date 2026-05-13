@@ -1,7 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { getSubscriptions, getActiveSubscriptionEmails } from '@/lib/db/repositories/newsletter';
 import { sendEmail, wrapEmailHtml } from '@/lib/mail/mail';
+import { newsletterCampaigns } from '@/lib/db/schema';
+import { db } from '@/lib/db/drizzle';
+import { desc } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
@@ -24,7 +27,17 @@ export async function GET(req: NextRequest) {
 
     const result = await getSubscriptions({ page, limit });
 
-    return ResponseWrapper.success(result);
+    // Also fetch recent campaigns
+    const campaigns = await db
+      .select()
+      .from(newsletterCampaigns)
+      .orderBy(desc(newsletterCampaigns.sentAt))
+      .limit(10);
+
+    return ResponseWrapper.success({
+      ...result,
+      campaigns,
+    });
   } catch (error: any) {
     console.error('[API_NEWSLETTER_GET] Error:', error);
     return ResponseWrapper.serverError('Lỗi khi tải danh sách newsletter', error);
@@ -87,6 +100,19 @@ export async function POST(req: NextRequest) {
         }).catch((e: any) => console.error(`Failed to send newsletter to ${subscriber.email}:`, e));
       })
     );
+
+    // Save campaign to history
+    try {
+      await db.insert(newsletterCampaigns).values({
+        title: title || 'Chiến dịch mới',
+        subject,
+        message,
+        recipientCount: recipients.length,
+        adminId: (auth as any).id,
+      });
+    } catch (e) {
+      console.error('Failed to save campaign history:', e);
+    }
 
     const result = {
       recipients: recipients.length,

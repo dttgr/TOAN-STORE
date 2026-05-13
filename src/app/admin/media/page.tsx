@@ -19,6 +19,9 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { toast } from 'react-hot-toast';
+import { HasPermission } from '@/contexts/AdminAuthContext';
+import AuditLogModal from '@/components/admin/AuditLogModal';
+import { History } from 'lucide-react';
 
 interface MediaItem {
   id: number;
@@ -44,6 +47,21 @@ export default function MediaManagerPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [mediaStats, setMediaStats] = useState({ totalSize: 0, totalFiles: 0 });
+
+  // Audit Log State
+  const [logModal, setLogModal] = useState<{
+    isOpen: boolean;
+    mediaId: number | null;
+    fileName: string;
+  }>({
+    isOpen: false,
+    mediaId: null,
+    fileName: '',
+  });
+
+  const openLogs = (id: number, name: string) => {
+    setLogModal({ isOpen: true, mediaId: id, fileName: name });
+  };
 
   useEffect(() => {
     fetchMedia();
@@ -142,32 +160,34 @@ export default function MediaManagerPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Thư viện Media</h1>
-            <p className="text-gray-500 text-sm mt-1">
+            <h1 className="text-2xl font-bold text-zinc-900">Thư viện Media</h1>
+            <p className="text-zinc-500 text-sm mt-1">
               Quản lý tập trung tất cả hình ảnh, logo và tệp tin hệ thống
             </p>
           </div>
 
           <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm font-medium">
-              {uploading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Upload className="w-4 h-4" />
-              )}
-              <span>{uploading ? 'Đang tải lên...' : 'Tải ảnh mới'}</span>
-              <input
-                type="file"
-                multiple
-                accept="image/*"
-                className="hidden"
-                onChange={handleFileUpload}
-                disabled={uploading}
-              />
-            </label>
+            <HasPermission do="write:media">
+              <label className="flex items-center gap-2 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors cursor-pointer text-sm font-medium">
+                {uploading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Upload className="w-4 h-4" />
+                )}
+                <span>{uploading ? 'Đang tải lên...' : 'Tải ảnh mới'}</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleFileUpload}
+                  disabled={uploading}
+                />
+              </label>
+            </HasPermission>
             <button
               onClick={() => fetchMedia()}
-              className="p-2 border border-gray-200 rounded-lg hover:bg-gray-50 text-gray-600"
+              className="p-2 border border-zinc-200 rounded-lg hover:bg-gray-50 text-gray-600"
             >
               <RefreshCw size={20} className={loading && media?.length > 0 ? 'animate-spin' : ''} />
             </button>
@@ -179,7 +199,7 @@ export default function MediaManagerPage() {
           {/* Sidebar Filters */}
           <div className="md:col-span-1 space-y-4">
             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-              <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <h3 className="font-semibold text-zinc-900 mb-4 flex items-center gap-2">
                 <Folder className="w-4 h-4 text-blue-500" /> Thư mục
               </h3>
               <div className="space-y-1">
@@ -208,7 +228,7 @@ export default function MediaManagerPage() {
             </div>
 
             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-              <h3 className="font-semibold text-gray-900 mb-2 text-sm">Tổng dung lượng</h3>
+              <h3 className="font-semibold text-zinc-900 mb-2 text-sm">Tổng dung lượng</h3>
               <div className="h-2 bg-gray-100 rounded-full overflow-hidden mb-2">
                 <div
                   className="h-full bg-blue-500 transition-all duration-500"
@@ -217,7 +237,7 @@ export default function MediaManagerPage() {
                   }}
                 />
               </div>
-              <p className="text-[10px] text-gray-500">
+              <p className="text-[10px] text-zinc-500">
                 Đã sử dụng {formatFileSize(mediaStats.totalSize)} / 10 GB
               </p>
             </div>
@@ -254,14 +274,14 @@ export default function MediaManagerPage() {
             </div>
 
             {loading && (!media || media.length === 0) ? (
-              <div className="flex flex-col items-center justify-center p-20 bg-white rounded-xl border border-dashed border-gray-200">
+              <div className="flex flex-col items-center justify-center p-20 bg-white rounded-xl border border-dashed border-zinc-200">
                 <Loader2 className="w-10 h-10 text-blue-500 animate-spin mb-4" />
-                <p className="text-gray-500">Đang đồng bộ hóa thư viện...</p>
+                <p className="text-zinc-500">Đang đồng bộ hóa thư viện...</p>
               </div>
             ) : !media || media.length === 0 ? (
-              <div className="flex flex-col items-center justify-center p-20 bg-white rounded-xl border border-dashed border-gray-200">
+              <div className="flex flex-col items-center justify-center p-20 bg-white rounded-xl border border-dashed border-zinc-200">
                 <ImageIcon className="w-12 h-12 text-gray-300 mb-4" />
-                <p className="text-gray-500">Không tìm thấy tệp tin nào</p>
+                <p className="text-zinc-500">Không tìm thấy tệp tin nào</p>
               </div>
             ) : viewMode === 'grid' ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -278,25 +298,33 @@ export default function MediaManagerPage() {
                         className="object-cover group-hover:scale-110 transition-transform duration-300"
                       />
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                        <button className="p-2 bg-white rounded-full text-gray-700 hover:bg-gray-100">
-                          <MoreVertical size={16} />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteMedia(item.id)}
-                          className="p-2 bg-red-500 rounded-full text-white hover:bg-red-600"
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        <HasPermission do="view:audit_logs">
+                          <button
+                            onClick={() => openLogs(item.id, item.fileName)}
+                            className="p-2 bg-white rounded-full text-zinc-700 hover:bg-gray-100"
+                            title="Xem nhật ký"
+                          >
+                            <History size={16} />
+                          </button>
+                        </HasPermission>
+                        <HasPermission do="delete:media">
+                          <button
+                            onClick={() => handleDeleteMedia(item.id)}
+                            className="p-2 bg-red-500 rounded-full text-white hover:bg-red-600"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </HasPermission>
                       </div>
                     </div>
                     <div className="p-3">
                       <p
-                        className="text-xs font-medium text-gray-900 truncate"
+                        className="text-xs font-medium text-zinc-900 truncate"
                         title={item.fileName}
                       >
                         {item.fileName}
                       </p>
-                      <p className="text-[10px] text-gray-500 mt-1 uppercase">
+                      <p className="text-[10px] text-zinc-500 mt-1 uppercase">
                         {item.mimeType.split('/')[1]} • {formatFileSize(item.fileSize)}
                       </p>
                     </div>
@@ -306,7 +334,7 @@ export default function MediaManagerPage() {
             ) : (
               <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <table className="w-full text-left">
-                  <thead className="bg-gray-50 text-xs text-gray-500">
+                  <thead className="bg-gray-50 text-xs text-zinc-500">
                     <tr>
                       <th className="px-6 py-3 font-semibold">Tên tệp</th>
                       <th className="px-6 py-3 font-semibold">Thư mục</th>
@@ -320,11 +348,11 @@ export default function MediaManagerPage() {
                       <tr key={item.id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 relative rounded-md overflow-hidden bg-gray-100 border border-gray-200">
+                            <div className="w-10 h-10 relative rounded-md overflow-hidden bg-gray-100 border border-zinc-200">
                               <Image src={item.filePath} alt="" fill className="object-cover" />
                             </div>
                             <div className="flex flex-col">
-                              <span className="text-sm font-medium text-gray-900 truncate max-w-[200px]">
+                              <span className="text-sm font-medium text-zinc-900 truncate max-w-[200px]">
                                 {item.fileName}
                               </span>
                               <span className="text-[10px] text-gray-400">
@@ -334,7 +362,7 @@ export default function MediaManagerPage() {
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <span className="px-2 py-0.5 bg-gray-100 rounded text-[10px] font-bold text-gray-500 uppercase">
+                          <span className="px-2 py-0.5 bg-gray-100 rounded text-[10px] font-bold text-zinc-500 uppercase">
                             {item.folder}
                           </span>
                         </td>
@@ -345,12 +373,25 @@ export default function MediaManagerPage() {
                           {new Date(item.createdAt).toLocaleDateString('vi-VN')}
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <button
-                            onClick={() => handleDeleteMedia(item.id)}
-                            className="text-red-400 hover:text-red-600 p-2"
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                          <div className="flex justify-end gap-2">
+                            <HasPermission do="view:audit_logs">
+                              <button
+                                onClick={() => openLogs(item.id, item.fileName)}
+                                className="text-gray-400 hover:text-gray-600 p-2"
+                                title="Xem nhật ký"
+                              >
+                                <History size={16} />
+                              </button>
+                            </HasPermission>
+                            <HasPermission do="delete:media">
+                              <button
+                                onClick={() => handleDeleteMedia(item.id)}
+                                className="text-red-400 hover:text-red-600 p-2"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </HasPermission>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -365,17 +406,17 @@ export default function MediaManagerPage() {
                 <button
                   disabled={page === 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium disabled:opacity-40 hover:bg-gray-50 transition-colors"
+                  className="px-4 py-2 border border-zinc-200 rounded-lg text-sm font-medium disabled:opacity-40 hover:bg-gray-50 transition-colors"
                 >
                   Trước
                 </button>
-                <span className="text-sm text-gray-500 font-medium">
+                <span className="text-sm text-zinc-500 font-medium">
                   Trang {page} / {totalPages}
                 </span>
                 <button
                   disabled={page === totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium disabled:opacity-40 hover:bg-gray-50 transition-colors"
+                  className="px-4 py-2 border border-zinc-200 rounded-lg text-sm font-medium disabled:opacity-40 hover:bg-gray-50 transition-colors"
                 >
                   Sau
                 </button>
@@ -384,6 +425,14 @@ export default function MediaManagerPage() {
           </div>
         </div>
       </div>
+
+      <AuditLogModal
+        isOpen={logModal.isOpen}
+        onClose={() => setLogModal({ ...logModal, isOpen: false })}
+        entityType="media"
+        entityId={logModal.mediaId || ''}
+        title={`Media: ${logModal.fileName}`}
+      />
     </AdminLayout>
   );
 }

@@ -38,15 +38,26 @@ export async function GET(request: NextRequest) {
       'Status',
       'Created At',
     ];
+    // [SECURITY FIX] CSV Injection Prevention
+    // Ngăn chặn các chuỗi bắt đầu bằng '=', '+', '-', '@' để tránh thực thi mã độc trong Excel
+    const sanitizeCSV = (value: string | null | undefined) => {
+      if (!value) return '""';
+      const str = String(value);
+      if (/^[=+\-@\t\r]/.test(str)) {
+        return `"\t${str.replace(/"/g, '""')}"`;
+      }
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
     const csvRows = [
       headers.join(','),
       ...users.map((user) =>
         [
           user.id,
-          `"${user.firstName || ''}"`,
-          `"${user.lastName || ''}"`,
-          `"${user.email}"`,
-          `"${user.phone || ''}"`,
+          sanitizeCSV(user.firstName),
+          sanitizeCSV(user.lastName),
+          sanitizeCSV(user.email),
+          sanitizeCSV(user.phone),
           user.isActive ? '"Active"' : '"Inactive"',
           `"${user.createdAt ? new Date(user.createdAt).toLocaleString() : ''}"`,
         ].join(',')

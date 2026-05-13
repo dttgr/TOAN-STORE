@@ -23,7 +23,7 @@ export async function getGiftCardByNumber(cardNumber: string): Promise<any | nul
       and(
         eq(giftCards.cardNumberHash, cardNumber),
         eq(giftCards.status, 'active'),
-        or(isNull(giftCards.expirationDate), gt(giftCards.expirationDate, new Date()))
+        or(isNull(giftCards.expiresAt), gt(giftCards.expiresAt, new Date()))
       )
     )
     .limit(1);
@@ -42,7 +42,7 @@ export async function deductGiftCardBalance(
       .select({ currentBalance: giftCards.currentBalance })
       .from(giftCards)
       .where(eq(giftCards.id, id))
-      .forUpdate();
+      .for('update');
 
     if (!card) throw new Error('Gift card not found');
     const currentBalance = Number(card.currentBalance);
@@ -84,7 +84,7 @@ export async function refundGiftCardBalance(
       .select({ currentBalance: giftCards.currentBalance })
       .from(giftCards)
       .where(eq(giftCards.id, id))
-      .forUpdate();
+      .for('update');
 
     if (!card) throw new Error('Gift card not found');
     const currentBalance = Number(card.currentBalance);

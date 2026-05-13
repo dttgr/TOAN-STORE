@@ -4,6 +4,7 @@ import { adminUsers, roles } from '@/lib/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,14 +22,10 @@ export async function GET(request: NextRequest) {
         username: adminUsers.username,
         email: adminUsers.email,
         fullName: adminUsers.fullName,
-        full_name: adminUsers.fullName,
         isActive: adminUsers.isActive,
-        is_active: adminUsers.isActive,
         roleId: adminUsers.roleId,
-        role_id: adminUsers.roleId,
         roleName: roles.name,
         twoFactorEnabled: adminUsers.twoFactorEnabled,
-        two_factor_enabled: adminUsers.twoFactorEnabled,
       })
       .from(adminUsers)
       .leftJoin(roles, eq(adminUsers.roleId, roles.id));
@@ -65,11 +62,35 @@ export async function PATCH(request: NextRequest) {
     if (is_active !== undefined) updates.isActive = is_active ? 1 : 0;
     if (two_factor_enabled !== undefined) updates.twoFactorEnabled = two_factor_enabled ? 1 : 0;
 
-    if (Object.keys(updates).length === 0) {
-      return ResponseWrapper.error('No fields to update', 400);
+    // Always increment tokenVersion on role/status change to invalidate existing sessions
+    updates.tokenVersion = sql`${adminUsers.tokenVersion} + 1`;
+
+    if (Object.keys(updates).length <= 1 && !role_id && is_active === undefined) {
+      return ResponseWrapper.error('No relevant fields to update', 400);
     }
 
+    // Lấy dữ liệu cũ trước khi update để ghi log Before/After
+    const [oldData] = await db
+      .select({
+        roleId: adminUsers.roleId,
+        isActive: adminUsers.isActive,
+        twoFactorEnabled: adminUsers.twoFactorEnabled,
+      })
+      .from(adminUsers)
+      .where(eq(adminUsers.id, id))
+      .limit(1);
+
     await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id));
+
+    await logAdminAction(
+      admin.userId,
+      'UPDATE_STAFF',
+      'admin_users',
+      id,
+      oldData,
+      { role_id, is_active, two_factor_enabled },
+      request
+    );
 
     return ResponseWrapper.success(null, 'Admin updated successfully');
   } catch (error) {
@@ -112,14 +133,24 @@ export async function POST(request: NextRequest) {
     const passwordHash = await bcrypt.hash(password, 10);
 
     // Insert
-    await db.insert(adminUsers).values({
+    const [result] = await db.insert(adminUsers).values({
       username,
       email,
       fullName,
-      passwordHash,
+      password: passwordHash,
       roleId: parseInt(roleId),
       isActive: 1,
     });
+
+    await logAdminAction(
+      admin.userId,
+      'CREATE_STAFF',
+      'admin_users',
+      result.insertId,
+      null,
+      { username, email, fullName, roleId },
+      request
+    );
 
     return ResponseWrapper.success(null, 'Admin user created successfully', 201);
   } catch (error) {

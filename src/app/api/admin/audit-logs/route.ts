@@ -1,45 +1,56 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
 import { db } from '@/lib/db/drizzle';
 import { adminActivityLogs, adminUsers } from '@/lib/db/schema';
-import { eq, and, desc, sql, count } from 'drizzle-orm';
+import { eq, desc, and, like, or, sql } from 'drizzle-orm';
+import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
- * API Truy xuất Nhật ký hoạt động Admin (Audit Logs).
- * Chỉ dành cho Admin cấp cao. Giúp theo dõi xe ai đã sửa gì, vào lúc nào, từ IP nào.
- * Dữ liệu được join giữa bảng logs và bảng admin_users để lấy tên người thực hiện.
+ * API Lấy danh sách lịch sử hành động của nhân viên (Audit Logs).
+ * Chỉ cho phép Super Admin truy cập.
  */
 export async function GET(request: NextRequest) {
   try {
     const admin = await checkAdminAuth();
     if (!admin) return ResponseWrapper.unauthorized();
 
-    // SECURITY: Only Super Admins can access audit logs
+    // Bảo mật: Super Admin hoặc người có quyền xem log
     if (admin.role !== 'super_admin') {
-      return ResponseWrapper.forbidden('Only Super Admins can view administrative audit logs');
+      const { hasPermission } = await import('@/lib/auth/auth');
+      const allowed = await hasPermission(admin as any, 'view:audit_logs');
+      if (!allowed) {
+        return ResponseWrapper.forbidden('Bạn không có quyền xem nhật ký hệ thống');
+      }
     }
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100); // M2: Cap limit
+    const limit = parseInt(searchParams.get('limit') || '50');
+    const search = searchParams.get('search');
+    const moduleFilter = searchParams.get('module');
+    const entityId = searchParams.get('entityId'); // New filter
     const offset = (page - 1) * limit;
 
-    const adminUserId = searchParams.get('adminUserId');
-    const entityType = searchParams.get('entityType');
-    const action = searchParams.get('action');
-
     const filters = [];
-    if (adminUserId) filters.push(eq(adminActivityLogs.adminUserId, parseInt(adminUserId)));
-    if (entityType) filters.push(eq(adminActivityLogs.entityType, entityType));
-    if (action) filters.push(eq(adminActivityLogs.action, action));
+    if (search) {
+      filters.push(
+        or(
+          like(adminUsers.fullName, `%${search}%`),
+          like(adminActivityLogs.action, `%${search}%`),
+          like(adminActivityLogs.entityType, `%${search}%`)
+        )
+      );
+    }
+    if (moduleFilter && moduleFilter !== 'all') {
+      filters.push(eq(adminActivityLogs.entityType, moduleFilter));
+    }
+    if (entityId) {
+      filters.push(eq(adminActivityLogs.entityId, entityId));
+    }
 
-    const data = await db
+    const logs = await db
       .select({
         id: adminActivityLogs.id,
-        adminUserId: adminActivityLogs.adminUserId,
-        adminName: adminUsers.fullName,
-        adminUsername: adminUsers.username,
         action: adminActivityLogs.action,
         entityType: adminActivityLogs.entityType,
         entityId: adminActivityLogs.entityId,
@@ -48,15 +59,8 @@ export async function GET(request: NextRequest) {
         ipAddress: adminActivityLogs.ipAddress,
         userAgent: adminActivityLogs.userAgent,
         createdAt: adminActivityLogs.createdAt,
-        // Keep snake_case for backward compatibility if needed elsewhere
-        admin_user_id: adminActivityLogs.adminUserId,
-        admin_name: adminUsers.fullName,
-        admin_username: adminUsers.username,
-        old_values: adminActivityLogs.oldValues,
-        new_values: adminActivityLogs.newValues,
-        ip_address: adminActivityLogs.ipAddress,
-        user_agent: adminActivityLogs.userAgent,
-        created_at: adminActivityLogs.createdAt,
+        adminName: adminUsers.fullName,
+        adminUsername: adminUsers.username,
       })
       .from(adminActivityLogs)
       .leftJoin(adminUsers, eq(adminActivityLogs.adminUserId, adminUsers.id))
@@ -65,21 +69,22 @@ export async function GET(request: NextRequest) {
       .limit(limit)
       .offset(offset);
 
+    // Lấy tổng số để phân trang
     const [countResult] = await db
-      .select({ value: count() })
+      .select({ count: sql<number>`count(*)` })
       .from(adminActivityLogs)
       .where(and(...filters));
 
-    const total = countResult?.value || 0;
+    const total = countResult?.count || 0;
 
-    return ResponseWrapper.success(data, undefined, 200, {
+    return ResponseWrapper.success(logs, undefined, 200, {
+      total,
       page,
       limit,
-      total,
       totalPages: Math.ceil(total / limit),
     });
   } catch (error) {
-    console.error('Error fetching audit logs:', error);
-    return ResponseWrapper.serverError('Internal server error', error);
+    console.error('Audit Logs Fetch Error:', error);
+    return ResponseWrapper.serverError('Internal Server Error');
   }
 }

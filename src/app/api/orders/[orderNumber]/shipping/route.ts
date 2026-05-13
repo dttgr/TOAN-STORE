@@ -31,14 +31,14 @@ export async function PUT(
     }
 
     // Prepare address snapshot object
-    const newAddressSnapshot = JSON.stringify({
+    const newAddressSnapshot = {
       name,
       phone,
       address,
       city,
       district,
       ward,
-    });
+    };
 
     // 1. Fetch order to verify ownership and status
     const orders = await executeQuery<any[]>(

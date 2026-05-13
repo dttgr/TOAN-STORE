@@ -7,8 +7,8 @@ import { cn } from '@/lib/utils/utils';
 import { useAuth } from '@/contexts/AuthContext';
 
 function AdminLoginContent() {
-  const [email, setEmail] = useState('admin@toanstore.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -96,7 +96,7 @@ function AdminLoginContent() {
       <div className="max-w-md mx-auto bg-white p-8 rounded-lg shadow-sm border">
         <div className="mb-8 text-center">
           <h1 className="text-3xl font-bold uppercase mb-2">ADMIN</h1>
-          <p className="text-sm text-gray-500">Đăng nhập admin để quản lý trang web.</p>
+          <p className="text-sm text-zinc-500">Đăng nhập admin để quản lý trang web.</p>
         </div>
 
         {successMessage && (
@@ -150,7 +150,7 @@ function AdminLoginContent() {
               <input
                 type="checkbox"
                 id="remember"
-                className="h-4 w-4 border border-gray-300 rounded"
+                className="h-4 w-4 border border-zinc-200 rounded"
                 suppressHydrationWarning
               />
               <label htmlFor="remember" className="ml-2 text-sm text-gray-600">
@@ -190,7 +190,7 @@ function AdminLoginContent() {
                 required
                 autoFocus
               />
-              <p className="mt-4 text-xs text-center text-gray-500 italic">
+              <p className="mt-4 text-xs text-center text-zinc-500 italic">
                 Hãy kiểm tra hòm thư {email}
               </p>
             </div>
@@ -212,7 +212,7 @@ function AdminLoginContent() {
                 setShow2FA(false);
                 setError('');
               }}
-              className="w-full mt-4 text-sm text-gray-500 hover:text-black transition-colors"
+              className="w-full mt-4 text-sm text-zinc-500 hover:text-black transition-colors"
             >
               Quay lại đăng nhập
             </button>

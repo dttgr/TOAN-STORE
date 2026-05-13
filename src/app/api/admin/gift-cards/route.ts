@@ -5,6 +5,7 @@ import { eq, desc, count } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { decrypt, encrypt, hashGiftCard } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Quản lý thẻ quà tặng (Gift Cards) - Admin.
@@ -114,6 +115,16 @@ export async function POST(request: NextRequest) {
         description: 'Khởi tạo thẻ quà tặng bởi quản trị viên',
       });
     });
+
+    await logAdminAction(
+      admin.userId,
+      'CREATE_GIFT_CARD',
+      'gift_cards',
+      null,
+      null,
+      { initial_balance, card_last4: card_number.slice(-4) },
+      request
+    );
 
     return ResponseWrapper.success(null, 'Đã phát hành thẻ quà tặng mới thành công');
   } catch (error) {

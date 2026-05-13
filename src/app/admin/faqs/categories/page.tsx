@@ -124,8 +124,8 @@ export default function AdminFAQCategoriesPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Quản lý Danh mục FAQ</h1>
-            <p className="mt-1 text-sm text-gray-500">
+            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Danh mục FAQ</h1>
+            <p className="mt-1 text-sm text-zinc-500">
               Quản lý danh mục và các thẻ hỗ trợ ngoài trang Help
             </p>
           </div>
@@ -255,36 +255,36 @@ export default function AdminFAQCategoriesPage() {
           </div>
         )}
 
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
           {loading ? (
             <div className="p-8 text-center">Đang tải...</div>
           ) : (
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-zinc-100">
+              <thead className="bg-zinc-50/50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-zinc-500">
                     Tên & Thẻ hỗ trợ
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-zinc-500">
                     Slug
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-zinc-500">
                     Vị trí
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-zinc-500">
                     Trạng thái
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-gray-500">
+                  <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-zinc-500">
                     Thao tác
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody className="divide-y divide-zinc-100">
                 {categories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
-                      <div className="font-medium text-gray-900">{cat.name}</div>
-                      <div className="text-xs text-gray-500 mt-1">
+                      <div className="font-medium text-zinc-900">{cat.name}</div>
+                      <div className="text-xs text-zinc-500 mt-1">
                         {Array.isArray(cat.sectionLinks) && cat.sectionLinks.length > 0 ? (
                           <span className="text-blue-600">
                             {cat.sectionLinks.length} liên kết cấu hình
@@ -294,11 +294,11 @@ export default function AdminFAQCategoriesPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{cat.slug}</td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{cat.position}</td>
+                    <td className="px-6 py-4 text-sm text-zinc-500">{cat.slug}</td>
+                    <td className="px-6 py-4 text-sm text-zinc-500">{cat.position}</td>
                     <td className="px-6 py-4">
                       <span
-                        className={`px-2 py-1 text-xs rounded-full ${cat.isActive === 1 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
+                        className={`px-2 py-1 text-xs rounded-full ${cat.isActive === 1 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}
                       >
                         {cat.isActive === 1 ? 'Hoạt động' : 'Tạm khóa'}
                       </span>

@@ -317,6 +317,15 @@ export async function PUT(request: NextRequest) {
     if (applicable_tier !== undefined) updateData.applicableTier = applicable_tier;
     updateData.updatedAt = new Date();
 
+    // [AUDIT FIX] Capture old values
+    const [oldVoucher] = await db
+      .select()
+      .from(vouchersTable)
+      .where(eq(vouchersTable.id, Number(id)))
+      .limit(1);
+
+    if (!oldVoucher) return ResponseWrapper.notFound('Voucher not found');
+
     await db
       .update(vouchersTable)
       .set(updateData)
@@ -327,8 +336,8 @@ export async function PUT(request: NextRequest) {
       'UPDATE_VOUCHER',
       'vouchers',
       id,
-      null,
-      { code, status },
+      oldVoucher,
+      updateData,
       request
     );
 
@@ -386,6 +395,13 @@ export async function DELETE(request: NextRequest) {
       return ResponseWrapper.error('ID is required', 400);
     }
 
+    // [AUDIT FIX] Capture old values
+    const [voucher] = await db
+      .select()
+      .from(vouchersTable)
+      .where(eq(vouchersTable.id, Number(id)))
+      .limit(1);
+
     await db
       .update(vouchersTable)
       .set({
@@ -399,8 +415,8 @@ export async function DELETE(request: NextRequest) {
       'DELETE_VOUCHER',
       'vouchers',
       id,
-      null,
-      { deleted: true },
+      voucher || null,
+      { deletedAt: new Date() },
       request
     );
 

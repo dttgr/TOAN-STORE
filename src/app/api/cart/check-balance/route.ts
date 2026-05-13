@@ -31,14 +31,14 @@ async function balanceHandler(req: NextRequest): Promise<NextResponse> {
     return createErrorResponse('Thẻ quà tặng không tồn tại hoặc đã hết hạn', 404);
   }
 
-  if (card.expires_at && new Date(card.expires_at) < new Date()) {
+  if (card.expiresAt && new Date(card.expiresAt) < new Date()) {
     return createErrorResponse('Thẻ quà tặng đã hết hạn', 400);
   }
 
   return createSuccessResponse(
     {
-      balance: card.current_balance,
-      expiresAt: card.expires_at,
+      balance: card.currentBalance,
+      expiresAt: card.expiresAt,
       status: card.status,
     },
     'Kiểm tra số dư thành công'

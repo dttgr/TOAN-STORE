@@ -74,8 +74,8 @@ export default function AdminSupportPage() {
 
   const getStatusBadge = (status: string) => {
     const badges = {
-      waiting: { color: 'bg-yellow-100 text-yellow-800', icon: Clock, label: 'Chờ' },
-      active: { color: 'bg-green-100 text-green-800', icon: MessageSquare, label: 'Đang chat' },
+      waiting: { color: 'bg-amber-100 text-amber-800', icon: Clock, label: 'Chờ' },
+      active: { color: 'bg-emerald-100 text-emerald-800', icon: MessageSquare, label: 'Đang chat' },
       resolved: { color: 'bg-blue-100 text-blue-800', icon: CheckCircle2, label: 'Đã giải quyết' },
       closed: { color: 'bg-gray-100 text-gray-800', icon: CheckCircle2, label: 'Đã đóng' },
     };
@@ -112,7 +112,7 @@ export default function AdminSupportPage() {
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 filter === status
                   ? 'bg-black text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  : 'bg-gray-100 text-zinc-700 hover:bg-gray-200'
               }`}
             >
               {status === 'all'
@@ -134,7 +134,7 @@ export default function AdminSupportPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm khách hàng (tên, email...)"
-              className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-black focus:border-black"
+              className="w-full pl-10 pr-4 py-2 bg-white border border-zinc-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-black focus:border-black"
             />
           </div>
           <button
@@ -148,7 +148,7 @@ export default function AdminSupportPage() {
       </div>
 
       <div className="mb-4 flex items-center justify-between">
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-zinc-500">
           Hiển thị <strong>{chats.length}</strong> cuộc trò chuyện
         </p>
       </div>
@@ -159,70 +159,70 @@ export default function AdminSupportPage() {
           <Loader2 className="animate-spin text-gray-400" size={32} />
         </div>
       ) : chats.length === 0 ? (
-        <div className="text-center py-12 text-gray-500">
+        <div className="text-center py-12 text-zinc-500">
           <MessageSquare size={48} className="mx-auto mb-4 text-gray-300" />
           <p>Không có cuộc trò chuyện nào</p>
         </div>
       ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
+          <table className="min-w-full divide-y divide-zinc-100">
+            <thead className="bg-zinc-50/50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
                   Khách hàng
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
                   Tin nhắn cuối
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
                   Trạng thái
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
                   Thời gian
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
                   Phản hồi đầu
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-right text-xs font-medium text-zinc-500 uppercase tracking-wider">
                   Hành động
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white divide-y divide-zinc-100">
               {chats.map((chat) => (
                 <tr key={chat.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
                       <div className="flex-shrink-0 h-10 w-10 bg-gray-200 rounded-full flex items-center justify-center">
-                        <User size={20} className="text-gray-500" />
+                        <User size={20} className="text-zinc-500" />
                       </div>
                       <div className="ml-4">
-                        <div className="text-sm font-medium text-gray-900">
+                        <div className="text-sm font-medium text-zinc-900">
                           {chat.user_first_name
                             ? `${chat.user_first_name} ${chat.user_last_name}`
                             : chat.guest_name}
                         </div>
-                        <div className="text-sm text-gray-500">
+                        <div className="text-sm text-zinc-500">
                           {chat.user_email || chat.guest_email}
                         </div>
                       </div>
                     </div>
                   </td>
                   <td className="px-6 py-4">
-                    <div className="text-sm text-gray-900 truncate max-w-xs">
+                    <div className="text-sm text-zinc-900 truncate max-w-xs">
                       {chat.last_message || 'Chưa có tin nhắn'}
                     </div>
                     {chat.unread_count > 0 && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-800 mt-1">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-800 mt-1">
                         {chat.unread_count} tin nhắn mới
                       </span>
                     )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">{getStatusBadge(chat.status)}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-500">
                     {formatDateTime(chat.last_message_at)}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-500">
                     {chat.first_response_at ? (
                       <div className="flex flex-col">
                         <span className="text-green-600 font-medium">Đã phản hồi</span>

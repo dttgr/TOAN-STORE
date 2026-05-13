@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       try {
         const redis = getRedisConnection();
         await redis.del(`refresh_token:${userId}`);
-        console.log(`[AUTH] Refresh token revoked for user ${userId}`);
+        // Session revoked in Redis
       } catch (error) {}
     }
 

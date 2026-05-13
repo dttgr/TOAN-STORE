@@ -3,6 +3,7 @@
 import React, { useState, useRef } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import Link from 'next/link';
+import { Upload, FileUp, Download } from 'lucide-react';
 
 interface ImportResult {
   imported: number;
@@ -102,8 +103,8 @@ export default function BulkImportPage() {
                 ← Sản phẩm
               </Link>
             </div>
-            <h1 className="text-3xl font-bold text-gray-900">Import / Export Sản phẩm</h1>
-            <p className="mt-1 text-sm text-gray-500">
+            <h1 className="text-3xl font-bold text-zinc-900">Import / Export Sản phẩm</h1>
+            <p className="mt-1 text-sm text-zinc-500">
               Nhập hàng loạt từ file Excel hoặc xuất danh sách sản phẩm
             </p>
           </div>
@@ -113,42 +114,18 @@ export default function BulkImportPage() {
           {/* Import Section */}
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <svg
-                className="w-5 h-5 text-green-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                />
-              </svg>
+              <Upload className="w-5 h-5 text-green-600" />
               Import Sản phẩm
             </h2>
 
             {/* Upload Zone */}
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer hover:border-black hover:bg-gray-50 transition-colors"
+              className="border-2 border-dashed border-zinc-200 rounded-lg p-8 text-center cursor-pointer hover:border-black hover:bg-gray-50 transition-colors"
             >
-              <svg
-                className="w-10 h-10 text-gray-400 mx-auto mb-3"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.5}
-                  d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-                />
-              </svg>
+              <FileUp className="w-10 h-10 text-gray-400 mx-auto mb-3" />
               {file ? (
-                <p className="text-sm font-medium text-gray-900">
+                <p className="text-sm font-medium text-zinc-900">
                   {file.name} ({(file.size / 1024).toFixed(1)} KB)
                 </p>
               ) : (
@@ -180,10 +157,10 @@ export default function BulkImportPage() {
             </button>
 
             {/* Template Info */}
-            <div className="mt-4 p-3 bg-gray-50 rounded-lg text-xs text-gray-500">
-              <p className="font-medium text-gray-700 mb-1">Cấu trúc cột bắt buộc:</p>
+            <div className="mt-4 p-3 bg-gray-50 rounded-lg text-xs text-zinc-500">
+              <p className="font-medium text-zinc-700 mb-1">Cấu trúc cột bắt buộc:</p>
               <code className="text-xs">name, price_cache</code>
-              <p className="font-medium text-gray-700 mt-2 mb-1">Cột tùy chọn:</p>
+              <p className="font-medium text-zinc-700 mt-2 mb-1">Cột tùy chọn:</p>
               <code className="text-xs">
                 sku, slug, msrp_price, short_description, description, category_name, brand_name,
                 is_active, is_featured, is_new_arrival
@@ -194,19 +171,7 @@ export default function BulkImportPage() {
           {/* Export Section */}
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <svg
-                className="w-5 h-5 text-blue-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                />
-              </svg>
+              <Download className="w-5 h-5 text-blue-600" />
               Export Sản phẩm
             </h2>
             <p className="text-sm text-gray-600 mb-6">
@@ -244,7 +209,7 @@ export default function BulkImportPage() {
               </div>
               <div className="bg-gray-50 rounded-lg p-4 text-center">
                 <p className="text-2xl font-bold text-gray-600">{result.total}</p>
-                <p className="text-sm text-gray-700">Tổng</p>
+                <p className="text-sm text-zinc-700">Tổng</p>
               </div>
             </div>
             {result.errors.length > 0 && (

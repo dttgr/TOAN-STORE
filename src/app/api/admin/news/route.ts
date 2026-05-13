@@ -5,6 +5,7 @@ import { eq, and, like, desc, count, or, sql } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 // GET - List all news (admin)
 /**
@@ -133,6 +134,16 @@ export async function POST(request: NextRequest) {
       isPublished: is_published ? 1 : 0,
       publishedAt,
     });
+
+    await logAdminAction(
+      admin.userId,
+      'CREATE_NEWS',
+      'news',
+      result.insertId,
+      null,
+      { title, slug, category, is_published },
+      request
+    );
 
     return ResponseWrapper.success({ id: result.insertId }, 'News created successfully', 201);
   } catch (error: any) {

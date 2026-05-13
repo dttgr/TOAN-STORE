@@ -27,10 +27,19 @@ interface Subscriber {
   subscribedAt: string;
 }
 
+interface Campaign {
+  id: number;
+  title: string;
+  subject: string;
+  recipientCount: number;
+  sentAt: string;
+}
+
 export default function NewsletterMarketingPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [total, setTotal] = useState(0);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [sampleName, setSampleName] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
 
@@ -53,6 +62,7 @@ export default function NewsletterMarketingPage() {
       const data = await response.json();
       if (data.success) {
         setTotal(data.data?.pagination?.total || data.data?.total || 0);
+        setCampaigns(data.data?.campaigns || []);
         // Lấy tên của người đầu tiên để làm mẫu preview
         if (data.data?.data && data.data.data.length > 0) {
           setSampleName(data.data.data[0].name);
@@ -79,6 +89,7 @@ export default function NewsletterMarketingPage() {
       const data = await response.json();
       if (data.success) {
         toast.success(`Đã xếp hàng gửi tới ${data.data?.recipients || 0} người nhận thành công!`);
+        fetchSubs(); // Refresh campaigns
       } else {
         toast.error(data.message || 'Lỗi khi gửi email');
       }
@@ -95,13 +106,13 @@ export default function NewsletterMarketingPage() {
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-black text-gray-900 tracking-tight flex items-center gap-3">
+            <h1 className="text-3xl font-black text-zinc-900 tracking-tight flex items-center gap-3">
               <div className="p-2 bg-red-500 rounded-lg text-white">
                 <Mail className="w-6 h-6" />
               </div>
               Newsletter Campaign
             </h1>
-            <p className="text-gray-500 text-sm mt-1 font-medium">
+            <p className="text-zinc-500 text-sm mt-1 font-medium">
               Xây dựng và gửi chiến dịch marketing qua email
             </p>
           </div>
@@ -113,7 +124,7 @@ export default function NewsletterMarketingPage() {
                 <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
                   Target Audience
                 </div>
-                <div className="text-sm font-bold text-gray-900">
+                <div className="text-sm font-bold text-zinc-900">
                   {total.toLocaleString()} Active Subscribers
                 </div>
               </div>
@@ -130,12 +141,12 @@ export default function NewsletterMarketingPage() {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
           {/* Left Column: Editor */}
           <div className="xl:col-span-12 space-y-6">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-              <div className="flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-gray-200">
+            <div className="bg-white rounded-xl shadow-sm border border-zinc-200 overflow-hidden">
+              <div className="flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-zinc-100">
                 {/* Form Section */}
                 <div className="lg:w-1/2 p-6 space-y-6">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
                       <Layout className="w-5 h-5 text-blue-500" /> Cấu hình Nội dung
                     </h2>
                     <span className="px-2 py-1 bg-blue-100 text-blue-700 text-[10px] font-bold uppercase rounded">
@@ -145,7 +156,7 @@ export default function NewsletterMarketingPage() {
 
                   <form id="newsletter-form" onSubmit={handleSendBroadcast} className="space-y-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-gray-700 ml-1">
+                      <label className="text-xs font-semibold text-zinc-700 ml-1">
                         Tiêu đề email (Subject)
                       </label>
                       <div className="relative group">
@@ -156,13 +167,13 @@ export default function NewsletterMarketingPage() {
                           value={formData.subject}
                           onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                           placeholder="Tiêu đề hiển thị trong hộp thư khách"
-                          className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
+                          className="w-full pl-10 pr-4 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
                         />
                       </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-gray-700 ml-1">
+                      <label className="text-xs font-semibold text-zinc-700 ml-1">
                         Tiêu đề lớn (H1 Content)
                       </label>
                       <div className="relative">
@@ -173,13 +184,13 @@ export default function NewsletterMarketingPage() {
                           value={formData.title}
                           onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                           placeholder="Tiêu đề chính giữa email"
-                          className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
+                          className="w-full pl-10 pr-4 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
                         />
                       </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-gray-700 ml-1">
+                      <label className="text-xs font-semibold text-zinc-700 ml-1">
                         Nội dung tin nhắn
                       </label>
                       <textarea
@@ -188,9 +199,9 @@ export default function NewsletterMarketingPage() {
                         value={formData.message}
                         onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                         placeholder="Viết nội dung email..."
-                        className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all resize-none leading-relaxed"
+                        className="w-full px-4 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all resize-none leading-relaxed"
                       />
-                      <div className="mt-1 flex items-center gap-2 text-[10px] text-gray-500 font-medium">
+                      <div className="mt-1 flex items-center gap-2 text-[10px] text-zinc-500 font-medium">
                         <Info size={12} className="text-blue-500" />
                         Mẹo: Sử dụng{' '}
                         <code className="bg-gray-100 px-1 rounded text-blue-600 font-bold">
@@ -231,7 +242,7 @@ export default function NewsletterMarketingPage() {
                 {/* Preview Section */}
                 <div className="lg:w-1/2 p-8 bg-gray-50 flex flex-col items-center">
                   <div className="w-full flex items-center justify-between mb-8">
-                    <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
                       <Eye className="w-5 h-5 text-gray-400" /> Live Preview
                     </h2>
                     <div className="flex bg-white p-1 rounded-xl shadow-sm border border-gray-100">
@@ -267,7 +278,7 @@ export default function NewsletterMarketingPage() {
                           </div>
                         </div>
 
-                        <h1 className="text-2xl font-black text-center text-gray-900 leading-tight">
+                        <h1 className="text-2xl font-black text-center text-zinc-900 leading-tight">
                           {formData.title || 'Your Title Here'}
                         </h1>
 
@@ -310,7 +321,7 @@ export default function NewsletterMarketingPage() {
           {/* Stats & Info cards below */}
           <div className="xl:col-span-4 lg:col-span-6">
             <div className="bg-white rounded-3xl p-8 border border-gray-100 shadow-xl shadow-gray-200/50 h-full">
-              <h3 className="font-bold text-gray-900 mb-6 flex items-center gap-2">
+              <h3 className="font-bold text-zinc-900 mb-6 flex items-center gap-2">
                 <Info className="w-5 h-5 text-blue-500" /> Best Practices
               </h3>
               <div className="space-y-6">
@@ -319,8 +330,8 @@ export default function NewsletterMarketingPage() {
                     <CheckCircle className="w-5 h-5 text-green-500" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-gray-900 mb-1">Unsubscribe Link</p>
-                    <p className="text-xs text-gray-500 leading-relaxed">
+                    <p className="text-sm font-bold text-zinc-900 mb-1">Unsubscribe Link</p>
+                    <p className="text-xs text-zinc-500 leading-relaxed">
                       Hệ thống tự động chèn link huỷ đăng ký vào chân trang để đảm bảo tuân thủ luật
                       bảo mật.
                     </p>
@@ -331,8 +342,8 @@ export default function NewsletterMarketingPage() {
                     <Zap className="w-5 h-5 text-orange-500" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-gray-900 mb-1">Auto-Formatting</p>
-                    <p className="text-xs text-gray-500 leading-relaxed">
+                    <p className="text-sm font-bold text-zinc-900 mb-1">Auto-Formatting</p>
+                    <p className="text-xs text-zinc-500 leading-relaxed">
                       Tin nhắn được tự động chuyển đổi từ text thuần sang định dạng HTML phù hợp với
                       mọi thiết bị.
                     </p>
@@ -350,25 +361,33 @@ export default function NewsletterMarketingPage() {
                     <Calendar className="w-5 h-5 text-red-500" /> Recent Campaign History
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {[
-                      { name: 'Black Friday Mega Sale', date: '28/02/2024', reach: '8 users' },
-                      { name: 'Spring Arrival 2024', date: '15/02/2024', reach: '5 users' },
-                      { name: 'Lunar New Year Gift', date: '10/02/2024', reach: '5 users' },
-                      { name: 'Welcome Aboard', date: '01/02/2024', reach: '2 users' },
-                    ].map((item, i) => (
-                      <div
-                        key={i}
-                        className="p-4 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition-all group"
-                      >
-                        <div className="flex justify-between items-start mb-2">
-                          <span className="text-xs font-bold truncate pr-4">{item.name}</span>
-                          <span className="text-[10px] text-gray-500 font-mono">{item.date}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-red-400 font-black tracking-widest uppercase">
-                          <Users size={10} /> {item.reach}
-                        </div>
+                    {campaigns.length === 0 ? (
+                      <div className="col-span-2 p-8 text-center bg-white/5 border border-dashed border-white/10 rounded-2xl text-zinc-500 italic text-sm">
+                        Chưa có lịch sử chiến dịch nào được gửi.
                       </div>
-                    ))}
+                    ) : (
+                      campaigns.map((item, i) => (
+                        <div
+                          key={item.id}
+                          className="p-4 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition-all group"
+                        >
+                          <div className="flex justify-between items-start mb-2">
+                            <span className="text-xs font-bold truncate pr-4" title={item.title}>
+                              {item.title}
+                            </span>
+                            <span className="text-[10px] text-zinc-500 font-mono">
+                              {new Date(item.sentAt).toLocaleDateString('vi-VN')}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[10px] text-red-400 font-black tracking-widest uppercase">
+                            <Users size={10} /> {item.recipientCount} users
+                          </div>
+                          <div className="text-[10px] text-zinc-500 truncate mt-1">
+                            {item.subject}
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
                 <div className="md:w-1/3 flex flex-col justify-center items-center text-center p-6 bg-red-500 rounded-2xl shadow-xl shadow-red-500/20">

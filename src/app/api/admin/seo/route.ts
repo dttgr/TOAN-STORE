@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { getSeoMetadata, upsertSeoMetadata, deleteSeoMetadata } from '@/lib/db/repositories/seo';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Truy xuất cấu hình SEO (Meta data) cho một thực thể cụ thể (Product/News/Category).
@@ -46,6 +47,16 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.error('Failed to update SEO metadata', 400);
     }
 
+    await logAdminAction(
+      admin.userId,
+      'UPDATE_SEO',
+      'seo_metadata',
+      body.entity_id,
+      null,
+      body,
+      request
+    );
+
     return ResponseWrapper.success(null, 'SEO metadata updated successfully');
   } catch (error) {
     console.error('SEO Upsert Error:', error);
@@ -76,6 +87,8 @@ export async function DELETE(request: NextRequest) {
     if (!result) {
       return ResponseWrapper.error('Failed to delete SEO metadata', 400);
     }
+
+    await logAdminAction(admin.userId, 'DELETE_SEO', 'seo_metadata', id, null, { type }, request);
 
     return ResponseWrapper.success(null, 'SEO metadata deleted successfully');
   } catch (error) {

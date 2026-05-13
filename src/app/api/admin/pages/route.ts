@@ -5,6 +5,7 @@ import { eq, desc } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Quản lý các trang nội dung (Policies, CMS Pages) - Admin.
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
 
     if (!title || !slug) return ResponseWrapper.error('Title and Slug are required', 400);
 
-    await db.insert(pages).values({
+    const [result] = await db.insert(pages).values({
       title,
       slug,
       content,
@@ -42,6 +43,16 @@ export async function POST(request: NextRequest) {
       metaDescription,
       isActive: isActive ? 1 : 0,
     });
+
+    await logAdminAction(
+      admin.userId,
+      'CREATE_PAGE',
+      'pages',
+      result.insertId,
+      null,
+      { title, slug },
+      request
+    );
 
     return ResponseWrapper.success(null, 'Created successfully', 201);
   } catch (error) {
@@ -71,6 +82,8 @@ export async function PUT(request: NextRequest) {
 
     await db.update(pages).set(updates).where(eq(pages.id, id));
 
+    await logAdminAction(admin.userId, 'UPDATE_PAGE', 'pages', id, null, updates, request);
+
     return ResponseWrapper.success(null, 'Updated successfully');
   } catch (error) {
     console.error('Error updating page:', error);
@@ -89,6 +102,8 @@ export async function DELETE(request: NextRequest) {
     if (!id) return ResponseWrapper.error('ID required', 400);
 
     await db.delete(pages).where(eq(pages.id, parseInt(id)));
+
+    await logAdminAction(admin.userId, 'DELETE_PAGE', 'pages', id, null, null, request);
 
     return ResponseWrapper.success(null, 'Deleted successfully');
   } catch (error) {

@@ -47,6 +47,10 @@ export class ResponseWrapper {
     return this.error(message, 401, details);
   }
 
+  static badRequest(message: string = 'Bad Request', details?: any) {
+    return this.error(message, 400, details);
+  }
+
   static forbidden(message: string = 'Forbidden', details?: any) {
     return this.error(message, 403, details);
   }

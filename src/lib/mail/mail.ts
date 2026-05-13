@@ -5,11 +5,7 @@
  */
 import nodemailer from 'nodemailer';
 
-const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
-const SMTP_PORT = parseInt(process.env.SMTP_PORT || '587');
-const SMTP_USER = process.env.SMTP_USER;
-const SMTP_PASS = process.env.SMTP_PASS;
-const SMTP_FROM = process.env.SMTP_FROM || '"TOAN Store" <no-reply@toanstore.com>';
+import { getSettings } from '@/lib/db/settings';
 
 interface EmailOptions {
   to: string;
@@ -17,15 +13,26 @@ interface EmailOptions {
   html: string;
 }
 
-const transporter = nodemailer.createTransport({
-  host: SMTP_HOST,
-  port: SMTP_PORT,
-  secure: SMTP_PORT === 465, // true for 465, false for other ports
-  auth: {
-    user: SMTP_USER,
-    pass: SMTP_PASS,
-  },
-});
+async function getTransporter() {
+  const settings = await getSettings();
+
+  const host = settings.smtp_host || process.env.SMTP_HOST || 'smtp.gmail.com';
+  const port = parseInt(String(settings.smtp_port || process.env.SMTP_PORT || '587'));
+  const user = settings.smtp_user || process.env.SMTP_USER;
+  const pass = settings.smtp_pass || process.env.SMTP_PASS;
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: {
+      user,
+      pass,
+    },
+  });
+}
+
+const SMTP_FROM_DEFAULT = '"TOAN Store" <no-reply@toanstore.com>';
 
 // Shared CSS for all emails to ensure consistency
 
@@ -118,19 +125,24 @@ export function wrapEmailHtml(
 }
 
 export async function sendEmail({ to, subject, html }: EmailOptions) {
+  const settings = await getSettings();
+  const smtpFrom = settings.smtp_from || process.env.SMTP_FROM || SMTP_FROM_DEFAULT;
+  const smtpUser = settings.smtp_user || process.env.SMTP_USER;
+  const smtpPass = settings.smtp_pass || process.env.SMTP_PASS;
+
   // If credentials are missing, log and skip (for dev environment safety)
-  if (!SMTP_USER || !SMTP_PASS) {
+  if (!smtpUser || !smtpPass) {
     console.warn('⚠️ SMTP credentials missing. Email would have been sent to:', to);
     console.log('--- EMAIL PREVIEW ---');
     console.log('Subject:', subject);
-    // console.log('HTML:', html); // Uncomment to see full HTML
     console.log('--- END PREVIEW ---');
     return false;
   }
 
   try {
+    const transporter = await getTransporter();
     const info = await transporter.sendMail({
-      from: SMTP_FROM,
+      from: smtpFrom,
       to,
       subject,
       html,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { deleteMedia } from '@/lib/db/repositories/media';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Xóa tệp tin media.
@@ -9,13 +10,18 @@ import { deleteMedia } from '@/lib/db/repositories/media';
  */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission('write:media');
     if (!auth) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: Bạn không có quyền xóa media' },
+        { status: 403 }
+      );
     }
 
     const { id } = await params;
     await deleteMedia(parseInt(id));
+
+    await logAdminAction(auth.userId, 'DELETE_MEDIA', 'media', id, null, null, req);
 
     return NextResponse.json({ success: true, message: 'Media deleted successfully' });
   } catch (error: any) {

@@ -185,13 +185,13 @@ export default function AdminDashboardPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'delivered':
-        return 'bg-green-100 text-green-800';
+        return 'bg-emerald-100 text-emerald-800';
       case 'processing':
         return 'bg-blue-100 text-blue-800';
       case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
+        return 'bg-amber-100 text-amber-800';
       case 'cancelled':
-        return 'bg-red-100 text-red-800';
+        return 'bg-rose-100 text-rose-800';
       case 'shipped':
         return 'bg-purple-100 text-purple-800';
       case 'pending_payment_confirmation':
@@ -206,104 +206,108 @@ export default function AdminDashboardPage() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        {/* Header */}
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-          <p className="mt-1 text-sm text-gray-500">Comprehensive overview of your store</p>
+        {/* Welcome Section */}
+        <div className="bg-gradient-to-r from-zinc-900 to-zinc-800 rounded-3xl p-8 text-white shadow-2xl relative overflow-hidden">
+          <div className="relative z-10">
+            <h1 className="text-4xl font-black tracking-tight">
+              Chào mừng trở lại, Admin 👋 !! NEW VERSION !!
+            </h1>
+            <p className="mt-2 text-zinc-400 font-medium max-w-xl">
+              Hệ thống đang hoạt động ổn định. Bạn có{' '}
+              <span className="text-indigo-400 font-bold">{stats?.totalOrders} đơn hàng</span> cần
+              xử lý và{' '}
+              <span className="text-amber-400 font-bold">{stats?.lowStockCount} sản phẩm</span> sắp
+              hết hàng.
+            </p>
+          </div>
+          <div className="absolute top-0 right-0 w-64 h-64 bg-zinc-1000/10 rounded-full blur-3xl -mr-32 -mt-32" />
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-purple-500/10 rounded-full blur-2xl -ml-24 -mb-24" />
         </div>
 
         {/* Stats Cards Row 1 */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Total Revenue */}
-          <div className="bg-white rounded-lg shadow p-6 min-h-[140px]">
-            <div className="flex items-start">
-              <div className="flex-shrink-0 bg-green-500 rounded-md p-3">
-                <DollarSign className="h-6 w-6 text-white" />
+          <div className="group relative bg-white rounded-[2rem] p-6 shadow-sm border border-zinc-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white transition-colors duration-300">
+                <DollarSign className="w-6 h-6" />
               </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-500 h-10 flex items-center">
-                  Total Revenue
-                </p>
-                <div className="mt-1">
-                  <p className="text-2xl font-bold text-gray-900 leading-tight">
-                    {formatCurrency(stats?.totalRevenue).split(' ')[0]}
-                  </p>
-                  <p className="text-sm text-gray-500 font-medium italic">₫ (VND)</p>
-                </div>
-              </div>
+              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
+                Doanh thu
+              </span>
             </div>
+            <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">
+              Tổng doanh thu
+            </p>
+            <h3 className="text-3xl font-black text-zinc-900 mt-1">
+              {formatCurrency(stats?.totalRevenue).split(' ')[0]}
+              <span className="text-sm ml-1 text-zinc-400">₫</span>
+            </h3>
           </div>
 
           {/* Total Orders */}
-          <div className="bg-white rounded-lg shadow p-6 min-h-[140px]">
-            <div className="flex items-start">
-              <div className="flex-shrink-0 bg-blue-500 rounded-md p-3">
-                <Package className="h-6 w-6 text-white" />
+          <div className="group relative bg-white rounded-[2rem] p-6 shadow-sm border border-zinc-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
+                <Package className="w-6 h-6" />
               </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-500 h-10 flex items-center">
-                  Total Orders
-                </p>
-                <div className="mt-1">
-                  <p className="text-2xl font-bold text-gray-900 leading-tight">
-                    {stats?.totalOrders?.toLocaleString() || '0'}
-                  </p>
-                  <p className="text-sm text-gray-500 font-medium italic">Orders</p>
-                </div>
-              </div>
+              <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full">
+                Đơn hàng
+              </span>
             </div>
+            <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">
+              Tổng đơn hàng
+            </p>
+            <h3 className="text-3xl font-black text-zinc-900 mt-1">
+              {stats?.totalOrders?.toLocaleString() || '0'}
+            </h3>
           </div>
 
           {/* Average Order Value */}
-          <div className="bg-white rounded-lg shadow p-6 min-h-[140px]">
-            <div className="flex items-start">
-              <div className="flex-shrink-0 bg-purple-500 rounded-md p-3">
-                <TrendingUp className="h-6 w-6 text-white" />
+          <div className="group relative bg-white rounded-[2rem] p-6 shadow-sm border border-zinc-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-3 bg-zinc-100 text-zinc-600 rounded-2xl group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300">
+                <TrendingUp className="w-6 h-6" />
               </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-500 h-10 flex items-center">
-                  Average Order Value
-                </p>
-                <div className="mt-1">
-                  <p className="text-2xl font-bold text-gray-900 leading-tight">
-                    {formatCurrency(stats?.averageOrderValue).split(' ')[0]}
-                  </p>
-                  <p className="text-sm text-gray-500 font-medium italic">₫ (VND)</p>
-                </div>
-              </div>
+              <span className="text-[10px] font-bold text-zinc-600 bg-zinc-100 px-2 py-1 rounded-full">
+                Giá trị TB
+              </span>
             </div>
+            <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">AOV</p>
+            <h3 className="text-3xl font-black text-zinc-900 mt-1">
+              {formatCurrency(stats?.averageOrderValue).split(' ')[0]}
+              <span className="text-sm ml-1 text-zinc-400">₫</span>
+            </h3>
           </div>
 
           {/* Net Profit */}
-          <div className="bg-white rounded-lg shadow p-6 min-h-[140px]">
-            <div className="flex items-start">
-              <div className="flex-shrink-0 bg-purple-500 rounded-md p-3">
-                <TrendingUp className="h-6 w-6 text-white" />
+          <div className="group relative bg-white rounded-[2rem] p-6 shadow-sm border border-zinc-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+            <div className="flex items-center justify-between mb-4">
+              <div className="p-3 bg-purple-50 text-purple-600 rounded-2xl group-hover:bg-purple-600 group-hover:text-white transition-colors duration-300">
+                <TrendingUp className="w-6 h-6" />
               </div>
-              <div className="ml-4 flex-1">
-                <p className="text-sm font-medium text-gray-500 h-10 flex items-center">
-                  Net Profit
-                </p>
-                <div className="mt-1">
-                  <div className="flex items-baseline gap-2">
-                    <p className="text-2xl font-bold text-gray-900 leading-tight">
-                      {formatCurrency(stats?.totalProfit).split(' ')[0]}
-                    </p>
-                    <span className="text-xs font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded">
-                      +{stats?.profitMargin?.toFixed(1)}%
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-500 font-medium italic">₫ (VND)</p>
-                </div>
-              </div>
+              <span className="text-[10px] font-bold text-purple-600 bg-purple-50 px-2 py-1 rounded-full">
+                Lợi nhuận
+              </span>
+            </div>
+            <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">
+              Lợi nhuận ròng
+            </p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <h3 className="text-3xl font-black text-zinc-900">
+                {formatCurrency(stats?.totalProfit).split(' ')[0]}
+              </h3>
+              <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-lg">
+                +{stats?.profitMargin?.toFixed(1)}%
+              </span>
             </div>
           </div>
         </div>
 
         {/* Revenue Trend Chart */}
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900">Revenue Trend</h2>
+        <div className="bg-white rounded-[2.5rem] shadow-sm border border-zinc-100 p-8">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="text-xl font-black text-zinc-900 tracking-tight">Biểu đồ doanh thu</h2>
             <div className="flex gap-2">
               {[
                 { days: 7, label: '7 Days' },
@@ -315,10 +319,10 @@ export default function AdminDashboardPage() {
                 <button
                   key={option.days}
                   onClick={() => setSelectedDays(option.days)}
-                  className={`px-3 py-1 text-sm rounded-md transition-colors ${
+                  className={`px-6 py-2 text-xs font-bold rounded-xl transition-all ${
                     selectedDays === option.days
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      ? 'bg-black text-white shadow-lg'
+                      : 'bg-zinc-50 text-zinc-500 hover:bg-zinc-100'
                   }`}
                 >
                   {option.label}
@@ -354,7 +358,7 @@ export default function AdminDashboardPage() {
               </LineChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-gray-500 text-center py-8">No revenue data available</p>
+            <p className="text-zinc-500 text-center py-8">No revenue data available</p>
           )}
         </div>
 
@@ -362,7 +366,7 @@ export default function AdminDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Revenue by Status */}
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Revenue by Order Status</h2>
+            <h2 className="text-lg font-semibold text-zinc-900 mb-4">Revenue by Order Status</h2>
             {stats?.revenueByStatus && stats.revenueByStatus.length > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
                 <PieChart>
@@ -390,13 +394,13 @@ export default function AdminDashboardPage() {
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <p className="text-gray-500 text-center py-8">No status data</p>
+              <p className="text-zinc-500 text-center py-8">No status data</p>
             )}
           </div>
 
           {/* Today vs Yesterday */}
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Today vs Yesterday</h2>
+            <h2 className="text-lg font-semibold text-zinc-900 mb-4">Today vs Yesterday</h2>
             <div className="space-y-4">
               <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
                 <div>
@@ -440,7 +444,7 @@ export default function AdminDashboardPage() {
           {/* AI Sales Forecast */}
           <div className="bg-white rounded-lg shadow p-6 border-t-4 border-indigo-500">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900">Sales Forecast (Beta)</h2>
+              <h2 className="text-lg font-semibold text-zinc-900">Sales Forecast (Beta)</h2>
               <span className="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-bold rounded uppercase">
                 AI Driven
               </span>
@@ -467,28 +471,26 @@ export default function AdminDashboardPage() {
                       )}
                     </div>
                     <div>
-                      <p className="text-sm text-gray-500">Projected Tomorrow</p>
+                      <p className="text-sm text-zinc-500">Projected Tomorrow</p>
                       <p className="text-xl font-bold">
                         {formatCurrency(stats.forecast.nextDayRevenue)}
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm text-gray-500">Confidence</p>
-                    <p className="text-xl font-bold text-indigo-600">
-                      {stats.forecast.confidence}%
-                    </p>
+                    <p className="text-sm text-zinc-500">Confidence</p>
+                    <p className="text-xl font-bold text-zinc-600">{stats.forecast.confidence}%</p>
                   </div>
                 </div>
 
-                <div className="bg-indigo-50 p-4 rounded-lg">
+                <div className="bg-zinc-100 p-4 rounded-lg">
                   <p className="text-xs text-indigo-700 font-bold uppercase mb-1">
                     Next 7 Days Projection
                   </p>
                   <p className="text-2xl font-black text-indigo-900">
                     {formatCurrency(stats.forecast.nextWeekRevenue)}
                   </p>
-                  <p className="text-[10px] text-indigo-600 mt-1 italic">
+                  <p className="text-[10px] text-zinc-600 mt-1 italic">
                     * Based on linear regression of the last {selectedDays} days of data.
                   </p>
                 </div>
@@ -503,7 +505,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="bg-white rounded-lg shadow p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">
+          <h2 className="text-lg font-semibold text-zinc-900 mb-4">
             Financial Summary (Delivered Orders)
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -544,12 +546,12 @@ export default function AdminDashboardPage() {
         {/* Inventory Alerts */}
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900">Inventory Alerts</h2>
+            <h2 className="text-lg font-semibold text-zinc-900">Inventory Alerts</h2>
             <div className="flex gap-4">
-              <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-sm rounded-full flex items-center gap-1">
+              <span className="px-3 py-1 bg-amber-100 text-amber-800 text-sm rounded-full flex items-center gap-1">
                 <AlertTriangle className="h-4 w-4" /> Low Stock: {stats?.lowStockCount || 0}
               </span>
-              <span className="px-3 py-1 bg-red-100 text-red-800 text-sm rounded-full flex items-center gap-1">
+              <span className="px-3 py-1 bg-rose-100 text-rose-800 text-sm rounded-full flex items-center gap-1">
                 <XCircle className="h-4 w-4" /> Out of Stock: {stats?.outOfStockCount || 0}
               </span>
             </div>
@@ -568,7 +570,7 @@ export default function AdminDashboardPage() {
                       className="w-12 h-12 object-cover rounded"
                     />
                     <div className="ml-3">
-                      <p className="font-medium text-gray-900">{product.name}</p>
+                      <p className="font-medium text-zinc-900">{product.name}</p>
                       <p className="text-sm text-red-600">Only {product.quantity} left in stock!</p>
                     </div>
                   </div>
@@ -582,14 +584,14 @@ export default function AdminDashboardPage() {
               ))}
             </div>
           ) : (
-            <p className="text-gray-500 text-center py-8">All products well-stocked!</p>
+            <p className="text-zinc-500 text-center py-8">All products well-stocked!</p>
           )}
         </div>
 
         {/* Customer Insights */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Customer Insights</h2>
+            <h2 className="text-lg font-semibold text-zinc-900 mb-4">Customer Insights</h2>
             <div className="space-y-3">
               <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
                 <div>
@@ -613,7 +615,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Top Customers by Spending</h2>
+            <h2 className="text-lg font-semibold text-zinc-900 mb-4">Top Customers by Spending</h2>
             {stats?.topCustomers && stats.topCustomers.length > 0 ? (
               <div className="space-y-3">
                 {stats.topCustomers.map((customer, index) => (
@@ -627,14 +629,14 @@ export default function AdminDashboardPage() {
                       </span>
                       <div className="ml-3">
                         <div className="flex items-center gap-2">
-                          <p className="font-medium text-gray-900">{customer.name}</p>
+                          <p className="font-medium text-zinc-900">{customer.name}</p>
                           {customer.membershipTier && (
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
                                 customer.membershipTier === 'gold'
-                                  ? 'bg-yellow-100 text-yellow-800 border border-yellow-200'
+                                  ? 'bg-amber-100 text-amber-800 border border-yellow-200'
                                   : customer.membershipTier === 'silver'
-                                    ? 'bg-gray-100 text-gray-700 border border-gray-200'
+                                    ? 'bg-gray-100 text-zinc-700 border border-zinc-200'
                                     : 'bg-amber-50 text-amber-800 border border-amber-200'
                               }`}
                             >
@@ -642,7 +644,7 @@ export default function AdminDashboardPage() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-gray-500">{customer.orderCount} orders</p>
+                        <p className="text-xs text-zinc-500">{customer.orderCount} orders</p>
                       </div>
                     </div>
                     <p className="font-semibold text-green-600">
@@ -652,7 +654,7 @@ export default function AdminDashboardPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-gray-500 text-center py-8">No customer data</p>
+              <p className="text-zinc-500 text-center py-8">No customer data</p>
             )}
           </div>
         </div>
@@ -661,8 +663,8 @@ export default function AdminDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Recent Orders */}
           <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">Recent Orders</h2>
+            <div className="px-6 py-4 border-b border-zinc-200">
+              <h2 className="text-lg font-semibold text-zinc-900">Recent Orders</h2>
             </div>
             <div className="p-6">
               {stats?.recentOrders && stats.recentOrders.length > 0 ? (
@@ -674,17 +676,17 @@ export default function AdminDashboardPage() {
                     >
                       <div className="min-w-0 flex-1 mr-4">
                         <p
-                          className="font-medium text-gray-900 truncate"
+                          className="font-medium text-zinc-900 truncate"
                           title={order.order_number}
                         >
                           #{order.order_number}
                         </p>
-                        <p className="text-sm text-gray-500 truncate" title={order.customer_name}>
+                        <p className="text-sm text-zinc-500 truncate" title={order.customer_name}>
                           {order.customer_name}
                         </p>
                       </div>
                       <div className="text-right flex-shrink-0 max-w-[50%]">
-                        <p className="font-semibold text-gray-900 mb-1">
+                        <p className="font-semibold text-zinc-900 mb-1">
                           {formatCurrency(order.total)}
                         </p>
                         <span
@@ -697,15 +699,15 @@ export default function AdminDashboardPage() {
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-500 text-center py-8">No recent orders</p>
+                <p className="text-zinc-500 text-center py-8">No recent orders</p>
               )}
             </div>
           </div>
 
           {/* Top Products */}
           <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">Top Products</h2>
+            <div className="px-6 py-4 border-b border-zinc-200">
+              <h2 className="text-lg font-semibold text-zinc-900">Top Products</h2>
             </div>
             <div className="p-6">
               {stats?.topProducts && stats.topProducts.length > 0 ? (
@@ -722,27 +724,27 @@ export default function AdminDashboardPage() {
                           className="w-12 h-12 object-cover rounded"
                         />
                         <div className="ml-3">
-                          <p className="font-medium text-gray-900">{product.name}</p>
-                          <p className="text-sm text-gray-500">{formatCurrency(product.price)}</p>
+                          <p className="font-medium text-zinc-900">{product.name}</p>
+                          <p className="text-sm text-zinc-500">{formatCurrency(product.price)}</p>
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold text-gray-900">{product.sold} sold</p>
+                        <p className="font-semibold text-zinc-900">{product.sold} sold</p>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-500 text-center py-8">No top products</p>
+                <p className="text-zinc-500 text-center py-8">No top products</p>
               )}
             </div>
           </div>
 
           {/* Top Wishlisted Products */}
           <div className="bg-white rounded-lg shadow">
-            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-gray-900">Top Wishlisted</h2>
-              <a href="/admin/wishlist" className="text-sm text-blue-600 hover:text-blue-800">
+            <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-zinc-900">Top Wishlisted</h2>
+              <a href="/admin/wishlist" className="text-sm text-zinc-600 hover:text-zinc-900">
                 View All →
               </a>
             </div>
@@ -761,21 +763,21 @@ export default function AdminDashboardPage() {
                           className="w-12 h-12 object-cover rounded"
                         />
                         <div className="ml-3">
-                          <p className="font-medium text-gray-900 text-sm">{product.name}</p>
-                          <p className="text-xs text-gray-500">{product.sku}</p>
+                          <p className="font-medium text-zinc-900 text-sm">{product.name}</p>
+                          <p className="text-xs text-zinc-500">{product.sku}</p>
                         </div>
                       </div>
                       <div className="text-right">
                         <p className="font-semibold text-pink-600 flex items-center gap-1">
                           <Heart className="h-4 w-4 fill-current" /> {product.wishlist_count}
                         </p>
-                        <p className="text-xs text-gray-500">{product.unique_users} users</p>
+                        <p className="text-xs text-zinc-500">{product.unique_users} users</p>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-500 text-center py-8">No wishlist data</p>
+                <p className="text-zinc-500 text-center py-8">No wishlist data</p>
               )}
             </div>
           </div>

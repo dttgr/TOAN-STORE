@@ -3,6 +3,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
+import { Award, Star, Zap, Crown, ShieldCheck } from 'lucide-react';
 
 interface MembershipTabProps {
   currentTier: string;
@@ -11,84 +12,6 @@ interface MembershipTabProps {
   progress: number;
   nextCheckpoint: number;
 }
-
-// Premium SVGs
-const AwardIcon = () => (
-  <svg
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <circle cx="12" cy="8" r="7" />
-    <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />
-  </svg>
-);
-
-const StarIcon = () => (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-  </svg>
-);
-
-const ZapIcon = () => (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-  </svg>
-);
-
-const CrownIcon = () => (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z" />
-  </svg>
-);
-
-const ShieldCheckIcon = () => (
-  <svg
-    width="20"
-    height="20"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    <polyline points="9 11 12 14 15 11" />
-  </svg>
-);
 
 const TIER_CONFIG: {
   [key: string]: {
@@ -106,7 +29,7 @@ const TIER_CONFIG: {
     range: '0 - 999 điểm',
     benefits: ['Tích điểm đổi quà', 'Ưu đãi sinh nhật'],
     gradient: 'from-[#8D5524] to-[#C68642]',
-    icon: StarIcon,
+    icon: Star,
     textColor: 'text-amber-900',
     borderColor: 'border-amber-200',
   },
@@ -115,7 +38,7 @@ const TIER_CONFIG: {
     range: '1,000 - 4,999 điểm',
     benefits: ['Tất cả quyền lợi hạng Đồng', 'Freeship mọi đơn hàng', 'Giảm 5% khi mua hàng'],
     gradient: 'from-[#757575] to-[#BDBDBD]',
-    icon: ZapIcon,
+    icon: Zap,
     textColor: 'text-gray-700',
     borderColor: 'border-gray-300',
   },
@@ -124,7 +47,7 @@ const TIER_CONFIG: {
     range: '5,000 - 9,999 điểm',
     benefits: ['Tất cả quyền lợi hạng Bạc', 'Giảm 10% khi mua hàng', 'Quà tặng độc quyền'],
     gradient: 'from-[#D4AF37] to-[#FFD700]',
-    icon: CrownIcon,
+    icon: Crown,
     textColor: 'text-yellow-700',
     borderColor: 'border-yellow-300',
   },
@@ -133,7 +56,7 @@ const TIER_CONFIG: {
     range: '10,000+ điểm',
     benefits: ['Tất cả quyền lợi hạng Vàng', 'Giảm 15% khi mua hàng', 'Ưu đãi VIP & Early Access'],
     gradient: 'from-[#303F9F] to-[#7986CB]',
-    icon: ShieldCheckIcon,
+    icon: ShieldCheck,
     textColor: 'text-indigo-900',
     borderColor: 'border-indigo-200',
   },
@@ -155,7 +78,7 @@ export default function MembershipTab({
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold flex items-center gap-3">
           <div className="p-2 border-2 border-black rounded-xl">
-            <AwardIcon />
+            <Award size={24} />
           </div>
           Hạng thành viên
         </h2>
@@ -265,7 +188,7 @@ export default function MembershipTab({
               <div
                 className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-6 bg-gradient-to-br ${config.gradient} shadow-lg`}
               >
-                <Icon />
+                <Icon size={20} className="text-white" />
               </div>
 
               <h4

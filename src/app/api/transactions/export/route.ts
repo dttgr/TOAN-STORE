@@ -83,7 +83,7 @@ export async function GET(request: NextRequest) {
     const giftCards = await executeQuery<any[]>(
       `
             SELECT 
-                gc.card_number as order_number,
+                gc.card_number_last4 as order_number,
                 gct.amount,
                 NULL as payment_method,
                 NULL as order_status,

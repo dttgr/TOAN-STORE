@@ -143,12 +143,12 @@ export async function createOrder(orderData: {
         : orderData.shippingAddress;
 
     const emailHash = hashEmail(shippingAddr.email || orderData.email);
-    const snapshot = JSON.stringify({
+    const snapshot = {
       ...shippingAddr,
       phone: encrypt(shippingAddr.phone || orderData.phone),
       email: encrypt(shippingAddr.email || orderData.email),
       address: encrypt(shippingAddr.address || ''),
-    });
+    };
 
     const [orderResult] = await tx.insert(orders).values({
       userId: orderData.userId || null,
@@ -178,25 +178,66 @@ export async function createOrder(orderData: {
 
     // 2. Process Voucher/Coupon Usage (Atomic)
     if (orderData.voucherCode) {
-      // Find coupon ID
+      // Find coupon ID with lock to prevent race conditions
       const [coupon] = await tx
-        .select({ id: coupons.id })
+        .select({
+          id: coupons.id,
+          usageLimit: coupons.usageLimit,
+          usageLimitPerUser: coupons.usageLimitPerUser,
+        })
         .from(coupons)
         .where(eq(coupons.code, orderData.voucherCode))
-        .limit(1);
+        .for('update');
 
       if (coupon) {
+        // Re-verify usage limit inside transaction
+        if (coupon.usageLimit !== null) {
+          const [usage] = await tx
+            .select({ count: count() })
+            .from(couponUsage)
+            .where(eq(couponUsage.couponId, coupon.id));
+
+          if (usage && Number(usage.count) >= coupon.usageLimit) {
+            throw new Error(`Mã giảm giá ${orderData.voucherCode} đã hết lượt sử dụng`);
+          }
+        }
+
+        // Re-verify per-user limit inside transaction
+        if (coupon.usageLimitPerUser !== null && orderData.userId) {
+          const [userUsage] = await tx
+            .select({ count: count() })
+            .from(couponUsage)
+            .where(
+              and(eq(couponUsage.couponId, coupon.id), eq(couponUsage.userId, orderData.userId))
+            );
+
+          if (userUsage && Number(userUsage.count) >= coupon.usageLimitPerUser) {
+            throw new Error(`Bạn đã hết lượt sử dụng mã giảm giá này`);
+          }
+        }
+
         await tx.insert(couponUsage).values({
           couponId: coupon.id,
           userId: orderData.userId || null,
           orderId: orderId,
         });
       } else {
+        // Handle personal vouchers with lock
+        const [voucher] = await tx
+          .select({ id: vouchers.id })
+          .from(vouchers)
+          .where(and(eq(vouchers.code, orderData.voucherCode), eq(vouchers.status, 'active')))
+          .for('update');
+
+        if (!voucher) {
+          throw new Error('Mã giảm giá không hợp lệ hoặc đã được sử dụng');
+        }
+
         // Redaction: Update personal voucher status to redeemed
         await tx
           .update(vouchers)
           .set({ status: 'redeemed', redeemedAt: new Date() })
-          .where(and(eq(vouchers.code, orderData.voucherCode), eq(vouchers.status, 'active')));
+          .where(eq(vouchers.id, voucher.id));
       }
     }
 
@@ -285,14 +326,29 @@ export async function createOrder(orderData: {
           .catch(() => {});
       }
 
-      // Update Flash Sale Sold Count if applicable
+      // Update Flash Sale Sold Count if applicable (Strictly enforced)
       if (item.flashSaleItemId) {
-        await tx
-          .update(flashSaleItems)
-          .set({
-            quantitySold: sql`${flashSaleItems.quantitySold} + ${item.quantity}`,
+        // Find flash sale item with lock
+        const [flashItem] = await tx
+          .select({
+            quantitySold: flashSaleItems.quantitySold,
+            quantityLimit: flashSaleItems.quantityLimit,
           })
-          .where(eq(flashSaleItems.id, item.flashSaleItemId));
+          .from(flashSaleItems)
+          .where(eq(flashSaleItems.id, item.flashSaleItemId))
+          .for('update');
+
+        if (flashItem) {
+          const newSold = Number(flashItem.quantitySold || 0) + item.quantity;
+          if (flashItem.quantityLimit !== null && newSold > flashItem.quantityLimit) {
+            throw new Error(`Sản phẩm ${item.productName} đã hết suất giảm giá Flash Sale`);
+          }
+
+          await tx
+            .update(flashSaleItems)
+            .set({ quantitySold: newSold })
+            .where(eq(flashSaleItems.id, item.flashSaleItemId));
+        }
       }
 
       await tx.insert(orderItems).values({

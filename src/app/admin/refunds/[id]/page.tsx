@@ -136,20 +136,20 @@ export default function AdminRefundDetailPage({ params }: { params: Promise<{ id
           <div>
             <Link
               href="/admin/refunds"
-              className="text-sm text-gray-500 hover:text-gray-700 mb-2 inline-block"
+              className="text-sm text-zinc-500 hover:text-zinc-700 mb-2 inline-block"
             >
               ← Quay lại danh sách
             </Link>
-            <h1 className="text-3xl font-bold text-gray-900">Chi tiết Yêu cầu #{refund.id}</h1>
+            <h1 className="text-3xl font-bold text-zinc-900">Chi tiết Yêu cầu #{refund.id}</h1>
           </div>
           <div className="flex items-center space-x-2">
             <span
               className={`px-3 py-1 rounded-full text-sm font-medium ${
                 refund.status === 'approved'
-                  ? 'bg-green-100 text-green-800'
+                  ? 'bg-emerald-100 text-emerald-800'
                   : refund.status === 'rejected'
-                    ? 'bg-red-100 text-red-800'
-                    : 'bg-yellow-100 text-yellow-800'
+                    ? 'bg-rose-100 text-rose-800'
+                    : 'bg-amber-100 text-amber-800'
               }`}
             >
               {refund.status.toUpperCase()}
@@ -175,14 +175,14 @@ export default function AdminRefundDetailPage({ params }: { params: Promise<{ id
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-500 italic">Không có hình ảnh</p>
+                <p className="text-zinc-500 italic">Không có hình ảnh</p>
               )}
             </div>
 
             {/* Reason */}
             <div className="bg-white rounded-xl shadow-sm border p-6">
               <h2 className="font-semibold text-gray-800 mb-4">Lý do hoàn tiền</h2>
-              <p className="text-gray-700 whitespace-pre-wrap">{refund.reason}</p>
+              <p className="text-zinc-700 whitespace-pre-wrap">{refund.reason}</p>
             </div>
           </div>
 
@@ -191,27 +191,27 @@ export default function AdminRefundDetailPage({ params }: { params: Promise<{ id
             {/* Info Card */}
             <div className="bg-white rounded-xl shadow-sm border p-6 space-y-4">
               <div>
-                <label className="text-xs text-gray-500 uppercase font-semibold">Khách hàng</label>
+                <label className="text-xs text-zinc-500 uppercase font-semibold">Khách hàng</label>
                 <p className="font-medium">{refund.user_name}</p>
-                <p className="text-sm text-gray-500">{refund.user_email}</p>
+                <p className="text-sm text-zinc-500">{refund.user_email}</p>
               </div>
               <hr />
               <div>
-                <label className="text-xs text-gray-500 uppercase font-semibold">Đơn hàng</label>
+                <label className="text-xs text-zinc-500 uppercase font-semibold">Đơn hàng</label>
                 <Link
                   href={`/admin/orders/${refund.order_id}`}
                   className="block text-blue-600 hover:underline font-medium"
                 >
                   #{refund.order_number}
                 </Link>
-                <p className="text-xs text-gray-500">{formatDateTime(refund.created_at)}</p>
+                <p className="text-xs text-zinc-500">{formatDateTime(refund.created_at)}</p>
               </div>
               <hr />
               <div>
-                <label className="text-xs text-gray-500 uppercase font-semibold">
+                <label className="text-xs text-zinc-500 uppercase font-semibold">
                   Số tiền hoàn
                 </label>
-                <p className="text-xl font-bold text-gray-900">{formatCurrency(refund.amount)}</p>
+                <p className="text-xl font-bold text-zinc-900">{formatCurrency(refund.amount)}</p>
               </div>
             </div>
 

@@ -19,7 +19,7 @@ export async function aggregateDailyMetrics(dateString: string) {
     // We only count non-cancelled orders for revenue
     const orderStats = await db
       .select({
-        totalRevenue: sql<string>`SUM(CASE WHEN ${orders.status} != 'cancelled' THEN ${orders.totalAmount} ELSE 0 END)`,
+        totalRevenue: sql<string>`SUM(CASE WHEN ${orders.status} != 'cancelled' THEN ${orders.total} ELSE 0 END)`,
         ordersCount: sql<number>`COUNT(*)`,
         cancelledCount: sql<number>`SUM(CASE WHEN ${orders.status} = 'cancelled' THEN 1 ELSE 0 END)`,
       })

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { users as usersTable } from '@/lib/db/schema';
 import { eq, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { encrypt, decrypt } from '@/lib/security/encryption';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
@@ -12,9 +12,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:users');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền chỉnh sửa thông tin khách hàng');
     }
 
     const { id } = await params;

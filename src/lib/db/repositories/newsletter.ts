@@ -78,7 +78,7 @@ export async function getActiveSubscriptionEmails(): Promise<
       }
 
       // Ưu tiên tên từ bảng users nếu có, sau đó mới đến bảng newsletter
-      let name =
+      const name =
         r.userFullName ||
         (r.userFirstName && r.userLastName
           ? `${r.userFirstName} ${r.userLastName}`

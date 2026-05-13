@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { eq } from 'drizzle-orm';
 
 /**
  * Log an administrative action (Drizzle ORM implementation)
@@ -16,11 +17,8 @@ export async function logAdminAction(
     const { db } = await import('../drizzle');
     const { adminActivityLogs } = await import('../schema');
 
-    const ipAddress = req
-      ? (req instanceof NextRequest
-          ? req.headers.get('x-forwarded-for')
-          : (req as Request).headers.get('x-forwarded-for')) || '127.0.0.1'
-      : 'system';
+    const { getClientIp } = await import('../../security/ip-utils');
+    const ipAddress = req ? await getClientIp(req) : 'system';
 
     const userAgent = req ? req.headers.get('user-agent') : null;
 
@@ -34,6 +32,40 @@ export async function logAdminAction(
       ipAddress,
       userAgent,
     });
+
+    // --- REAL-TIME SENSITIVE ACTION NOTIFICATION ---
+    const sensitiveActions = [
+      'DELETE_PRODUCT',
+      'DELETE_USER',
+      'DELETE_ORDER',
+      'UPDATE_SETTINGS',
+      'CHANGE_ROLE',
+      'GRANT_PERMISSION',
+      'ADMIN_LOGIN_SUCCESS',
+      'SECURITY_CHANGE',
+      'UPDATE_ROLE',
+      'CREATE_ROLE',
+      'DELETE_ROLE',
+      'UPDATE_STAFF',
+    ];
+
+    if (sensitiveActions.includes(action.toUpperCase())) {
+      const { adminUsers } = await import('../schema');
+      const [admin] = await db
+        .select({ fullName: adminUsers.fullName })
+        .from(adminUsers)
+        .where(eq(adminUsers.id, Number(adminId)))
+        .limit(1);
+
+      const { notifySensitiveAction } = await import('../../utils/telegram');
+      await notifySensitiveAction({
+        adminName: admin?.fullName || 'Unknown Admin',
+        action,
+        module,
+        ip: ipAddress,
+        details: referenceId ? `Target ID: ${referenceId}` : undefined,
+      });
+    }
   } catch (error) {
     console.error('Audit Logging Error (Admin):', error);
   }

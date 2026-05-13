@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { orders as ordersTable, users, userAddresses } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { sendOrderCancelledEmail } from '@/lib/mail/email-templates';
 import { getShipmentsByOrderId } from '@/lib/db/repositories/shipment';
 import { decrypt } from '@/lib/security/encryption';
@@ -65,9 +65,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:orders');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật đơn hàng');
     }
 
     const { id: idStr } = await params;

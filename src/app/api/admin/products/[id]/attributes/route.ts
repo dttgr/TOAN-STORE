@@ -58,10 +58,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const result = await upsertProductAttribute({
-      product_id: productId,
-      attribute_id,
-      value_text,
-      value_id,
+      productId,
+      attributeId: attribute_id,
+      valueText: value_text,
+      valueId: value_id,
     });
 
     if (!result) {

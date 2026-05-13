@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { invalidateCache, invalidateCachePattern } from '@/lib/redis/cache';
 import { syncProductToMeilisearch, deleteProductFromMeilisearch } from '@/lib/search/meilisearch';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -98,8 +98,8 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:products');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền tạo sản phẩm');
 
     const body = await request.json();
     const {
@@ -186,8 +186,8 @@ export async function POST(request: NextRequest) {
 // PUT and DELETE follow similar pattern, but keep them for full conversion
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:products');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền chỉnh sửa sản phẩm');
 
     const body = await request.json();
     const { id, ...updates } = body;
@@ -256,6 +256,17 @@ export async function PUT(request: NextRequest) {
       })
       .where(eq(products.id, id));
 
+    // Audit Logging
+    await logAdminAction(
+      admin.userId,
+      'UPDATE_PRODUCT',
+      'products',
+      id,
+      current, // Old values
+      filteredUpdates, // New values
+      request
+    );
+
     await invalidateCache(`product:detail:${id}`);
     await invalidateCachePattern('products:list:*');
     await invalidateCachePattern('search:query:*');
@@ -270,12 +281,19 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:products');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xóa sản phẩm');
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) return ResponseWrapper.error('Product ID required', 400);
+
+    // Get product for logging
+    const [product] = await db
+      .select()
+      .from(products)
+      .where(eq(products.id, Number(id)))
+      .limit(1);
 
     await db
       .update(products)
@@ -285,6 +303,17 @@ export async function DELETE(request: NextRequest) {
         updatedAt: sql`CURRENT_TIMESTAMP`,
       })
       .where(eq(products.id, Number(id)));
+
+    // Audit Logging
+    await logAdminAction(
+      admin.userId,
+      'DELETE_PRODUCT',
+      'products',
+      id,
+      product || null,
+      { status: 'deleted' },
+      request
+    );
 
     await invalidateCache(`product:detail:${id}`);
     await invalidateCachePattern('products:list:*');

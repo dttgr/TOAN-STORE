@@ -199,19 +199,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                       }`}
                       title={isListening ? 'Đang nghe... Nhấn để dừng' : 'Tìm kiếm bằng giọng nói'}
                     >
-                      <svg
-                        className={`w-5 h-5 ${isListening ? 'text-red-600' : ''}`}
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                        <line x1="12" x2="12" y1="19" y2="22" />
-                      </svg>
+                      <Mic className={`w-5 h-5 ${isListening ? 'text-red-600' : ''}`} />
                     </button>
                   )}
                 </form>
@@ -341,19 +329,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                             : 'bg-black text-white hover:bg-gray-800'
                         }`}
                       >
-                        <svg
-                          className={`w-4 h-4 ${isListening ? 'animate-bounce' : ''}`}
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                          <line x1="12" x2="12" y1="19" y2="22" />
-                        </svg>
+                        <Mic size={16} className={isListening ? 'animate-bounce' : ''} />
                         {isListening ? 'Đang nghe... Hào hứng quá!' : 'Tìm bằng giọng nói'}
                       </button>
                     )}

@@ -13,12 +13,12 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function GET(request: NextRequest) {
   try {
-    // 1. Kiểm tra Vercel Cron Secret (hoặc authorization header) để bảo mật
+    // 1. Security: ALWAYS require CRON_SECRET — reject if not configured
     const authHeader = request.headers.get('authorization');
-    if (process.env.CRON_SECRET) {
-      if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-        return ResponseWrapper.unauthorized('Unauthorized cron request');
-      }
+    const cronSecret = process.env.CRON_SECRET;
+
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+      return ResponseWrapper.unauthorized('Invalid authorization or server environment');
     }
 
     // 2. Fetch data (Chỉ lấy các sản phẩm đang có giá < giá lúc thêm vào và đang active)

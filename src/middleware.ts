@@ -6,19 +6,18 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 
+import { getClientIp } from './lib/security/ip-utils';
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isProd = process.env.NODE_ENV === 'production';
   const response = NextResponse.next();
 
-  /**
-   * 1. Content-Security-Policy (CSP) - Enterprise Hardened
-   * Loại bỏ unsafe-eval ở Production để chống XSS tuyệt đối.
-   * Chỉ cho phép unsafe-inline ở Next.js dev mode hoặc style.
-   */
+  // --- 1. Security Headers & CSP ---
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const cspHeader = `
     default-src 'self';
-    script-src 'self' ${isProd ? '' : "'unsafe-inline' 'unsafe-eval'"} https://maps.googleapis.com;
+    script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://maps.googleapis.com;
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
     img-src 'self' data: https: blob:;
     font-src 'self' https://fonts.gstatic.com;
@@ -28,29 +27,39 @@ export async function middleware(req: NextRequest) {
     form-action 'self';
     frame-ancestors 'none';
     ${isProd ? 'upgrade-insecure-requests;' : ''}
-  `.replace(/\s{2,}/g, ' ').trim();
+  `
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 
   response.headers.set('Content-Security-Policy', cspHeader);
+  // Pass nonce to layout via header (Next.js layout can read this if needed)
+  response.headers.set('x-nonce', nonce);
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-XSS-Protection', '1; mode=block');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+  response.headers.set(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(self), conversion-measurement=()'
+  );
 
   // Anti Spectre-type attacks
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
-  response.headers.set('Cross-Origin-Embedder-Policy', 'credentialless'); // Dùng credentialless thay vì require-corp để Next.js load ảnh ngoài bình thường
+  response.headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
   response.headers.set('Cross-Origin-Resource-Policy', 'same-origin');
 
   if (isProd) {
-    response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+    response.headers.set(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains; preload'
+    );
   }
 
-  // --- IP Logging System (Edge) ---
-  // @ts-ignore: req.ip is available in Vercel Edge environment even if TS misses it
-  const clientIp = req.ip || req.headers.get('x-forwarded-for')?.split(',')[0] || 'Unknown IP';
+  // --- 2. IP Detection (Consolidated) ---
+  const clientIp = await getClientIp(req);
+
   if (pathname.startsWith('/api/') && !isProd) {
-    // Chỉ log ở Dev để tránh tràn RAM Edge ở Production
+    // Chỉ log ở Dev
     // console.log(`[Edge] Request IP: ${clientIp} -> ${req.method} ${pathname}`);
   }
 
@@ -95,12 +104,11 @@ export async function middleware(req: NextRequest) {
     // IP Whitelisting for Admin panel
     const ipWhitelist = process.env.ADMIN_IP_WHITELIST;
     if (ipWhitelist) {
-      const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-        || req.headers.get('x-real-ip')
-        || '127.0.0.1';
-      const allowedIps = ipWhitelist.split(',').map(ip => ip.trim());
+      const allowedIps = ipWhitelist.split(',').map((ip) => ip.trim());
       if (!allowedIps.includes(clientIp) && clientIp !== '127.0.0.1' && clientIp !== '::1') {
-        return new NextResponse('Access Denied: Your IP is not whitelisted for admin access.', { status: 403 });
+        return new NextResponse('Access Denied: Your IP is not whitelisted for admin access.', {
+          status: 403,
+        });
       }
     }
 
@@ -109,8 +117,12 @@ export async function middleware(req: NextRequest) {
     if (token) {
       try {
         const secretKey = process.env.JWT_SECRET;
-        if (!secretKey && isProd) {
-          throw new Error('JWT_SECRET is missing in production');
+        if (!secretKey) {
+          if (isProd) {
+            throw new Error('CRITICAL: JWT_SECRET is missing in production environment!');
+          }
+          // In development, we can use a fallback but warn loudly
+          // console.warn('Warning: Using fallback JWT_SECRET for development');
         }
 
         const JWT_SECRET = secretKey || 'dev_fallback_secret_not_for_production';
@@ -119,7 +131,7 @@ export async function middleware(req: NextRequest) {
         await jwtVerify(token, secret, {
           issuer: 'toan-store',
           audience: 'admin',
-          maxTokenAge: '7d'
+          maxTokenAge: '7d',
         });
 
         isAdmin = true;
@@ -150,7 +162,7 @@ export async function middleware(req: NextRequest) {
   // --- 4. User Authentication Logic ---
   // A. Chặn người dùng đã đăng nhập truy cập lại các trang Auth
   const authRoutes = ['/sign-in', '/sign-up', '/forgot-password', '/reset-password'];
-  const isAuthRoute = authRoutes.some(route => pathname.startsWith(route));
+  const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route));
   const userSession = req.cookies.get('toan_auth_session')?.value;
 
   if (isAuthRoute && userSession) {
@@ -162,7 +174,7 @@ export async function middleware(req: NextRequest) {
 
   // B. Bảo vệ các trang Cá nhân (Private Routes) - Yêu cầu phải đăng nhập
   const privateRoutes = ['/account', '/checkout', '/orders', '/wishlist'];
-  const isPrivateRoute = privateRoutes.some(route => pathname.startsWith(route));
+  const isPrivateRoute = privateRoutes.some((route) => pathname.startsWith(route));
 
   if (isPrivateRoute && !userSession) {
     // Chưa đăng nhập mà cố vào trang cá nhân -> Đá ra trang login
@@ -184,6 +196,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      */
-    '/((?!_next/static|_next/image|favicon.ico).*)',
+    '/((?!_next/static|_next/image|favicon.ico|images/|.*\\.svg$|.*\\.png$|.*\\.jpg$|.*\\.ico$|.*\\.webp$|monitoring).*)',
   ],
 };

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate, formatCurrency } from '@/lib/utils/date-utils';
+import { History, Edit, Trash2, Plus, XCircle } from 'lucide-react';
 
 interface Voucher {
   id: number;
@@ -158,16 +159,17 @@ export default function AdminVouchersPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Quản lý Vouchers Cá nhân</h1>
-            <p className="mt-1 text-sm text-gray-500">
+            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Vouchers Cá nhân</h1>
+            <p className="mt-1 text-sm text-zinc-500">
               Gán mã ưu đãi cho từng khách hàng cụ thể qua Email
             </p>
           </div>
           <button
             onClick={() => setShowForm(true)}
-            className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors"
+            className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
           >
-            + Thêm Voucher
+            <Plus className="w-5 h-5" />
+            Tạo Voucher mới
           </button>
         </div>
 
@@ -179,7 +181,7 @@ export default function AdminVouchersPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Mã Voucher *</label>
+                  <label className="block text-sm font-medium text-zinc-700">Mã Voucher *</label>
                   <input
                     type="text"
                     value={formData.code}
@@ -193,7 +195,7 @@ export default function AdminVouchersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Loại giảm giá</label>
+                  <label className="block text-sm font-medium text-zinc-700">Loại giảm giá</label>
                   <select
                     value={formData.discount_type}
                     onChange={(e) =>
@@ -210,7 +212,7 @@ export default function AdminVouchersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Giá trị giảm *</label>
+                  <label className="block text-sm font-medium text-zinc-700">Giá trị giảm *</label>
                   <input
                     type="number"
                     value={formData.value}
@@ -225,7 +227,7 @@ export default function AdminVouchersPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-zinc-700">
                     Email Người nhận (Target Email)
                   </label>
                   <input
@@ -235,13 +237,13 @@ export default function AdminVouchersPage() {
                     className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
                     placeholder="customer@example.com"
                   />
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     Chỉ người dùng có email này mới thấy và sử dụng được mã.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-zinc-700">
                     Giá trị đơn hàng tối thiểu
                   </label>
                   <input
@@ -258,7 +260,7 @@ export default function AdminVouchersPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Ngày hết hạn</label>
+                  <label className="block text-sm font-medium text-zinc-700">Ngày hết hạn</label>
                   <input
                     type="date"
                     value={formData.valid_until}
@@ -268,7 +270,7 @@ export default function AdminVouchersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-zinc-700">
                     Hạng thành viên tối thiểu
                   </label>
                   <select
@@ -284,7 +286,7 @@ export default function AdminVouchersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Trạng thái</label>
+                  <label className="block text-sm font-medium text-zinc-700">Trạng thái</label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
@@ -297,7 +299,7 @@ export default function AdminVouchersPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">
+                <label className="block text-sm font-medium text-zinc-700">
                   Mô tả hiển thị cho khách
                 </label>
                 <input
@@ -319,7 +321,7 @@ export default function AdminVouchersPage() {
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="px-6 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                  className="px-6 py-2 bg-gray-100 text-zinc-700 rounded-lg hover:bg-gray-200 transition-colors"
                 >
                   Hủy
                 </button>
@@ -330,39 +332,39 @@ export default function AdminVouchersPage() {
 
         <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-zinc-100">
+              <thead className="bg-zinc-50/50">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Mã / Mô tả
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Giá trị / ĐK
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Email Người nhận
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Hạn dùng / Hạng
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Trạng thái
                   </th>
-                  <th className="px-6 py-4 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-right text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Thao tác
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-zinc-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-10 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-10 text-center text-zinc-500">
                       Đang tải dữ liệu...
                     </td>
                   </tr>
                 ) : vouchers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-10 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-10 text-center text-zinc-500">
                       Chưa có voucher nào được tạo.
                     </td>
                   </tr>
@@ -370,8 +372,8 @@ export default function AdminVouchersPage() {
                   vouchers.map((voucher) => (
                     <tr key={voucher.id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4">
-                        <div className="font-bold text-gray-900">{voucher.code}</div>
-                        <div className="text-xs text-gray-500 max-w-[200px] truncate">
+                        <div className="font-bold text-zinc-900">{voucher.code}</div>
+                        <div className="text-xs text-zinc-500 max-w-[200px] truncate">
                           {voucher.description || 'Không có mô tả'}
                         </div>
                       </td>
@@ -381,13 +383,13 @@ export default function AdminVouchersPage() {
                             ? `${voucher.value}%`
                             : formatCurrency(voucher.value)}
                         </div>
-                        <div className="text-xs text-gray-500">
+                        <div className="text-xs text-zinc-500">
                           Min: {formatCurrency(voucher.min_order_value)}
                         </div>
                       </td>
                       <td className="px-6 py-4">
                         {voucher.recipient_email ? (
-                          <div className="text-sm font-medium text-gray-900 border-b border-gray-100 pb-0.5 inline-block">
+                          <div className="text-sm font-medium text-zinc-900 border-b border-gray-100 pb-0.5 inline-block">
                             {voucher.recipient_email}
                           </div>
                         ) : (
@@ -407,7 +409,7 @@ export default function AdminVouchersPage() {
                                   ? 'bg-yellow-100 text-yellow-700'
                                   : voucher.applicable_tier === 'silver'
                                     ? 'bg-blue-100 text-blue-700'
-                                    : 'bg-gray-100 text-gray-700'
+                                    : 'bg-gray-100 text-zinc-700'
                             }`}
                           >
                             {voucher.applicable_tier || 'bronze'}
@@ -418,7 +420,7 @@ export default function AdminVouchersPage() {
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                             voucher.status === 'active'
-                              ? 'bg-green-100 text-green-800'
+                              ? 'bg-emerald-100 text-emerald-800'
                               : voucher.status === 'redeemed'
                                 ? 'bg-blue-100 text-blue-800'
                                 : 'bg-gray-100 text-gray-800'
@@ -434,44 +436,20 @@ export default function AdminVouchersPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end gap-2 items-center">
                           <button
                             onClick={() => handleEdit(voucher)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"
-                            title="Sửa"
+                            className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors"
+                            title="Chỉnh sửa"
                           >
-                            <svg
-                              className="w-5 h-5"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M11 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-5M16.138 2.5a2.25 2.25 0 113.182 3.182L13 12.061l-4 1 1-4 6.138-6.561z"
-                              ></path>
-                            </svg>
+                            <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(voucher.id)}
-                            className="p-1.5 text-red-600 hover:bg-red-50 rounded"
+                            className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
                             title="Xóa"
                           >
-                            <svg
-                              className="w-5 h-5"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                              ></path>
-                            </svg>
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       </td>
@@ -487,17 +465,17 @@ export default function AdminVouchersPage() {
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50 hover:bg-white transition-colors"
+                className="px-4 py-2 border border-zinc-200 rounded-md disabled:opacity-50 hover:bg-white transition-colors"
               >
                 Trước
               </button>
-              <span className="text-sm font-medium text-gray-700">
+              <span className="text-sm font-medium text-zinc-700">
                 Trang {page} / {totalPages}
               </span>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50 hover:bg-white transition-colors"
+                className="px-4 py-2 border border-zinc-200 rounded-md disabled:opacity-50 hover:bg-white transition-colors"
               >
                 Tiếp
               </button>

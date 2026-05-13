@@ -3,6 +3,46 @@
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { Menu, X } from 'lucide-react';
+import { useAdminAuth } from '@/contexts/AdminAuthContext';
+import { AdminErrorBoundary } from './AdminErrorBoundary';
+
+const ADMIN_NAVIGATION = [
+  { name: 'Bảng điều khiển', href: '/admin/dashboard' },
+  { name: 'Hồ sơ cá nhân', href: '/admin/profile' },
+  { name: 'Sản phẩm', href: '/admin/products' },
+  { name: 'Danh mục', href: '/admin/categories' },
+  { name: 'Kho hàng', href: '/admin/inventory' },
+  { name: 'Đơn hàng', href: '/admin/orders' },
+  { name: 'Hoàn tiền', href: '/admin/refunds' },
+  { name: 'Người dùng', href: '/admin/users' },
+  { name: 'Nhân viên', href: '/admin/staff' },
+  { name: 'Vai trò & Quyền hạn', href: '/admin/roles' },
+  { name: 'Cấu hình Email', href: '/admin/settings/emails' },
+  { name: 'Đánh giá', href: '/admin/reviews' },
+  { name: 'Lịch sử hoạt động', href: '/admin/audit-logs' },
+  { name: 'Thùng rác', href: '/admin/trash' },
+  { name: 'Thẻ quà tặng', href: '/admin/gift-cards' },
+  { name: 'Liên hệ', href: '/admin/contact' },
+  { name: 'Danh sách mong muốn', href: '/admin/wishlist' },
+  { name: 'Câu hỏi thường gặp', href: '/admin/faqs' },
+  { name: 'Voucher', href: '/admin/vouchers' },
+  { name: 'Flash Sales', href: '/admin/flash-sales' },
+  { name: 'Banner', href: '/admin/banners' },
+  { name: 'Thư viện Media', href: '/admin/media' },
+  { name: 'Chiến dịch giảm giá', href: '/admin/marketing/discounts' },
+  { name: 'Bản tin Marketing', href: '/admin/marketing/newsletter' },
+  { name: 'Tin tức', href: '/admin/news' },
+  { name: 'Hỗ trợ', href: '/admin/support' },
+  { name: 'Trang nội dung (CMS)', href: '/admin/pages' },
+  { name: 'Quản lý Menu', href: '/admin/menus' },
+  { name: 'Nội dung trang', href: '/admin/page-content' },
+  { name: 'Cấu hình SEO', href: '/admin/seo' },
+  { name: 'Bảo mật', href: '/admin/security' },
+  { name: 'Báo cáo tài chính', href: '/admin/reports' },
+  { name: 'Trung tâm Tự động hóa', href: '/admin/automation' },
+  { name: 'Cài đặt', href: '/admin/settings' },
+];
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -11,70 +51,20 @@ interface AdminLayoutProps {
 export default function AdminLayout({ children }: AdminLayoutProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [checkingAuth, setCheckingAuth] = useState(true);
-
-  const navigation = [
-    { name: 'Bảng điều khiển', href: '/admin/dashboard' },
-    { name: 'Sản phẩm', href: '/admin/products' },
-    { name: 'Danh mục', href: '/admin/categories' },
-    { name: 'Kho hàng', href: '/admin/inventory' },
-    { name: 'Đơn hàng', href: '/admin/orders' },
-    { name: 'Hoàn tiền', href: '/admin/refunds' },
-    { name: 'Người dùng', href: '/admin/users' },
-    { name: 'Nhân viên', href: '/admin/staff' },
-    { name: 'Đánh giá', href: '/admin/reviews' },
-    { name: 'Lịch sử hoạt động', href: '/admin/audit-logs' },
-    { name: 'Thẻ quà tặng', href: '/admin/gift-cards' },
-    { name: 'Liên hệ', href: '/admin/contact' },
-    { name: 'Danh sách mong muốn', href: '/admin/wishlist' },
-    { name: 'Câu hỏi thường gặp', href: '/admin/faqs' },
-    { name: 'Voucher', href: '/admin/vouchers' },
-    { name: 'Flash Sales', href: '/admin/flash-sales' },
-    { name: 'Banner', href: '/admin/banners' },
-    { name: 'Thư viện Media', href: '/admin/media' },
-    { name: 'Chiến dịch giảm giá', href: '/admin/marketing/discounts' },
-    { name: 'Bản tin Marketing', href: '/admin/marketing/newsletter' },
-    { name: 'Tin tức', href: '/admin/news' },
-    { name: 'Hỗ trợ', href: '/admin/support' },
-    { name: 'Trang nội dung (CMS)', href: '/admin/pages' },
-    { name: 'Quản lý Menu', href: '/admin/menus' },
-    { name: 'Cấu hình SEO', href: '/admin/seo' },
-    { name: 'Bảo mật', href: '/admin/security' },
-    { name: 'Cài đặt', href: '/admin/settings' },
-  ];
+  const { admin, isLoading: checkingAuth } = useAdminAuth();
+  // [UI-01 FIX] Responsive sidebar state
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    const check = async () => {
-      try {
-        const response = await fetch('/api/auth/admin', { cache: 'no-store' });
-        if (!response.ok) {
-          // Clear cookie on client side if unauthorized
-          document.cookie = 'toan_admin_session=; Max-Age=0; path=/;';
-          router.replace('/admin/login');
-          return;
-        }
-        const data = await response.json();
-        // Cập nhật logic kiểm tra: ResponseWrapper trả về { success: true, data: { user: { ...adminInfo } } }
-        const isAdmin = data.success && !!data.data?.user;
-        if (!isAdmin) {
-          console.warn('Admin access denied: Session data missing or invalid');
-          document.cookie = 'toan_admin_session=; Max-Age=0; path=/;';
-          router.replace('/admin/login');
-          return;
-        }
-      } catch (err) {
-        console.error('Admin auth check failed:', err);
-        router.replace('/admin/login');
-        return;
-      } finally {
-        // Only set checking off if we are not redirecting
-        // But in Next.js router.replace is async, so we might still render once
-        setCheckingAuth(false);
-      }
-    };
+    if (!checkingAuth && !admin) {
+      router.replace('/admin/login');
+    }
+  }, [admin, checkingAuth, router]);
 
-    check();
-  }, [router]);
+  // [UI-01] Đóng sidebar khi chuyển trang (mobile)
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
 
   if (checkingAuth) {
     return (
@@ -89,15 +79,38 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   return (
     <div className="min-h-screen bg-gray-100">
-      {/* Sidebar */}
-      <div className="fixed inset-y-0 left-0 w-64 bg-black text-white flex flex-col">
+      {/* [UI-01] Mobile overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* [UI-01] Mobile hamburger button */}
+      <div className="fixed top-0 left-0 right-0 z-20 h-14 bg-black text-white flex items-center px-4 lg:hidden">
+        <button
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          className="p-2 rounded-md hover:bg-gray-800 transition-colors"
+          aria-label="Toggle sidebar"
+        >
+          {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+        </button>
+        <span className="ml-3 text-lg font-bold">TOAN STORE</span>
+      </div>
+
+      {/* Sidebar — hidden on mobile unless toggled */}
+      <div
+        className={`fixed inset-y-0 left-0 w-64 bg-black text-white flex flex-col z-40 transform transition-transform duration-200 ease-in-out
+        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}
+      >
         <div className="flex items-center justify-center h-16 border-b border-gray-800">
           <Link href="/admin/dashboard" className="text-xl font-bold">
             TOAN STORE Admin
           </Link>
         </div>
-        <nav className="mt-8 space-y-2 flex-1 overflow-y-auto px-0">
-          {navigation.map((item) => {
+        <nav className="mt-4 space-y-1 flex-1 overflow-y-auto px-0">
+          {ADMIN_NAVIGATION.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link
@@ -118,6 +131,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           <button
             onClick={async () => {
               await fetch('/api/auth/logout', { method: 'POST' });
+              document.cookie = 'toan_admin_session=; Max-Age=0; path=/;';
               window.location.href = '/admin/login';
             }}
             className="w-full px-4 py-2 text-sm bg-red-600 hover:bg-red-700 rounded-md transition-colors"
@@ -127,9 +141,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="ml-64">
-        <div className="py-6 px-8">{children}</div>
+      {/* Main Content — [UI-03] wrapped in ErrorBoundary */}
+      <div className="lg:ml-64 pt-14 lg:pt-0">
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          <AdminErrorBoundary>{children}</AdminErrorBoundary>
+        </div>
       </div>
     </div>
   );

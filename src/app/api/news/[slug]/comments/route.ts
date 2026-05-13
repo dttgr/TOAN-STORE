@@ -39,15 +39,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .select({
         id: newsComments.id,
         comment: newsComments.comment,
-        createdAt: newsComments.createdAt,
-        updatedAt: newsComments.updatedAt,
-        parentId: newsComments.parentId,
-        likesCount: newsComments.likesCount,
-        isEdited: newsComments.isEdited,
-        userName: sql<string>`CONCAT(${users.firstName}, ' ', ${users.lastName})`,
-        avatarUrl: users.avatarUrl,
-        userId: users.id,
-        isLiked: currentUserId
+        created_at: newsComments.createdAt,
+        updated_at: newsComments.updatedAt,
+        parent_id: newsComments.parentId,
+        likes_count: newsComments.likesCount,
+        is_edited: newsComments.isEdited,
+        user_name: sql<string>`CONCAT(${users.firstName}, ' ', ${users.lastName})`,
+        avatar_url: users.avatarUrl,
+        user_id: users.id,
+        is_liked: currentUserId
           ? sql<number>`(SELECT COUNT(*) FROM news_comment_likes WHERE comment_id = ${newsComments.id} AND user_id = ${currentUserId})`
           : sql<number>`0`,
       })

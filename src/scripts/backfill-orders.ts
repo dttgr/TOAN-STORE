@@ -1,5 +1,5 @@
 import { pool } from '../lib/db/connection';
-import { decrypt } from '../lib/encryption';
+import { decrypt } from '../lib/security/encryption';
 import dotenv from 'dotenv';
 import path from 'path';
 

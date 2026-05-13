@@ -8,6 +8,7 @@ import { sendWelcomeEmail } from '@/lib/mail/mail';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { encrypt, hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { stripHtmlTags, normalizeEmail } from '@/lib/security/sanitize';
 
 /**
  * API Đăng ký tài khoản người mới.
@@ -36,11 +37,9 @@ async function registerHandler(req: Request) {
       return ResponseWrapper.error('Mật khẩu phải có ít nhất 6 ký tự', 400);
     }
 
-    // Sanitize text inputs (strip HTML tags)
-    const sanitize = (str: string | null) => (str ? str.replace(/<[^>]*>/g, '').trim() : null);
-
-    // Check if email hash already exists
-    const emailHash = hashEmail(email);
+    // Normalize and Check if email hash already exists
+    const cleanEmail = normalizeEmail(email);
+    const emailHash = hashEmail(cleanEmail);
     const existingUsers = await db
       .select()
       .from(usersTable)
@@ -57,10 +56,10 @@ async function registerHandler(req: Request) {
     await db.insert(usersTable).values({
       email: '***',
       emailHash,
-      emailEncrypted: encrypt(email.toLowerCase().trim()),
+      emailEncrypted: encrypt(cleanEmail),
       password: hashedPassword,
-      firstName: sanitize(firstName),
-      lastName: sanitize(lastName),
+      firstName: stripHtmlTags(firstName),
+      lastName: stripHtmlTags(lastName),
       phone: '***',
       phoneEncrypted: encrypt(phone || null),
       dateOfBirth: dateOfBirth || null,

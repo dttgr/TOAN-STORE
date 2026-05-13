@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { siteSettings } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Quản lý cấu hình toàn hệ thống (Site Settings) - Admin.
@@ -23,8 +24,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:settings');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền thay đổi cài đặt hệ thống');
 
     const body = await request.json();
     const { key, value, description } = body;
@@ -40,8 +41,30 @@ export async function POST(request: NextRequest) {
 
     if (existing) {
       await db.update(siteSettings).set({ value, description }).where(eq(siteSettings.key, key));
+
+      // Log action
+      await logAdminAction(
+        (admin as any).id,
+        'UPDATE_SETTING',
+        'site_settings',
+        key,
+        existing.value,
+        value,
+        request
+      );
     } else {
       await db.insert(siteSettings).values({ key, value, description });
+
+      // Log action
+      await logAdminAction(
+        (admin as any).id,
+        'CREATE_SETTING',
+        'site_settings',
+        key,
+        null,
+        value,
+        request
+      );
     }
     return ResponseWrapper.success(null, 'Saved successfully');
   } catch (error) {
@@ -52,8 +75,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:settings');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền thay đổi cài đặt hệ thống');
 
     const body = await request.json();
 
@@ -66,9 +89,32 @@ export async function PUT(request: NextRequest) {
         .limit(1);
 
       if (existing) {
-        await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key));
+        // Only log and update if value changed
+        if (JSON.stringify(existing.value) !== JSON.stringify(value)) {
+          await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key));
+
+          await logAdminAction(
+            (admin as any).id,
+            'UPDATE_SETTING',
+            'site_settings',
+            key,
+            existing.value,
+            value,
+            request
+          );
+        }
       } else {
         await db.insert(siteSettings).values({ key, value });
+
+        await logAdminAction(
+          (admin as any).id,
+          'CREATE_SETTING',
+          'site_settings',
+          key,
+          null,
+          value,
+          request
+        );
       }
     }
 

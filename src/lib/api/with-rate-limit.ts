@@ -14,7 +14,8 @@ export function withRateLimit(
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0] || '127.0.0.1';
 
     let identifier = ip;
-    const authCookie = req.cookies.get('token')?.value || req.cookies.get('admin_token')?.value;
+    const authCookie =
+      req.cookies.get('toan_auth_session')?.value || req.cookies.get('toan_admin_session')?.value;
     if (authCookie) {
       try {
         // Quick decode of JWT payload (middle part)

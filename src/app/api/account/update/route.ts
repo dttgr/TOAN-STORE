@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { encrypt, decrypt } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { stripHtmlTags } from '@/lib/security/sanitize';
 
 /**
  * API Cập nhật thông tin cá nhân (Profile Update).
@@ -40,8 +41,8 @@ export async function PUT(request: NextRequest) {
 
     const updateData: any = {};
 
-    if (firstName !== undefined) updateData.firstName = firstName;
-    if (lastName !== undefined) updateData.lastName = lastName;
+    if (firstName !== undefined) updateData.firstName = stripHtmlTags(firstName);
+    if (lastName !== undefined) updateData.lastName = stripHtmlTags(lastName);
 
     if (phone !== undefined) {
       if (phone && !/^[0-9+()-\s]{10,15}$/.test(phone)) {

@@ -78,6 +78,6 @@ export async function removeFromWishlist(userId: number, productId: number) {
  * Lấy ra các sản phẩm trong wishlist CÓ GIÁ GIẢM SO VỚI LÚC THÊM VÀO.
  * Ghi chú: Chức năng này bị vô hiệu hóa tạm thời vì DB chưa hỗ trợ cột price_when_added.
  */
-export async function getWishlistItemsWithPriceDrop() {
+export async function getWishlistItemsWithPriceDrop(): Promise<any[]> {
   return [];
 }

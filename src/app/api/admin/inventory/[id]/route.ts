@@ -9,9 +9,10 @@ import {
   users,
 } from '@/lib/db/schema';
 import { eq, and, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { sendWishlistRestockEmail } from '@/lib/mail/email-templates';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Cập nhật số lượng tồn kho cho một bản ghi tồn kho cụ thể (Thường gắn với variant).
@@ -23,9 +24,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:inventory');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật kho hàng');
     }
 
     const { id: paramId } = await params;
@@ -96,6 +97,16 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         });
       }
     }
+
+    await logAdminAction(
+      admin.userId,
+      'UPDATE_INVENTORY',
+      'inventory',
+      id,
+      { quantity: oldQuantity, productName: inventoryItem.productName },
+      { quantity: newQuantity },
+      request
+    );
 
     return ResponseWrapper.success(null, 'Inventory updated');
   } catch (error) {

@@ -7,6 +7,7 @@ import { eq, and, or, like, sql, desc, count } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
 import { logAdminAction } from '@/lib/db/repositories/audit';
+import { stripHtmlTags } from '@/lib/security/sanitize';
 
 // GET - Lấy danh sách users (Admin)
 /**
@@ -48,23 +49,14 @@ export async function GET(request: NextRequest) {
         email: usersSchema.email,
         firstName: usersSchema.firstName,
         lastName: usersSchema.lastName,
-        first_name: usersSchema.firstName,
-        last_name: usersSchema.lastName,
         phone: usersSchema.phone,
         isActive: usersSchema.isActive,
-        is_active: usersSchema.isActive,
         isVerified: usersSchema.isVerified,
-        is_verified: usersSchema.isVerified,
         isBanned: usersSchema.isBanned,
-        is_banned: usersSchema.isBanned,
         membershipTier: usersSchema.membershipTier,
-        membership_tier: usersSchema.membershipTier,
         avatarUrl: usersSchema.avatarUrl,
-        avatar_url: usersSchema.avatarUrl,
         createdAt: usersSchema.createdAt,
-        created_at: usersSchema.createdAt,
         updatedAt: usersSchema.updatedAt,
-        updated_at: usersSchema.updatedAt,
       })
       .from(usersSchema)
       .where(and(...filters))
@@ -146,7 +138,9 @@ export async function PUT(request: NextRequest) {
       if (allowedFields.includes(key)) {
         const targetKey = mapping[key] || key;
 
-        if (targetKey === 'phone') {
+        if (targetKey === 'firstName' || targetKey === 'lastName') {
+          filteredUpdates[targetKey] = stripHtmlTags(updates[key]);
+        } else if (targetKey === 'phone') {
           filteredUpdates.phone = '***';
           filteredUpdates.phoneEncrypted = encrypt(updates[key]);
           filteredUpdates.isEncrypted = 1;
@@ -168,6 +162,30 @@ export async function PUT(request: NextRequest) {
       filteredUpdates.tokenVersion = sql`${usersSchema.tokenVersion} + 1`;
     }
 
+    // [SECURITY & FAIRNESS] Check membership tier update
+    const isTierUpdating = filteredUpdates.membershipTier !== undefined;
+    if (isTierUpdating) {
+      // 1. Only Super Admin can change tier manually
+      if (admin.role !== 'super_admin') {
+        return ResponseWrapper.forbidden(
+          'Chỉ Quản trị viên cấp cao mới có quyền thay đổi hạng thành viên thủ công.'
+        );
+      }
+
+      // 2. Require a reason/note
+      if (!body.reason || body.reason.trim().length < 5) {
+        return ResponseWrapper.error(
+          'Bạn phải cung cấp lý do (ít nhất 5 ký tự) khi thay đổi hạng thành viên.',
+          400
+        );
+      }
+    }
+
+    // [AUDIT FIX] Lay du lieu cu truoc khi update
+    const [oldUser] = await db.select().from(usersSchema).where(eq(usersSchema.id, id)).limit(1);
+
+    if (!oldUser) return ResponseWrapper.notFound('User not found');
+
     await db
       .update(usersSchema)
       .set({
@@ -176,19 +194,19 @@ export async function PUT(request: NextRequest) {
       })
       .where(eq(usersSchema.id, id));
 
-    const [updatedUser] = await db
-      .select()
-      .from(usersSchema)
-      .where(eq(usersSchema.id, id))
-      .limit(1);
+    // Append reason to newValues for the log if provided
+    const logNewValues = { ...filteredUpdates };
+    if (body.reason) {
+      logNewValues.audit_reason = body.reason;
+    }
 
     await logAdminAction(
       admin.userId,
       'UPDATE_USER',
       'users',
       id,
-      null, // old value not easily available here
-      filteredUpdates,
+      oldUser, // Full old object
+      logNewValues, // New changes + reason
       request
     );
 

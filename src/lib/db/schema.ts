@@ -86,7 +86,9 @@ export const userAddresses = mysqlTable(
   'user_addresses',
   {
     id: serial('id').primaryKey(),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }).notNull(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id),
     label: varchar('label', { length: 100 }),
     recipientName: varchar('recipient_name', { length: 255 }),
     recipientNameEncrypted: text('recipient_name_encrypted'),
@@ -115,7 +117,9 @@ export const userConsents = mysqlTable(
   'user_consents',
   {
     id: serial('id').primaryKey(),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }).notNull(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id),
     purpose: mysqlEnum('purpose', [
       'marketing',
       'analytics',
@@ -164,7 +168,9 @@ export const pointTransactions = mysqlTable(
   'point_transactions',
   {
     id: serial('id').primaryKey(),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }).notNull(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id),
     points: int('points').notNull(),
     type: mysqlEnum('type', ['earn', 'redeem', 'expire', 'refund', 'adjust']).notNull(),
     description: varchar('description', { length: 255 }),
@@ -220,7 +226,9 @@ export const sports = mysqlTable(
 
 export const categoryAttributes = mysqlTable('category_attributes', {
   id: serial('id').primaryKey(),
-  categoryId: bigint('category_id', { mode: 'number', unsigned: true }).notNull(),
+  categoryId: bigint('category_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => categories.id),
   name: varchar('name', { length: 100 }).notNull(),
   type: mysqlEnum('type', ['text', 'number', 'select', 'boolean']).default('text'),
   isFilterable: tinyint('is_filterable').default(0),
@@ -251,7 +259,9 @@ export const attributeValues = mysqlTable(
   'attribute_values',
   {
     id: serial('id').primaryKey(),
-    attributeId: bigint('attribute_id', { mode: 'number', unsigned: true }).notNull(),
+    attributeId: bigint('attribute_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => attributes.id),
     value: varchar('value', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow(),
   },
@@ -269,9 +279,13 @@ export const products = mysqlTable(
     slug: varchar('slug', { length: 512 }).notNull().unique(),
     shortDescription: text('short_description'),
     description: longtext('description'),
-    brandId: bigint('brand_id', { mode: 'number', unsigned: true }),
-    categoryId: bigint('category_id', { mode: 'number', unsigned: true }),
-    collectionId: bigint('collection_id', { mode: 'number', unsigned: true }),
+    brandId: bigint('brand_id', { mode: 'number', unsigned: true }).references(() => brands.id),
+    categoryId: bigint('category_id', { mode: 'number', unsigned: true }).references(
+      () => categories.id
+    ),
+    collectionId: bigint('collection_id', { mode: 'number', unsigned: true }).references(
+      () => collections.id
+    ),
     priceCache: decimal('price_cache', { precision: 12, scale: 2 }).notNull().default('0.00'),
     msrpPrice: decimal('msrp_price', { precision: 12, scale: 2 }),
     costPrice: decimal('cost_price', { precision: 12, scale: 2 }).default('0.00'),
@@ -310,7 +324,9 @@ export const productVariants = mysqlTable(
   'product_variants',
   {
     id: serial('id').primaryKey(),
-    productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
+    productId: bigint('product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id),
     sku: varchar('sku', { length: 200 }).unique(),
     size: varchar('size', { length: 20 }),
     colorId: bigint('color_id', { mode: 'number', unsigned: true }),
@@ -336,7 +352,9 @@ export const productColors = mysqlTable(
   'product_colors',
   {
     id: serial('id').primaryKey(),
-    productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
+    productId: bigint('product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id),
     colorName: varchar('color_name', { length: 100 }).notNull(),
     colorCode: varchar('color_code', { length: 7 }),
     imageUrl: varchar('image_url', { length: 1000 }),
@@ -351,8 +369,12 @@ export const productAttributeValues = mysqlTable(
   'product_attribute_values',
   {
     id: serial('id').primaryKey(),
-    productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
-    attributeId: bigint('attribute_id', { mode: 'number', unsigned: true }).notNull(),
+    productId: bigint('product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id),
+    attributeId: bigint('attribute_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => attributes.id),
     valueText: text('value_text'),
     valueId: bigint('value_id', { mode: 'number', unsigned: true }),
   },
@@ -378,21 +400,32 @@ export const productGenderCategories = mysqlTable(
 
 export const productEmbeddings = mysqlTable('product_embeddings', {
   id: serial('id').primaryKey(),
-  productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
+  productId: bigint('product_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => products.id),
   embedding: json('embedding').notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
 
-export const productImages = mysqlTable('product_images', {
-  id: serial('id').primaryKey(),
-  productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
-  colorId: bigint('color_id', { mode: 'number', unsigned: true }),
-  url: varchar('url', { length: 1000 }).notNull(),
-  altText: varchar('alt_text', { length: 255 }),
-  position: int('position').default(0),
-  isMain: tinyint('is_main').default(0),
-  mediaType: varchar('media_type', { length: 50 }).default('image'),
-});
+export const productImages = mysqlTable(
+  'product_images',
+  {
+    id: serial('id').primaryKey(),
+    productId: bigint('product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id),
+    colorId: bigint('color_id', { mode: 'number', unsigned: true }),
+    url: varchar('url', { length: 1000 }).notNull(),
+    altText: varchar('alt_text', { length: 255 }),
+    position: int('position').default(0),
+    isMain: tinyint('is_main').default(0),
+    mediaType: varchar('media_type', { length: 50 }).default('image'),
+  },
+  (table) => ({
+    productIdx: index('idx_product_id').on(table.productId),
+    productMainIdx: index('idx_product_main').on(table.productId, table.isMain),
+  })
+);
 
 export const stockReservations = mysqlTable('stock_reservations', {
   id: serial('id').primaryKey(),
@@ -414,8 +447,12 @@ export const stockReservationItems = mysqlTable('stock_reservation_items', {
 
 export const inventory = mysqlTable('inventory', {
   id: serial('id').primaryKey(),
-  productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true }).notNull(),
-  warehouseId: bigint('warehouse_id', { mode: 'number', unsigned: true }),
+  productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => productVariants.id),
+  warehouseId: bigint('warehouse_id', { mode: 'number', unsigned: true }).references(
+    () => warehouses.id
+  ),
   quantity: int('quantity').notNull().default(0),
   reserved: int('reserved').notNull().default(0),
   lowStockThreshold: int('low_stock_threshold').default(10),
@@ -486,7 +523,7 @@ export const orders = mysqlTable(
   {
     id: serial('id').primaryKey(),
     orderNumber: varchar('order_number', { length: 100 }).notNull(),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }).references(() => users.id),
     subtotal: decimal('subtotal', { precision: 12, scale: 2 }).notNull().default('0.00'),
     shippingFee: decimal('shipping_fee', { precision: 12, scale: 2 }).default('0.00'),
     discount: decimal('discount', { precision: 12, scale: 2 }).default('0.00'),
@@ -548,10 +585,18 @@ export const orderItems = mysqlTable(
   'order_items',
   {
     id: serial('id').primaryKey(),
-    orderId: bigint('order_id', { mode: 'number', unsigned: true }).notNull(),
-    productId: bigint('product_id', { mode: 'number', unsigned: true }),
-    productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true }),
-    inventoryId: bigint('inventory_id', { mode: 'number', unsigned: true }),
+    orderId: bigint('order_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => orders.id),
+    productId: bigint('product_id', { mode: 'number', unsigned: true }).references(
+      () => products.id
+    ),
+    productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true }).references(
+      () => productVariants.id
+    ),
+    inventoryId: bigint('inventory_id', { mode: 'number', unsigned: true }).references(
+      () => inventory.id
+    ),
     productName: varchar('product_name', { length: 500 }).notNull(),
     sku: varchar('sku', { length: 200 }),
     size: varchar('size', { length: 10 }),
@@ -608,8 +653,10 @@ export const giftCardTransactions = mysqlTable(
   'gift_card_transactions',
   {
     id: serial('id').primaryKey(),
-    giftCardId: bigint('gift_card_id', { mode: 'number', unsigned: true }).notNull(),
-    orderId: bigint('order_id', { mode: 'number', unsigned: true }),
+    giftCardId: bigint('gift_card_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => giftCards.id),
+    orderId: bigint('order_id', { mode: 'number', unsigned: true }).references(() => orders.id),
     transactionType: mysqlEnum('transaction_type', [
       'purchase',
       'redeem',
@@ -633,7 +680,9 @@ export const giftCardLockouts = mysqlTable(
   {
     id: serial('id').primaryKey(),
     ipAddress: varchar('ip_address', { length: 45 }).notNull(),
-    cardNumber: varchar('card_number', { length: 16 }),
+    // [L-04 FIX] KHONG luu so the plaintext - chi luu hash de tracking (optional)
+    // cardNumber da bi xoa - dung cardNumberHash neu can track cu the
+    cardNumberHash: varchar('card_number_hash', { length: 64 }), // SHA-256 hash cua so the (optional)
     attemptCount: int('attempt_count').default(1),
     lastAttempt: timestamp('last_attempt').defaultNow().onUpdateNow(),
     lockoutUntil: timestamp('lockout_until'),
@@ -647,7 +696,7 @@ export const giftCardLockouts = mysqlTable(
 
 export const carts = mysqlTable('carts', {
   id: serial('id').primaryKey(),
-  userId: bigint('user_id', { mode: 'number', unsigned: true }),
+  userId: bigint('user_id', { mode: 'number', unsigned: true }).references(() => users.id),
   sessionId: varchar('session_id', { length: 255 }),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
@@ -656,9 +705,15 @@ export const carts = mysqlTable('carts', {
 
 export const cartItems = mysqlTable('cart_items', {
   id: serial('id').primaryKey(),
-  cartId: bigint('cart_id', { mode: 'number', unsigned: true }).notNull(),
-  productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
-  productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true }),
+  cartId: bigint('cart_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => carts.id, { onDelete: 'cascade' }),
+  productId: bigint('product_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => products.id),
+  productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true }).references(
+    () => productVariants.id
+  ),
   size: varchar('size', { length: 10 }).notNull(),
   quantity: int('quantity').notNull().default(1),
   price: decimal('price', { precision: 12, scale: 2 }).notNull(),
@@ -667,7 +722,9 @@ export const cartItems = mysqlTable('cart_items', {
 
 export const wishlists = mysqlTable('wishlists', {
   id: serial('id').primaryKey(),
-  userId: bigint('user_id', { mode: 'number', unsigned: true }).notNull(),
+  userId: bigint('user_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => users.id),
   name: varchar('name', { length: 255 }).default('My Wishlist'),
   isDefault: tinyint('is_default').default(1),
   createdAt: timestamp('created_at').defaultNow(),
@@ -675,8 +732,12 @@ export const wishlists = mysqlTable('wishlists', {
 
 export const wishlistItems = mysqlTable('wishlist_items', {
   id: serial('id').primaryKey(),
-  wishlistId: bigint('wishlist_id', { mode: 'number', unsigned: true }).notNull(),
-  productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
+  wishlistId: bigint('wishlist_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => wishlists.id, { onDelete: 'cascade' }),
+  productId: bigint('product_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => products.id),
   addedAt: timestamp('added_at').defaultNow(),
 });
 
@@ -741,9 +802,11 @@ export const couponUsage = mysqlTable(
   'coupon_usage',
   {
     id: serial('id').primaryKey(),
-    couponId: bigint('coupon_id', { mode: 'number', unsigned: true }),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }),
-    orderId: bigint('order_id', { mode: 'number', unsigned: true }).notNull(),
+    couponId: bigint('coupon_id', { mode: 'number', unsigned: true }).references(() => coupons.id),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }).references(() => users.id),
+    orderId: bigint('order_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => orders.id),
     usedAt: timestamp('used_at').defaultNow(),
   },
   (table) => ({
@@ -766,9 +829,15 @@ export const vouchers = mysqlTable(
     applicableCategories: json('applicable_categories'),
     discountType: mysqlEnum('discount_type', ['fixed', 'percent']).default('fixed'),
     description: varchar('description', { length: 255 }),
-    issuedByUserId: bigint('issued_by_user_id', { mode: 'number', unsigned: true }),
-    recipientUserId: bigint('recipient_user_id', { mode: 'number', unsigned: true }),
-    redeemedByUserId: bigint('redeemed_by_user_id', { mode: 'number', unsigned: true }),
+    issuedByUserId: bigint('issued_by_user_id', { mode: 'number', unsigned: true }).references(
+      () => users.id
+    ),
+    recipientUserId: bigint('recipient_user_id', { mode: 'number', unsigned: true }).references(
+      () => users.id
+    ),
+    redeemedByUserId: bigint('redeemed_by_user_id', { mode: 'number', unsigned: true }).references(
+      () => users.id
+    ),
     status: mysqlEnum('status', ['active', 'inactive', 'redeemed', 'expired']).default('active'),
     validFrom: timestamp('valid_from').defaultNow(),
     validUntil: timestamp('valid_until'),
@@ -812,8 +881,12 @@ export const flashSaleItems = mysqlTable(
   'flash_sale_items',
   {
     id: serial('id').primaryKey(),
-    flashSaleId: bigint('flash_sale_id', { mode: 'number', unsigned: true }).notNull(),
-    productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
+    flashSaleId: bigint('flash_sale_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => flashSales.id),
+    productId: bigint('product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id),
     discountPercentage: decimal('discount_percentage', { precision: 5, scale: 2 }).notNull(),
     flashPrice: decimal('flash_price', { precision: 12, scale: 2 }).notNull(),
     quantityLimit: int('quantity_limit'),
@@ -847,7 +920,9 @@ export const faqs = mysqlTable(
   'faqs',
   {
     id: serial('id').primaryKey(),
-    categoryId: bigint('category_id', { mode: 'number', unsigned: true }).notNull(),
+    categoryId: bigint('category_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => faqCategories.id),
     question: varchar('question', { length: 500 }).notNull(),
     answer: text('answer').notNull(),
     position: int('position').default(0),
@@ -901,9 +976,15 @@ export const newsComments = mysqlTable(
   'news_comments',
   {
     id: serial('id').primaryKey(),
-    newsId: bigint('news_id', { mode: 'number', unsigned: true }).notNull(),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }).notNull(),
-    parentId: bigint('parent_id', { mode: 'number', unsigned: true }),
+    newsId: bigint('news_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => news.id),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    parentId: bigint('parent_id', { mode: 'number', unsigned: true }).references(
+      (): any => newsComments.id
+    ),
     comment: text('comment').notNull(),
     status: mysqlEnum('status', ['pending', 'approved', 'rejected']).default('approved'),
     likesCount: int('likes_count').default(0),
@@ -923,8 +1004,12 @@ export const newsCommentLikes = mysqlTable(
   'news_comment_likes',
   {
     id: serial('id').primaryKey(),
-    commentId: bigint('comment_id', { mode: 'number', unsigned: true }).notNull(),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }).notNull(),
+    commentId: bigint('comment_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => newsComments.id),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id),
     createdAt: timestamp('created_at').defaultNow(),
   },
   (table) => ({
@@ -951,8 +1036,12 @@ export const rolePermissions = mysqlTable(
   'role_permissions',
   {
     id: serial('id').primaryKey(),
-    roleId: bigint('role_id', { mode: 'number', unsigned: true }).notNull(),
-    permissionId: bigint('permission_id', { mode: 'number', unsigned: true }).notNull(),
+    roleId: bigint('role_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => roles.id),
+    permissionId: bigint('permission_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => permissions.id),
   },
   (table) => ({
     unq: unique().on(table.roleId, table.permissionId),
@@ -975,7 +1064,7 @@ export const adminUsers = mysqlTable(
     socialLinks: json('social_links'),
     isActive: tinyint('is_active').default(1),
     lastLogin: timestamp('last_login'),
-    roleId: bigint('role_id', { mode: 'number', unsigned: true }),
+    roleId: bigint('role_id', { mode: 'number', unsigned: true }).references(() => roles.id),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
     deletedAt: timestamp('deleted_at'),
@@ -985,6 +1074,8 @@ export const adminUsers = mysqlTable(
     twoFactorEnabled: tinyint('two_factor_enabled').default(0),
     twoFactorType: varchar('two_factor_type', { length: 20 }).default('email'), // 'email' or 'totp'
     twoFactorBackupCodes: json('two_factor_backup_codes'),
+    // [H-08 FIX] Token version để invalidate tất cả token khi đổi mật khẩu
+    tokenVersion: int('token_version').default(1),
   },
   (table) => ({
     emailHashIdx: index('idx_admin_email_hash').on(table.emailHash),
@@ -1115,6 +1206,8 @@ export const productReviews = mysqlTable(
     productIdx: index('product_id').on(table.productId),
     userIdIdx: index('user_id').on(table.userId),
     statusIdx: index('idx_review_status').on(table.status),
+    // [INTEGRITY FIX] Chống duplicate review bằng DB constraint (bổ sung cho app-level check)
+    uniqueUserProduct: unique('uk_review_user_product').on(table.productId, table.userId),
     approvedCreatedIdx: index('idx_product_approved_created').on(
       table.productId,
       table.status,
@@ -1511,4 +1604,56 @@ export const menuItems = mysqlTable('menu_items', {
   order: int('display_order').default(0),
   isActive: tinyint('is_active').default(1),
   createdAt: timestamp('created_at').defaultNow(),
+});
+
+/**
+ * Bảng quản lý nội dung động cho các trang Landing (Home, Men, Women, Kids).
+ * Mỗi dòng là một "khối nội dung" (Section) mà Admin có thể tạo/sửa/xóa từ Dashboard.
+ */
+export const pageSections = mysqlTable(
+  'page_sections',
+  {
+    id: serial('id').primaryKey(),
+    pageSlug: varchar('page_slug', { length: 50 }).notNull(), // 'home', 'men', 'women', 'kids'
+    sectionType: varchar('section_type', { length: 50 }).notNull(), // 'hero_slide', 'featured_collection', 'category_card', 'athlete_card', 'banner_cta'
+    title: varchar('title', { length: 255 }).notNull(),
+    subtitle: varchar('subtitle', { length: 500 }),
+    imageUrl: varchar('image_url', { length: 1000 }),
+    mobileImageUrl: varchar('mobile_image_url', { length: 1000 }),
+    linkUrl: varchar('link_url', { length: 1000 }),
+    linkText: varchar('link_text', { length: 100 }),
+    badgeText: varchar('badge_text', { length: 50 }), // "From 1.500.000 ₫", "NEW", etc.
+    icon: varchar('icon', { length: 100 }), // Lucide icon name for category cards
+    extraData: json('extra_data'), // Flexible JSON for additional props
+    displayOrder: int('display_order').default(0),
+    isActive: tinyint('is_active').default(1),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    pageSlugIdx: index('idx_ps_page_slug').on(table.pageSlug),
+    pageTypeIdx: index('idx_ps_page_type').on(table.pageSlug, table.sectionType),
+    orderIdx: index('idx_ps_order').on(table.displayOrder),
+  })
+);
+
+export const newsletterCampaigns = mysqlTable('newsletter_campaigns', {
+  id: serial('id').primaryKey(),
+  title: varchar('title', { length: 255 }).notNull(),
+  subject: varchar('subject', { length: 255 }).notNull(),
+  message: text('message').notNull(),
+  recipientCount: int('recipient_count').default(0),
+  sentAt: timestamp('sent_at').defaultNow(),
+  adminId: bigint('admin_id', { mode: 'number', unsigned: true }),
+});
+
+export const emailTemplates = mysqlTable('email_templates', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 255 }).notNull(), // Tên hiển thị: "Xác nhận đơn hàng"
+  slug: varchar('slug', { length: 100 }).notNull().unique(), // Key: "order_confirmation"
+  subject: varchar('subject', { length: 255 }).notNull(),
+  htmlBody: longtext('html_body').notNull(),
+  variables: text('variables'), // Ghi chú các biến khả dụng: "customer_name, order_id"
+  description: varchar('description', { length: 500 }),
+  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });

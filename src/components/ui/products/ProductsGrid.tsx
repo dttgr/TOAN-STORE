@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
 import ProductCard from './ProductCard';
 import Pagination from './Pagination';
+import { LayoutList, ArrowDown } from 'lucide-react';
 
 interface ProductType {
   id: number;
@@ -255,26 +256,12 @@ const ProductsGrid = ({
           >
             {infiniteScroll ? (
               <>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 6h16M4 12h16M4 18h16"
-                  />
-                </svg>
+                <LayoutList size={14} />
                 Pagination
               </>
             ) : (
               <>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 14l-7 7m0 0l-7-7m7 7V3"
-                  />
-                </svg>
+                <ArrowDown size={14} />
                 Infinite Scroll
               </>
             )}

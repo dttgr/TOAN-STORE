@@ -4,17 +4,18 @@ import { db } from '@/lib/db/drizzle';
 import { orders as ordersTable, transactions as transactionsTable } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { updateOrderStatus } from '@/lib/db/repositories/order';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Xử lý thông báo thanh toán tức thời (Instant Payment Notification - IPN).
- * Đây là đầu cuối Server-to-Server từ VNPAY.
+ * đây là đầu cuối Server-to-Server từ VNPAY.
  * Luồng bảo mật tối đa:
  * 1. Verify Checksum: Chống giả mạo dữ liệu.
  * 2. Database Transaction: Đảm bảo tính nhất quán (Atomicity).
  * 3. Idempotency Check (FOR UPDATE): Chống việc xử lý trùng lặp giao dịch (Double spending).
  * 4. State Machine: Cập nhật trạng thái đơn hàng và kích hoạt log hậu cần.
  */
-export async function GET(request: Request) {
+async function vnpayIpnHandler(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = Object.fromEntries(searchParams.entries());
 
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
               eq(transactionsTable.paymentProvider, 'vnpay')
             )
           ) as any
-      ).forUpdate();
+      ).for('update');
 
       if (existingTx && (existingTx.status === 'success' || existingTx.status === 'failed')) {
         return NextResponse.json({ RspCode: '02', Message: 'Transaction already processed' });
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
           })
           .from(ordersTable)
           .where(eq(ordersTable.id, orderId)) as any
-      ).forUpdate();
+      ).for('update');
 
       if (!order) {
         return NextResponse.json({ RspCode: '01', Message: 'Order not found' });
@@ -103,3 +104,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ RspCode: '99', Message: 'Unknown error' });
   }
 }
+
+export const GET = withRateLimit(vnpayIpnHandler, {
+  tag: 'payment',
+  limit: 20,
+  windowMs: 60 * 1000,
+});

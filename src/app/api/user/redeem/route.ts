@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
               isNull(usersTable.deletedAt)
             )
           ) as any
-      ).forUpdate();
+      ).for('update');
 
       if (!userRow) {
         return ResponseWrapper.forbidden('Tài khoản không hợp lệ');
@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
               or(isNull(vouchersTable.validUntil), gt(vouchersTable.validUntil, new Date()))
             )
           ) as any
-      ).forUpdate();
+      ).for('update');
 
       if (!voucher) {
         return ResponseWrapper.error('Voucher không khả dụng hoặc đã được người khác nhận', 400);

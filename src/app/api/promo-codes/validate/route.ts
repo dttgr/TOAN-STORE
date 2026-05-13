@@ -9,11 +9,12 @@ import {
 import { eq, and, sql, count } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Kiểm tra tính hợp lệ của mã giảm giá (Voucher/Coupon).
  */
-export async function POST(req: NextRequest) {
+async function validateCouponHandler(req: Request) {
   try {
     const body: any = await req.json();
     const { code, orderAmount, items } = body;
@@ -261,3 +262,9 @@ export async function POST(req: NextRequest) {
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }
 }
+
+export const POST = withRateLimit(validateCouponHandler as any, {
+  tag: 'api',
+  limit: 10,
+  windowMs: 60 * 1000,
+});

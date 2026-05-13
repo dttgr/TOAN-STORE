@@ -5,6 +5,21 @@ import Link from 'next/link';
 import Image from 'next/image';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate } from '@/lib/utils/date-utils';
+import { HasPermission } from '@/contexts/AdminAuthContext';
+import AuditLogModal from '@/components/admin/AuditLogModal';
+import {
+  History,
+  Eye,
+  Edit,
+  Trash2,
+  ToggleLeft,
+  ToggleRight,
+  CheckSquare,
+  Square,
+  X,
+  Plus,
+} from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 interface News {
   id: number;
@@ -29,6 +44,22 @@ export default function AdminNewsPage() {
   const [publishedFilter, setPublishedFilter] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingNews, setEditingNews] = useState<News | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+
+  // Audit Log State
+  const [logModal, setLogModal] = useState<{
+    isOpen: boolean;
+    newsId: number | null;
+    newsTitle: string;
+  }>({
+    isOpen: false,
+    newsId: null,
+    newsTitle: '',
+  });
+
+  const openLogs = (id: number, title: string) => {
+    setLogModal({ isOpen: true, newsId: id, newsTitle: title });
+  };
 
   const [formData, setFormData] = useState({
     title: '',
@@ -79,17 +110,17 @@ export default function AdminNewsPage() {
       const result = await response.json();
 
       if (result.success) {
-        alert(editingNews ? 'Cập nhật thành công!' : 'Tạo mới thành công!');
+        toast.success(editingNews ? 'Cập nhật thành công!' : 'Tạo mới thành công!');
         setShowForm(false);
         setEditingNews(null);
         resetForm();
         fetchNews();
       } else {
-        alert(result.message || 'Có lỗi xảy ra');
+        toast.error(result.message || 'Có lỗi xảy ra');
       }
     } catch (error) {
       console.error('Error saving news:', error);
-      alert('Lỗi khi lưu tin tức');
+      toast.error('Lỗi khi lưu tin tức');
     }
   };
 
@@ -101,14 +132,85 @@ export default function AdminNewsPage() {
       const result = await response.json();
 
       if (result.success) {
-        alert('Xóa thành công!');
+        toast.success('Xóa thành công!');
         fetchNews();
       } else {
-        alert(result.message);
+        toast.error(result.message);
       }
     } catch (error) {
       console.error('Error deleting news:', error);
-      alert('Lỗi khi xóa tin tức');
+    }
+  };
+
+  const handleToggleStatus = async (id: number, currentStatus: number) => {
+    try {
+      const response = await fetch(`/api/admin/news/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPublished: currentStatus === 1 ? 0 : 1 }),
+      });
+      if (response.ok) {
+        toast.success('Đã cập nhật trạng thái');
+        fetchNews();
+      }
+    } catch (error) {
+      toast.error('Lỗi khi cập nhật trạng thái');
+    }
+  };
+
+  const handleDuplicate = async (newsItem: News) => {
+    try {
+      const response = await fetch('/api/admin/news', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...newsItem,
+          title: `${newsItem.title} (Copy)`,
+          is_published: false,
+        }),
+      });
+      if (response.ok) {
+        toast.success('Đã nhân bản bài viết');
+        fetchNews();
+      }
+    } catch (error) {
+      toast.error('Lỗi khi nhân bản');
+    }
+  };
+
+  const handleBulkAction = async (action: 'delete' | 'status', value?: any) => {
+    if (action === 'delete' && !confirm(`Bạn có chắc muốn xóa ${selectedIds.length} bài viết?`))
+      return;
+
+    try {
+      const response = await fetch('/api/admin/news/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds, action, value }),
+      });
+      if (response.ok) {
+        toast.success('Thực hiện thành công');
+        setSelectedIds([]);
+        fetchNews();
+      }
+    } catch (error) {
+      toast.error('Lỗi khi thực hiện hành động hàng loạt');
+    }
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === news.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(news.map((n) => n.id));
+    }
+  };
+
+  const toggleSelect = (id: number) => {
+    if (selectedIds.includes(id)) {
+      setSelectedIds(selectedIds.filter((i) => i !== id));
+    } else {
+      setSelectedIds([...selectedIds, id]);
     }
   };
 
@@ -143,17 +245,55 @@ export default function AdminNewsPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-bold">Quản Lý Tin Tức</h1>
-          <button
-            onClick={() => {
-              setEditingNews(null);
-              resetForm();
-              setShowForm(!showForm);
-            }}
-            className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800"
-          >
-            {showForm ? 'Hủy' : '+ Tạo Tin Mới'}
-          </button>
+          <HasPermission do="write:news">
+            <button
+              onClick={() => {
+                setEditingNews(null);
+                resetForm();
+                setShowForm(!showForm);
+              }}
+              className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+            >
+              {showForm ? 'Hủy bỏ' : 'Tạo Tin Mới'}
+            </button>
+          </HasPermission>
         </div>
+
+        {/* Bulk Action Bar */}
+        {selectedIds.length > 0 && (
+          <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
+            <div className="flex items-center gap-4">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+                {selectedIds.length} bài viết đã chọn
+              </span>
+              <div className="h-4 w-px bg-zinc-700" />
+              <button
+                onClick={() => handleBulkAction('status', true)}
+                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+              >
+                <CheckSquare className="w-4 h-4" /> Xuất bản
+              </button>
+              <button
+                onClick={() => handleBulkAction('status', false)}
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
+              >
+                <Square className="w-4 h-4" /> Gỡ xuống
+              </button>
+              <button
+                onClick={() => handleBulkAction('delete')}
+                className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
+              >
+                <Trash2 className="w-4 h-4" /> Xóa tất cả
+              </button>
+            </div>
+            <button
+              onClick={() => setSelectedIds([])}
+              className="text-zinc-400 hover:text-white transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        )}
 
         {/* Form */}
         {showForm && (
@@ -169,7 +309,7 @@ export default function AdminNewsPage() {
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   required
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  className="w-full border border-zinc-200 rounded-lg px-3 py-2"
                   placeholder="Nhập tiêu đề tin tức"
                 />
               </div>
@@ -180,7 +320,7 @@ export default function AdminNewsPage() {
                   value={formData.excerpt}
                   onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
                   rows={2}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  className="w-full border border-zinc-200 rounded-lg px-3 py-2"
                   placeholder="Mô tả ngắn gọn về tin tức"
                 />
               </div>
@@ -192,7 +332,7 @@ export default function AdminNewsPage() {
                   onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                   required
                   rows={8}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                  className="w-full border border-zinc-200 rounded-lg px-3 py-2"
                   placeholder="Nội dung chi tiết của tin tức"
                 />
               </div>
@@ -204,7 +344,7 @@ export default function AdminNewsPage() {
                     type="url"
                     value={formData.image_url}
                     onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                    className="w-full border border-zinc-200 rounded-lg px-3 py-2"
                     placeholder="https://..."
                   />
                 </div>
@@ -213,7 +353,7 @@ export default function AdminNewsPage() {
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2"
+                    className="w-full border border-zinc-200 rounded-lg px-3 py-2"
                   >
                     <option value="">-- Chọn danh mục --</option>
                     <option value="Sản Phẩm">Sản Phẩm</option>
@@ -251,7 +391,7 @@ export default function AdminNewsPage() {
                     setEditingNews(null);
                     resetForm();
                   }}
-                  className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+                  className="px-6 py-2 border border-zinc-200 rounded-lg hover:bg-gray-50"
                 >
                   Hủy
                 </button>
@@ -268,12 +408,12 @@ export default function AdminNewsPage() {
               placeholder="Tìm kiếm tiêu đề..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2"
+              className="border border-zinc-200 rounded-lg px-3 py-2"
             />
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2"
+              className="border border-zinc-200 rounded-lg px-3 py-2"
             >
               <option value="">Tất cả danh mục</option>
               <option value="Sản Phẩm">Sản Phẩm</option>
@@ -284,7 +424,7 @@ export default function AdminNewsPage() {
             <select
               value={publishedFilter}
               onChange={(e) => setPublishedFilter(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2"
+              className="border border-zinc-200 rounded-lg px-3 py-2"
             >
               <option value="">Tất cả trạng thái</option>
               <option value="published">Đã xuất bản</option>
@@ -298,31 +438,72 @@ export default function AdminNewsPage() {
           <table className="w-full">
             <thead className="bg-gray-50 border-b">
               <tr>
-                <th className="px-4 py-3 text-left text-sm font-medium">Tiêu đề</th>
-                <th className="px-4 py-3 text-left text-sm font-medium">Danh mục</th>
-                <th className="px-4 py-3 text-left text-sm font-medium">Tác giả</th>
-                <th className="px-4 py-3 text-center text-sm font-medium">Trạng thái</th>
-                <th className="px-4 py-3 text-center text-sm font-medium">Lượt xem</th>
-                <th className="px-4 py-3 text-center text-sm font-medium">Ngày tạo</th>
-                <th className="px-4 py-3 text-center text-sm font-medium">Hành động</th>
+                <th className="w-12 px-6 py-4">
+                  <button
+                    onClick={toggleSelectAll}
+                    className="text-zinc-400 hover:text-zinc-900 transition-colors"
+                  >
+                    {selectedIds.length === news.length && news.length > 0 ? (
+                      <CheckSquare className="w-5 h-5 text-zinc-600" />
+                    ) : (
+                      <Square className="w-5 h-5" />
+                    )}
+                  </button>
+                </th>
+                <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                  Tiêu đề
+                </th>
+                <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                  Danh mục
+                </th>
+                <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                  Tác giả
+                </th>
+                <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                  Trạng thái
+                </th>
+                <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                  Lượt xem
+                </th>
+                <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                  Ngày tạo
+                </th>
+                <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                  Hành động
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
                     Đang tải...
                   </td>
                 </tr>
               ) : !news || news.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
                     Không có tin tức nào
                   </td>
                 </tr>
               ) : (
                 news.map((item) => (
-                  <tr key={item.id} className="hover:bg-gray-50">
+                  <tr
+                    key={item.id}
+                    className="hover:bg-zinc-50/50 transition-colors border-b last:border-0 border-zinc-100"
+                  >
+                    <td className="px-6 py-4">
+                      <button
+                        onClick={() => toggleSelect(item.id)}
+                        className="text-zinc-300 hover:text-zinc-900 transition-colors"
+                      >
+                        {selectedIds.includes(item.id) ? (
+                          <CheckSquare className="w-5 h-5 text-zinc-600" />
+                        ) : (
+                          <Square className="w-5 h-5" />
+                        )}
+                      </button>
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {item.image_url && (
@@ -336,39 +517,108 @@ export default function AdminNewsPage() {
                         )}
                         <div className="max-w-xs">
                           <p className="font-medium line-clamp-1">{item.title}</p>
-                          <p className="text-sm text-gray-500 line-clamp-1">{item.excerpt}</p>
+                          <p className="text-sm text-zinc-500 line-clamp-1">{item.excerpt}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-sm">{item.category || '-'}</td>
                     <td className="px-4 py-3 text-sm">{item.author_name || '-'}</td>
                     <td className="px-4 py-3 text-center">
-                      <span
-                        className={`px-2 py-1 text-xs rounded-full ${
-                          item.is_published
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-gray-100 text-gray-800'
+                      <button
+                        onClick={() => handleToggleStatus(item.id, item.is_published)}
+                        className={`flex items-center gap-2 mx-auto px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all border ${
+                          item.is_published === 1
+                            ? 'bg-green-50 text-green-700 border-green-200'
+                            : 'bg-zinc-100 text-zinc-500 border-zinc-200'
                         }`}
                       >
-                        {item.is_published ? 'Đã xuất bản' : 'Bản nháp'}
-                      </span>
+                        {item.is_published === 1 ? (
+                          <>
+                            <ToggleRight className="w-4 h-4" /> Đã xuất bản
+                          </>
+                        ) : (
+                          <>
+                            <ToggleLeft className="w-4 h-4" /> Bản nháp
+                          </>
+                        )}
+                      </button>
                     </td>
                     <td className="px-4 py-3 text-center text-sm">{item.views}</td>
                     <td className="px-4 py-3 text-center text-sm">{formatDate(item.created_at)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-center gap-2">
-                        <button
-                          onClick={() => handleEdit(item)}
-                          className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50"
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item.id)}
-                          className="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700"
-                        >
-                          Xóa
-                        </button>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-col items-end gap-2">
+                        {/* Row 1: Status, Log, Add */}
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => handleToggleStatus(item.id, item.is_published)}
+                            className={`p-2 rounded-lg transition-colors ${
+                              item.is_published === 1
+                                ? 'hover:bg-amber-50 text-amber-600'
+                                : 'hover:bg-emerald-50 text-emerald-600'
+                            }`}
+                            title={item.is_published === 1 ? 'Gỡ bài viết' : 'Xuất bản bài viết'}
+                          >
+                            {item.is_published === 1 ? (
+                              <ToggleLeft className="w-4 h-4" />
+                            ) : (
+                              <ToggleRight className="w-4 h-4" />
+                            )}
+                          </button>
+
+                          <HasPermission do="read:audit_logs">
+                            <button
+                              onClick={() => openLogs(item.id, item.title)}
+                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                              title="Nhật ký thay đổi"
+                            >
+                              <History className="w-4 h-4" />
+                            </button>
+                          </HasPermission>
+
+                          <button
+                            onClick={() => {
+                              setEditingNews(null);
+                              resetForm();
+                              setShowForm(true);
+                            }}
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Thêm mới bài viết"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Row 2: View, Edit, Delete */}
+                        <div className="flex items-center justify-end gap-2">
+                          <a
+                            href={`/news/${item.slug}`}
+                            target="_blank"
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Xem trên website"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </a>
+
+                          <HasPermission do="write:news">
+                            <button
+                              onClick={() => handleEdit(item)}
+                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                              title="Chỉnh sửa"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                          </HasPermission>
+
+                          <HasPermission do="delete:news">
+                            <button
+                              onClick={() => handleDelete(item.id)}
+                              className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                              title="Xóa"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </HasPermission>
+                        </div>
                       </div>
                     </td>
                   </tr>
@@ -378,6 +628,14 @@ export default function AdminNewsPage() {
           </table>
         </div>
       </div>
+
+      <AuditLogModal
+        isOpen={logModal.isOpen}
+        onClose={() => setLogModal({ ...logModal, isOpen: false })}
+        entityType="news"
+        entityId={logModal.newsId || ''}
+        title={logModal.newsTitle}
+      />
     </AdminLayout>
   );
 }

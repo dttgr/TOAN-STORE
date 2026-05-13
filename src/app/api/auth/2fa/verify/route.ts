@@ -12,6 +12,8 @@ import { logSecurityEvent } from '@/lib/db/repositories/audit';
 import { decrypt, hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Xác thực mã OTP và hoàn tất đăng nhập.
  * Chốt chặn bảo mật:

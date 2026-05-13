@@ -9,7 +9,10 @@ import { MeiliSearch } from 'meilisearch';
 
 // Initialize the MeiliSearch client lazily to avoid connection errors during build
 const host = process.env.NEXT_PUBLIC_MEILISEARCH_HOST || 'http://127.0.0.1:7700';
-const apiKey = process.env.MEILISEARCH_MASTER_KEY || 'masterKey';
+const apiKey = process.env.MEILISEARCH_MASTER_KEY;
+if (!apiKey && process.env.NODE_ENV === 'production') {
+  throw new Error('CRITICAL: MEILISEARCH_MASTER_KEY is required in production');
+}
 
 let _meiliClient: MeiliSearch | null = null;
 

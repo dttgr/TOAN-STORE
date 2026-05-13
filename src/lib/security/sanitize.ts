@@ -1,32 +1,21 @@
+import xss, { IWhiteList } from 'xss';
+
 /**
- * Simple server-side HTML sanitizer.
- * Strips all HTML tags and decodes common HTML entities.
- * Used instead of isomorphic-dompurify to avoid jsdom ESM compatibility issues.
+ * [M-09 FIX] Sanitizer dùng thư viện `xss` được audit bảo mật,
+ * thay thế regex thủ công không đủ tin cậy.
+ *
+ * Hàm Sanitize HTML — Cho phép các tag an toàn, loại bỏ script/event handlers.
+ * Dùng cho các trường text thông thường (tên, địa chỉ...).
  */
 export function sanitizeHtml(input: string): string {
   if (!input) return '';
 
-  return (
-    input
-      // Remove script tags and contents
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-      // Remove style tags and contents
-      .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-      // Remove on* event handlers
-      .replace(/\s*on\w+\s*=\s*(['"])[^'"]*\1/gi, '')
-      .replace(/\s*on\w+\s*=\s*[^\s>]*/gi, '')
-      // Remove javascript: URIs
-      .replace(/href\s*=\s*(['"])javascript:[^'"]*\1/gi, 'href=$1#$1')
-      .replace(/src\s*=\s*(['"])javascript:[^'"]*\1/gi, 'src=$1#$1')
-      // Decode common HTML entities
-      .replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&quot;/g, '"')
-      .replace(/&#039;/g, "'")
-      .replace(/&#x27;/g, "'")
-      .replace(/&#x2F;/g, '/')
-  );
+  // Strip ALL HTML tags for simple text fields
+  return xss(input, {
+    whiteList: {}, // No tags allowed — strips everything
+    stripIgnoreTag: true,
+    stripIgnoreTagBody: ['script', 'style'],
+  });
 }
 
 /**
@@ -35,27 +24,90 @@ export function sanitizeHtml(input: string): string {
  */
 export function stripHtmlTags(input: string): string {
   if (!input) return '';
-  return input.replace(/<[^>]*>/g, '').trim();
+  return xss(input, {
+    whiteList: {},
+    stripIgnoreTag: true,
+    stripIgnoreTagBody: ['script', 'style'],
+  }).trim();
 }
 
 /**
  * Sanitize for rich HTML content (FAQ answers, news content).
  * Allows basic formatting tags but strips dangerous content.
+ *
+ * [M-09 FIX] Dùng xss library với whitelist được kiểm soát chặt chẽ.
  */
+const RICH_CONTENT_WHITELIST: IWhiteList = {
+  a: ['href', 'title', 'target'],
+  b: [],
+  blockquote: [],
+  br: [],
+  code: [],
+  em: [],
+  h1: [],
+  h2: [],
+  h3: [],
+  h4: [],
+  hr: [],
+  i: [],
+  img: ['src', 'alt', 'title', 'width', 'height'],
+  li: [],
+  ol: [],
+  p: ['style'],
+  pre: [],
+  s: [],
+  small: [],
+  span: ['style'],
+  strong: [],
+  sub: [],
+  sup: [],
+  table: [],
+  tbody: [],
+  td: [],
+  th: [],
+  thead: [],
+  tr: [],
+  u: [],
+  ul: [],
+};
+
 export function sanitizeRichContent(input: string): string {
   if (!input) return '';
 
-  // First remove dangerous content
-  const clean = input
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-    .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '')
-    .replace(/<embed[^>]*>/gi, '')
-    .replace(/\s*on\w+\s*=\s*(['"])[^'"]*\1/gi, '')
-    .replace(/\s*on\w+\s*=\s*[^\s>]*/gi, '')
-    .replace(/href\s*=\s*(['"])javascript:[^'"]*\1/gi, 'href=$1#$1')
-    .replace(/src\s*=\s*(['"])javascript:[^'"]*\1/gi, 'src=$1#$1');
+  return xss(input, {
+    whiteList: RICH_CONTENT_WHITELIST,
+    stripIgnoreTag: true,
+    stripIgnoreTagBody: ['script', 'style', 'iframe', 'object', 'embed'],
+    // Chặn javascript: URI trong href/src
+    onTagAttr: (tag, name, value) => {
+      if (
+        (name === 'href' || name === 'src') &&
+        value.trim().toLowerCase().startsWith('javascript:')
+      ) {
+        return `${name}="#"`;
+      }
+      // Giới hạn style attributes
+      if (name === 'style') {
+        // Strip styles nguy hiểm (expression, url)
+        const safe = value.replace(/expression\s*\(.*?\)/gi, '').replace(/url\s*\(.*?\)/gi, '');
+        return `${name}="${safe}"`;
+      }
+    },
+  });
+}
 
-  return clean;
+/**
+ * Normalize phone number — chỉ giữ lại số, +, dấu cách, gạch ngang.
+ */
+export function normalizePhone(phone: string): string {
+  if (!phone) return '';
+  return phone.replace(/[^\d+\s-]/g, '').trim();
+}
+
+/**
+ * Normalize email — lowercase và trim.
+ */
+export function normalizeEmail(email: string): string {
+  if (!email) return '';
+  return email.toLowerCase().trim();
 }

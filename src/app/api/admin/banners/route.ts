@@ -5,6 +5,7 @@ import { eq, and, desc, asc } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { invalidateCachePattern } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 const BANNERS_CACHE_PATTERN = 'global:banners:*';
 
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.error('Missing required fields', 400);
     }
 
-    await db.insert(bannersTable).values({
+    const [result] = await db.insert(bannersTable).values({
       title,
       description: description || '',
       imageUrl: finalImageUrl,
@@ -115,10 +116,23 @@ export async function POST(request: NextRequest) {
             : 1,
     });
 
+    const insertId = result.insertId;
+
+    // Log action
+    await logAdminAction(
+      admin.userId,
+      'CREATE_BANNER',
+      'banners',
+      insertId,
+      null,
+      { title, position },
+      request
+    );
+
     // Invalidate all banner caches
     await invalidateCachePattern(BANNERS_CACHE_PATTERN);
 
-    return ResponseWrapper.success(null, 'Banner created successfully');
+    return ResponseWrapper.success({ id: insertId }, 'Banner created successfully', 201);
   } catch (error) {
     console.error('Error creating banner:', error);
     return ResponseWrapper.serverError('Internal server error', error);
@@ -144,6 +158,13 @@ export async function PUT(request: NextRequest) {
       return ResponseWrapper.error('Missing banner ID', 400);
     }
 
+    const [current] = await db
+      .select()
+      .from(bannersTable)
+      .where(eq(bannersTable.id, Number(id)))
+      .limit(1);
+    if (!current) return ResponseWrapper.notFound('Banner not found');
+
     const updateData: any = {};
     if (updates.title !== undefined) updateData.title = updates.title;
     if (updates.description !== undefined) updateData.description = updates.description;
@@ -168,6 +189,17 @@ export async function PUT(request: NextRequest) {
       .update(bannersTable)
       .set(updateData)
       .where(eq(bannersTable.id, Number(id)));
+
+    // Log action
+    await logAdminAction(
+      admin.userId,
+      'UPDATE_BANNER',
+      'banners',
+      id,
+      current,
+      updateData,
+      request
+    );
 
     // Invalidate all banner caches
     await invalidateCachePattern(BANNERS_CACHE_PATTERN);
@@ -197,7 +229,24 @@ export async function DELETE(request: NextRequest) {
       return ResponseWrapper.error('Missing banner ID', 400);
     }
 
+    const [current] = await db
+      .select()
+      .from(bannersTable)
+      .where(eq(bannersTable.id, Number(id)))
+      .limit(1);
+
     await db.delete(bannersTable).where(eq(bannersTable.id, Number(id)));
+
+    // Log action
+    await logAdminAction(
+      admin.userId,
+      'DELETE_BANNER',
+      'banners',
+      id,
+      current || null,
+      { status: 'permanently_deleted' },
+      request
+    );
 
     // Invalidate all banner caches
     await invalidateCachePattern(BANNERS_CACHE_PATTERN);

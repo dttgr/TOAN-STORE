@@ -18,7 +18,7 @@ const poolConfig: any = {
   database: process.env.DB_NAME || 'toan_store',
   port: Number(process.env.DB_PORT) || 3306,
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: 15,
   queueLimit: 0,
   charset: 'utf8mb4',
   timezone: '+07:00',
@@ -55,10 +55,7 @@ export async function testConnection() {
  * Mọi query string (SELECT/INSERT/UPDATE) đều chạy qua hàm này.
  * Cú pháp: executeQuery<Product[]>('SELECT * FROM products WHERE id=?', [id])
  */
-export async function executeQuery<T = unknown[]>(
-  query: string,
-  params: (string | number | null)[] = []
-): Promise<T> {
+export async function executeQuery<T = unknown[]>(query: string, params: any[] = []): Promise<T> {
   try {
     const [rows] = await pool.query(query, params);
     return rows as T;

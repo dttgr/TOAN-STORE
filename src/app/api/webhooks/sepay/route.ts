@@ -13,12 +13,13 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    // 1. Verify Request
+    // 1. Security: ALWAYS require webhook secret — reject if not configured
     const authHeader = request.headers.get('authorization');
     const apiKey = authHeader?.replace('Bearer ', '');
+    const webhookSecret = process.env.SEPAY_WEBHOOK_SECRET;
 
-    if (process.env.SEPAY_WEBHOOK_SECRET && apiKey !== process.env.SEPAY_WEBHOOK_SECRET) {
-      logger.warn(`[SePay Webhook] Unauthorized attempt with API Key: ${apiKey}`);
+    if (!webhookSecret || apiKey !== webhookSecret) {
+      logger.warn(`[SePay Webhook] Unauthorized attempt — API Key: ${apiKey?.slice(0, 8)}***`);
       return ResponseWrapper.unauthorized();
     }
 
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
           .from(orders)
           .where(eq(orders.orderNumber, orderNumber))
           .limit(1) as any
-      ).forUpdate();
+      ).for('update');
 
       if (!order) {
         logger.warn(

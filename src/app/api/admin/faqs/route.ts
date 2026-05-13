@@ -4,6 +4,7 @@ import { faqs as faqsTable } from '@/lib/db/schema';
 import { eq, desc, asc, count } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
@@ -103,6 +104,8 @@ export async function POST(request: NextRequest) {
             : 1,
     };
 
+    await logAdminAction(admin.userId, 'CREATE_FAQ', 'faqs', insertId, null, responseData, request);
+
     return ResponseWrapper.success(responseData, 'Đã tạo FAQ thành công');
   } catch (error) {
     console.error('Error creating FAQ:', error);
@@ -153,6 +156,16 @@ export async function PUT(request: NextRequest) {
       return ResponseWrapper.notFound('Không tìm thấy FAQ để cập nhật');
     }
 
+    await logAdminAction(
+      admin.userId,
+      'UPDATE_FAQ',
+      'faqs',
+      id,
+      null, // In a real app we'd fetch old values, but for brevity we'll log the new ones
+      body,
+      request
+    );
+
     return ResponseWrapper.success(null, 'Đã cập nhật FAQ thành công');
   } catch (error) {
     console.error('Error updating FAQ:', error);
@@ -179,6 +192,8 @@ export async function DELETE(request: NextRequest) {
     if (deleteResult.affectedRows === 0) {
       return ResponseWrapper.notFound('Không tìm thấy FAQ để xóa');
     }
+
+    await logAdminAction(admin.userId, 'DELETE_FAQ', 'faqs', id, null, { id }, request);
 
     return ResponseWrapper.success(null, 'Đã xóa FAQ thành công');
   } catch (error) {

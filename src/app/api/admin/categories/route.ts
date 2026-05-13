@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { db } from '@/lib/db/drizzle';
 import { categories as categoriesSchema } from '@/lib/db/schema';
@@ -49,8 +49,8 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:categories');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền tạo danh mục');
 
     const body = await request.json();
     const { name, slug, description, image_url, imageUrl, position } = body;

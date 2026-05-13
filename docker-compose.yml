@@ -1,25 +1,67 @@
-version: '3.8'
-
 services:
+  # Next.js Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: toan-store-app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DB_HOST=db
+      - DB_USER=${DB_USER:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-root}
+      - DB_NAME=${DB_NAME:-toan_store}
+      - DB_PORT=3306
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - NEXT_PUBLIC_MEILISEARCH_HOST=http://meilisearch:7700
+      - MEILISEARCH_MASTER_KEY=${MEILI_MASTER_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      - SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - SMTP_FROM=${SMTP_FROM}
+      - CRON_SECRET=${CRON_SECRET}
+      - REFRESH_TOKEN_SECRET=${REFRESH_TOKEN_SECRET}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+    networks:
+      - toan-network
+
   # MySQL Database
   db:
     image: mysql:8.0
     container_name: toan-store-db
     restart: always
     environment:
-      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-      MYSQL_DATABASE: toan_store
+      # [C-02 FIX] Bắt buộc có mật khẩu — KHÔNG dùng MYSQL_ALLOW_EMPTY_PASSWORD
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-toan_store}
       MYSQL_ROOT_HOST: "%"
+    # [C-02 FIX] Không expose port MySQL ra ngoài host — chỉ accessible trong Docker network
+    # Uncomment dòng dưới NẾU cần MySQL Workbench/DBeaver truy cập local (chỉ dùng khi dev):
     ports:
-      - "3307:3306" # Tránh xung đột với MySQL cài sẵn (cổng 3306)
+      - "127.0.0.1:3307:3306"  # Bind 127.0.0.1 thay vì 0.0.0.0
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root"]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 30s
+      retries: 10
+      start_period: 60s
     networks:
       - toan-network
 
@@ -27,31 +69,20 @@ services:
   redis:
     image: redis:alpine
     container_name: toan-store-redis
-    ports:
-      - "6379:6379"
+    # [C-03 FIX] Yêu cầu mật khẩu Redis
+    command: sh -c 'if [ -n "${REDIS_PASSWORD}" ]; then redis-server --requirepass "${REDIS_PASSWORD}" --appendonly yes; else redis-server --appendonly yes; fi'
+    # [C-03 FIX] Không expose port Redis ra ngoài host
+    # Uncomment NẾU cần debug Redis local:
+    # ports:
+    #   - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     restart: always
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: [ "CMD-SHELL", "if [ -n \"${REDIS_PASSWORD}\" ]; then redis-cli -a \"${REDIS_PASSWORD}\" ping; else redis-cli ping; fi" ]
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      - toan-network
-
-  # MailHog for Local Email Testing
-  mailhog:
-    image: mailhog/mailhog
-    container_name: toan-store-mailhog
-    ports:
-      - "1025:1025" # SMTP server
-      - "8025:8025" # Web UI
-    healthcheck:
-      test: [ "CMD", "wget", "--spider", "-q", "http://localhost:8025" ]
-      interval: 30s
-      timeout: 5s
-      retries: 3
     networks:
       - toan-network
 
@@ -60,19 +91,22 @@ services:
     image: getmeili/meilisearch:v1.10
     container_name: toan-store-meilisearch
     environment:
-      - MEILI_MASTER_KEY=masterKey # Change in production
-    ports:
-      - "127.0.0.1:7700:7700"
+      # [H-02 FIX] Key mạnh từ biến môi trường — không fallback về "masterKey"
+      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY}
+    # [Security] Không expose Meilisearch ra ngoài — chỉ app container truy cập được
+    # ports:
+    #   - "127.0.0.1:7700:7700"
     volumes:
       - meili_data:/meili_data
     restart: always
     healthcheck:
-      test: [ "CMD", "wget", "--spider", "-q", "http://localhost:7700/health" ]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7700/health | grep -q 'available' || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - toan-network
+
 
 # Define networks
 networks:
@@ -84,3 +118,6 @@ volumes:
   mysql_data:
   redis_data:
   meili_data:
+  node_modules:
+  next_build:
+

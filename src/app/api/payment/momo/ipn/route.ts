@@ -5,6 +5,7 @@ import { orders as ordersTable, transactions as transactionsTable } from '@/lib/
 import { eq, and } from 'drizzle-orm';
 import { updateOrderStatus } from '@/lib/db/repositories/order';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Xử lý thông báo kết quả giao dịch từ MoMo (Instant Payment Notification).
@@ -13,7 +14,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 2. Kiểm tra Idempotency (Chống xử lý lặp) sử dụng SELECT FOR UPDATE.
  * 3. Cập nhật trạng thái Giao dịch và Đơn hàng đồng bộ trong Database Transaction.
  */
-export async function POST(request: NextRequest) {
+async function momoIpnHandler(request: NextRequest) {
   try {
     const body = await request.json();
 
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
               eq(transactionsTable.paymentProvider, 'momo')
             )
           ) as any
-      ).forUpdate();
+      ).for('update');
 
       if (existingTx && (existingTx.status === 'success' || existingTx.status === 'failed')) {
         return ResponseWrapper.success(null, 'Transaction already processed');
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
           })
           .from(ordersTable)
           .where(eq(ordersTable.id, numericOrderId)) as any
-      ).forUpdate();
+      ).for('update');
 
       if (!order) {
         return ResponseWrapper.notFound('Order not found');
@@ -104,3 +105,9 @@ export async function POST(request: NextRequest) {
     return ResponseWrapper.serverError('Internal Server Error', error);
   }
 }
+
+export const POST = withRateLimit(momoIpnHandler as any, {
+  tag: 'payment',
+  limit: 20,
+  windowMs: 60 * 1000,
+});

@@ -16,8 +16,15 @@ export default function PaymentQRCode({
   accountNumber = process.env.NEXT_PUBLIC_BANK_ACCOUNT_NUMBER || '113366668888',
   bankId = process.env.NEXT_PUBLIC_BANK_ID || 'MB',
 }: PaymentQRCodeProps) {
-  // SePay QuickLink format: https://qr.sepay.vn/img?acc=<STK>&bank=<BANK>&amount=<AMOUNT>&des=<DESCRIPTION>&accountName=<NAME>&api_key=<API_KEY>
-  const qrUrl = `https://qr.sepay.vn/img?acc=${accountNumber}&bank=${bankId}&amount=${amount}&des=${encodeURIComponent(description)}&accountName=${encodeURIComponent(accountName)}&api_key=${process.env.NEXT_PUBLIC_SEPAY_API_TOKEN}`;
+  // Securely generate URL via server proxy to hide API KEY
+  const params = new URLSearchParams({
+    acc: accountNumber,
+    bank: bankId,
+    amount: amount.toString(),
+    des: description,
+    accountName: accountName,
+  });
+  const qrUrl = `/api/payment/qr?${params.toString()}`;
 
   return (
     <div className="flex flex-col items-center justify-center p-6 bg-white border-2 border-dashed border-gray-300 rounded-lg">

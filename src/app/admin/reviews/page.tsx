@@ -3,6 +3,21 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate } from '@/lib/utils/date-utils';
+import { HasPermission } from '@/contexts/AdminAuthContext';
+import AuditLogModal from '@/components/admin/AuditLogModal';
+import {
+  History,
+  Star,
+  CheckCircle,
+  XCircle,
+  Trash2,
+  Eye,
+  Plus,
+  MessageSquare,
+  Package,
+  Check,
+} from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 interface Review {
   id: number;
@@ -34,11 +49,27 @@ export default function AdminReviewsPage() {
   const [replyingTo, setReplyingTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
 
+  // Audit Log State
+  const [logModal, setLogModal] = useState<{
+    isOpen: boolean;
+    reviewId: number | null;
+    reviewerName: string;
+  }>({
+    isOpen: false,
+    reviewId: null,
+    reviewerName: '',
+  });
+
+  const openLogs = (id: number, name: string) => {
+    setLogModal({ isOpen: true, reviewId: id, reviewerName: name });
+  };
+
   useEffect(() => {
     fetchReviews();
   }, [page, statusFilter]);
 
   const fetchReviews = async () => {
+    setLoading(true);
     try {
       const params = new URLSearchParams({
         status: statusFilter,
@@ -71,15 +102,16 @@ export default function AdminReviewsPage() {
       });
 
       if (response.ok) {
+        toast.success(`Đã ${newStatus === 'approved' ? 'duyệt' : 'từ chối'} đánh giá`);
         fetchReviews();
       }
     } catch (error) {
-      console.error('Error updating review:', error);
+      toast.error('Lỗi khi cập nhật trạng thái');
     }
   };
 
   const deleteReview = async (reviewId: number) => {
-    if (!confirm('Are you sure you want to delete this review?')) return;
+    if (!confirm('Bạn có chắc muốn xóa đánh giá này?')) return;
 
     try {
       const response = await fetch(`/api/reviews?id=${reviewId}`, {
@@ -87,10 +119,11 @@ export default function AdminReviewsPage() {
       });
 
       if (response.ok) {
+        toast.success('Đã xóa đánh giá');
         fetchReviews();
       }
     } catch (error) {
-      console.error('Error deleting review:', error);
+      toast.error('Lỗi khi xóa đánh giá');
     }
   };
 
@@ -105,22 +138,24 @@ export default function AdminReviewsPage() {
       });
 
       if (response.ok) {
+        toast.success('Đã gửi phản hồi');
         setReplyingTo(null);
         setReplyText('');
         fetchReviews();
       }
     } catch (error) {
-      console.error('Error submitting reply:', error);
+      toast.error('Lỗi khi gửi phản hồi');
     }
   };
 
   const renderStars = (rating: number) => {
     return (
-      <div className="flex">
+      <div className="flex text-yellow-400">
         {[1, 2, 3, 4, 5].map((star) => (
-          <span key={star} className={star <= rating ? 'text-yellow-400' : 'text-gray-300'}>
-            ★
-          </span>
+          <Star
+            key={star}
+            className={`w-3 h-3 ${star <= rating ? 'fill-current' : 'text-gray-300'}`}
+          />
         ))}
       </div>
     );
@@ -132,19 +167,21 @@ export default function AdminReviewsPage() {
         {/* Header */}
         <div className="flex justify-between items-end">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Reviews</h1>
-            <p className="mt-1 text-sm text-gray-500">Moderate product reviews</p>
+            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">Reviews</h1>
+            <p className="mt-1 text-sm font-medium text-zinc-500">Moderate product reviews</p>
           </div>
-          <div className="text-sm font-medium bg-gray-100 px-4 py-2 rounded-full">
-            Total Reviews: <span className="font-bold">{total}</span>
+          <div className="text-sm font-bold bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl shadow-sm border border-zinc-200">
+            Total: <span className="text-lg ml-1">{total}</span>
           </div>
         </div>
 
         {/* Filter */}
-        <div className="bg-white rounded-lg shadow p-4">
-          <div className="flex items-center space-x-4">
-            <label className="text-sm font-medium text-gray-700">Filter by status:</label>
-            <div className="flex space-x-2">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-8">
+          <div className="flex items-center gap-4">
+            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest px-1">
+              Filter by status:
+            </span>
+            <div className="flex gap-2">
               {['pending', 'approved', 'rejected'].map((status) => (
                 <button
                   key={status}
@@ -152,10 +189,10 @@ export default function AdminReviewsPage() {
                     setStatusFilter(status);
                     setPage(1);
                   }}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  className={`px-6 py-2 rounded-xl text-sm font-bold transition-all ${
                     statusFilter === status
-                      ? 'bg-black text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                      ? 'bg-black text-white shadow-lg'
+                      : 'bg-zinc-50 text-zinc-500 hover:bg-zinc-100 border border-zinc-100'
                   }`}
                 >
                   {status.charAt(0).toUpperCase() + status.slice(1)}
@@ -166,200 +203,254 @@ export default function AdminReviewsPage() {
         </div>
 
         {/* Reviews List */}
-        <div className="bg-white rounded-lg shadow">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
           {loading ? (
-            <div className="flex items-center justify-center h-64">
-              <div className="text-center">
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-                <p className="mt-2 text-gray-600">Loading reviews...</p>
-              </div>
+            <div className="p-20 flex justify-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black" />
             </div>
           ) : (
-            <>
-              <div className="divide-y divide-gray-200">
-                {reviews.length === 0 ? (
-                  <div className="p-8 text-center text-gray-500">
-                    No {statusFilter} reviews found
-                  </div>
-                ) : (
-                  reviews.map((review) => (
-                    <div key={review.id} className="p-6 hover:bg-gray-50">
-                      <div className="flex items-start space-x-4">
-                        {/* Product Image */}
+            <div className="divide-y divide-zinc-100">
+              {reviews.length === 0 ? (
+                <div className="p-20 text-center text-zinc-500 font-medium italic">
+                  No {statusFilter} reviews found
+                </div>
+              ) : (
+                reviews.map((review) => (
+                  <div key={review.id} className="p-8 hover:bg-zinc-50/50 transition-colors">
+                    <div className="flex items-start gap-6">
+                      {/* Product Image */}
+                      <div className="w-24 h-24 relative flex-shrink-0">
                         <img
                           src={review.product_image || '/placeholder.png'}
                           alt={review.product_name}
-                          className="w-20 h-20 object-cover rounded"
+                          className="w-full h-full object-cover rounded-2xl border border-zinc-100 shadow-sm"
                         />
+                      </div>
 
-                        {/* Review Content */}
-                        <div className="flex-1">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <h3 className="font-medium text-gray-900">{review.product_name}</h3>
-                              <p className="text-sm text-gray-500 mt-1">
-                                By {review.user_name} • {formatDate(review.created_at)}
-                              </p>
+                      {/* Review Content */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <h3 className="text-lg font-black text-zinc-900 truncate">
+                              {review.product_name}
+                            </h3>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-xs font-bold text-zinc-400">
+                                By {review.user_name}
+                              </span>
+                              <span className="w-1 h-1 bg-zinc-300 rounded-full" />
+                              <span className="text-xs font-medium text-zinc-400">
+                                {formatDate(review.created_at)}
+                              </span>
                             </div>
-                            <div className="flex items-center space-x-2">
+                            <div className="mt-2">{renderStars(review.rating)}</div>
+                          </div>
+
+                          <div className="flex flex-col items-end gap-2">
+                            {/* Row 1: Status, History, Web */}
+                            <div className="flex items-center justify-end gap-2">
                               <span
-                                className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                                className={`text-[10px] font-bold px-2 py-0.5 border rounded-md uppercase tracking-widest ${
                                   review.status === 'approved'
-                                    ? 'bg-green-100 text-green-800'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
                                     : review.status === 'rejected'
-                                      ? 'bg-red-100 text-red-800'
-                                      : 'bg-yellow-100 text-yellow-800'
+                                      ? 'bg-red-50 text-red-700 border-red-100'
+                                      : 'bg-amber-50 text-amber-700 border-amber-100'
                                 }`}
                               >
                                 {review.status}
                               </span>
-                            </div>
-                          </div>
 
-                          <div className="mt-2">{renderStars(review.rating)}</div>
-
-                          {review.title && (
-                            <h4 className="mt-2 font-medium text-gray-900">{review.title}</h4>
-                          )}
-
-                          <p className="mt-2 text-gray-700">{review.comment}</p>
-
-                          {/* Review Media */}
-                          {review.media && review.media.length > 0 && (
-                            <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
-                              {review.media.map((item) => (
-                                <div
-                                  key={item.id}
-                                  className="relative w-20 h-20 flex-shrink-0 rounded-md overflow-hidden bg-gray-100 border"
-                                >
-                                  {item.media_type === 'image' ? (
-                                    <img
-                                      src={item.media_url}
-                                      alt="Review"
-                                      className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
-                                      onClick={() => window.open(item.media_url, '_blank')}
-                                    />
-                                  ) : (
-                                    <video
-                                      src={item.media_url}
-                                      className="w-full h-full object-cover cursor-pointer"
-                                      onClick={() => window.open(item.media_url, '_blank')}
-                                    />
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          {review.admin_reply && (
-                            <div className="mt-3 p-3 bg-blue-50 rounded border border-blue-200">
-                              <p className="text-sm font-medium text-blue-900">Admin Reply:</p>
-                              <p className="text-sm text-blue-800 mt-1">{review.admin_reply}</p>
-                            </div>
-                          )}
-
-                          {/* Actions */}
-                          <div className="mt-4 flex items-center space-x-3">
-                            {review.status !== 'approved' && (
-                              <button
-                                onClick={() => updateReviewStatus(review.id, 'approved')}
-                                className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700 transition-colors"
-                              >
-                                Approve
-                              </button>
-                            )}
-                            {review.status !== 'rejected' && (
-                              <button
-                                onClick={() => updateReviewStatus(review.id, 'rejected')}
-                                className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 transition-colors"
-                              >
-                                Reject
-                              </button>
-                            )}
-                            <button
-                              onClick={() => deleteReview(review.id)}
-                              className="px-3 py-1 bg-red-600 text-white text-sm rounded hover:bg-red-700 transition-colors"
-                            >
-                              Delete
-                            </button>
-                            <button
-                              onClick={() => {
-                                setReplyingTo(review.id);
-                                setReplyText(review.admin_reply || '');
-                              }}
-                              className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 transition-colors"
-                            >
-                              {review.admin_reply ? 'Edit Reply' : 'Reply'}
-                            </button>
-                          </div>
-
-                          {/* Reply Form */}
-                          {replyingTo === review.id && (
-                            <div className="mt-4 p-3 bg-blue-50 rounded border border-blue-200">
-                              <p className="text-sm font-medium text-blue-900 mb-2">
-                                Write your reply:
-                              </p>
-                              <textarea
-                                value={replyText}
-                                onChange={(e) => setReplyText(e.target.value)}
-                                placeholder="Your admin reply..."
-                                className="w-full px-3 py-2 border border-gray-300 rounded text-sm"
-                                rows={3}
-                              />
-                              <div className="flex items-center space-x-2 mt-2">
+                              <HasPermission do="view:audit_logs">
                                 <button
-                                  onClick={() => submitReply(review.id)}
-                                  className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700"
+                                  onClick={() => openLogs(review.id, review.user_name)}
+                                  className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                  title="Lịch sử"
                                 >
-                                  Submit Reply
+                                  <History className="w-4 h-4" />
                                 </button>
+                              </HasPermission>
+
+                              <Link
+                                href={`/admin/products`}
+                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                title="Sản phẩm"
+                              >
+                                <Package className="w-4 h-4" />
+                              </Link>
+                            </div>
+
+                            {/* Row 2: Approve, Reject, Delete */}
+                            <div className="flex items-center justify-end gap-2">
+                              <HasPermission do="write:reviews">
+                                <button
+                                  onClick={() => updateReviewStatus(review.id, 'approved')}
+                                  className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                                  disabled={review.status === 'approved'}
+                                  title="Duyệt"
+                                >
+                                  <Check className="w-4 h-4" />
+                                </button>
+                              </HasPermission>
+
+                              <HasPermission do="write:reviews">
+                                <button
+                                  onClick={() => updateReviewStatus(review.id, 'rejected')}
+                                  className="p-2 bg-amber-50 text-amber-600 border-amber-100 rounded-lg hover:bg-amber-100 transition-colors disabled:opacity-50"
+                                  disabled={review.status === 'rejected'}
+                                  title="Từ chối"
+                                >
+                                  <XCircle className="w-4 h-4" />
+                                </button>
+                              </HasPermission>
+
+                              <HasPermission do="delete:reviews">
+                                <button
+                                  onClick={() => deleteReview(review.id)}
+                                  className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                                  title="Xóa"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </HasPermission>
+                            </div>
+
+                            {/* Reply Button Row */}
+                            <div className="flex items-center justify-end gap-2">
+                              <HasPermission do="write:reviews">
                                 <button
                                   onClick={() => {
-                                    setReplyingTo(null);
-                                    setReplyText('');
+                                    setReplyingTo(replyingTo === review.id ? null : review.id);
+                                    setReplyText(review.admin_reply || '');
                                   }}
-                                  className="px-3 py-1 border border-gray-300 text-sm rounded hover:bg-gray-50"
+                                  className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors shadow-sm"
+                                  title={review.admin_reply ? 'Sửa phản hồi' : 'Phản hồi'}
                                 >
-                                  Cancel
+                                  <MessageSquare className="w-4 h-4" />
                                 </button>
-                              </div>
+                              </HasPermission>
                             </div>
-                          )}
+                          </div>
                         </div>
+
+                        {review.title && (
+                          <h4 className="mt-4 font-black text-zinc-900">{review.title}</h4>
+                        )}
+
+                        <p className="mt-2 text-zinc-600 text-sm leading-relaxed">
+                          {review.comment}
+                        </p>
+
+                        {/* Review Media */}
+                        {review.media && review.media.length > 0 && (
+                          <div className="flex gap-3 mt-4 overflow-x-auto pb-2">
+                            {review.media.map((item) => (
+                              <div
+                                key={item.id}
+                                className="relative w-24 h-24 flex-shrink-0 rounded-2xl overflow-hidden bg-zinc-100 border border-zinc-200"
+                              >
+                                {item.media_type === 'image' ? (
+                                  <img
+                                    src={item.media_url}
+                                    alt="Review"
+                                    className="w-full h-full object-cover cursor-pointer hover:scale-110 transition-transform duration-500"
+                                    onClick={() => window.open(item.media_url, '_blank')}
+                                  />
+                                ) : (
+                                  <video
+                                    src={item.media_url}
+                                    className="w-full h-full object-cover cursor-pointer"
+                                    onClick={() => window.open(item.media_url, '_blank')}
+                                  />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {review.admin_reply && replyingTo !== review.id && (
+                          <div className="mt-4 p-4 bg-zinc-50 rounded-2xl border border-zinc-200 relative">
+                            <div className="absolute -top-2 left-4 px-2 bg-zinc-50 text-[9px] font-black uppercase text-zinc-400">
+                              Admin Response
+                            </div>
+                            <p className="text-sm text-zinc-700 leading-relaxed italic">
+                              "{review.admin_reply}"
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Reply Form */}
+                        {replyingTo === review.id && (
+                          <div className="mt-4 p-6 bg-zinc-900 rounded-3xl border border-black shadow-xl animate-in slide-in-from-top-2 duration-300">
+                            <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-3">
+                              Write your response:
+                            </label>
+                            <textarea
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              placeholder="Type your response here..."
+                              className="w-full px-5 py-4 bg-zinc-800 border border-zinc-700 text-white rounded-2xl text-sm focus:ring-2 focus:ring-zinc-600 outline-none transition-all placeholder:text-zinc-500"
+                              rows={3}
+                            />
+                            <div className="flex items-center gap-3 mt-4">
+                              <button
+                                onClick={() => submitReply(review.id)}
+                                className="px-6 py-2 bg-white text-black text-xs font-bold rounded-xl hover:bg-zinc-200 transition-all uppercase"
+                              >
+                                Send Response
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setReplyingTo(null);
+                                  setReplyText('');
+                                }}
+                                className="px-6 py-2 bg-zinc-800 text-zinc-400 text-xs font-bold rounded-xl hover:bg-zinc-700 transition-all uppercase border border-zinc-700"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  ))
-                )}
-              </div>
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
-                  <div className="flex items-center justify-between">
-                    <button
-                      onClick={() => setPage(page - 1)}
-                      disabled={page === 1}
-                      className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white"
-                    >
-                      Previous
-                    </button>
-                    <span className="text-sm text-gray-700">
-                      Page {page} of {totalPages}
-                    </span>
-                    <button
-                      onClick={() => setPage(page + 1)}
-                      disabled={page === totalPages}
-                      className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-white"
-                    >
-                      Next
-                    </button>
                   </div>
-                </div>
+                ))
               )}
-            </>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {!loading && totalPages > 1 && (
+            <div className="px-8 py-6 bg-zinc-50/50 border-t border-zinc-100 flex items-center justify-between">
+              <button
+                onClick={() => setPage(page - 1)}
+                disabled={page === 1}
+                className="px-6 py-2.5 bg-white border border-zinc-200 text-zinc-900 rounded-xl hover:bg-zinc-50 font-bold text-sm transition-all disabled:opacity-50 shadow-sm"
+              >
+                Previous
+              </button>
+              <span className="text-sm font-black text-zinc-900 uppercase tracking-widest">
+                Page {page} / {totalPages}
+              </span>
+              <button
+                onClick={() => setPage(page + 1)}
+                disabled={page === totalPages}
+                className="px-6 py-2.5 bg-white border border-zinc-200 text-zinc-900 rounded-xl hover:bg-zinc-50 font-bold text-sm transition-all disabled:opacity-50 shadow-sm"
+              >
+                Next
+              </button>
+            </div>
           )}
         </div>
       </div>
+
+      <AuditLogModal
+        isOpen={logModal.isOpen}
+        onClose={() => setLogModal({ ...logModal, isOpen: false })}
+        entityType="reviews"
+        entityId={logModal.reviewId || ''}
+        title={`Review by: ${logModal.reviewerName}`}
+      />
     </AdminLayout>
   );
 }

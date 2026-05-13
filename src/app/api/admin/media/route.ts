@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { getMedia, addMedia, deleteMedia, getMediaStats } from '@/lib/db/repositories/media';
 import { uploadImage } from '@/lib/images/cloudinary';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Quản lý Media tập trung (Admin).
@@ -46,9 +47,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:media');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền upload media');
     }
 
     const formData = await req.formData();
@@ -57,6 +58,27 @@ export async function POST(req: NextRequest) {
 
     if (!file) {
       return ResponseWrapper.error('Chưa chọn tệp tin để tải lên', 400);
+    }
+
+    // Security validation: Size and Type
+    const MAX_SIZE = 20 * 1024 * 1024; // 20MB
+    const ALLOWED_TYPES = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/svg+xml',
+      'video/mp4',
+      'video/webm',
+      'video/quicktime',
+    ];
+
+    if (file.size > MAX_SIZE) {
+      return ResponseWrapper.error('Kích thước tệp tin vượt quá giới hạn 20MB', 400);
+    }
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      return ResponseWrapper.error('Định dạng tệp tin không được hỗ trợ', 400);
     }
 
     // 1. Upload to Cloudinary
@@ -84,6 +106,16 @@ export async function POST(req: NextRequest) {
       url: cloudinaryResponse.secure_url,
       fileName: file.name,
     };
+
+    await logAdminAction(
+      admin.userId,
+      'UPLOAD_MEDIA',
+      'media',
+      mediaId,
+      null,
+      { fileName: file.name, folder: folderName, mimeType: file.type, fileSize: file.size },
+      req
+    );
 
     return ResponseWrapper.success(result, 'Đã tải lên tệp tin thành công');
   } catch (error: any) {

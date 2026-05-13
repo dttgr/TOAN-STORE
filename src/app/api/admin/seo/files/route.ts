@@ -3,6 +3,7 @@ import { checkAdminAuth } from '@/lib/auth/auth';
 import fs from 'fs';
 import path from 'path';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Quản lý file SEO (Sitemap & Robots.txt).
@@ -65,6 +66,16 @@ export async function POST(req: NextRequest) {
     }
 
     fs.writeFileSync(filePath, content, 'utf-8');
+
+    await logAdminAction(
+      auth.userId,
+      'UPDATE_SEO_FILE',
+      'seo_files',
+      type, // Use 'robots' or 'sitemap' as the ID
+      null,
+      { type, content_length: content.length },
+      req
+    );
 
     return ResponseWrapper.success(null, `${fileName} updated successfully`);
   } catch (error: any) {

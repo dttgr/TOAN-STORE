@@ -17,7 +17,7 @@ export async function checkGiftCardBalance(cardNumber: string, pin: string) {
       // pin: giftCards.pin, // Wait, is PIN in the schema I saw?
       currentBalance: giftCards.currentBalance,
       status: giftCards.status,
-      expiryDate: giftCards.expiryDate,
+      expiresAt: giftCards.expiresAt,
     })
     .from(giftCards)
     .where(and(eq(giftCards.cardNumberHash, cardNumber), eq(giftCards.status, 'active')))

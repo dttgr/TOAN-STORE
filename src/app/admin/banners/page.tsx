@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
+import { HasPermission } from '@/contexts/AdminAuthContext';
+import AuditLogModal from '@/components/admin/AuditLogModal';
+import { History, Edit, Trash2, ToggleLeft, ToggleRight, Eye, Plus } from 'lucide-react';
 
 interface Banner {
   id: number;
@@ -41,6 +44,21 @@ export default function AdminBannersPage() {
     is_active: 1,
   });
 
+  // Audit Log State
+  const [logModal, setLogModal] = useState<{
+    isOpen: boolean;
+    bannerId: number | null;
+    bannerTitle: string;
+  }>({
+    isOpen: false,
+    bannerId: null,
+    bannerTitle: '',
+  });
+
+  const openLogs = (id: number, title: string) => {
+    setLogModal({ isOpen: true, bannerId: id, bannerTitle: title });
+  };
+
   useEffect(() => {
     fetchBanners();
   }, []);
@@ -65,9 +83,7 @@ export default function AdminBannersPage() {
 
     try {
       const method = editingBanner ? 'PUT' : 'POST';
-      const body = editingBanner
-        ? { id: editingBanner.id, ...formData }
-        : formData;
+      const body = editingBanner ? { id: editingBanner.id, ...formData } : formData;
 
       const response = await fetch('/api/admin/banners', {
         method,
@@ -107,7 +123,7 @@ export default function AdminBannersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: bannerId,
-          is_active: currentStatus === 1 ? 0 : 1
+          is_active: currentStatus === 1 ? 0 : 1,
         }),
       });
 
@@ -161,15 +177,17 @@ export default function AdminBannersPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Banners</h1>
-            <p className="mt-1 text-sm text-gray-500">Manage homepage banners</p>
+            <h1 className="text-3xl font-bold text-zinc-900">Banners</h1>
+            <p className="mt-1 text-sm text-zinc-500">Manage homepage banners</p>
           </div>
-          <button
-            onClick={() => setShowForm(!showForm)}
-            className="px-4 py-2 bg-black text-white rounded-md hover:bg-gray-800 transition-colors"
-          >
-            {showForm ? 'Cancel' : '+ Add Banner'}
-          </button>
+          <HasPermission do="write:banners">
+            <button
+              onClick={() => setShowForm(!showForm)}
+              className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+            >
+              {showForm ? 'Hủy bỏ' : 'Thêm Banner mới'}
+            </button>
+          </HasPermission>
         </div>
 
         {/* Banner Form */}
@@ -180,40 +198,34 @@ export default function AdminBannersPage() {
             </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Title *
-                </label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">Title *</label>
                 <input
                   type="text"
                   required
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Description
-                </label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">Description</label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   rows={3}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Image URL *
-                </label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">Image URL *</label>
                 <input
                   type="url"
                   required
                   value={formData.image_url}
                   onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
                 {formData.image_url && (
                   <img
@@ -225,39 +237,33 @@ export default function AdminBannersPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Link URL
-                </label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">Link URL</label>
                 <input
                   type="url"
                   value={formData.link_url}
                   onChange={(e) => setFormData({ ...formData, link_url: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Link Text
-                </label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">Link Text</label>
                 <input
                   type="text"
                   value={formData.link_text}
                   onChange={(e) => setFormData({ ...formData, link_text: e.target.value })}
                   placeholder="e.g. Mua Ngay, Xem thêm"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Position
-                  </label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-2">Position</label>
                   <select
                     value={formData.position}
                     onChange={(e) => setFormData({ ...formData, position: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                   >
                     <option value="homepage">Homepage</option>
                     <option value="home_featured">Featured Section (Home)</option>
@@ -266,14 +272,14 @@ export default function AdminBannersPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-zinc-700 mb-2">
                     Display Order
                   </label>
                   <input
                     type="number"
                     value={formData.display_order}
                     onChange={(e) => setFormData({ ...formData, display_order: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                   />
                 </div>
               </div>
@@ -302,14 +308,14 @@ export default function AdminBannersPage() {
           ) : (
             <div className="p-6 space-y-4">
               {banners.length === 0 ? (
-                <div className="text-center text-gray-500 py-8">
+                <div className="text-center text-zinc-500 py-8">
                   No banners found. Create your first banner!
                 </div>
               ) : (
                 banners.map((banner) => (
                   <div
                     key={banner.id}
-                    className="border border-gray-200 rounded-lg p-4 flex items-center space-x-4 hover:bg-gray-50"
+                    className="border border-zinc-200 rounded-lg p-4 flex items-center space-x-4 hover:bg-gray-50"
                   >
                     <img
                       src={banner.image_url}
@@ -317,44 +323,100 @@ export default function AdminBannersPage() {
                       className="w-32 h-20 object-cover rounded"
                     />
                     <div className="flex-1">
-                      <h3 className="font-semibold text-gray-900">{banner.title}</h3>
+                      <h3 className="font-semibold text-zinc-900">{banner.title}</h3>
                       {banner.description && (
                         <p className="text-sm text-gray-600 mt-1">{banner.description}</p>
                       )}
                       <div className="flex items-center space-x-4 mt-2">
-                        <span className="text-xs text-gray-500">Order: {banner.display_order}</span>
+                        <span className="text-xs text-zinc-500">Order: {banner.display_order}</span>
                         <span
-                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${banner.is_active === 1
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-red-100 text-red-800'
-                            }`}
+                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                            banner.is_active === 1
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-rose-100 text-rose-800'
+                          }`}
                         >
                           {banner.is_active === 1 ? 'Active' : 'Inactive'}
                         </span>
                       </div>
                     </div>
-                    <div className="flex flex-col space-y-2">
-                      <button
-                        onClick={() => editBanner(banner)}
-                        className="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50 text-gray-700"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => toggleBannerStatus(banner.id, banner.is_active)}
-                        className={`px-3 py-1 text-sm border rounded hover:opacity-80 ${banner.is_active === 1
-                          ? 'border-yellow-300 text-yellow-700 bg-yellow-50'
-                          : 'border-green-300 text-green-700 bg-green-50'
-                          }`}
-                      >
-                        {banner.is_active === 1 ? 'Deactivate' : 'Activate'}
-                      </button>
-                      <button
-                        onClick={() => deleteBanner(banner.id)}
-                        className="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
-                      >
-                        Delete
-                      </button>
+                    <div className="flex flex-col items-end gap-2">
+                      {/* Row 1: Status, Log, Add */}
+                      <div className="flex items-center justify-end gap-2">
+                        <HasPermission do="write:banners">
+                          <button
+                            onClick={() => toggleBannerStatus(banner.id, banner.is_active)}
+                            className={`p-2 rounded-lg transition-colors ${
+                              banner.is_active === 1
+                                ? 'hover:bg-amber-50 text-amber-600'
+                                : 'hover:bg-emerald-50 text-emerald-600'
+                            }`}
+                            title={banner.is_active === 1 ? 'Ngừng hoạt động' : 'Kích hoạt'}
+                          >
+                            {banner.is_active === 1 ? (
+                              <ToggleLeft className="w-4 h-4" />
+                            ) : (
+                              <ToggleRight className="w-4 h-4" />
+                            )}
+                          </button>
+                        </HasPermission>
+
+                        <HasPermission do="view:audit_logs">
+                          <button
+                            onClick={() => openLogs(banner.id, banner.title)}
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Xem lịch sử thay đổi"
+                          >
+                            <History className="w-4 h-4" />
+                          </button>
+                        </HasPermission>
+
+                        <HasPermission do="write:banners">
+                          <button
+                            onClick={() => {
+                              setEditingBanner(null);
+                              resetForm();
+                              setShowForm(true);
+                            }}
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Thêm mới banner"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </HasPermission>
+                      </div>
+
+                      {/* Row 2: View, Edit, Delete */}
+                      <div className="flex items-center justify-end gap-2">
+                        <a
+                          href={banner.image_url}
+                          target="_blank"
+                          className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                          title="Xem ảnh banner"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </a>
+
+                        <HasPermission do="write:banners">
+                          <button
+                            onClick={() => editBanner(banner)}
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                            title="Chỉnh sửa"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                        </HasPermission>
+
+                        <HasPermission do="delete:banners">
+                          <button
+                            onClick={() => deleteBanner(banner.id)}
+                            className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                            title="Xóa"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </HasPermission>
+                      </div>
                     </div>
                   </div>
                 ))
@@ -363,6 +425,14 @@ export default function AdminBannersPage() {
           )}
         </div>
       </div>
+
+      <AuditLogModal
+        isOpen={logModal.isOpen}
+        onClose={() => setLogModal({ ...logModal, isOpen: false })}
+        entityType="banners"
+        entityId={logModal.bannerId || ''}
+        title={logModal.bannerTitle}
+      />
     </AdminLayout>
   );
 }

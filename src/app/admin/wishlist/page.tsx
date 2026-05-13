@@ -65,36 +65,36 @@ export default function AdminWishlistPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Phân tích Wishlist</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-3xl font-bold text-zinc-900">Phân tích Wishlist</h1>
+          <p className="mt-1 text-sm text-zinc-500">
             Xem sản phẩm được thêm vào wishlist nhiều nhất
           </p>
         </div>
 
         {summary && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white rounded-lg shadow p-4">
-              <p className="text-sm text-gray-500">Tổng wishlist</p>
-              <p className="text-2xl font-semibold text-gray-900">{summary.total_wishlists}</p>
+            <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-6">
+              <p className="text-sm text-zinc-500">Tổng wishlist</p>
+              <p className="text-2xl font-semibold text-zinc-900">{summary.total_wishlists}</p>
             </div>
-            <div className="bg-white rounded-lg shadow p-4">
-              <p className="text-sm text-gray-500">Tổng sản phẩm trong wishlist</p>
-              <p className="text-2xl font-semibold text-gray-900">{summary.total_wishlist_items}</p>
+            <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-6">
+              <p className="text-sm text-zinc-500">Tổng sản phẩm trong wishlist</p>
+              <p className="text-2xl font-semibold text-zinc-900">{summary.total_wishlist_items}</p>
             </div>
-            <div className="bg-white rounded-lg shadow p-4">
-              <p className="text-sm text-gray-500">User có wishlist</p>
-              <p className="text-2xl font-semibold text-gray-900">
+            <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-6">
+              <p className="text-sm text-zinc-500">User có wishlist</p>
+              <p className="text-2xl font-semibold text-zinc-900">
                 {summary.total_users_with_wishlist}
               </p>
             </div>
           </div>
         )}
 
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
           {loading ? (
             <div className="flex justify-center p-8">Đang tải...</div>
           ) : items.length === 0 ? (
-            <div className="text-center p-8 text-gray-500">
+            <div className="text-center p-8 text-zinc-500">
               Chưa có sản phẩm nào được thêm vào wishlist (bảng <code>wishlist_items</code> đang
               trống).
               <div className="text-xs text-gray-400 mt-2">
@@ -103,24 +103,24 @@ export default function AdminWishlistPage() {
             </div>
           ) : (
             <>
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+              <table className="min-w-full divide-y divide-zinc-100">
+                <thead className="bg-zinc-50/50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                       Sản phẩm
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                       SKU
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                       Số lần thêm vào wishlist
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                       Người dùng duy nhất
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody className="bg-white divide-y divide-zinc-100">
                   {items.map((item, index) => (
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
@@ -131,8 +131,8 @@ export default function AdminWishlistPage() {
                             className="w-10 h-10 object-cover rounded"
                           />
                           <div>
-                            <p className="font-medium text-gray-900">{item.name}</p>
-                            <p className="text-xs text-gray-500">ID: {item.id}</p>
+                            <p className="font-medium text-zinc-900">{item.name}</p>
+                            <p className="text-xs text-zinc-500">ID: {item.id}</p>
                           </div>
                         </div>
                       </td>
@@ -143,7 +143,7 @@ export default function AdminWishlistPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800">
                           {item.unique_users}
                         </span>
                       </td>
@@ -157,7 +157,7 @@ export default function AdminWishlistPage() {
                   <button
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50"
+                    className="px-4 py-2 border border-zinc-200 rounded-md disabled:opacity-50"
                   >
                     Trước
                   </button>
@@ -167,7 +167,7 @@ export default function AdminWishlistPage() {
                   <button
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50"
+                    className="px-4 py-2 border border-zinc-200 rounded-md disabled:opacity-50"
                   >
                     Tiếp
                   </button>
@@ -178,10 +178,10 @@ export default function AdminWishlistPage() {
         </div>
 
         {/* Wishlists per user */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
           <div className="px-6 py-4 border-b">
-            <h2 className="text-lg font-semibold text-gray-900">Danh sách wishlist (theo user)</h2>
-            <p className="text-sm text-gray-500">
+            <h2 className="text-lg font-semibold text-zinc-900">Danh sách wishlist (theo user)</h2>
+            <p className="text-sm text-zinc-500">
               Dữ liệu lấy từ bảng <code>wishlists</code> và đếm item trong{' '}
               <code>wishlist_items</code>
             </p>
@@ -189,38 +189,38 @@ export default function AdminWishlistPage() {
           {loading ? (
             <div className="flex justify-center p-8">Đang tải...</div>
           ) : wishlists.length === 0 ? (
-            <div className="text-center p-8 text-gray-500">Chưa có wishlist nào</div>
+            <div className="text-center p-8 text-zinc-500">Chưa có wishlist nào</div>
           ) : (
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-zinc-100">
+              <thead className="bg-zinc-50/50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                     Wishlist ID
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                     User ID
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                     Tên
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                     Mặc định
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                     Số item
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-zinc-500 uppercase">
                     Tạo lúc
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-zinc-100">
                 {wishlists.map((w) => (
                   <tr key={w.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 text-sm text-gray-700">{w.id}</td>
-                    <td className="px-6 py-4 text-sm text-gray-700">{w.user_id}</td>
-                    <td className="px-6 py-4 text-sm text-gray-900 font-medium">{w.name}</td>
-                    <td className="px-6 py-4 text-sm text-gray-700">
+                    <td className="px-6 py-4 text-sm text-zinc-700">{w.id}</td>
+                    <td className="px-6 py-4 text-sm text-zinc-700">{w.user_id}</td>
+                    <td className="px-6 py-4 text-sm text-zinc-900 font-medium">{w.name}</td>
+                    <td className="px-6 py-4 text-sm text-zinc-700">
                       {w.is_default === 1 ? 'Có' : 'Không'}
                     </td>
                     <td className="px-6 py-4">

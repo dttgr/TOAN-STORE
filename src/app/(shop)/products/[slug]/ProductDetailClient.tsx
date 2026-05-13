@@ -6,7 +6,19 @@ import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import AddToCartButton from '@/components/ui/AddToCartButton';
-import { Heart, Video, Play, Printer, GitCompareArrows } from 'lucide-react';
+import {
+  Heart,
+  Video,
+  Play,
+  Printer,
+  GitCompareArrows,
+  ChevronLeft,
+  ChevronRight,
+  Package,
+  RotateCcw,
+  Star,
+  ThumbsUp,
+} from 'lucide-react';
 import { formatCurrency } from '@/lib/utils/date-utils';
 import { useWishlist } from '@/contexts/WishlistContext';
 import { useComparison } from '@/contexts/ComparisonContext';
@@ -758,38 +770,14 @@ export default function ProductDetailClient({
                       className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white p-3 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-10"
                       aria-label="Previous image"
                     >
-                      <svg
-                        className="w-6 h-6"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M15 19l-7-7 7-7"
-                        />
-                      </svg>
+                      <ChevronLeft className="w-6 h-6" />
                     </button>
                     <button
                       onClick={goToNextImage}
                       className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/80 hover:bg-white p-3 rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-10"
                       aria-label="Next image"
                     >
-                      <svg
-                        className="w-6 h-6"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M9 5l7 7-7 7"
-                        />
-                      </svg>
+                      <ChevronRight className="w-6 h-6" />
                     </button>
                   </>
                 )}
@@ -976,35 +964,11 @@ export default function ProductDetailClient({
 
               <div className="border-t pt-6 space-y-3 text-sm text-gray-600">
                 <div className="flex items-center">
-                  <svg
-                    className="w-5 h-5 mr-2"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M9 5l7 7-7 7"
-                    />
-                  </svg>
+                  <Package className="w-5 h-5 mr-2" />
                   {t.product.free_shipping}
                 </div>
                 <div className="flex items-center">
-                  <svg
-                    className="w-5 h-5 mr-2"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                    />
-                  </svg>
+                  <RotateCcw className="w-5 h-5 mr-2" />
                   {t.product.free_return}
                 </div>
               </div>
@@ -1051,24 +1015,15 @@ export default function ProductDetailClient({
                   </div>
                   <div className="flex justify-center mb-2">
                     {[1, 2, 3, 4, 5].map((star) => (
-                      <svg
+                      <Star
                         key={star}
-                        className={`w-6 h-6 ${
+                        size={24}
+                        className={
                           star <= Math.round(reviewStats.average_rating)
                             ? 'text-yellow-400 fill-current'
                             : 'text-gray-300'
-                        }`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"
-                        />
-                      </svg>
+                        }
+                      />
                     ))}
                   </div>
                   <p className="text-gray-600">
@@ -1351,20 +1306,10 @@ export default function ProductDetailClient({
                             : 'text-gray-600 hover:text-black'
                         }`}
                       >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill={likedReviews.includes(review.id) ? 'currentColor' : 'none'}
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M7 10v12" />
-                          <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2h0a3.13 3.13 0 0 1 3 3.88Z" />
-                        </svg>
+                        <ThumbsUp
+                          size={14}
+                          className={likedReviews.includes(review.id) ? 'fill-current' : ''}
+                        />
                         Hữu ích ({review.helpful_count})
                       </button>
                     </>

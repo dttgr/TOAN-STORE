@@ -193,17 +193,20 @@ const Footer = () => {
           <div className="space-y-4">
             <h3 className="font-helvetica-medium text-sm text-white">{t.footer.get_help}</h3>
             <nav className="flex flex-col space-y-2">
-              {(dynamicData?.menus?.footer_help || footerLinks.help).map(
-                (link: any, idx: number) => (
-                  <Link
-                    key={link.id || idx}
-                    href={link.href}
-                    className="text-gray-400 hover:text-white text-xs"
-                  >
-                    {language === 'en' ? link.titleEn || link.title : link.title}
-                  </Link>
-                )
-              )}
+              {(dynamicData?.menus?.footer_help?.length > 0
+                ? dynamicData.menus.footer_help
+                : footerLinks.help
+              ).map((link: any, idx: number) => (
+                <Link
+                  key={link.id || idx}
+                  href={link.href}
+                  className="text-gray-400 hover:text-white text-xs"
+                >
+                  {language === 'en'
+                    ? link.titleEn || link.title || link.name
+                    : link.title || link.name}
+                </Link>
+              ))}
             </nav>
           </div>
 
@@ -211,17 +214,20 @@ const Footer = () => {
           <div className="space-y-4">
             <h3 className="font-helvetica-medium text-sm text-white">{t.footer.about_toan}</h3>
             <nav className="flex flex-col space-y-2">
-              {(dynamicData?.menus?.footer_company || footerLinks.company).map(
-                (link: any, idx: number) => (
-                  <Link
-                    key={link.id || idx}
-                    href={link.href}
-                    className="text-gray-400 hover:text-white text-xs"
-                  >
-                    {language === 'en' ? link.titleEn || link.title : link.title}
-                  </Link>
-                )
-              )}
+              {(dynamicData?.menus?.footer_company?.length > 0
+                ? dynamicData.menus.footer_company
+                : footerLinks.company
+              ).map((link: any, idx: number) => (
+                <Link
+                  key={link.id || idx}
+                  href={link.href}
+                  className="text-gray-400 hover:text-white text-xs"
+                >
+                  {language === 'en'
+                    ? link.titleEn || link.title || link.name
+                    : link.title || link.name}
+                </Link>
+              ))}
             </nav>
           </div>
 
@@ -300,7 +306,7 @@ const Footer = () => {
         {/* Khối biểu tượng Mạng xã hội (Social Media Links) */}
         <div className="flex space-x-4 py-5">
           <a
-            href={dynamicData?.socialLinks?.twitter || 'https://twitter.com/dttoan69'}
+            href={dynamicData?.socialLinks?.twitter || '#'}
             target="_blank"
             rel="noopener noreferrer"
             className="bg-gray-500 rounded-full p-2 hover:bg-white hover:text-gray-800 transition"
@@ -308,7 +314,7 @@ const Footer = () => {
             <Twitter className="w-6 h-6" />
           </a>
           <a
-            href={dynamicData?.socialLinks?.facebook || 'https://www.facebook.com/dtt694'}
+            href={dynamicData?.socialLinks?.facebook || '#'}
             target="_blank"
             rel="noopener noreferrer"
             className="bg-gray-500 rounded-full p-2 hover:bg-white hover:text-gray-800 transition"
@@ -316,7 +322,7 @@ const Footer = () => {
             <Facebook className="w-6 h-6" />
           </a>
           <a
-            href={dynamicData?.socialLinks?.youtube || 'https://www.youtube.com/@thanhhtoann'}
+            href={dynamicData?.socialLinks?.youtube || '#'}
             target="_blank"
             rel="noopener noreferrer"
             className="bg-gray-500 rounded-full p-2 hover:bg-white hover:text-gray-800 transition"
@@ -324,7 +330,7 @@ const Footer = () => {
             <Youtube className="w-6 h-6" />
           </a>
           <a
-            href={dynamicData?.socialLinks?.instagram || 'https://www.instagram.com/dt.toan69'}
+            href={dynamicData?.socialLinks?.instagram || '#'}
             target="_blank"
             rel="noopener noreferrer"
             className="bg-gray-500 rounded-full p-2 hover:bg-white hover:text-gray-800 transition"

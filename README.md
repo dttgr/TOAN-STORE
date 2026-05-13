@@ -2,7 +2,7 @@
 
 Dự án E-commerce Full-Stack chuyên nghiệp TOAN Store, được xây dựng với kiến trúc **enterprise-grade**, hiệu năng tối ưu và bảo mật đa tầng. Dự án không chỉ dừng lại ở giao diện mà còn tập trung sâu vào **logic kinh doanh phức tạp** như Flash Sales, quản lý kho đa kho (Multi-Warehouse Inventory), hệ thống Loyalty, thanh toán trực tuyến (VNPay/MoMo), và trí tuệ nhân tạo (AI Chatbot).
 
-> **214+ API Routes** · **84 Database Tables** · **58 Unit Tests** · **100% Vietnamese JSDoc (Full Project)** · **Enterprise Grade (Level 3/3)** · **10/10 Security Score** · **v2.19.0 Stable (PWA & Real-time Update) ✅**
+> **214+ API Routes** · **84 Database Tables** · **58 Unit Tests** · **100% Vietnamese JSDoc (Full Project)** · **Enterprise Grade (Level 3/3)** · **10/10 Security Score** · **v2.22.1 (Security Audit Hardened + Infrastructure Fixes) ✅**
 
 ---
 
@@ -27,7 +27,7 @@ Dự án E-commerce Full-Stack chuyên nghiệp TOAN Store, được xây dựng
 | [MySQL 8.0](https://www.mysql.com/)                              | Primary Database (84 tables)                            |
 | [Meilisearch v1.10](https://www.meilisearch.com/)                | Full-text Search Engine (typo-tolerance, highlighting)  |
 | [Redis](https://redis.io/)                                       | Caching, Rate Limiting, Pub/Sub, Session Management     |
-| [RBAC (Granular)](docs/SECURITY.md)                              | Role-Based Access Control (Super Admin, Manager, Staff) |
+| [RBAC (Granular)](document/SECURITY.md)                          | Role-Based Access Control (Super Admin, Manager, Staff) |
 | [BullMQ](https://optimalbits.github.io/bull/)                    | Background Jobs (Email Queue)                           |
 | [MailHog](https://github.com/mailhog/MailHog)                    | Email Testing Server (Local)                            |
 | [Google Gemini AI](https://deepmind.google/technologies/gemini/) | AI Chatbot with Function Calling                        |
@@ -76,10 +76,6 @@ Dự án E-commerce Full-Stack chuyên nghiệp TOAN Store, được xây dựng
 - **Refund Request & Returns**: Yêu cầu hoàn tiền cho đơn hàng đã giao và quản lý trả hàng (`/help/returns`).
 - **Gift Cards & Vouchers**: Mua/tặng Thẻ quà tặng và quản lý Voucher cá nhân tại trang Account (`/account/vouchers`).
 - **Order Tracking**: Tra cứu hành trình đơn hàng không cần đăng nhập (`/order-lookup`).
-  s & Ratings\*\*: Đánh giá sản phẩm với media (ảnh/video), kiểm tra lịch sử mua hàng.
-- **Refund Request & Returns**: Yêu cầu hoàn tiền cho đơn hàng đã giao và quản lý trả hàng (`/help/returns`).
-- **Gift Cards & Vouchers**: Mua/tặng Thẻ quà tặng và quản lý Voucher cá nhân tại trang Account (`/account/vouchers`).
-- **Order Tracking**: Tra cứu hành trình đơn hàng không cần đăng nhập (`/order-lookup`).
 - **Dynamic Navigation**: Hệ thống Header & Footer điều hướng đa cấp (Menus Tree) tải trọng song ngữ (VI/EN) trực tiếp từ database.
 - **Multi-language**: Hỗ trợ đa ngôn ngữ (Tiếng Việt, English) chuẩn SEO.
 - **Point Redemption**: Đổi điểm thưởng tích lũy lấy Voucher giảm giá, giao dịch an toàn với DB Transaction.
@@ -97,12 +93,14 @@ Dự án E-commerce Full-Stack chuyên nghiệp TOAN Store, được xây dựng
 - **Manual Metrics Aggregation**: API `/api/admin/metrics/trigger` cho phép Admin chủ động tổng hợp báo cáo doanh thu theo yêu cầu.
 - **Support Center**: Hệ thống chat support real-time giữa Admin và khách hàng.
 - **Content Management**: Quản lý Banner, News (với hồ sơ Tác giả), FAQ, Contact submissions.
+- **Financial Reports**: Báo cáo tài chính chi tiết (Doanh thu, COGS, Lợi nhuận gộp, Chiết khấu, Hoàn tiền, Phương thức thanh toán) với biểu đồ trực quan và so sánh kỳ trước (Period-over-Period).
+- **Audit Reports & Anomaly Detection**: Báo cáo kiểm toán toàn diện — theo dõi hành động nhạy cảm, phát hiện hoạt động ngoài giờ, cảnh báo brute-force, thống kê hoạt động theo admin/module.
 
 ---
 
 ## 🔒 Security & Enterprise Architecture
 
-Dự án đã trải qua **Full Security Audit** toàn diện (14 lỗi đã sửa, 0 CRITICAL còn lại):
+Dự án đã trải qua **Full Security Audit & Hardening** toàn diện (Cập nhật 19/04/2026 - Đã xử lý 32+ lỗi bảo mật, 0 rủi ro nghiêm trọng):
 
 ### Authentication & Authorization
 
@@ -112,15 +110,18 @@ Dự án đã trải qua **Full Security Audit** toàn diện (14 lỗi đã s�
 - **Refresh Token Rotation** với Redis — phát hiện token bị đánh cắp và revoke tự động
 - **Middleware JWT Verification** cho Admin routes (xác minh chữ ký, không chỉ check cookie)
 - **Super Admin RBAC**: Giới hạn quyền quản lý cài đặt hệ thống và nhân sự chỉ dành cho Super Admin.
+- **Granular Server-side RBAC**: Phân quyền đa cấp **tại tầng API** — mỗi endpoint ghi dữ liệu (POST/PUT/DELETE) yêu cầu quyền cụ thể (`write:products`, `delete:products`, `write:orders`, `write:users`, `write:settings`, `write:inventory`, `write:categories`). Hệ thống `requirePermission()` kết hợp xác thực + phân quyền trong 1 lần gọi, Super Admin tự động bypass.
+- **31 Granular Permissions**: Hệ thống 31 quyền hạn chi tiết (read/write/delete) cho 15 module (Products, Orders, Users, Staff, Roles, Inventory, Media, Refunds, News, Marketing, CMS, SEO, Settings, Audit Logs, Categories).
+- **Forensic Audit Trail**: 32+ API routes ghi nhật ký chi tiết (actor, IP, timestamp, old/new values) + Telegram notification tự động cho hành động nhạy cảm.
 - **Rate Limiting** qua Redis cho các endpoint nhạy cảm (Auth, Orders, Payments)
 
 ### Data Protection
 
 - **AES-256-GCM Encryption** cho dữ liệu nhạy cảm (email, phone)
 - **Bcrypt** cho mật khẩu và PIN thẻ quà tặng.
-- **Input Validation**: Email format, password strength, XSS sanitization.
+- **Input Validation**: Email format, password strength, XSS sanitization (thư viện `xss` đã audit).
 - **Full-Text Search Safety**: Hệ thống tìm kiếm sản phẩm đa cấp. Sử dụng **MySQL FULLTEXT Index** (Match Against) kết hợp Meilisearch, đảm bảo tốc độ cực nhanh kể cả khi DB lớn.
-- **SQL Injection Prevention**: Parameterized queries toàn bộ.
+- **SQL Injection Prevention**: Parameterized queries toàn bộ (Drizzle ORM).
 - **IDOR Protection**: Kiểm tra ownership cho mọi resource (Cart, Reviews, Orders).
 - **Accessibility (A11y)**: Đảm bảo khả năng truy cập và chuẩn SEO với `OptimizedImage` và cấu trúc HTML semantic.
 
@@ -142,9 +143,28 @@ Dự án đã trải qua **Full Security Audit** toàn diện (14 lỗi đã s�
 - **Background Jobs** via BullMQ (gửi Email, cleanup expired orders)
 - **CRON Jobs**: Tự động cleanup hết hạn reservations, pending orders và điểm thưởng hết hạn
 - **Smart Fallback**: Tự động chuyển sang MySQL/SMTP trực tiếp nếu Redis/Docker không sẵn dùng
-- **Security Headers**: CSP, X-Frame-Options, HSTS, XSS-Protection
-- **CSRF Protection**: Header-based cho production
+- **Security Headers**: CSP (nonce-based, strict-dynamic), HSTS, X-Frame-Options DENY, COOP/COEP/CORP chống Spectre
+- **CSRF Protection**: Strict Origin comparison cho production
 - **GDPR Compliance**: `user_consents`, `cookie_consents`, `data_requests` tables + Consent API
+- **Optimized Connection Pool**: MySQL pool limit điều chỉnh theo tài nguyên (15 connections mặc định)
+
+### Security Audit v2.22.1 (03/05/2026)
+
+| Hạng mục                | Trạng thái | Chi tiết                                     |
+| ----------------------- | ---------- | -------------------------------------------- |
+| IP Whitelist bypass     | ✅ Đã sửa  | Khôi phục `isIPAllowed()`, fail-closed logic |
+| Refresh Token Secret    | ✅ Đã sửa  | Thêm `REFRESH_TOKEN_SECRET` riêng biệt       |
+| Database Password       | ✅ Đã sửa  | Bắt buộc `MYSQL_ROOT_PASSWORD`               |
+| Debug logs (Middleware) | ✅ Đã sửa  | Xóa `console.log` trong Edge Runtime         |
+| CSP unsafe-eval         | ✅ Đã sửa  | Loại bỏ `unsafe-eval` + `unsafe-inline`      |
+| Healthcheck lộ password | ✅ Đã sửa  | Dùng `mysqladmin ping` không kèm password    |
+| `isIpInWhitelist` logic | ✅ Đã sửa  | Fail-closed, wildcard chỉ cho `*` đơn        |
+| Meilisearch Master Key  | ✅ Đã sửa  | Key mạnh 40+ ký tự                           |
+| Redis Password          | ✅ Đã sửa  | Bật password bảo vệ                          |
+| Connection Pool         | ✅ Đã sửa  | Giảm từ 50 xuống 15                          |
+| Stale closure timeout   | ✅ Đã sửa  | Dùng `useRef` thay state trực tiếp           |
+| Admin logout endpoint   | ✅ Đã sửa  | Xóa đúng cookie `toan_admin_session`         |
+| Middleware matcher      | ✅ Đã sửa  | Thu hẹp, loại trừ static assets              |
 
 ---
 
@@ -183,7 +203,7 @@ src/
 ├── middleware.ts             # Security headers, CSRF, Admin guard
 tests/                        # Playwright E2E tests (auth, security, api)
 src/test/                     # Vitest unit tests (order-logic, encryption, utils)
-docs/                         # API-DOCS, DATABASE, SECURITY, DEPLOYMENT, BACKUP_RESTORE
+document/                     # API-DOCS, DATABASE, SECURITY, DEPLOYMENT, BACKUP_RESTORE
 ```
 
 ---
@@ -211,6 +231,18 @@ cp .env.example .env
 ```
 
 > Xem chi tiết tất cả 30+ biến trong [`.env.example`](.env.example) (Dev) hoặc [`.env.production.example`](.env.production.example) (Production)
+
+**Biến bắt buộc quan trọng:**
+
+| Biến                     | Mô tả                                           | Yêu cầu                   |
+| ------------------------ | ----------------------------------------------- | ------------------------- |
+| `JWT_SECRET`             | Secret cho Access Token                         | ≥ 32 ký tự                |
+| `REFRESH_TOKEN_SECRET`   | Secret cho Refresh Token (PHẢI khác JWT_SECRET) | ≥ 32 ký tự                |
+| `ENCRYPTION_KEY`         | Khóa mã hóa PII (AES-256-GCM)                   | Đúng 64 ký tự hex         |
+| `DB_PASSWORD`            | Mật khẩu MySQL                                  | Bắt buộc trong Production |
+| `REDIS_PASSWORD`         | Mật khẩu Redis                                  | Khuyến nghị               |
+| `MEILISEARCH_MASTER_KEY` | Khóa bảo vệ Meilisearch                         | ≥ 16 ký tự                |
+| `CRON_SECRET`            | Secret cho CRON endpoints                       | ≥ 32 ký tự                |
 
 ### 4. Running the Project
 
@@ -287,6 +319,7 @@ Import file `toan-store-api.postman_collection.json` vào [Postman](https://www.
 | Reviews      | 5      | Create, List, Update, Delete, Media upload                |
 | Refunds      | 3      | Create request, List refunds, Phê duyệt hoàn tiền         |
 | Admin        | 90+    | Full CRUD for all entities (Banners, Faqs, Users, v.v...) |
+| Reports      | 2      | Financial Report, Audit Report (with Anomaly Detection)   |
 | CRON         | 6      | Cleanup orders, reservations, points, tokens, marketing   |
 | Others       | 40+    | Addresses, Wishlist, News, FAQ, Gift Cards...             |
 | User Loyalty | 3      | Point Redemption (list + redeem vouchers)                 |
@@ -314,17 +347,17 @@ Mỗi transition kích hoạt các side-effects tự động:
 
 ## 📚 Documentation
 
-| Document                                   | Description                                          |
-| ------------------------------------------ | ---------------------------------------------------- |
-| [API Documentation](docs/API-DOCS.md)      | Chi tiết 203+ API endpoints, request/response format |
-| [Architecture](docs/ARCHITECTURE.md)       | Sơ đồ kiến trúc hệ thống và luồng dữ liệu            |
-| [Database Schema](docs/DATABASE.md)        | 52+ tables, ER diagram, column definitions           |
-| [Security](docs/SECURITY.md)               | JWT architecture, encryption, audit results          |
-| [Testing Guide](docs/TESTING.md)           | Hướng dẫn chạy/viết Unit Test và E2E Test            |
-| [Deployment Guide](docs/DEPLOYMENT.md)     | Local, Docker, Cloud deployment, CRON setup          |
-| [Backup & Restore](docs/BACKUP_RESTORE.md) | MySQL, Redis, Meilisearch backup & disaster recovery |
-| [Changelog](docs/CHANGELOG.md)             | Version history và audit fixes                       |
-| [OpenAPI Spec](docs/openapi.yaml)          | Machine-readable API specification                   |
+| Document                                       | Description                                          |
+| ---------------------------------------------- | ---------------------------------------------------- |
+| [API Documentation](document/API-DOCS.md)      | Chi tiết 203+ API endpoints, request/response format |
+| [Architecture](document/ARCHITECTURE.md)       | Sơ đồ kiến trúc hệ thống và luồng dữ liệu            |
+| [Database Schema](document/DATABASE.md)        | 52+ tables, ER diagram, column definitions           |
+| [Security](document/SECURITY.md)               | JWT architecture, encryption, audit results          |
+| [Testing Guide](document/TESTING.md)           | Hướng dẫn chạy/viết Unit Test và E2E Test            |
+| [Deployment Guide](document/DEPLOYMENT.md)     | Local, Docker, Cloud deployment, CRON setup          |
+| [Backup & Restore](document/BACKUP_RESTORE.md) | MySQL, Redis, Meilisearch backup & disaster recovery |
+| [Changelog](document/CHANGELOG.md)             | Version history và audit fixes                       |
+| [OpenAPI Spec](document/openapi.yaml)          | Machine-readable API specification                   |
 
 ---
 

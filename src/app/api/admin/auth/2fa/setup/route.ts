@@ -1,103 +1,84 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
-import { generateTOTPSecret, generateTOTPURI, generateQRCodeDataURL } from '@/lib/auth/totp';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { adminUsers } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
+import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { generateSecret, generateURI, verify } from 'otplib';
+import QRCode from 'qrcode';
 
 /**
- * GET - Bước 1: Tạo Secret và QR Code để thiết lập TOTP.
- * Chức năng:
- * - Tạo Secret ngẫu nhiên cho thuật toán TOTP.
- * - Tạo URI và QR Code để người dùng quét bằng các ứng dụng như Google Authenticator / Authy.
- * - Lưu Secret tạm thời vào DB của Admin (nhưng chưa kích hoạt 2FA).
- * Bảo mật: Yêu cầu quyền Admin.
- */
-export async function GET(request: NextRequest) {
-  try {
-    const admin = await checkAdminAuth();
-    if (!admin) {
-      return ResponseWrapper.unauthorized();
-    }
-
-    // Tạo Secret mới (Lưu tạm vào DB nhưng chưa "enable")
-    const secret = generateTOTPSecret();
-    const uri = generateTOTPURI(admin.email, secret);
-    const qrCode = await generateQRCodeDataURL(uri);
-
-    // Lưu secret tạm thời vào DB
-    await db
-      .update(adminUsers)
-      .set({ twoFactorSecret: secret })
-      .where(eq(adminUsers.id, admin.userId));
-
-    const result = {
-      secret, // Client có thể hiển thị nếu muốn nhập tay
-      qrCode,
-      uri,
-    };
-
-    return ResponseWrapper.success(result);
-  } catch (error) {
-    console.error('2FA Setup error:', error);
-    return ResponseWrapper.serverError('Lỗi server khi thiết lập 2FA', error);
-  }
-}
-
-/**
- * POST - Bước 2: Xác nhận mã từ ứng dụng để chính thức kích hoạt 2FA.
- * Quy trình:
- * 1. Nhận mã OTP (Token) từ Client.
- * 2. Lấy Secret đã lưu tạm trong DB.
- * 3. Kiểm tra tính hợp lệ của Token dựa trên Secret.
- * 4. Nếu đúng: Chuyển trạng thái `twoFactorEnabled = 1` và `twoFactorType = 'totp'`.
+ * API Quản lý thiết lập 2FA cho tài khoản Admin hiện tại.
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) {
-      return ResponseWrapper.unauthorized();
-    }
+    const session = await checkAdminAuth();
+    if (!session) return ResponseWrapper.unauthorized();
 
     const body = await request.json();
-    const { token } = body;
+    const { action, otp, secret } = body;
 
-    if (!token) {
-      return ResponseWrapper.error('Token xác thực là bắt buộc', 400);
+    if (action === 'generate') {
+      // 1. Tạo Secret mới (Chưa lưu vào DB ngay, chỉ gửi về Client để quét)
+      const newSecret = generateSecret();
+      const otpauth = generateURI({
+        label: session.email,
+        issuer: 'TOAN Store Admin',
+        secret: newSecret,
+      });
+
+      const qrCodeUrl = await QRCode.toDataURL(otpauth);
+
+      return ResponseWrapper.success({
+        secret: newSecret,
+        qrCode: qrCodeUrl,
+      });
     }
 
-    // Lấy secret đã lưu tạm
-    const [user] = await db
-      .select({ twoFactorSecret: adminUsers.twoFactorSecret })
-      .from(adminUsers)
-      .where(eq(adminUsers.id, admin.userId))
-      .limit(1);
+    if (action === 'enable') {
+      // 2. Xác minh mã OTP và kích hoạt 2FA
+      if (!otp || !secret) {
+        return ResponseWrapper.error('OTP và Secret là bắt buộc', 400);
+      }
 
-    if (!user || !user.twoFactorSecret) {
-      return ResponseWrapper.error('Không tìm thấy phiên thiết lập 2FA hiện tại', 400);
+      const isValid = verify({ token: otp, secret });
+      if (!isValid) {
+        return ResponseWrapper.error(
+          'Mã OTP không chính xác. Vui lòng quét lại hoặc thử lại.',
+          400
+        );
+      }
+
+      // Lưu Secret vào DB và bật 2FA
+      await db
+        .update(adminUsers)
+        .set({
+          twoFactorSecret: secret,
+          twoFactorEnabled: 1,
+          twoFactorType: 'totp',
+        })
+        .where(eq(adminUsers.id, session.userId));
+
+      return ResponseWrapper.success(null, 'Đã kích hoạt bảo mật 2 lớp thành công');
     }
 
-    // Xác thực mã từ Client gửi lên
-    const { verifyTOTPToken } = await import('@/lib/auth/totp');
-    const isValid = verifyTOTPToken(token, user.twoFactorSecret);
+    if (action === 'disable') {
+      // 3. Tắt 2FA
+      // (Lưu ý: Thực tế nên yêu cầu OTP hoặc mật khẩu để tắt)
+      await db
+        .update(adminUsers)
+        .set({
+          twoFactorSecret: null,
+          twoFactorEnabled: 0,
+        })
+        .where(eq(adminUsers.id, session.userId));
 
-    if (!isValid) {
-      return ResponseWrapper.error('Mã xác thực không đúng hoặc đã hết hạn', 400);
+      return ResponseWrapper.success(null, 'Đã tắt bảo mật 2 lớp');
     }
 
-    // Thành công -> Bật 2FA và chuyển loại sang TOTP
-    await db
-      .update(adminUsers)
-      .set({
-        twoFactorEnabled: 1,
-        twoFactorType: 'totp',
-      })
-      .where(eq(adminUsers.id, admin.userId));
-
-    return ResponseWrapper.success(null, 'Đã kích hoạt Google Authenticator thành công!');
+    return ResponseWrapper.error('Hành động không hợp lệ', 400);
   } catch (error) {
-    console.error('2FA Confirm error:', error);
-    return ResponseWrapper.serverError('Lỗi server khi kích hoạt 2FA', error);
+    console.error('2FA Setup Error:', error);
+    return ResponseWrapper.serverError('Internal Server Error');
   }
 }

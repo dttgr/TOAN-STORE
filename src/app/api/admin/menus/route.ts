@@ -4,6 +4,7 @@ import { menuItems } from '@/lib/db/schema';
 import { eq, asc, isNull } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Quản lý danh mục điều hướng (Menu Items) - Admin.
@@ -54,6 +55,16 @@ export async function POST(request: NextRequest) {
       parentId,
     });
 
+    await logAdminAction(
+      admin.userId,
+      'CREATE_MENU',
+      'menus',
+      result.insertId,
+      null,
+      { title, href, location },
+      request
+    );
+
     return ResponseWrapper.success(null, 'Created successfully', 201);
   } catch (error) {
     console.error('Error creating menu item:', error);
@@ -82,6 +93,8 @@ export async function PUT(request: NextRequest) {
 
     await db.update(menuItems).set(updates).where(eq(menuItems.id, id));
 
+    await logAdminAction(admin.userId, 'UPDATE_MENU', 'menus', id, null, updates, request);
+
     return ResponseWrapper.success(null, 'Updated successfully');
   } catch (error) {
     console.error('Error updating menu item:', error);
@@ -100,6 +113,8 @@ export async function DELETE(request: NextRequest) {
     if (!id) return ResponseWrapper.error('ID required', 400);
 
     await db.delete(menuItems).where(eq(menuItems.id, parseInt(id)));
+
+    await logAdminAction(admin.userId, 'DELETE_MENU', 'menus', id, null, null, request);
 
     return ResponseWrapper.success(null, 'Deleted successfully');
   } catch (error) {

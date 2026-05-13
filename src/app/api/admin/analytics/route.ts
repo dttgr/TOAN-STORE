@@ -12,6 +12,7 @@ import {
 } from '@/lib/db/schema';
 import { eq, and, inArray, gte, sql, desc, asc, count, sum, avg } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { checkAdminAuth } from '@/lib/auth/auth';
 
 /**
  * API Lấy dữ liệu phân tích (Analytics) cho Dashboard.

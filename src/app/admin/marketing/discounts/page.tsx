@@ -14,6 +14,10 @@ import {
   ChevronRight,
   Loader2,
   Percent,
+  Eye,
+  History,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -95,10 +99,10 @@ export default function BulkDiscountPage() {
   const getStatus = (discount: BulkDiscount) => {
     if (discount.isActive === 0) return { label: 'Tạm dừng', color: 'bg-gray-100 text-gray-800' };
     if (isExpired(discount.endTime))
-      return { label: 'Đã kết thúc', color: 'bg-red-100 text-red-800' };
+      return { label: 'Đã kết thúc', color: 'bg-rose-100 text-rose-800' };
     if (!isStarted(discount.startTime))
-      return { label: 'Chờ bắt đầu', color: 'bg-yellow-100 text-yellow-800' };
-    return { label: 'Đang chạy', color: 'bg-green-100 text-green-800' };
+      return { label: 'Chờ bắt đầu', color: 'bg-amber-100 text-amber-800' };
+    return { label: 'Đang chạy', color: 'bg-emerald-100 text-emerald-800' };
   };
 
   return (
@@ -106,11 +110,11 @@ export default function BulkDiscountPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-end">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <Percent className="w-6 h-6 text-indigo-600" />
+            <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-2">
+              <Percent className="w-6 h-6 text-zinc-600" />
               Chiến dịch Giảm giá (Bulk Discount)
             </h1>
-            <p className="text-gray-500 text-sm mt-1">
+            <p className="text-zinc-500 text-sm mt-1">
               Lên lịch giảm giá hàng loạt cho toàn bộ danh mục sản phẩm
             </p>
           </div>
@@ -129,9 +133,9 @@ export default function BulkDiscountPage() {
               <p className="text-gray-400">Đang đồng bộ chiến dịch...</p>
             </div>
           ) : discounts.length === 0 ? (
-            <div className="col-span-full py-20 text-center bg-white rounded-2xl border border-dashed border-gray-200">
+            <div className="col-span-full py-20 text-center bg-white rounded-2xl border border-dashed border-zinc-200">
               <Tag className="w-12 h-12 mx-auto text-gray-200 mb-4" />
-              <p className="text-gray-500 font-medium">
+              <p className="text-zinc-500 font-medium">
                 Chưa có chiến dịch giảm giá nào được lên lịch
               </p>
               <button
@@ -156,40 +160,87 @@ export default function BulkDiscountPage() {
                       >
                         {status.label}
                       </span>
-                      <span className="text-2xl font-black text-indigo-600">
+                      <span className="text-2xl font-black text-zinc-600">
                         -{discount.discountPercentage}%
                       </span>
                     </div>
 
                     <div>
-                      <h3 className="font-bold text-gray-900 text-lg leading-tight">
+                      <h3 className="font-bold text-zinc-900 text-lg leading-tight">
                         {discount.name}
                       </h3>
-                      <p className="text-xs text-gray-500 mt-1 flex items-center gap-1 font-medium">
+                      <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1 font-medium">
                         <Tag size={12} className="text-gray-400" />
                         Áp dụng:{' '}
-                        <span className="text-indigo-600">
+                        <span className="text-zinc-600">
                           {discount.categoryName || 'Tất cả sản phẩm'}
                         </span>
                       </p>
                     </div>
 
                     <div className="pt-2 space-y-2 border-t border-gray-50">
-                      <div className="flex items-center gap-2 text-[10px] text-gray-500">
+                      <div className="flex items-center gap-2 text-[10px] text-zinc-500">
                         <Calendar size={12} />
                         <span>Từ: {new Date(discount.startTime).toLocaleString('vi-VN')}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-[10px] text-gray-500">
+                      <div className="flex items-center gap-2 text-[10px] text-zinc-500">
                         <Clock size={12} />
                         <span>Đến: {new Date(discount.endTime).toLocaleString('vi-VN')}</span>
                       </div>
                     </div>
                   </div>
-                  <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-2">
-                    <button className="p-2 text-gray-400 hover:text-black hover:bg-white rounded-lg transition-all">
+                  <div className="p-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-1">
+                    <button
+                      onClick={async () => {
+                        try {
+                          await fetch(`/api/admin/marketing/bulk-discounts`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              id: discount.id,
+                              isActive: discount.isActive === 1 ? 0 : 1,
+                            }),
+                          });
+                          fetchDiscounts();
+                        } catch (e) {
+                          toast.error('Lỗi cập nhật');
+                        }
+                      }}
+                      className={`p-2 rounded-lg transition-all ${
+                        discount.isActive === 1
+                          ? 'hover:bg-amber-50 text-amber-600'
+                          : 'hover:bg-emerald-50 text-emerald-600'
+                      }`}
+                      title={discount.isActive === 1 ? 'Tạm dừng chiến dịch' : 'Kích hoạt lại'}
+                    >
+                      {discount.isActive === 1 ? (
+                        <ToggleLeft size={18} />
+                      ) : (
+                        <ToggleRight size={18} />
+                      )}
+                    </button>
+                    <button
+                      className="p-2 text-zinc-400 hover:text-black hover:bg-white rounded-lg transition-all"
+                      title="Lịch sử"
+                    >
+                      <History size={16} />
+                    </button>
+                    <button
+                      className="p-2 text-zinc-400 hover:text-black hover:bg-white rounded-lg transition-all"
+                      title="Xem chi tiết"
+                    >
+                      <Eye size={16} />
+                    </button>
+                    <button
+                      className="p-2 text-zinc-400 hover:text-black hover:bg-white rounded-lg transition-all"
+                      title="Cài đặt"
+                    >
                       <Settings size={16} />
                     </button>
-                    <button className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all">
+                    <button
+                      className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                      title="Xóa"
+                    >
                       <Trash2 size={16} />
                     </button>
                   </div>
@@ -209,14 +260,14 @@ export default function BulkDiscountPage() {
           />
           <div className="relative bg-white w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden">
             <div className="p-6 border-b border-gray-50 flex items-center justify-between">
-              <h3 className="text-xl font-bold text-gray-900">Chiến dịch Marketing Mới</h3>
+              <h3 className="text-xl font-bold text-zinc-900">Chiến dịch Marketing Mới</h3>
               <button onClick={() => setShowModal(false)}>
                 <XCircle className="text-gray-400 pointer hover:text-gray-600" />
               </button>
             </div>
             <form onSubmit={handleCreate} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
                   Tên chiến dịch
                 </label>
                 <input
@@ -230,7 +281,7 @@ export default function BulkDiscountPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
                     Mức giảm (%)
                   </label>
                   <input
@@ -246,7 +297,7 @@ export default function BulkDiscountPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
                     Danh mục áp dụng
                   </label>
                   <select
@@ -265,7 +316,7 @@ export default function BulkDiscountPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
                     Thời gian bắt đầu
                   </label>
                   <input
@@ -277,7 +328,7 @@ export default function BulkDiscountPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase mb-1">
+                  <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
                     Thời gian kết thúc
                   </label>
                   <input

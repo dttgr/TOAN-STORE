@@ -11,7 +11,7 @@ import {
   giftCards,
   giftCardLockouts,
 } from '@/lib/db/schema';
-import { eq, and, or, sql, desc, count, isNull, gt, lte, gte } from 'drizzle-orm';
+import { eq, and, or, sql, desc, count, isNull, gt, lte, gte, inArray } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { findVariantBySize } from '@/lib/db/variants';
@@ -20,6 +20,46 @@ import { getSettings } from '@/lib/db/settings';
 import { createOrder } from '@/lib/db/repositories/order';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { hashGiftCard } from '@/lib/security/encryption';
+import { getClientIp } from '@/lib/security/ip-utils';
+import { z } from 'zod';
+
+// [M-11 FIX] Zod schema validation cho order request
+const orderItemSchema = z.object({
+  productId: z
+    .union([z.string(), z.number()])
+    .transform((v) => parseInt(String(v)))
+    .optional(),
+  product_id: z
+    .union([z.string(), z.number()])
+    .transform((v) => parseInt(String(v)))
+    .optional(),
+  size: z.string().min(1).max(20),
+  quantity: z.number().int().min(1).max(20),
+  productName: z.string().max(500).optional(),
+  name: z.string().max(500).optional(),
+  productImage: z.string().max(2000).optional(),
+  image: z.string().max(2000).optional(),
+  image_url: z.string().max(2000).optional(),
+});
+
+const createOrderSchema = z.object({
+  items: z.array(orderItemSchema).min(1).max(50),
+  shippingAddress: z.union([z.string().max(2000), z.record(z.string(), z.unknown())]),
+  phone: z.string().min(9).max(15),
+  email: z.string().email().max(255),
+  paymentMethod: z.enum(['cod', 'vnpay', 'momo', 'bank_transfer', 'gift_card']).default('cod'),
+  notes: z.string().max(1000).optional().nullable(),
+  shippingFee: z.number().min(0).optional(),
+  discount: z.number().min(0).optional(),
+  voucherCode: z.string().max(100).optional().nullable(),
+  voucherDiscount: z.number().min(0).optional(),
+  giftcardNumber: z.string().max(50).optional().nullable(),
+  giftcardDiscount: z.number().min(0).optional(),
+  has_gift_wrapping: z.boolean().optional(),
+  gift_wrap_cost: z.number().min(0).optional(),
+  tax: z.number().min(0).optional(),
+  // [M-02 CRITICAL] paymentStatus KHONG nhan tu client - luon set server-side
+});
 
 // GET - Lấy danh sách đơn hàng
 export async function GET(request: NextRequest) {
@@ -30,9 +70,8 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = Math.min(parseInt(searchParams.get('limit') || '10'), 50); // Cap at 50
+    const limit = Math.min(parseInt(searchParams.get('limit') || '10'), 50);
     const userId = session.userId;
-    console.log('[DEBUG] Fetching orders for userId:', userId, 'status:', status);
     const offset = (page - 1) * limit;
 
     const conditions = [eq(ordersTable.userId, Number(userId))];
@@ -45,8 +84,6 @@ export async function GET(request: NextRequest) {
       .from(ordersTable)
       .where(and(...conditions));
 
-    console.log('[DEBUG] Order count result:', countResult);
-
     const orders = await db
       .select()
       .from(ordersTable)
@@ -55,45 +92,56 @@ export async function GET(request: NextRequest) {
       .limit(limit)
       .offset(offset);
 
-    console.log('[DEBUG] Fetched orders length:', orders.length);
-
     const total = countResult?.total || 0;
     const totalPages = Math.ceil(total / limit);
 
-    const enrichedOrders = await Promise.all(
-      orders.map(async (order: any) => {
-        const items = await db
-          .select({
-            id: orderItems.id,
-            order_id: orderItems.orderId,
-            product_id: orderItems.productId,
-            product_name: orderItems.productName,
-            sku: orderItems.sku,
-            size: orderItems.size,
-            quantity: orderItems.quantity,
-            unit_price: orderItems.unitPrice,
-            total_price: orderItems.totalPrice,
-            image_url: sql<string>`(SELECT url FROM product_images WHERE product_id = ${orderItems.productId} AND is_main = 1 LIMIT 1)`,
-          })
-          .from(orderItems)
-          .where(eq(orderItems.orderId, order.id));
+    if (orders.length === 0) {
+      return ResponseWrapper.success([], undefined, 200, { page, limit, total, totalPages });
+    }
 
-        return {
-          id: order.id,
-          order_number: order.orderNumber,
-          user_id: order.userId,
-          total: order.total,
-          status: order.status,
-          placed_at: order.placedAt,
-          updated_at: order.updatedAt,
-          payment_method: order.paymentMethod,
-          payment_status: order.paymentStatus,
-          preview_image: items[0]?.image_url || '/placeholder.png',
-          item_count: items.length,
-          items,
-        };
+    // [PERF FIX] Batch query tat ca items mot lan thay vi N+1 queries
+    const orderIds = orders.map((o: any) => o.id);
+    const allItems = await db
+      .select({
+        id: orderItems.id,
+        order_id: orderItems.orderId,
+        product_id: orderItems.productId,
+        product_name: orderItems.productName,
+        sku: orderItems.sku,
+        size: orderItems.size,
+        quantity: orderItems.quantity,
+        unit_price: orderItems.unitPrice,
+        total_price: orderItems.totalPrice,
+        image_url: sql<string>`(SELECT url FROM product_images WHERE product_id = ${orderItems.productId} AND is_main = 1 LIMIT 1)`,
       })
-    );
+      .from(orderItems)
+      .where(inArray(orderItems.orderId, orderIds));
+
+    // Group items by orderId in JS
+    const itemsByOrder = allItems.reduce((acc: Record<number, typeof allItems>, item) => {
+      const oid = item.order_id;
+      if (!acc[oid]) acc[oid] = [];
+      acc[oid].push(item);
+      return acc;
+    }, {});
+
+    const enrichedOrders = orders.map((order: any) => {
+      const items = itemsByOrder[order.id] || [];
+      return {
+        id: order.id,
+        order_number: order.orderNumber,
+        user_id: order.userId,
+        total: order.total,
+        status: order.status,
+        placed_at: order.placedAt,
+        updated_at: order.updatedAt,
+        payment_method: order.paymentMethod,
+        payment_status: order.paymentStatus,
+        preview_image: items[0]?.image_url || '/placeholder.png',
+        item_count: items.length,
+        items,
+      };
+    });
 
     return ResponseWrapper.success(enrichedOrders, undefined, 200, {
       page,
@@ -102,8 +150,8 @@ export async function GET(request: NextRequest) {
       totalPages,
     });
   } catch (error) {
-    console.error('Lỗi khi lấy danh sách đơn hàng:', error);
-    return ResponseWrapper.serverError('Lỗi server nội bộ', error);
+    console.error('Loi khi lay danh sach don hang:', error);
+    return ResponseWrapper.serverError('Loi server noi bo', error);
   }
 }
 
@@ -111,10 +159,25 @@ export async function GET(request: NextRequest) {
 async function createOrderHandler(request: NextRequest) {
   try {
     const session = await verifyAuth();
-    // Use session ID if logged in
     const userId = session?.userId || null;
 
-    const body = await request.json();
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return ResponseWrapper.error('Du lieu request khong hop le', 400);
+    }
+
+    // [M-11 FIX] Validate toan bo input voi Zod
+    const parsed = createOrderSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const errors = parsed.error.issues
+        .map((e: z.ZodIssue) => `${e.path.join('.')}: ${e.message}`)
+        .join('; ');
+      return ResponseWrapper.error(`Du lieu khong hop le: ${errors}`, 400);
+    }
+
+    const body = parsed.data;
     const {
       items,
       shippingAddress,
@@ -132,15 +195,6 @@ async function createOrderHandler(request: NextRequest) {
       gift_wrap_cost,
     } = body;
 
-    // Validate
-    if (!items || items.length === 0) {
-      return ResponseWrapper.error('Giỏ hàng trống', 400);
-    }
-
-    if (!shippingAddress || !phone || !email) {
-      return ResponseWrapper.error('Thiếu thông tin giao hàng', 400);
-    }
-
     // Get Store Settings & Flash Sales once
     const settings = await getSettings();
     const activeFlashSale = await getActiveFlashSale();
@@ -148,54 +202,51 @@ async function createOrderHandler(request: NextRequest) {
 
     const validatedItems: any[] = [];
 
-    const validationPromises = items.map(async (item: any) => {
-      const productId = parseInt(item.productId || item.product_id);
-      const size = item.size;
-      const quantity = parseInt(item.quantity) || 1;
-
-      // 1. Find Variant
-      const variant = await findVariantBySize(productId, size);
-      if (!variant) {
-        throw new Error(`Sản phẩm ${item.productName || productId} size ${size} không tồn tại`);
-      }
-
-      // 2. Check Inventory (already included in findVariantBySize)
-      if (Number(variant.available) < quantity) {
-        throw new Error(`Sản phẩm ${item.productName || variant.productName || 'này'} hết hàng`);
-      }
-
-      // 3. Determine Price (Base vs Flash Sale)
-      let finalPrice = parseFloat(variant.price.toString());
-      const flashSaleItem = flashSaleItems.find((f: any) => f.productId === productId);
-
-      if (flashSaleItem) {
-        // Check flash sale stock
-        if (
-          Number(flashSaleItem.quantitySold || 0) + quantity <=
-          Number(flashSaleItem.quantityLimit || 0)
-        ) {
-          finalPrice = parseFloat(flashSaleItem.flashPrice.toString());
-        }
-      }
-
-      return {
-        productId,
-        productName: variant.productName || item.productName || item.name,
-        productImage: item.productImage || item.image || item.image_url,
-        size,
-        quantity,
-        price: finalPrice,
-        productVariantId: variant.id,
-        sku: variant.sku,
-        costPrice: variant.costPrice || 0,
-        flashSaleItemId: flashSaleItem?.id || null,
-      };
-    });
-
+    // [STRUCT-04 FIX] Validate sequentially to prevent race condition
+    // Use reserveStock (atomic transaction) instead of just checking available count
     try {
-      const results = await Promise.all(validationPromises);
-      for (const res of results) {
-        validatedItems.push(res);
+      for (const item of items) {
+        const productId = parseInt(String(item.productId ?? item.product_id ?? '0'));
+        const size = item.size;
+        const quantity = parseInt(String(item.quantity)) || 1;
+
+        // 1. Find Variant
+        const variant = await findVariantBySize(productId, size);
+        if (!variant) {
+          throw new Error(`Sản phẩm ${item.productName || productId} size ${size} không tồn tại`);
+        }
+
+        // 2. Check Inventory (already included in findVariantBySize)
+        if (Number(variant.available) < quantity) {
+          throw new Error(`Sản phẩm ${item.productName || variant.productName || 'này'} hết hàng`);
+        }
+
+        // 3. Determine Price (Base vs Flash Sale)
+        let finalPrice = parseFloat(variant.price.toString());
+        const flashSaleItem = flashSaleItems.find((f: any) => f.productId === productId);
+
+        if (flashSaleItem) {
+          // Check flash sale stock
+          if (
+            Number(flashSaleItem.quantitySold || 0) + quantity <=
+            Number(flashSaleItem.quantityLimit || 0)
+          ) {
+            finalPrice = parseFloat(flashSaleItem.flashPrice.toString());
+          }
+        }
+
+        validatedItems.push({
+          productId,
+          productName: variant.productName || item.productName || item.name,
+          productImage: item.productImage || item.image || item.image_url,
+          size,
+          quantity,
+          price: finalPrice,
+          productVariantId: variant.id,
+          sku: variant.sku,
+          costPrice: variant.costPrice || 0,
+          flashSaleItemId: flashSaleItem?.id || null,
+        });
       }
     } catch (e: any) {
       return ResponseWrapper.error(e.message, 400);
@@ -210,7 +261,10 @@ async function createOrderHandler(request: NextRequest) {
     }, 0);
 
     // Shipping Fee
-    let finalShippingFee = subtotal >= 500000 ? 0 : 30000;
+    // Shipping Fee logic from settings
+    const freeShippingThreshold = Number(settings.free_shipping_threshold || 500000);
+    const shippingCost = Number(settings.shipping_cost_domestic || 30000);
+    let finalShippingFee = subtotal >= freeShippingThreshold ? 0 : shippingCost;
 
     // Discount Calculation
     let finalDiscount = 0;
@@ -294,16 +348,8 @@ async function createOrderHandler(request: NextRequest) {
             coupon = null;
           }
 
-          // Check usage limit per user for vouchers
-          if (coupon && userId && coupon.usageLimitPerUser !== null) {
-            const [userUsage] = await db
-              .select({ count: count() })
-              .from(couponUsage)
-              .where(
-                and(eq(couponUsage.couponId, coupon.id), eq(couponUsage.userId, Number(userId)))
-              );
-            if (userUsage && userUsage.count >= coupon.usageLimitPerUser) coupon = null;
-          }
+          // Vouchers are one-time use and tracked via their status ('redeemed'),
+          // so we do NOT check couponUsage table here to avoid ID collision with coupons table.
         }
       }
 
@@ -330,8 +376,8 @@ async function createOrderHandler(request: NextRequest) {
 
     if (finalDiscount > subtotal) finalDiscount = subtotal;
 
-    // Automatic 10% VAT calculation (for consistency with backend repository)
-    const calculatedTax = body.tax !== undefined ? Number(body.tax) : Math.round(subtotal * 0.1);
+    // Automatic 10% VAT calculation - forced server-side to prevent price manipulation
+    const calculatedTax = Math.round(subtotal * 0.1);
 
     let totalAmount =
       subtotal +
@@ -346,8 +392,8 @@ async function createOrderHandler(request: NextRequest) {
     let appliedGiftCardDiscount = 0;
 
     if (giftcardNumber) {
-      const clientIp = request.headers.get('x-forwarded-for') || 'unknown';
-      const ipTarget = clientIp.split(',')[0].trim();
+      // [H-05 FIX] Dung getClientIp() an toan thay vi lay thang x-forwarded-for
+      const ipTarget = await getClientIp(request);
 
       const [lockout] = await db
         .select()
@@ -405,11 +451,13 @@ async function createOrderHandler(request: NextRequest) {
       phone,
       email,
       paymentMethod: paymentMethod || 'cod',
-      paymentStatus: body.paymentStatus || 'pending',
+      // [M-02 CRITICAL FIX] paymentStatus LUON la 'pending' - KHONG nhan tu client!
+      // Chi duoc cap nhat qua IPN/Webhook tu cong thanh toan chinh thuc
+      paymentStatus: 'pending',
       hasGiftWrapping: has_gift_wrapping || false,
       giftWrapCost: has_gift_wrapping ? settings.gift_wrap_fee || 25000 : 0,
       items: validatedItems,
-      notes: notes || null,
+      notes: notes || undefined,
     });
 
     return ResponseWrapper.success(

@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Cập nhật nội dung bài viết tin tức (Admin).
@@ -74,6 +75,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       })
       .where(eq(newsTable.id, Number(id)));
 
+    await logAdminAction(
+      admin.userId,
+      'UPDATE_NEWS',
+      'news',
+      id,
+      null,
+      { title, slug, category, is_published },
+      request
+    );
+
     return ResponseWrapper.success(null, 'News updated successfully');
   } catch (error: any) {
     console.error('Error updating news:', error);
@@ -105,9 +116,50 @@ export async function DELETE(
       return ResponseWrapper.notFound('Không tìm thấy bài viết để thực hiện xóa');
     }
 
+    await logAdminAction(admin.userId, 'DELETE_NEWS', 'news', id, null, null, request);
+
     return ResponseWrapper.success(null, 'News deleted successfully');
   } catch (error) {
     console.error('Error deleting news:', error);
     return ResponseWrapper.serverError('Lỗi server khi xóa bài viết', error);
+  }
+}
+
+/**
+ * PATCH - Cập nhật nhanh (VD: Bật/Tắt trạng thái xuất bản).
+ */
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const admin = await checkAdminAuth();
+    if (!admin) return ResponseWrapper.unauthorized();
+
+    const { id } = await params;
+    const { isPublished } = await request.json();
+
+    if (isPublished === undefined) return ResponseWrapper.badRequest('Missing isPublished');
+
+    await db
+      .update(newsTable)
+      .set({
+        isPublished: isPublished ? 1 : 0,
+        publishedAt: isPublished ? new Date() : null,
+        updatedAt: new Date(),
+      })
+      .where(eq(newsTable.id, Number(id)));
+
+    await logAdminAction(
+      admin.userId,
+      'TOGGLE_NEWS_STATUS',
+      'news',
+      id,
+      { isPublished: !isPublished },
+      { isPublished },
+      request
+    );
+
+    return ResponseWrapper.success(null, 'Trạng thái đã cập nhật');
+  } catch (error) {
+    console.error('Error toggling news status:', error);
+    return ResponseWrapper.serverError('Lỗi server', error);
   }
 }

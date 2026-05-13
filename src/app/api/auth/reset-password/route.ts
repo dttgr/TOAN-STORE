@@ -3,6 +3,7 @@ import { executeQuery } from '@/lib/db/mysql';
 import bcrypt from 'bcrypt';
 import { hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Đặt lại mật khẩu mới thông qua Token.
@@ -10,13 +11,18 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 1. Kiểm tra Token có hợp lệ, chưa sử dụng và chưa hết hạn (1 giờ).
  * 2. Mã hóa mật khẩu mới bằng bcrypt trước khi lưu.
  * 3. Đánh dấu Token đã sử dụng để tránh tấn công Replay.
+ * 4. Tăng token_version để ngay lập tức vô hiệu hóa các phiên đăng nhập cũ trên thiết bị khác.
  */
-export async function POST(req: Request) {
+async function resetPasswordHandler(req: Request) {
   try {
     const { token, password } = await req.json();
 
     if (!token || !password) {
       return ResponseWrapper.error('Thiếu thông tin', 400);
+    }
+
+    if (password.length < 6) {
+      return ResponseWrapper.error('Mật khẩu mới phải có ít nhất 6 ký tự', 400);
     }
 
     // Validate token
@@ -36,11 +42,11 @@ export async function POST(req: Request) {
     // Hash new password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Update user password (Sử dụng Blind Index)
-    await executeQuery('UPDATE users SET password = ? WHERE email_hash = ?', [
-      hashedPassword,
-      emailHash,
-    ]);
+    // Update user password and increment token_version for session invalidation
+    await executeQuery(
+      'UPDATE users SET password = ?, token_version = token_version + 1 WHERE email_hash = ?',
+      [hashedPassword, emailHash]
+    );
 
     // Mark token as used
     await executeQuery('UPDATE password_resets SET used = 1 WHERE id = ?', [resetRecord.id]);
@@ -51,3 +57,9 @@ export async function POST(req: Request) {
     return ResponseWrapper.serverError('Có lỗi xảy ra. Vui lòng thử lại sau.', error);
   }
 }
+
+export const POST = withRateLimit(resetPasswordHandler, {
+  tag: 'auth_reset',
+  limit: 10,
+  windowMs: 60 * 60 * 1000, // 10 attempts per hour
+});

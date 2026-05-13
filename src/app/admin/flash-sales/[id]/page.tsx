@@ -203,30 +203,30 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
               <h2 className="text-lg font-bold mb-4">Thông tin chương trình</h2>
               <form onSubmit={handleUpdateFlashSale} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-zinc-700">
                     Tên chương trình
                   </label>
                   <input
                     type="text"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md mt-1"
+                    className="w-full px-3 py-2 border border-zinc-200 rounded-md mt-1"
                     value={flashSale.name}
                     onChange={(e) => setFlashSale({ ...flashSale, name: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Mô tả</label>
+                  <label className="block text-sm font-medium text-zinc-700">Mô tả</label>
                   <textarea
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md mt-1"
+                    className="w-full px-3 py-2 border border-zinc-200 rounded-md mt-1"
                     rows={3}
                     value={flashSale.description}
                     onChange={(e) => setFlashSale({ ...flashSale, description: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Bắt đầu</label>
+                  <label className="block text-sm font-medium text-zinc-700">Bắt đầu</label>
                   <input
                     type="datetime-local"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md mt-1"
+                    className="w-full px-3 py-2 border border-zinc-200 rounded-md mt-1"
                     value={
                       flashSale.start_time
                         ? flashSale.start_time.replace(' ', 'T').substring(0, 16)
@@ -236,10 +236,10 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Kết thúc</label>
+                  <label className="block text-sm font-medium text-zinc-700">Kết thúc</label>
                   <input
                     type="datetime-local"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md mt-1"
+                    className="w-full px-3 py-2 border border-zinc-200 rounded-md mt-1"
                     value={
                       flashSale.end_time
                         ? flashSale.end_time.replace(' ', 'T').substring(0, 16)
@@ -257,7 +257,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                       setFlashSale({ ...flashSale, is_active: e.target.checked ? 1 : 0 })
                     }
                   />
-                  <label htmlFor="isActive" className="text-sm font-medium text-gray-700">
+                  <label htmlFor="isActive" className="text-sm font-medium text-zinc-700">
                     Kích hoạt
                   </label>
                 </div>
@@ -290,7 +290,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                   <div className="flex gap-2">
                     <input
                       type="text"
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-md"
+                      className="flex-1 px-3 py-2 border border-zinc-200 rounded-md"
                       placeholder="Tìm theo tên hoặc SKU..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
@@ -322,7 +322,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                         >
                           <div>
                             <div className="text-sm font-medium">{p.name}</div>
-                            <div className="text-xs text-gray-500">
+                            <div className="text-xs text-zinc-500">
                               {p.sku} - Gốc:{' '}
                               {new Intl.NumberFormat('vi-VN', {
                                 style: 'currency',
@@ -341,12 +341,12 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                   {newItem.productId > 0 && (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t">
                       <div>
-                        <label className="block text-xs font-medium text-gray-500">
+                        <label className="block text-xs font-medium text-zinc-500">
                           Giá Flash Sale (VNĐ)
                         </label>
                         <input
                           type="number"
-                          className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm"
+                          className="w-full px-3 py-1.5 border border-zinc-200 rounded-md text-sm"
                           value={newItem.flashPrice}
                           onChange={(e) =>
                             setNewItem({ ...newItem, flashPrice: Number(e.target.value) })
@@ -354,12 +354,12 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-gray-500">
+                        <label className="block text-xs font-medium text-zinc-500">
                           Giới hạn số lượng
                         </label>
                         <input
                           type="number"
-                          className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm"
+                          className="w-full px-3 py-1.5 border border-zinc-200 rounded-md text-sm"
                           value={newItem.quantityLimit}
                           onChange={(e) =>
                             setNewItem({ ...newItem, quantityLimit: Number(e.target.value) })
@@ -367,12 +367,12 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-gray-500">
+                        <label className="block text-xs font-medium text-zinc-500">
                           % Giảm giá (Hiển thị)
                         </label>
                         <input
                           type="number"
-                          className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm"
+                          className="w-full px-3 py-1.5 border border-zinc-200 rounded-md text-sm"
                           value={newItem.discountPercentage}
                           onChange={(e) =>
                             setNewItem({ ...newItem, discountPercentage: Number(e.target.value) })
@@ -401,31 +401,31 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
               )}
 
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+                <table className="min-w-full divide-y divide-zinc-100">
+                  <thead className="bg-zinc-50/50">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
                         Sản phẩm
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
                         Giá Flash
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-4 py-3 text-left text-xs font-medium text-zinc-500 uppercase tracking-wider">
                         SL/Đã bán
                       </th>
-                      <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th className="px-4 py-3 text-right text-xs font-medium text-zinc-500 uppercase tracking-wider">
                         Xóa
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                  <tbody className="bg-white divide-y divide-zinc-100">
                     {flashSale.items.map((item) => (
                       <tr key={item.id}>
                         <td className="px-4 py-4">
-                          <div className="text-sm font-medium text-gray-900">
+                          <div className="text-sm font-medium text-zinc-900">
                             {item.product_name}
                           </div>
-                          <div className="text-xs text-gray-500">{item.product_sku}</div>
+                          <div className="text-xs text-zinc-500">{item.product_sku}</div>
                         </td>
                         <td className="px-4 py-4 text-sm font-bold text-red-600">
                           {new Intl.NumberFormat('vi-VN', {
@@ -436,7 +436,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                             (-{item.discount_percentage}%)
                           </span>
                         </td>
-                        <td className="px-4 py-4 text-sm text-gray-500">
+                        <td className="px-4 py-4 text-sm text-zinc-500">
                           {item.quantity_sold} / {item.quantity_limit}
                         </td>
                         <td className="px-4 py-4 text-right">
@@ -451,7 +451,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                     ))}
                     {flashSale.items.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
+                        <td colSpan={4} className="px-4 py-8 text-center text-zinc-500">
                           Chưa có sản phẩm nào trong đợt này
                         </td>
                       </tr>

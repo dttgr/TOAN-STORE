@@ -210,27 +210,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Tự động đăng xuất sau 15 phút không hoạt động
+  // [M-08 FIX] Tang inactivity timeout len 60 phut (tu 15 phut)
+  // 15 phut qua ngan - user dang xem san pham/doc review co the bi logout giua chung
+  // Chu y: Day la client-side timeout (UX), bao mat chinh van do server JWT expiry (15 phut)
+  // va server-side token_version check
   useEffect(() => {
     if (!user) return;
 
     let timeoutId: NodeJS.Timeout;
-    const TIMEOUT_DURATION = 15 * 60 * 1000; // 15 phút
+    const TIMEOUT_DURATION = 60 * 60 * 1000; // [M-08 FIX] 60 phut (tu 15 phut)
 
     const resetTimer = () => {
       if (timeoutId) clearTimeout(timeoutId);
       timeoutId = setTimeout(() => {
-        console.log('Session timed out due to inactivity');
         logout();
       }, TIMEOUT_DURATION);
     };
 
-    const activityEvents = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart'];
+    // [UX] Them 'click' va 'focus' de bat activity chinh xac hon
+    const activityEvents = ['mousedown', 'keydown', 'scroll', 'touchstart', 'click', 'focus'];
 
     const handleActivity = () => resetTimer();
 
     activityEvents.forEach((event) => {
-      window.addEventListener(event, handleActivity);
+      window.addEventListener(event, handleActivity, { passive: true });
     });
 
     resetTimer();

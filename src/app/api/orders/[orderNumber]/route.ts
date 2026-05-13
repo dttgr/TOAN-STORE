@@ -37,6 +37,10 @@ export async function GET(
     }
 
     // 2. Check ownership
+    const searchParams = request.nextUrl.searchParams;
+    const verifyPhone = searchParams.get('phone');
+    const verifyEmail = searchParams.get('email');
+
     if (order.userId) {
       const session = await verifyAuth();
       if (!session) {
@@ -49,11 +53,34 @@ export async function GET(
         console.warn(
           `[API Orders] User mismatch: Order owned by ${order.userId}, but session is user ${session.userId}`
         );
-        return ResponseWrapper.forbidden('Bạn không có quyền xem đơn hàng này hoặc cần đăng nhập');
+        return ResponseWrapper.forbidden('Bạn không có quyền xem đơn hàng này');
+      }
+    } else {
+      // 2.1 Guest Order Security: Require phone count/email verification if not logged in
+      // This prevents strangers from guessing the order number alone.
+      if (!verifyPhone && !verifyEmail) {
+        return ResponseWrapper.forbidden(
+          'Vui lòng cung cấp số điện thoại hoặc email để xem đơn hàng này.'
+        );
+      }
+
+      // Check against snapshot data
+      const snapshot =
+        typeof order.shippingAddressSnapshot === 'string'
+          ? JSON.parse(order.shippingAddressSnapshot)
+          : order.shippingAddressSnapshot;
+
+      const orderPhone = snapshot.phone ? decrypt(snapshot.phone) : '';
+      const orderEmail = snapshot.email ? decrypt(snapshot.email) : '';
+
+      const phoneMatches =
+        verifyPhone && (orderPhone.endsWith(verifyPhone) || orderPhone === verifyPhone);
+      const emailMatches = verifyEmail && orderEmail.toLowerCase() === verifyEmail.toLowerCase();
+
+      if (!phoneMatches && !emailMatches) {
+        return ResponseWrapper.forbidden('Thông tin xác minh không chính xác.');
       }
     }
-    // If guest order (order.userId is null), allow access by orderNumber alone
-    // (Standard practice for order success pages)
 
     // 3. Get order items with product details using Drizzle
     const items = await db

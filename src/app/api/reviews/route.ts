@@ -10,8 +10,9 @@ import {
   orderItems,
 } from '@/lib/db/schema';
 import { eq, and, sql, desc, count, inArray, isNull, avg, sum } from 'drizzle-orm';
-import { checkAdminAuth, verifyAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, verifyAuth, requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { stripHtmlTags } from '@/lib/security/sanitize';
 
 export const dynamic = 'force-dynamic';
 
@@ -148,7 +149,6 @@ export async function GET(request: NextRequest) {
         is_verified_purchase: productReviews.isVerifiedPurchase,
         helpful_count: productReviews.helpfulCount,
         user_name: sql<string>`COALESCE(TRIM(CONCAT(COALESCE(${usersTable.firstName}, ''), ' ', COALESCE(${usersTable.lastName}, ''))), ${usersTable.fullName}, 'User')`,
-        user_email: usersTable.email,
         user_avatar: usersTable.avatarUrl,
       })
       .from(productReviews)
@@ -288,8 +288,8 @@ export async function POST(request: NextRequest) {
         userId,
         productId: parseInt(productId),
         rating,
-        title: title || '',
-        comment: comment || '',
+        title: stripHtmlTags(title || ''),
+        comment: stripHtmlTags(comment || ''),
         status: 'pending',
         isVerifiedPurchase: 1,
       });
@@ -329,9 +329,9 @@ export async function PUT(request: NextRequest) {
 
     // Admin side
     if (id && status) {
-      const isAdmin = await checkAdminAuth();
+      const isAdmin = await requirePermission('write:reviews');
       if (!isAdmin) {
-        return ResponseWrapper.unauthorized();
+        return ResponseWrapper.forbidden('Bạn không có quyền duyệt đánh giá');
       }
 
       await db
@@ -367,8 +367,8 @@ export async function PUT(request: NextRequest) {
       .update(productReviews)
       .set({
         rating,
-        title: title || '',
-        comment: comment || '',
+        title: stripHtmlTags(title || ''),
+        comment: stripHtmlTags(comment || ''),
         status: 'pending',
         updatedAt: new Date(),
       })
@@ -391,7 +391,7 @@ export async function DELETE(request: NextRequest) {
       return ResponseWrapper.error('Thiếu reviewId', 400);
     }
 
-    const isAdmin = await checkAdminAuth();
+    const isAdmin = await requirePermission('write:reviews').catch(() => null);
     const session = await verifyAuth();
     const userId = session ? Number(session.userId) : null;
 

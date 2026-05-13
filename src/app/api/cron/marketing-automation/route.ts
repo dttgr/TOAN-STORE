@@ -77,7 +77,7 @@ async function handleSurveys() {
 }
 
 async function handleMonthlyDigests() {
-  // Find all users and calculate their savings/points for the last 30 days.
+  // [PERF FIX] Batch query: Tính savings cho TẤT CẢ users trong 1 query duy nhất
   const users = await db
     .select({
       id: usersTable.id,
@@ -90,23 +90,30 @@ async function handleMonthlyDigests() {
     .from(usersTable)
     .where(and(eq(usersTable.isActive, 1), isNull(usersTable.deletedAt)));
 
+  // Batch savings calculation: 1 query thay vì N queries
+  const allSavings = await db
+    .select({
+      userId: ordersTable.userId,
+      totalSaved: sql<number>`SUM(CAST(${ordersTable.voucherDiscount} AS DECIMAL(15,2)) + CAST(${ordersTable.giftcardDiscount} AS DECIMAL(15,2)))`,
+    })
+    .from(ordersTable)
+    .where(
+      and(
+        gt(ordersTable.placedAt, sql`DATE_SUB(NOW(), INTERVAL 30 DAY)`),
+        isNull(ordersTable.cancelledAt)
+      )
+    )
+    .groupBy(ordersTable.userId);
+
+  // Build lookup map
+  const savingsMap = new Map<number, number>();
+  allSavings.forEach((s) => {
+    if (s.userId) savingsMap.set(s.userId, Number(s.totalSaved || 0));
+  });
+
   let sent = 0;
   for (const user of users) {
-    // Calculate REAL savings for the last 30 days
-    const [savingsResult] = await db
-      .select({
-        totalSaved: sql<number>`SUM(CAST(${ordersTable.voucherDiscount} AS DECIMAL(15,2)) + CAST(${ordersTable.giftcardDiscount} AS DECIMAL(15,2)))`,
-      })
-      .from(ordersTable)
-      .where(
-        and(
-          eq(ordersTable.userId, user.id),
-          gt(ordersTable.placedAt, sql`DATE_SUB(NOW(), INTERVAL 30 DAY)`),
-          isNull(ordersTable.cancelledAt)
-        )
-      );
-
-    const moneySaved = Number(savingsResult?.totalSaved || 0);
+    const moneySaved = savingsMap.get(user.id) || 0;
     const pointsNearExpiry =
       (user.availablePoints || 0) > 1000 ? Math.floor((user.availablePoints || 0) * 0.1) : 0;
 

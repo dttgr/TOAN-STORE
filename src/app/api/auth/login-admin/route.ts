@@ -6,23 +6,37 @@ import { adminUsers as adminUsersTable } from '@/lib/db/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { LoginRequest, AuthResponse } from '@/types/auth';
-import { ADMIN_TOKEN, getJwtSecret } from '@/lib/auth/auth';
+import { ADMIN_TOKEN, getJwtSecret, isSecureCookie } from '@/lib/auth/auth';
 import { hashEmail } from '@/lib/security/encryption';
 import { getRedisConnection } from '@/lib/redis/redis';
 import crypto from 'crypto';
 import { sendEmail, wrapEmailHtml } from '@/lib/mail/mail';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { IpBlocklistRepository } from '@/lib/db/repositories/ip-blocklist';
+
 /**
  * API Đăng nhập dành riêng cho quản trị viên (Admin).
  * Đặc điểm:
  * - Truy vấn từ bảng `admin_users` riêng biệt để tách bạch quyền hạn.
  * - Cơ chế bảo vệ Brute-force: Tự động khóa tài khoản sau 5 lần nhập sai trong 15 phút.
+ * - Cơ chế bảo vệ DoS: Giới hạn 10 request/phút theo IP (Rate Limit).
  * - Hỗ trợ Xác thực 2 bước (2FA) qua Email hoặc TOTP.
  * - Cấp phát Token quản trị (ADMIN_TOKEN) thời hạn 7 ngày.
  */
-export async function POST(req: Request) {
+async function loginHandler(req: Request) {
   try {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+
+    // 0. Check if IP is blocked
+    const isIpBlocked = await IpBlocklistRepository.isBlocked(ip);
+    if (isIpBlocked) {
+      return ResponseWrapper.forbidden(
+        'Địa chỉ IP của bạn tạm thời bị chặn do hoạt động nghi vấn.'
+      );
+    }
+
     const { email, password }: LoginRequest = await req.json();
 
     // Hăm email để tìm kiếm (PII Blind Index)
@@ -130,7 +144,7 @@ export async function POST(req: Request) {
     cookieStore.set(ADMIN_TOKEN, token, {
       httpOnly: true,
       path: '/',
-      secure: process.env.NODE_ENV === 'production',
+      secure: isSecureCookie(),
       maxAge: 60 * 60 * 24 * 7, // 7 ngày
       sameSite: 'strict',
     });
@@ -150,3 +164,9 @@ export async function POST(req: Request) {
     return ResponseWrapper.serverError('Đã xảy ra lỗi khi đăng nhập', error);
   }
 }
+
+export const POST = withRateLimit(loginHandler, {
+  tag: 'admin_login',
+  limit: 10,
+  windowMs: 60 * 1000, // 1 phút
+});

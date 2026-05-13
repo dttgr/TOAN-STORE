@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminLayout from '@/components/admin/AdminLayout';
 import Link from 'next/link';
+import { Sparkles } from 'lucide-react';
 import AdminMediaUpload from '@/components/admin/AdminMediaUpload';
 
 interface ProductFormData {
@@ -121,11 +122,11 @@ export default function NewProductPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Tạo sản phẩm mới</h1>
-            <p className="mt-1 text-sm text-gray-500">Thêm sản phẩm vào hệ thống</p>
+            <h1 className="text-3xl font-bold text-zinc-900">Tạo sản phẩm mới</h1>
+            <p className="mt-1 text-sm text-zinc-500">Thêm sản phẩm vào hệ thống</p>
           </div>
           <Link href="/admin/products">
-            <button className="px-4 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">
+            <button className="px-4 py-2 text-zinc-700 border border-zinc-200 rounded-lg hover:bg-gray-50">
               Quay lại
             </button>
           </Link>
@@ -142,41 +143,74 @@ export default function NewProductPage() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Tên sản phẩm */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Tên sản phẩm *</label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">Tên sản phẩm *</label>
               <input
                 type="text"
                 name="name"
                 value={formData.name}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                 placeholder="Nike Air Max..."
               />
             </div>
 
             {/* SKU */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">SKU *</label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">SKU *</label>
               <input
                 type="text"
                 name="sku"
                 value={formData.sku}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                 placeholder="AM-001-BLK"
               />
             </div>
 
             {/* Mô tả */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-zinc-700">Mô tả</label>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!formData.name) {
+                      alert('Vui lòng nhập tên sản phẩm trước khi tạo mô tả AI');
+                      return;
+                    }
+                    try {
+                      const btn = document.getElementById('ai-gen-btn');
+                      if (btn) (btn as HTMLButtonElement).disabled = true;
+                      const res = await fetch('/api/admin/ai/generate-description', {
+                        method: 'POST',
+                        body: JSON.stringify({ productName: formData.name }),
+                      });
+                      const data = await res.json();
+                      if (data.success) {
+                        setFormData((prev) => ({ ...prev, description: data.data.description }));
+                      }
+                    } catch (e) {
+                      console.error(e);
+                    } finally {
+                      const btn = document.getElementById('ai-gen-btn');
+                      if (btn) (btn as HTMLButtonElement).disabled = false;
+                    }
+                  }}
+                  id="ai-gen-btn"
+                  className="text-xs font-bold text-purple-600 flex items-center gap-1 hover:text-purple-800 transition-colors"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Viết bằng AI Smart
+                </button>
+              </div>
               <textarea
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
-                rows={4}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                rows={6}
+                className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                 placeholder="Nhập mô tả chi tiết sản phẩm..."
               />
             </div>
@@ -184,7 +218,7 @@ export default function NewProductPage() {
             {/* Giá - Hidden by user request */}
             <div className="hidden">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-zinc-700 mb-1">
                   Giá bán (base price) *
                 </label>
                 <input
@@ -195,12 +229,12 @@ export default function NewProductPage() {
                   required
                   step="0.01"
                   min="0"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-zinc-700 mb-1">
                   Giá gốc (retail price)
                 </label>
                 <input
@@ -210,7 +244,7 @@ export default function NewProductPage() {
                   onChange={handleChange}
                   step="0.01"
                   min="0"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   placeholder="0.00"
                 />
               </div>
@@ -219,13 +253,13 @@ export default function NewProductPage() {
             {/* Danh mục và Brand */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Danh mục *</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-1">Danh mục *</label>
                 <select
                   name="category_id"
                   value={formData.category_id}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                 >
                   <option value={1}>Running</option>
                   <option value={2}>Basketball</option>
@@ -236,13 +270,13 @@ export default function NewProductPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Brand *</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-1">Brand *</label>
                 <select
                   name="brand_id"
                   value={formData.brand_id}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                 >
                   <option value={1}>Nike</option>
                   <option value={2}>Jordan</option>
@@ -252,7 +286,7 @@ export default function NewProductPage() {
             </div>
 
             {/* URL ảnh chính */}
-            <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
+            <div className="p-4 bg-gray-50 rounded-lg border border-zinc-200">
               <h3 className="text-lg font-semibold mb-4">Hình ảnh sản phẩm</h3>
 
               <div className="mb-6">
@@ -272,13 +306,13 @@ export default function NewProductPage() {
               {/* Gallery */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-zinc-700">
                     Ảnh phụ (Gallery)
                   </label>
                   <button
                     type="button"
                     onClick={addGalleryImage}
-                    className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+                    className="text-sm text-zinc-600 hover:text-zinc-900 font-medium"
                   >
                     + Thêm ảnh
                   </button>
@@ -288,7 +322,7 @@ export default function NewProductPage() {
                   {formData.gallery_images.map((item, index) => (
                     <div
                       key={index}
-                      className="flex flex-col gap-2 p-3 bg-white rounded border border-gray-200"
+                      className="flex flex-col gap-2 p-3 bg-white rounded border border-zinc-200"
                     >
                       <AdminMediaUpload
                         label={`Ảnh phụ ${index + 1}`}
@@ -313,9 +347,9 @@ export default function NewProductPage() {
                 name="is_new_arrival"
                 checked={formData.is_new_arrival}
                 onChange={handleChange}
-                className="w-4 h-4 border-gray-300 rounded focus:ring-black"
+                className="w-4 h-4 border-zinc-200 rounded focus:ring-black"
               />
-              <label className="ml-2 text-sm font-medium text-gray-700">
+              <label className="ml-2 text-sm font-medium text-zinc-700">
                 Đánh dấu là sản phẩm mới
               </label>
             </div>
@@ -326,15 +360,15 @@ export default function NewProductPage() {
                 name="is_active"
                 checked={formData.is_active}
                 onChange={handleChange}
-                className="w-4 h-4 border-gray-300 rounded focus:ring-black"
+                className="w-4 h-4 border-zinc-200 rounded focus:ring-black"
               />
-              <label className="ml-2 text-sm font-medium text-gray-700">
+              <label className="ml-2 text-sm font-medium text-zinc-700">
                 Đang kinh doanh (Active)
               </label>
             </div>
 
             {/* Buttons */}
-            <div className="flex gap-4 pt-6 border-t border-gray-200">
+            <div className="flex gap-4 pt-6 border-t border-zinc-200">
               <button
                 type="submit"
                 disabled={loading}
@@ -345,7 +379,7 @@ export default function NewProductPage() {
               <Link href="/admin/products">
                 <button
                   type="button"
-                  className="px-6 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50"
+                  className="px-6 py-2 text-zinc-700 border border-zinc-200 rounded-lg hover:bg-gray-50"
                 >
                   Hủy
                 </button>

@@ -11,6 +11,8 @@ import { eq, and, sql, asc, count, like, or } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
 import { withPermission } from '@/lib/auth/rbac-api';
+import { getSettings } from '@/lib/db/settings';
+import { notifyLowStock } from '@/lib/utils/telegram';
 
 /**
  * API Lấy danh sách tồn kho tại các chi nhánh/kho hàng.
@@ -44,6 +46,7 @@ export const GET = withPermission('manage:inventory', async (request: NextReques
         product_id: products.id,
         product_name: products.name,
         product_sku: products.sku,
+        product_slug: products.slug,
         variant_id: productVariants.id,
         variant_size: productVariants.size,
         variant_color: productVariants.colorId,
@@ -118,6 +121,8 @@ export const POST = withPermission('manage:inventory', async (request: Request) 
       return ResponseWrapper.error('Product ID and Size are required', 400);
     }
 
+    let variantIdForAlert = inventory_id ? null : null;
+
     await db.transaction(async (tx) => {
       // 1. Get or Create Variant
       let variantId: number;
@@ -132,7 +137,7 @@ export const POST = withPermission('manage:inventory', async (request: Request) 
               color ? eq(productVariants.colorId, color) : sql`${productVariants.colorId} IS NULL`
             )
           ) as any
-      ).forUpdate();
+      ).for('update');
 
       if (existingVariant) {
         variantId = existingVariant.id;
@@ -145,6 +150,8 @@ export const POST = withPermission('manage:inventory', async (request: Request) 
         variantId = (insertResult as any).insertId;
       }
 
+      variantIdForAlert = variantId as any;
+
       // 2. Update or Create Inventory
       const [existingInv] = await (
         tx
@@ -156,7 +163,7 @@ export const POST = withPermission('manage:inventory', async (request: Request) 
               eq(inventorySchema.warehouseId, targetWarehouseId)
             )
           ) as any
-      ).forUpdate();
+      ).for('update');
 
       if (existingInv) {
         const oldQty = existingInv.quantity;
@@ -232,6 +239,46 @@ export const POST = withPermission('manage:inventory', async (request: Request) 
         });
       }
     });
+
+    // --- AUTOMATION: Low Stock Alert ---
+    try {
+      const settings = await getSettings();
+      if (settings.automation_low_stock_enabled) {
+        const threshold = Number(settings.automation_low_stock_threshold || 5);
+
+        // Fetch current stock and details for alert
+        const [currentStock] = await db
+          .select({
+            quantity: inventorySchema.quantity,
+            productName: products.name,
+            size: productVariants.size,
+          })
+          .from(inventorySchema)
+          .innerJoin(productVariants, eq(inventorySchema.productVariantId, productVariants.id))
+          .innerJoin(products, eq(productVariants.productId, products.id))
+          .where(
+            inventory_id
+              ? eq(inventorySchema.id, inventory_id)
+              : and(
+                  eq(inventorySchema.productVariantId, Number(variantIdForAlert)),
+                  eq(inventorySchema.warehouseId, targetWarehouseId)
+                )
+          )
+          .limit(1);
+
+        // Re-fetching properly since we need current state after transaction
+        if (currentStock && currentStock.quantity <= threshold) {
+          await notifyLowStock({
+            productName: currentStock.productName,
+            size: currentStock.size || 'N/A',
+            currentStock: currentStock.quantity,
+            threshold: threshold,
+          });
+        }
+      }
+    } catch (e) {
+      logger.error(e, 'Failed to process low stock automation');
+    }
 
     return ResponseWrapper.success(null, 'Inventory updated successfully');
   } catch (error) {

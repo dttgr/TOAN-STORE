@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { toast } from 'react-hot-toast';
+import { ShieldCheck, Smartphone, ChevronRight, Mail } from 'lucide-react';
 
 export default function AdminSecurityPage() {
   const [setupData, setSetupData] = useState<{
@@ -83,10 +84,10 @@ export default function AdminSecurityPage() {
     <AdminLayout>
       <div className="max-w-4xl mx-auto space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 font-helvetica-bold">
+          <h1 className="text-3xl font-bold text-zinc-900 font-helvetica-bold">
             BẢO MẬT TÀI KHOẢN
           </h1>
-          <p className="text-gray-500 mt-2">
+          <p className="text-zinc-500 mt-2">
             Quản lý các phương thức xác thực và bảo mật cho tài khoản quản trị của bạn.
           </p>
         </div>
@@ -96,30 +97,17 @@ export default function AdminSecurityPage() {
             <div className="space-y-1">
               <h2 className="text-xl font-bold flex items-center gap-2">
                 <span className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  </svg>
+                  <ShieldCheck className="w-5 h-5" />
                 </span>
                 Xác thực 2 lớp (2FA)
               </h2>
-              <p className="text-sm text-gray-500 max-w-md">
+              <p className="text-sm text-zinc-500 max-w-md">
                 Tăng cường bảo mật bằng cách yêu cầu mã xác thực từ điện thoại của bạn mỗi khi đăng
                 nhập.
               </p>
             </div>
             <div
-              className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider ${current2FA?.enabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}
+              className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider ${current2FA?.enabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-zinc-500'}`}
             >
               {current2FA?.enabled ? `Đang bật (${current2FA.type})` : 'Đang tắt'}
             </div>
@@ -134,65 +122,27 @@ export default function AdminSecurityPage() {
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center group-hover:bg-black group-hover:text-white transition-colors">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-                        <path d="M12 18h.01" />
-                      </svg>
+                      <Smartphone className="w-6 h-6" />
                     </div>
                   </div>
                   <h3 className="font-bold text-lg">Google Authenticator / Authy</h3>
-                  <p className="text-sm text-gray-500 mt-2">
+                  <p className="text-sm text-zinc-500 mt-2">
                     Sử dụng ứng dụng trên điện thoại để quét mã QR và lấy mã OTP. An toàn hơn Email.
                   </p>
                   <button className="mt-6 text-sm font-bold uppercase tracking-widest flex items-center gap-2">
                     {current2FA?.type === 'totp' ? 'Cài đặt lại' : 'Thiết lập ngay'}
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="m9 18 6-6-6-6" />
-                    </svg>
+                    <ChevronRight className="w-4 h-4" />
                   </button>
                 </div>
 
                 <div className="p-6 border rounded-xl opacity-50 cursor-not-allowed">
                   <div className="flex justify-between items-start mb-4">
                     <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <rect width="20" height="16" x="2" y="4" rx="2" />
-                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                      </svg>
+                      <Mail className="w-6 h-6" />
                     </div>
                   </div>
                   <h3 className="font-bold text-lg">Email OTP</h3>
-                  <p className="text-sm text-gray-500 mt-2">
+                  <p className="text-sm text-zinc-500 mt-2">
                     Mã xác nhận sẽ được gửi về email đăng ký. Đã được Super Admin thiết lập mặc
                     định.
                   </p>
@@ -208,7 +158,7 @@ export default function AdminSecurityPage() {
                 <div className="flex-1 space-y-6">
                   <div>
                     <h3 className="text-xl font-bold">Quét mã QR để bắt đầu</h3>
-                    <p className="text-gray-500 mt-1">
+                    <p className="text-zinc-500 mt-1">
                       Mở ứng dụng Google Authenticator và quét mã QR bên cạnh.
                     </p>
                   </div>

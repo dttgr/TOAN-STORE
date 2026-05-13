@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 import { executeQuery } from '@/lib/db/mysql';
-import { AUTH_TOKEN } from '@/lib/auth/auth';
+import { AUTH_TOKEN, isSecureCookie } from '@/lib/auth/auth';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -92,7 +92,7 @@ export async function GET(req: NextRequest) {
     cookieStore.set(AUTH_TOKEN, token, {
       httpOnly: true,
       path: '/',
-      secure: process.env.NODE_ENV === 'production',
+      secure: isSecureCookie(),
       maxAge: 60 * 60 * 24 * 7,
       sameSite: 'strict',
     });

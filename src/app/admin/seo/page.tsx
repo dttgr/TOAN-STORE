@@ -13,14 +13,20 @@ import {
   ShieldCheck,
   Zap,
   Loader2,
+  AlertTriangle,
+  History,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import AuditLogModal from '@/components/admin/AuditLogModal';
 
 export default function SEODashboardPage() {
   const [activeTab, setActiveTab] = useState<'robots' | 'sitemap'>('robots');
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Audit Log State
+  const [isLogOpen, setIsLogOpen] = useState(false);
 
   useEffect(() => {
     fetchFile();
@@ -63,11 +69,11 @@ export default function SEODashboardPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-2">
             <Globe className="w-6 h-6 text-blue-500" />
             Cấu hình SEO & Website
           </h1>
-          <p className="text-gray-500 text-sm mt-1">
+          <p className="text-zinc-500 text-sm mt-1">
             Quản lý cách các công cụ tìm kiếm (Google, Bing) lập chỉ mục website của bạn
           </p>
         </div>
@@ -77,7 +83,7 @@ export default function SEODashboardPage() {
           <div className="md:col-span-1 space-y-4">
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="p-4 border-b border-gray-50 bg-gray-50/50">
-                <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                <h3 className="font-semibold text-zinc-900 flex items-center gap-2">
                   <Settings className="w-4 h-4" /> Tùy chọn Files
                 </h3>
               </div>
@@ -137,11 +143,18 @@ export default function SEODashboardPage() {
               <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-white">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-sm font-bold text-gray-900 uppercase tracking-wider">
+                  <span className="text-sm font-bold text-zinc-900 uppercase tracking-wider">
                     Editor: {activeTab === 'robots' ? 'robots.txt' : 'sitemap.xml'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setIsLogOpen(true)}
+                    className="p-2 text-gray-400 hover:text-black hover:bg-gray-100 rounded-lg transition-all"
+                    title="Lịch sử thay đổi"
+                  >
+                    <History size={18} />
+                  </button>
                   <button
                     onClick={() => fetchFile()}
                     className="p-2 text-gray-400 hover:text-black hover:bg-gray-100 rounded-lg transition-all"
@@ -195,13 +208,7 @@ export default function SEODashboardPage() {
 
             <div className="p-4 bg-yellow-50 border border-yellow-100 rounded-lg flex gap-3">
               <div className="text-yellow-600">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path
-                    fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
-                    clipRule="evenodd"
-                  />
-                </svg>
+                <AlertTriangle className="w-5 h-5" />
               </div>
               <div className="text-xs text-yellow-800 leading-relaxed">
                 <strong>Cẩn trọng:</strong> Sửa robots.txt sai có thể khiến toàn bộ website biến mất
@@ -211,6 +218,14 @@ export default function SEODashboardPage() {
           </div>
         </div>
       </div>
+
+      <AuditLogModal
+        isOpen={isLogOpen}
+        onClose={() => setIsLogOpen(false)}
+        entityType="seo_files"
+        entityId={activeTab}
+        title={activeTab === 'robots' ? 'robots.txt' : 'sitemap.xml'}
+      />
     </AdminLayout>
   );
 }

@@ -4,6 +4,8 @@ import { verifyAuth } from '@/lib/auth/auth';
 import bcrypt from 'bcrypt';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Kiểm tra trạng thái bảo mật 2 lớp (2FA).
  * Cơ chế: Tự động đảm bảo cột `two_factor_enabled` tồn tại trong bảng `users` (Auto-migration).

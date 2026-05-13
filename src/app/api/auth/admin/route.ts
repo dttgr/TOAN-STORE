@@ -10,6 +10,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 2. Truy vấn thông tin từ bảng `admin_users` dựa trên ID trong session.
  */
 export async function GET(request: NextRequest) {
+  console.log('[API] GET /api/auth/admin - Checking session');
   try {
     const session = await checkAdminAuth();
 

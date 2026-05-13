@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
+import { HasPermission } from '@/contexts/AdminAuthContext';
+import AuditLogModal from '@/components/admin/AuditLogModal';
+import { History } from 'lucide-react';
 
 interface Settings {
   store_name: string;
@@ -52,6 +55,13 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+
+  // Audit Log State
+  const [logModal, setLogModal] = useState({ isOpen: false });
+
+  const openLogs = () => {
+    setLogModal({ isOpen: true });
+  };
 
   useEffect(() => {
     fetchSettings();
@@ -176,11 +186,22 @@ export default function SettingsPage() {
     <AdminLayout>
       <div className="space-y-6">
         {/* Header */}
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Cài đặt chung</h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Quản lý thông tin cửa hàng và cài đặt hệ thống
-          </p>
+        <div className="flex justify-between items-end">
+          <div>
+            <h1 className="text-3xl font-bold text-zinc-900">Cài đặt chung</h1>
+            <p className="mt-1 text-sm text-zinc-500">
+              Quản lý thông tin cửa hàng và cài đặt hệ thống
+            </p>
+          </div>
+          <HasPermission do="view:audit_logs">
+            <button
+              onClick={openLogs}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-zinc-200 text-zinc-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium shadow-sm"
+            >
+              <History size={18} />
+              <span>Xem lịch sử thay đổi</span>
+            </button>
+          </HasPermission>
         </div>
 
         {/* Form */}
@@ -197,7 +218,7 @@ export default function SettingsPage() {
               <h2 className="text-xl font-semibold mb-4">Thông tin cửa hàng</h2>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     Tên cửa hàng
                   </label>
                   <input
@@ -205,23 +226,23 @@ export default function SettingsPage() {
                     name="store_name"
                     value={settings.store_name}
                     onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">Email</label>
                     <input
                       type="email"
                       name="store_email"
                       value={settings.store_email}
                       onChange={handleChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
                       Điện thoại
                     </label>
                     <input
@@ -229,25 +250,25 @@ export default function SettingsPage() {
                       name="store_phone"
                       value={settings.store_phone}
                       onChange={handleChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">Địa chỉ</label>
                   <input
                     type="text"
                     name="store_address"
                     value={settings.store_address}
                     onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
                       Thành phố
                     </label>
                     <input
@@ -255,23 +276,23 @@ export default function SettingsPage() {
                       name="store_city"
                       value={settings.store_city}
                       onChange={handleChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Quốc gia</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">Quốc gia</label>
                     <input
                       type="text"
                       name="store_country"
                       value={settings.store_country}
                       onChange={handleChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     Nội dung bản quyền (Copyright)
                   </label>
                   <input
@@ -280,15 +301,15 @@ export default function SettingsPage() {
                     value={settings.copyright_text || ''}
                     onChange={handleChange}
                     placeholder="© 2026 TOAN Store, Inc. Bảo lưu mọi quyền."
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
-                  <p className="mt-1 text-xs text-gray-500 italic">
+                  <p className="mt-1 text-xs text-zinc-500 italic">
                     * Dòng chữ hiển thị ở cuối trang web (Footer).
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     Nội dung bản quyền - Tiếng Anh (English Copyright)
                   </label>
                   <input
@@ -297,9 +318,9 @@ export default function SettingsPage() {
                     value={settings.copyright_text_en || ''}
                     onChange={handleChange}
                     placeholder="© 2026 TOAN Store, Inc. All Rights Reserved."
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
-                  <p className="mt-1 text-xs text-gray-500 italic">
+                  <p className="mt-1 text-xs text-zinc-500 italic">
                     * Hiển thị khi khách hàng chuyển sang ngôn ngữ Tiếng Anh.
                   </p>
                 </div>
@@ -311,40 +332,40 @@ export default function SettingsPage() {
               <h2 className="text-xl font-semibold mb-4">Mạng xã hội & Liên kết</h2>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Facebook</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">Facebook</label>
                   <input
                     type="text"
                     name="facebook"
                     value={(settings as any).facebook || ''}
                     onChange={handleChange}
                     placeholder="https://facebook.com/your-store"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Instagram</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">Instagram</label>
                   <input
                     type="text"
                     name="instagram"
                     value={(settings as any).instagram || ''}
                     onChange={handleChange}
                     placeholder="https://instagram.com/your-store"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">YouTube</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">YouTube</label>
                   <input
                     type="text"
                     name="youtube"
                     value={(settings as any).youtube || ''}
                     onChange={handleChange}
                     placeholder="https://youtube.com/your-store"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     Twitter (X)
                   </label>
                   <input
@@ -353,7 +374,7 @@ export default function SettingsPage() {
                     value={(settings as any).twitter || ''}
                     onChange={handleChange}
                     placeholder="https://twitter.com/your-store"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
                 </div>
               </div>
@@ -364,14 +385,14 @@ export default function SettingsPage() {
               <h2 className="text-xl font-semibold mb-4">Cài đặt tài chính</h2>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     Loại tiền tệ
                   </label>
                   <select
                     name="store_currency"
                     value={settings.store_currency}
                     onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   >
                     <option value="VND">VND (Đồng Việt Nam)</option>
                     <option value="USD">USD (Đô la Mỹ)</option>
@@ -381,7 +402,7 @@ export default function SettingsPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
                       Thuế suất (%)
                     </label>
                     <input
@@ -392,14 +413,14 @@ export default function SettingsPage() {
                       step="0.01"
                       min="0"
                       max="100"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
                       Chi phí vận chuyển trong nước
                     </label>
                     <input
@@ -409,11 +430,11 @@ export default function SettingsPage() {
                       onChange={handleChange}
                       step="0.01"
                       min="0"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
                       Chi phí vận chuyển quốc tế
                     </label>
                     <input
@@ -423,14 +444,14 @@ export default function SettingsPage() {
                       onChange={handleChange}
                       step="0.01"
                       min="0"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
                       Phí gói quà
                     </label>
                     <input
@@ -440,7 +461,7 @@ export default function SettingsPage() {
                       onChange={handleChange}
                       step="1000"
                       min="0"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
                 </div>
@@ -456,9 +477,9 @@ export default function SettingsPage() {
                   name="maintenance_mode"
                   checked={settings.maintenance_mode}
                   onChange={handleChange}
-                  className="w-4 h-4 border-gray-300 rounded focus:ring-black"
+                  className="w-4 h-4 border-zinc-200 rounded focus:ring-black"
                 />
-                <label className="ml-2 text-sm font-medium text-gray-700">
+                <label className="ml-2 text-sm font-medium text-zinc-700">
                   Bật chế độ bảo trì (khách hàng sẽ không thể truy cập)
                 </label>
               </div>
@@ -469,7 +490,7 @@ export default function SettingsPage() {
               <h2 className="text-xl font-semibold mb-4 text-red-600">Bảo mật & Quản trị</h2>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
                     IP Whitelist (Admin Panel)
                   </label>
                   <input
@@ -478,9 +499,9 @@ export default function SettingsPage() {
                     placeholder="Ví dụ: 1.1.1.1, 8.8.8.8 (Để trống để bỏ qua check IP)"
                     value={settings.admin_ip_whitelist}
                     onChange={handleChange}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
                   />
-                  <p className="mt-1 text-xs text-gray-500 italic">
+                  <p className="mt-1 text-xs text-zinc-500 italic">
                     * Các IP được phép truy cập vào trang Admin, cách nhau bởi dấu phẩy. Dùng * để
                     cho phép tất cả.
                   </p>
@@ -489,7 +510,7 @@ export default function SettingsPage() {
                 <div className="bg-gray-50 p-4 rounded-lg flex items-center justify-between">
                   <div>
                     <h3 className="text-sm font-semibold">Nhật ký hoạt động (Audit Logs)</h3>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-zinc-500">
                       Xem lịch sử các thay đổi và đăng nhập của Admin.
                     </p>
                   </div>
@@ -505,17 +526,27 @@ export default function SettingsPage() {
 
             {/* Buttons */}
             <div className="flex gap-4 pt-6 border-t">
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
-              >
-                {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
-              </button>
+              <HasPermission do="write:settings">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
+                >
+                  {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
+                </button>
+              </HasPermission>
             </div>
           </form>
         </div>
       </div>
+
+      <AuditLogModal
+        isOpen={logModal.isOpen}
+        onClose={() => setLogModal({ isOpen: false })}
+        entityType="settings"
+        entityId="global"
+        title="Lịch sử Cài đặt hệ thống"
+      />
     </AdminLayout>
   );
 }

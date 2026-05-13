@@ -29,7 +29,7 @@ export async function aggregateDailyMetrics(startDate: Date, endDate: Date = sta
     // 1. Calculate Revenue from successful orders
     const [revenueData] = await db
       .select({
-        totalRevenue: sum(orders.totalAmount),
+        totalRevenue: sum(orders.total),
         ordersCount: count(orders.id),
       })
       .from(orders)
@@ -82,30 +82,39 @@ export async function aggregateDailyMetrics(startDate: Date, endDate: Date = sta
     const cost = parseFloat(costData?.totalCost || '0');
     const profit = revenue - cost;
 
+    const metrics = {
+      date: dayStart,
+      revenue: revenue.toFixed(0),
+      ordersCount: revenueData?.ordersCount || 0,
+      customersCount: Number(customerData?.count) || 0,
+      cancelledCount: Number(cancelledData?.count) || 0,
+      totalCost: cost.toFixed(0),
+      netProfit: profit.toFixed(0),
+    };
+
     // 5. Update or Insert into daily_metrics
     await db
       .insert(dailyMetrics)
       .values({
-        date: dayStart,
-        revenue: revenue.toFixed(2),
-        ordersCount: revenueData?.ordersCount || 0,
-        customersCount: Number(customerData?.count) || 0,
-        cancelledCount: Number(cancelledData?.count) || 0,
-        totalCost: cost.toFixed(2),
-        netProfit: profit.toFixed(2),
+        ...metrics,
+        revenue: String(metrics.revenue),
+        totalCost: String(metrics.totalCost),
+        netProfit: String(metrics.netProfit),
         updatedAt: new Date(),
       })
       .onDuplicateKeyUpdate({
         set: {
-          revenue: revenue.toFixed(2),
-          ordersCount: revenueData?.ordersCount || 0,
-          customersCount: Number(customerData?.count) || 0,
-          cancelledCount: Number(cancelledData?.count) || 0,
-          totalCost: cost.toFixed(2),
-          netProfit: profit.toFixed(2),
+          ...metrics,
+          revenue: String(metrics.revenue),
+          totalCost: String(metrics.totalCost),
+          netProfit: String(metrics.netProfit),
           updatedAt: new Date(),
         },
       });
+
+    if (date === dates[dates.length - 1]) {
+      return { success: true, processedDays: dates.length, lastMetrics: metrics };
+    }
   }
 
   return { success: true, processedDays: dates.length };

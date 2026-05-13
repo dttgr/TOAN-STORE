@@ -225,41 +225,43 @@ const Header = () => {
 
           {/* Nav Links: Danh sách các trang chính (Ẩn trên màn hình nhỏ) */}
           <nav className="hidden md:flex space-x-4 font-helvetica-medium">
-            {(dynamicMenus?.header || mainNavigationLinks).map((link: any, idx: number) => {
-              const hasChildren = link.children && link.children.length > 0;
+            {(dynamicMenus?.header?.length > 0 ? dynamicMenus.header : mainNavigationLinks).map(
+              (link: any, idx: number) => {
+                const hasChildren = link.children && link.children.length > 0;
 
-              if (hasChildren) {
+                if (hasChildren) {
+                  return (
+                    <DropdownMenu key={link.id || idx}>
+                      <DropdownMenuTrigger className="px-2 py-1 text-sm font-medium transition-colors hover:text-black text-zinc-800 flex items-center gap-1">
+                        {language === 'en' ? link.titleEn || link.title : link.title || link.name}
+                        <ChevronDown className="w-3 h-3" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent className="p-2 min-w-[160px]">
+                        {link.children.map((child: any) => (
+                          <DropdownMenuItem key={child.id} asChild>
+                            <Link href={child.href} className="w-full cursor-pointer">
+                              {language === 'en'
+                                ? child.titleEn || child.title
+                                : child.title || child.name}
+                            </Link>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  );
+                }
+
                 return (
-                  <DropdownMenu key={link.id || idx}>
-                    <DropdownMenuTrigger className="px-2 py-1 text-sm font-medium transition-colors hover:text-black text-zinc-800 flex items-center gap-1">
-                      {language === 'en' ? link.titleEn || link.title : link.title || link.name}
-                      <ChevronDown className="w-3 h-3" />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="p-2 min-w-[160px]">
-                      {link.children.map((child: any) => (
-                        <DropdownMenuItem key={child.id} asChild>
-                          <Link href={child.href} className="w-full cursor-pointer">
-                            {language === 'en'
-                              ? child.titleEn || child.title
-                              : child.title || child.name}
-                          </Link>
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <Link
+                    key={link.id || idx}
+                    href={link.href}
+                    className="px-2 py-1 text-sm font-medium transition-colors hover:text-black text-zinc-800"
+                  >
+                    {language === 'en' ? link.titleEn || link.title : link.title || link.name}
+                  </Link>
                 );
               }
-
-              return (
-                <Link
-                  key={link.id || idx}
-                  href={link.href}
-                  className="px-2 py-1 text-sm font-medium transition-colors hover:text-black text-zinc-800"
-                >
-                  {language === 'en' ? link.titleEn || link.title : link.title || link.name}
-                </Link>
-              );
-            })}
+            )}
           </nav>
 
           {/* Khu vực Tìm kiếm & Các Icon (Yêu thích, Giỏ hàng) */}
@@ -319,7 +321,9 @@ const Header = () => {
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
         links={
-          dynamicMenus?.header || mainNavigationLinks.map((l) => ({ title: l.name, href: l.href }))
+          dynamicMenus?.header?.length > 0
+            ? dynamicMenus.header
+            : mainNavigationLinks.map((l) => ({ title: l.name, href: l.href }))
         }
       />
     </header>

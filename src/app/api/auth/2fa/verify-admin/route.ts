@@ -5,10 +5,12 @@ import { eq } from 'drizzle-orm';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { cookies } from 'next/headers';
 import jwt from 'jsonwebtoken';
-import { ADMIN_TOKEN, getJwtSecret } from '@/lib/auth/auth';
+import { ADMIN_TOKEN, getJwtSecret, isSecureCookie } from '@/lib/auth/auth';
 import { logSecurityEvent } from '@/lib/db/repositories/audit';
 import { verifyTOTPToken } from '@/lib/auth/totp';
 import { ResponseWrapper } from '@/lib/api/api-response';
+
+export const dynamic = 'force-dynamic';
 
 /**
  * API Xác thực bước 2 cho nhân viên quản trị (Admin 2FA).
@@ -89,7 +91,7 @@ export async function POST(request: NextRequest) {
     cookieStore.set(ADMIN_TOKEN, token, {
       httpOnly: true,
       path: '/',
-      secure: process.env.NODE_ENV === 'production',
+      secure: isSecureCookie(),
       maxAge: 60 * 60 * 24 * 7,
       sameSite: 'strict',
     });

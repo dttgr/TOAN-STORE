@@ -2,6 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
+import { toast } from 'react-hot-toast';
+import {
+  Package,
+  Download,
+  History,
+  Eye,
+  Edit,
+  Trash2,
+  Plus,
+  ToggleLeft,
+  ToggleRight,
+  Globe,
+} from 'lucide-react';
+import AuditLogModal from '@/components/admin/AuditLogModal';
 
 interface FAQ {
   id: number;
@@ -29,6 +43,21 @@ export default function AdminFAQsPage() {
     position: 0,
     isActive: true,
   });
+
+  // Audit Log State
+  const [logModal, setLogModal] = useState<{
+    isOpen: boolean;
+    faqId: number | null;
+    faqQuestion: string;
+  }>({
+    isOpen: false,
+    faqId: null,
+    faqQuestion: '',
+  });
+
+  const openLogs = (id: number, question: string) => {
+    setLogModal({ isOpen: true, faqId: id, faqQuestion: question });
+  };
 
   useEffect(() => {
     fetchFAQs();
@@ -130,6 +159,22 @@ export default function AdminFAQsPage() {
     }
   };
 
+  const handleToggleStatus = async (id: number, currentStatus: number) => {
+    try {
+      const response = await fetch('/api/admin/faqs', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, isActive: currentStatus === 1 ? false : true }),
+      });
+      if (response.ok) {
+        toast.success('Đã cập nhật trạng thái');
+        fetchFAQs();
+      }
+    } catch (error) {
+      toast.error('Lỗi khi cập nhật trạng thái');
+    }
+  };
+
   const handleCancel = () => {
     setShowForm(false);
     setEditingId(null);
@@ -141,19 +186,64 @@ export default function AdminFAQsPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Quản lý FAQs</h1>
-            <p className="mt-1 text-sm text-gray-500">Quản lý các câu hỏi thường gặp</p>
+            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">Quản lý FAQs</h1>
+            <p className="mt-1 text-sm font-medium text-zinc-500">Quản lý các câu hỏi thường gặp</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-3 items-center">
+            <input
+              type="file"
+              id="import-csv"
+              className="hidden"
+              accept=".csv, .xlsx, .xls"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const formData = new FormData();
+                formData.append('file', file);
+
+                const toastId = toast.loading('Đang nhập dữ liệu...');
+                try {
+                  const res = await fetch('/api/admin/faqs/import', {
+                    method: 'POST',
+                    body: formData,
+                  });
+                  const data = await res.json();
+                  if (res.ok && data.success) {
+                    toast.success(data.message || 'Nhập dữ liệu thành công', { id: toastId });
+                    fetchFAQs();
+                  } else {
+                    toast.error(data.error || 'Lỗi nhập dữ liệu', { id: toastId });
+                  }
+                } catch (err) {
+                  toast.error('Lỗi hệ thống', { id: toastId });
+                } finally {
+                  e.target.value = ''; // Reset
+                }
+              }}
+            />
+            <button
+              onClick={() => document.getElementById('import-csv')?.click()}
+              className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-gray-50 transition-all font-bold text-sm shadow-sm flex items-center gap-2"
+            >
+              <Package className="w-4 h-4" /> Import CSV
+            </button>
+            <button
+              onClick={() => {
+                window.location.href = '/api/admin/faqs/export';
+              }}
+              className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-gray-50 transition-all font-bold text-sm shadow-sm flex items-center gap-2"
+            >
+              <Download className="w-4 h-4" /> Export
+            </button>
             <a
               href="/admin/faqs/categories"
-              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 flex items-center"
+              className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-gray-50 transition-all font-bold text-sm shadow-sm flex items-center gap-2"
             >
               ⚙️ Quản lý danh mục
             </a>
             <button
               onClick={() => setShowForm(true)}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              className="px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold text-sm shadow-md shadow-zinc-200 flex items-center gap-2"
             >
               + Thêm FAQ
             </button>
@@ -161,42 +251,48 @@ export default function AdminFAQsPage() {
         </div>
 
         {showForm && (
-          <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-xl font-semibold mb-4">
+          <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
+            <h2 className="text-xl font-black text-zinc-900 mb-6">
               {editingId ? 'Chỉnh sửa FAQ' : 'Thêm FAQ mới'}
             </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-6">
               <div>
-                <label className="block text-sm font-medium text-gray-700">Câu hỏi *</label>
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
+                  Câu hỏi *
+                </label>
                 <input
                   type="text"
                   value={formData.question}
                   onChange={(e) => setFormData({ ...formData, question: e.target.value })}
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"
+                  className="w-full px-5 py-3 border border-zinc-200 rounded-2xl bg-zinc-50 focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
                   placeholder="Nhập câu hỏi"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Câu trả lời *</label>
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
+                  Câu trả lời *
+                </label>
                 <textarea
                   value={formData.answer}
                   onChange={(e) => setFormData({ ...formData, answer: e.target.value })}
                   rows={5}
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"
+                  className="w-full px-5 py-3 border border-zinc-200 rounded-2xl bg-zinc-50 focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
                   placeholder="Nhập câu trả lời"
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Danh mục</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
+                    Danh mục
+                  </label>
                   <select
                     value={formData.categoryId}
                     onChange={(e) =>
                       setFormData({ ...formData, categoryId: parseInt(e.target.value) })
                     }
-                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-5 py-3 border border-zinc-200 rounded-2xl bg-zinc-50 focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
                   >
                     {categories.map((cat) => (
                       <option key={cat.id} value={cat.id}>
@@ -207,23 +303,27 @@ export default function AdminFAQsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Vị trí</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
+                    Vị trí
+                  </label>
                   <input
                     type="number"
                     value={formData.position}
                     onChange={(e) =>
                       setFormData({ ...formData, position: parseInt(e.target.value) })
                     }
-                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-5 py-3 border border-zinc-200 rounded-2xl bg-zinc-50 focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Trạng thái</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
+                    Trạng thái
+                  </label>
                   <select
                     value={formData.isActive ? '1' : '0'}
                     onChange={(e) => setFormData({ ...formData, isActive: e.target.value === '1' })}
-                    className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md"
+                    className="w-full px-5 py-3 border border-zinc-200 rounded-2xl bg-zinc-50 focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
                   >
                     <option value="1">Hoạt động</option>
                     <option value="0">Vô hiệu</option>
@@ -231,17 +331,17 @@ export default function AdminFAQsPage() {
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex gap-3 pt-2">
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  className="px-6 py-3 bg-black text-white rounded-2xl hover:bg-zinc-800 font-bold shadow-md shadow-zinc-200 transition-all"
                 >
-                  {editingId ? 'Cập nhật' : 'Tạo'}
+                  {editingId ? 'Cập nhật' : 'Tạo FAQ'}
                 </button>
                 <button
                   type="button"
                   onClick={handleCancel}
-                  className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400"
+                  className="px-6 py-3 bg-white border border-zinc-200 text-zinc-700 rounded-2xl hover:bg-gray-50 font-bold transition-all"
                 >
                   Hủy
                 </button>
@@ -250,44 +350,98 @@ export default function AdminFAQsPage() {
           </div>
         )}
 
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
           {loading ? (
-            <div className="flex justify-center p-8">Đang tải...</div>
+            <div className="flex justify-center p-12 text-gray-400 font-medium">Đang tải...</div>
           ) : faqs.length === 0 ? (
-            <div className="text-center p-8 text-gray-500">Chưa có FAQs nào</div>
+            <div className="text-center p-12 text-gray-400 italic font-medium">
+              Chưa có FAQs nào
+            </div>
           ) : (
             <>
-              <div className="divide-y">
+              <div className="divide-y divide-gray-100">
                 {faqs.map((faq) => (
-                  <div key={faq.id} className="p-6 hover:bg-gray-50">
+                  <div key={faq.id} className="p-6 hover:bg-zinc-50/50 transition-colors">
                     <div className="flex justify-between items-start">
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-gray-900">{faq.question}</h3>
-                        <p className="mt-2 text-gray-600">{faq.answer}</p>
-                        <div className="mt-2 flex gap-2 items-center">
-                          <span className="inline-block px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded">
+                      <div className="flex-1 pr-6">
+                        <h3 className="font-bold text-zinc-900 text-lg">{faq.question}</h3>
+                        <p className="mt-2 text-zinc-500 font-medium leading-relaxed">
+                          {faq.answer}
+                        </p>
+                        <div className="mt-4 flex gap-3 items-center">
+                          <span className="inline-block px-3 py-1 bg-zinc-100 text-zinc-700 text-[10px] font-bold uppercase tracking-widest rounded-full">
                             Vị trí: {faq.position}
                           </span>
                           <span
-                            className={`inline-block px-2 py-1 text-xs rounded ${faq.isActive === 1 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+                            className={`inline-block px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full ${faq.isActive === 1 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}
                           >
                             {faq.isActive === 1 ? 'Hoạt động' : 'Vô hiệu'}
                           </span>
                         </div>
                       </div>
-                      <div className="flex gap-2 ml-4">
-                        <button
-                          onClick={() => handleEdit(faq)}
-                          className="px-3 py-1 bg-blue-100 text-blue-700 rounded text-sm hover:bg-blue-200"
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          onClick={() => handleDelete(faq.id)}
-                          className="px-3 py-1 bg-red-100 text-red-700 rounded text-sm hover:bg-red-200"
-                        >
-                          Xóa
-                        </button>
+                      <div className="flex flex-col items-end gap-2">
+                        {/* Row 1: Status, Log, Add */}
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => handleToggleStatus(faq.id, faq.isActive)}
+                            className={`p-2 border rounded-lg transition-colors ${
+                              faq.isActive === 1
+                                ? 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100'
+                                : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100'
+                            }`}
+                            title={faq.isActive === 1 ? 'Ẩn FAQ' : 'Hiện FAQ'}
+                          >
+                            {faq.isActive === 1 ? (
+                              <ToggleLeft className="w-4 h-4" />
+                            ) : (
+                              <ToggleRight className="w-4 h-4" />
+                            )}
+                          </button>
+
+                          <button
+                            onClick={() => openLogs(faq.id, faq.question)}
+                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                            title="Lịch sử"
+                          >
+                            <History className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            onClick={() => setShowForm(true)}
+                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                            title="Thêm mới"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Row 2: View, Edit, Delete */}
+                        <div className="flex items-center justify-end gap-2">
+                          <a
+                            href="/support/faqs"
+                            target="_blank"
+                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                            title="Xem trên Web"
+                          >
+                            <Globe className="w-4 h-4" />
+                          </a>
+
+                          <button
+                            onClick={() => handleEdit(faq)}
+                            className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors"
+                            title="Chỉnh sửa"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            onClick={() => handleDelete(faq.id)}
+                            className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                            title="Xóa"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -295,21 +449,21 @@ export default function AdminFAQsPage() {
               </div>
 
               {totalPages > 1 && (
-                <div className="px-6 py-4 bg-gray-50 border-t flex items-center justify-between">
+                <div className="px-6 py-4 bg-zinc-50/50 border-t border-gray-100 flex items-center justify-between">
                   <button
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50"
+                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-gray-50 font-bold text-sm transition-all disabled:opacity-50"
                   >
                     Trước
                   </button>
-                  <span className="text-sm text-gray-600">
+                  <span className="text-sm font-bold text-zinc-500 tracking-widest uppercase">
                     Trang {page} / {totalPages}
                   </span>
                   <button
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50"
+                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-gray-50 font-bold text-sm transition-all disabled:opacity-50"
                   >
                     Tiếp
                   </button>
@@ -319,6 +473,14 @@ export default function AdminFAQsPage() {
           )}
         </div>
       </div>
+
+      <AuditLogModal
+        isOpen={logModal.isOpen}
+        onClose={() => setLogModal({ ...logModal, isOpen: false })}
+        entityType="faqs"
+        entityId={logModal.faqId || ''}
+        title={logModal.faqQuestion}
+      />
     </AdminLayout>
   );
 }

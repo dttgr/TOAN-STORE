@@ -416,7 +416,7 @@ export default function AdminChatDetailPage() {
   }
 
   if (!chat) {
-    return <div className="p-8 text-center text-gray-500">Không tìm thấy cuộc trò chuyện.</div>;
+    return <div className="p-8 text-center text-zinc-500">Không tìm thấy cuộc trò chuyện.</div>;
   }
 
   return (
@@ -442,7 +442,7 @@ export default function AdminChatDetailPage() {
                   className={`px-4 py-3 rounded-2xl text-sm ${
                     msg.sender_type === 'admin'
                       ? 'bg-black text-white rounded-tr-sm'
-                      : 'bg-white border border-gray-200 text-gray-800 rounded-tl-sm shadow-sm'
+                      : 'bg-white border border-zinc-200 text-gray-800 rounded-tl-sm shadow-sm'
                   }`}
                 >
                   {msg.image_url && (
@@ -451,7 +451,7 @@ export default function AdminChatDetailPage() {
                         <img
                           src={msg.image_url}
                           alt="Attachment"
-                          className="max-w-full rounded-lg max-h-64 object-cover border border-gray-200 bg-white cursor-pointer"
+                          className="max-w-full rounded-lg max-h-64 object-cover border border-zinc-200 bg-white cursor-pointer"
                           onClick={() => window.open(msg.image_url, '_blank')}
                         />
                       ) : (
@@ -494,7 +494,7 @@ export default function AdminChatDetailPage() {
           ))}
           {isCustomerTyping && (
             <div className="flex justify-start">
-              <div className="bg-white border border-gray-200 px-4 py-2 rounded-2xl rounded-tl-sm shadow-sm flex items-center gap-1">
+              <div className="bg-white border border-zinc-200 px-4 py-2 rounded-2xl rounded-tl-sm shadow-sm flex items-center gap-1">
                 <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" />
                 <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:0.2s]" />
                 <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:0.4s]" />
@@ -516,7 +516,7 @@ export default function AdminChatDetailPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedFile(null)}
-                  className="text-gray-500 hover:text-black"
+                  className="text-zinc-500 hover:text-black"
                 >
                   <X size={14} />
                 </button>
@@ -534,7 +534,7 @@ export default function AdminChatDetailPage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="p-3 text-gray-500 hover:bg-gray-100 rounded-xl transition-colors"
+                className="p-3 text-zinc-500 hover:bg-gray-100 rounded-xl transition-colors"
                 disabled={sending || chat.assigned_admin_id !== user?.id}
                 title="Gửi ảnh"
               >
@@ -550,7 +550,7 @@ export default function AdminChatDetailPage() {
                     : 'Tiếp nhận cuộc trò chuyện để trả lời'
                 }
                 disabled={sending || chat.assigned_admin_id !== user?.id}
-                className="flex-1 px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:border-black focus:ring-1 focus:ring-black"
+                className="flex-1 px-4 py-3 border border-zinc-200 rounded-xl focus:outline-none focus:border-black focus:ring-1 focus:ring-black"
               />
               <button
                 type="submit"
@@ -583,12 +583,12 @@ export default function AdminChatDetailPage() {
                   {(chat.user_first_name || chat.guest_name || 'K').charAt(0)}
                 </div>
                 <div>
-                  <div className="font-bold text-gray-900 truncate max-w-[160px]">
+                  <div className="font-bold text-zinc-900 truncate max-w-[160px]">
                     {chat.user_first_name
                       ? `${chat.user_first_name} ${chat.user_last_name}`
                       : chat.guest_name || 'Khách'}
                   </div>
-                  <div className="text-xs text-gray-500 truncate max-w-[160px]">
+                  <div className="text-xs text-zinc-500 truncate max-w-[160px]">
                     {chat.user_email || chat.guest_email}
                   </div>
                 </div>
@@ -603,10 +603,10 @@ export default function AdminChatDetailPage() {
                     <p className="text-sm font-bold text-blue-900">Thành viên</p>
                   </div>
                   <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
-                    <p className="text-[10px] text-gray-500 font-bold uppercase mb-1">
+                    <p className="text-[10px] text-zinc-500 font-bold uppercase mb-1">
                       Thành viên từ
                     </p>
-                    <p className="text-sm font-bold text-gray-900">
+                    <p className="text-sm font-bold text-zinc-900">
                       {chat.user_created_at
                         ? new Date(chat.user_created_at).toLocaleDateString('vi-VN')
                         : 'N/A'}

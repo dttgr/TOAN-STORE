@@ -11,14 +11,18 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * Bảo mật: Yêu cầu quyền Admin.
  */
 
-export async function GET(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ userId: string }> }
+) {
   try {
     const admin = await checkAdminAuth();
     if (!admin) {
       return ResponseWrapper.unauthorized();
     }
 
-    const userId = parseInt(params.userId);
+    const { userId: userIdStr } = await params;
+    const userId = parseInt(userIdStr);
     if (isNaN(userId)) {
       return ResponseWrapper.error('ID người dùng không hợp lệ', 400);
     }
@@ -32,14 +36,18 @@ export async function GET(request: NextRequest, { params }: { params: { userId: 
   }
 }
 
-export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ userId: string }> }
+) {
   try {
     const admin = await checkAdminAuth();
     if (!admin) {
       return ResponseWrapper.unauthorized();
     }
 
-    const userId = parseInt(params.userId);
+    const { userId: userIdStr } = await params;
+    const userId = parseInt(userIdStr);
     if (isNaN(userId)) {
       return ResponseWrapper.error('ID người dùng không hợp lệ', 400);
     }

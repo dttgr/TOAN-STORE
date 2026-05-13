@@ -55,7 +55,6 @@ export async function upsertProductAttribute(data: AttributeValue): Promise<bool
       .set({
         valueText: data.valueText || null,
         valueId: data.valueId || null,
-        updatedAt: new Date(),
       })
       .where(eq(productAttributeValues.id, existing.id));
     return result.affectedRows > 0;

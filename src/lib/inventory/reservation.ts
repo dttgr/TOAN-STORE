@@ -118,7 +118,9 @@ export async function reserveStock(
  * Release reserved stock
  * Giải phóng stock đã reserve khi user hủy hoặc timeout
  */
-export async function releaseStock(sessionId: string): Promise<{ success: boolean }> {
+export async function releaseStock(
+  sessionId: string
+): Promise<{ success: boolean; message?: string }> {
   const connection = await getRawConnection();
   try {
     await connection.beginTransaction();
@@ -164,7 +166,7 @@ export async function releaseStock(sessionId: string): Promise<{ success: boolea
   } catch (error) {
     await connection.rollback();
     console.error('Error releasing stock:', error);
-    return { success: false };
+    return { success: false, message: 'Lỗi khi giải phóng sản phẩm' };
   } finally {
     connection.release();
   }
@@ -232,7 +234,7 @@ export async function confirmStock(
   } catch (error) {
     await connection.rollback();
     console.error('Error confirming stock:', error);
-    return { success: false };
+    return { success: false, message: 'Lỗi khi xác nhận kho hàng' };
   } finally {
     connection.release();
   }

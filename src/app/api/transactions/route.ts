@@ -20,7 +20,6 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(parseInt(searchParams.get('limit') || '10'), 50);
     const type = searchParams.get('type');
     const offset = (page - 1) * limit;
-    console.log('[DEBUG] Fetching transactions for userId:', userId, 'type:', type);
 
     // Các phần của câu truy vấn UNION
     const queryParts: string[] = [];
@@ -115,7 +114,6 @@ export async function GET(request: NextRequest) {
     const countSql = `SELECT COUNT(*) as total FROM (${unionSql}) as combined`;
     const countResult = await executeQuery<any[]>(countSql, params);
     const totalCount = Number(countResult[0]?.total || 0);
-    console.log('[DEBUG] Transaction total count:', totalCount);
 
     // 3. Lấy dữ liệu phân trang
     const dataSql = `
@@ -125,7 +123,6 @@ export async function GET(request: NextRequest) {
     `;
     const dataParams = [...params, limit, offset];
     const transactions = await executeQuery<any[]>(dataSql, dataParams);
-    console.log('[DEBUG] Fetched transactions length:', transactions.length);
 
     return ResponseWrapper.success(transactions, 'Lấy lịch sử giao dịch thành công', 200, {
       page,

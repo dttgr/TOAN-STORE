@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { updateRefundStatus, getRefundById } from '@/lib/db/repositories/refund';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Lấy chi tiết yêu cầu hoàn tiền.
@@ -57,6 +58,16 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     if (!success) {
       return ResponseWrapper.notFound('Yêu cầu hoàn tiền không tồn tại hoặc cập nhật thất bại');
     }
+
+    await logAdminAction(
+      admin.userId,
+      status === 'approved' ? 'APPROVE_REFUND' : 'REJECT_REFUND',
+      'refunds',
+      id,
+      null,
+      { status, response },
+      request
+    );
 
     return ResponseWrapper.success(null, 'Cập nhật trạng thái hoàn tiền thành công');
   } catch (error: any) {

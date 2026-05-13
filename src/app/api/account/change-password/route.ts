@@ -42,6 +42,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify current password
+    if (!user.password) {
+      return NextResponse.json(
+        { success: false, message: 'Tài khoản này chưa thiết lập mật khẩu' },
+        { status: 400 }
+      );
+    }
+
     const isValidPassword = await bcrypt.compare(currentPassword, user.password);
     if (!isValidPassword) {
       return NextResponse.json(

@@ -13,14 +13,14 @@ export default function NewGiftCardPage() {
     card_number: '',
     pin: '',
     initial_balance: 0,
-    expires_at: ''
+    expires_at: '',
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
-      [name]: name === 'initial_balance' ? (value === '' ? '' : parseFloat(value)) : value
+      [name]: name === 'initial_balance' ? (value === '' ? '' : parseFloat(value)) : value,
     }));
   };
 
@@ -33,7 +33,7 @@ export default function NewGiftCardPage() {
       const response = await fetch('/api/admin/gift-cards', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(formData),
       });
 
       if (response.ok) {
@@ -52,10 +52,10 @@ export default function NewGiftCardPage() {
     <AdminLayout>
       <div className="max-w-2xl">
         <div className="mb-6">
-          <Link href="/admin/gift-cards" className="text-blue-600 hover:text-blue-900">
+          <Link href="/admin/gift-cards" className="text-zinc-600 hover:text-zinc-900">
             ← Quay lại
           </Link>
-          <h1 className="text-3xl font-bold text-gray-900 mt-2">Tạo Gift Card Mới</h1>
+          <h1 className="text-3xl font-bold text-zinc-900 mt-2">Tạo Gift Card Mới</h1>
         </div>
 
         <div className="bg-white rounded-lg shadow p-6">
@@ -67,9 +67,7 @@ export default function NewGiftCardPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Số thẻ
-              </label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">Số thẻ</label>
               <input
                 type="text"
                 name="card_number"
@@ -78,14 +76,12 @@ export default function NewGiftCardPage() {
                 maxLength={16}
                 placeholder="16 chữ số"
                 required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                PIN
-              </label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">PIN</label>
               <input
                 type="text"
                 name="pin"
@@ -94,14 +90,12 @@ export default function NewGiftCardPage() {
                 maxLength={4}
                 placeholder="4 chữ số"
                 required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Giá trị
-              </label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">Giá trị</label>
               <input
                 type="number"
                 name="initial_balance"
@@ -110,21 +104,19 @@ export default function NewGiftCardPage() {
                 min="0"
                 step="1000"
                 required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Hết hạn
-              </label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">Hết hạn</label>
               <input
                 type="date"
                 name="expires_at"
                 value={formData.expires_at}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
               />
             </div>
             <button

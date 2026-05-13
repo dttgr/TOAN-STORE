@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
+import { HasPermission } from '@/contexts/AdminAuthContext';
+import AuditLogModal from '@/components/admin/AuditLogModal';
+import TableSkeleton from '@/components/admin/TableSkeleton';
+import { Edit, Trash2, History, ToggleLeft, ToggleRight, Plus, Eye } from 'lucide-react';
 
 interface MenuItem {
   id: number;
@@ -41,6 +45,21 @@ export default function AdminMenuManager() {
     order: 0,
     isActive: true,
   });
+
+  // Audit Log State
+  const [logModal, setLogModal] = useState<{
+    isOpen: boolean;
+    menuId: number | null;
+    menuTitle: string;
+  }>({
+    isOpen: false,
+    menuId: null,
+    menuTitle: '',
+  });
+
+  const openLogs = (id: number, title: string) => {
+    setLogModal({ isOpen: true, menuId: id, menuTitle: title });
+  };
 
   useEffect(() => {
     fetchMenus();
@@ -130,18 +149,20 @@ export default function AdminMenuManager() {
         <div className="flex justify-between items-center">
           <div>
             <h1 className="text-3xl font-bold">Quản lý Menu</h1>
-            <p className="text-gray-500">Quản lý các liên kết điều hướng trên Header và Footer</p>
+            <p className="text-zinc-500">Quản lý các liên kết điều hướng trên Header và Footer</p>
           </div>
-          <button
-            onClick={() => {
-              resetForm();
-              setShowForm(true);
-              setFormData((f) => ({ ...f, location: activeLocation }));
-            }}
-            className="px-4 py-2 bg-black text-white rounded-lg"
-          >
-            + Thêm mục mới
-          </button>
+          <HasPermission do="write:menus">
+            <button
+              onClick={() => {
+                resetForm();
+                setShowForm(true);
+                setFormData((f) => ({ ...f, location: activeLocation }));
+              }}
+              className="px-4 py-2 bg-black text-white rounded-lg"
+            >
+              + Thêm mục mới
+            </button>
+          </HasPermission>
         </div>
 
         <div className="flex gap-4 border-b">
@@ -254,39 +275,39 @@ export default function AdminMenuManager() {
           </div>
         )}
 
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-x-auto">
           {loading ? (
-            <div className="p-10 text-center text-gray-400">Đang tải dữ liệu...</div>
+            <TableSkeleton columns={5} rows={5} />
           ) : (
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-zinc-100">
+              <thead className="bg-zinc-50/50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">
                     Tiêu đề
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">
                     Liên kết
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">
                     Vị trí
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">
                     Trạng thái
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-zinc-500 uppercase">
                     Thao tác
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-zinc-100">
                 {menus.map((m) => (
                   <tr key={m.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 font-medium">
                       {m.parentId ? <span className="text-gray-400 mr-2">┗</span> : null}
                       {m.title}
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{m.href}</td>
-                    <td className="px-6 py-4 text-sm text-gray-500">{m.order}</td>
+                    <td className="px-6 py-4 text-sm text-zinc-500">{m.href}</td>
+                    <td className="px-6 py-4 text-sm text-zinc-500">{m.order}</td>
                     <td className="px-6 py-4">
                       <span
                         className={`px-2 py-1 rounded-full text-[10px] ${m.isActive === 1 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
@@ -294,16 +315,88 @@ export default function AdminMenuManager() {
                         {m.isActive === 1 ? 'HIỂN THỊ' : 'ĐANG ẨN'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-sm space-x-3">
-                      <button onClick={() => handleEdit(m)} className="text-blue-600 font-medium">
-                        Sửa
-                      </button>
-                      <button
-                        onClick={() => handleDelete(m.id)}
-                        className="text-red-500 font-medium font-medium"
-                      >
-                        Xóa
-                      </button>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex flex-col items-end gap-2">
+                        {/* Row 1: Status, History, Add */}
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={async () => {
+                              try {
+                                await fetch(`/api/admin/menus`, {
+                                  method: 'PUT',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({
+                                    id: m.id,
+                                    isActive: m.isActive === 1 ? 0 : 1,
+                                  }),
+                                });
+                                fetchMenus();
+                              } catch (e) {
+                                console.error(e);
+                              }
+                            }}
+                            className={`p-2 rounded-lg transition-colors ${
+                              m.isActive === 1
+                                ? 'hover:bg-amber-50 text-amber-600'
+                                : 'hover:bg-emerald-50 text-emerald-600'
+                            }`}
+                            title={m.isActive === 1 ? 'Tạm ẩn menu' : 'Kích hoạt menu'}
+                          >
+                            {m.isActive === 1 ? (
+                              <ToggleLeft className="w-4 h-4" />
+                            ) : (
+                              <ToggleRight className="w-4 h-4" />
+                            )}
+                          </button>
+
+                          <button
+                            onClick={() => openLogs(m.id, m.title)}
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Nhật ký thay đổi"
+                          >
+                            <History className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              resetForm();
+                              setShowForm(true);
+                            }}
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Thêm menu mới"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Row 2: Edit, Delete, View */}
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => handleEdit(m)}
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                            title="Chỉnh sửa"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+
+                          <button
+                            onClick={() => handleDelete(m.id)}
+                            className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                            title="Xóa"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+
+                          <a
+                            href={m.href}
+                            target="_blank"
+                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            title="Xem trên website"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </a>
+                        </div>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -312,6 +405,14 @@ export default function AdminMenuManager() {
           )}
         </div>
       </div>
+
+      <AuditLogModal
+        isOpen={logModal.isOpen}
+        onClose={() => setLogModal({ ...logModal, isOpen: false })}
+        entityType="menus"
+        entityId={logModal.menuId || ''}
+        title={`Lịch sử Menu: ${logModal.menuTitle}`}
+      />
     </AdminLayout>
   );
 }

@@ -64,9 +64,11 @@ export const getRedisConnection = () => {
 // Export a function to get the instance (standard approach)
 export const getRedis = () => getRedisConnection();
 
-// For backward compatibility, but we should be careful with this
-// In some environments, top-level execution here still happens if imported
-// A better way is to use a proxy or just rely on getRedis()
-export const redis = getRedisConnection();
+// For backward compatibility — uses lazy singleton (no top-level connection)
+export const redis = new Proxy({} as Redis, {
+  get(_, prop) {
+    return (getRedisConnection() as any)[prop];
+  },
+});
 
 export default redisConfiguration;

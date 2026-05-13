@@ -128,9 +128,7 @@ export default function HelpPage() {
                     <p className="text-gray-600 mb-2">{faq.answer.replace(/<[^>]*>/g, '')}</p>
                     <div className="flex items-center gap-4 text-sm text-gray-500">
                       <span className="px-3 py-1 bg-gray-100 rounded-full">{faq.categoryName}</span>
-                      {faq.helpfulCount > 0 && (
-                        <span>👍 {faq.helpfulCount} người thấy hữu ích</span>
-                      )}
+                      {faq.helpfulCount > 0 && <span>{faq.helpfulCount} nguoi thay huu ich</span>}
                     </div>
                   </div>
                 ))}

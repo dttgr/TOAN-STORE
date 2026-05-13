@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { saveContactMessage } from '@/lib/db/mysql';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { stripHtmlTags } from '@/lib/security/sanitize';
+
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 interface ContactRequest {
   name: string;
@@ -14,11 +17,12 @@ interface ContactRequest {
 /**
  * API Gửi tin nhắn liên hệ từ khách hàng.
  * Bảo mật:
+ * - Áp dụng Rate Limit: Giới hạn 5 request/phút để chống Spam/DDoS bot.
  * - Tự động liên kết tin nhắn với UserId nếu người dùng đã đăng nhập.
  * - Chống UserId Spoofing: Bỏ qua ID do client gửi lên nếu không có session hợp lệ.
  * - Kiểm tra định dạng Email và độ dài tối thiểu của tin nhắn (Cơ chế chống spam cơ bản).
  */
-export async function POST(req: NextRequest) {
+async function contactHandler(req: NextRequest) {
   try {
     const session = await verifyAuth();
     const body: Partial<ContactRequest> = await req.json();
@@ -49,7 +53,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Lưu tin nhắn vào database
-    await saveContactMessage({ name, email, subject, message, userId });
+    await saveContactMessage({
+      name: stripHtmlTags(name),
+      email,
+      subject: stripHtmlTags(subject),
+      message: stripHtmlTags(message),
+      userId,
+    });
 
     return ResponseWrapper.success(
       null,
@@ -60,3 +70,9 @@ export async function POST(req: NextRequest) {
     return ResponseWrapper.serverError('Không thể gửi tin nhắn. Vui lòng thử lại sau.', error);
   }
 }
+
+export const POST = withRateLimit(contactHandler as any, {
+  tag: 'contact',
+  limit: 5,
+  windowMs: 60 * 1000, // 5 requests per minute
+});

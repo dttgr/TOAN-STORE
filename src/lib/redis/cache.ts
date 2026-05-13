@@ -67,3 +67,15 @@ export async function invalidateCachePattern(pattern: string): Promise<void> {
     console.error(`Cache Invalidate Pattern Error [${pattern}]:`, error);
   }
 }
+/**
+ * Xóa Cache liên quan đến một Sản phẩm cụ thể.
+ * Tự động xóa: Detail, List và Search Result.
+ */
+export async function invalidateProductCache(productId: number | string): Promise<void> {
+  await Promise.all([
+    invalidateCache(`product:detail:${productId}`),
+    invalidateCachePattern('products:list:*'),
+    invalidateCachePattern('search:query:*'),
+    invalidateCachePattern('recommendations:*'),
+  ]);
+}

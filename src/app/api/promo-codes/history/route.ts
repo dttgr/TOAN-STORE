@@ -33,12 +33,9 @@ export async function GET(req: NextRequest) {
       return ResponseWrapper.forbidden();
     }
 
-    console.log('Fetching promo history for:', { userId, voucherCode });
-
     let usageHistory: any[] = [];
 
     if (voucherCode) {
-      console.log('Querying by voucher code');
       usageHistory = await db
         .select({
           id: couponUsage.id,
@@ -51,7 +48,7 @@ export async function GET(req: NextRequest) {
           discountType: couponsTable.discountType,
           discountValue: couponsTable.discountValue,
           usageLimit: couponsTable.usageLimit,
-          orderTotal: ordersTable.totalAmount,
+          orderTotal: ordersTable.total,
         })
         .from(couponUsage)
         .innerJoin(couponsTable, eq(couponUsage.couponId, couponsTable.id))
@@ -59,7 +56,6 @@ export async function GET(req: NextRequest) {
         .where(eq(couponsTable.code, voucherCode.toUpperCase()))
         .orderBy(desc(couponUsage.usedAt));
     } else if (userId) {
-      console.log('Querying by user ID:', userId);
       usageHistory = await db
         .select({
           id: couponUsage.id,
@@ -71,7 +67,7 @@ export async function GET(req: NextRequest) {
           description: couponsTable.description,
           discountType: couponsTable.discountType,
           discountValue: couponsTable.discountValue,
-          orderTotal: ordersTable.totalAmount,
+          orderTotal: ordersTable.total,
         })
         .from(couponUsage)
         .innerJoin(couponsTable, eq(couponUsage.couponId, couponsTable.id))
@@ -79,8 +75,6 @@ export async function GET(req: NextRequest) {
         .where(eq(couponUsage.userId, userId))
         .orderBy(desc(couponUsage.usedAt));
     }
-
-    console.log('Usage history count:', usageHistory.length);
 
     let usageStats: any = null;
     if (voucherCode) {
@@ -127,7 +121,6 @@ export async function GET(req: NextRequest) {
       return 0;
     };
 
-    console.log('Mapping final response...');
     const result = {
       usageHistory: Array.isArray(usageHistory)
         ? usageHistory.map((u: any) => ({
@@ -144,7 +137,6 @@ export async function GET(req: NextRequest) {
       stats: usageStats,
     };
 
-    console.log('Response prepared.');
     return ResponseWrapper.success(result, 'Lấy lịch sử thành công');
   } catch (error) {
     console.error('List voucher history error debug:', error);

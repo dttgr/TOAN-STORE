@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { MapPin, Phone, Clock, Navigation } from 'lucide-react';
 
 interface Store {
   id: number;
@@ -29,9 +30,7 @@ export default function StorePage() {
   const fetchStores = async (city?: string) => {
     try {
       setLoading(true);
-      const url = city
-        ? `/api/stores?city=${encodeURIComponent(city)}`
-        : '/api/stores';
+      const url = city ? `/api/stores?city=${encodeURIComponent(city)}` : '/api/stores';
 
       const response = await fetch(url);
       const data = await response.json();
@@ -57,10 +56,11 @@ export default function StorePage() {
     }
   };
 
-  const filteredStores = stores.filter(store =>
-    store.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    store.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    store.city.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredStores = stores.filter(
+    (store) =>
+      store.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      store.address.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      store.city.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
@@ -109,17 +109,14 @@ export default function StorePage() {
                     <h3 className="text-xl font-helvetica-medium mb-3">{store.name}</h3>
                     <div className="space-y-2 text-gray-700 mb-4">
                       <div className="flex items-start">
-                        <svg className="w-5 h-5 mr-2 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <p>{store.address}, {store.city}</p>
+                        <MapPin className="w-5 h-5 mr-2 mt-0.5 flex-shrink-0 text-gray-400" />
+                        <p>
+                          {store.address}, {store.city}
+                        </p>
                       </div>
                       {store.phone && (
                         <div className="flex items-center">
-                          <svg className="w-5 h-5 mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                          </svg>
+                          <Phone className="w-4 h-4 mr-2 flex-shrink-0 text-gray-400" />
                           <a href={`tel:${store.phone}`} className="text-black hover:underline">
                             {store.phone}
                           </a>
@@ -127,12 +124,12 @@ export default function StorePage() {
                       )}
                       {store.hours && (
                         <div className="flex items-start">
-                          <svg className="w-5 h-5 mr-2 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                          </svg>
+                          <Clock className="w-5 h-5 mr-2 mt-0.5 flex-shrink-0 text-gray-400" />
                           <div className="text-sm">
                             <p className="font-medium mb-1">Giờ mở cửa:</p>
-                            <p className="text-gray-600 whitespace-pre-line">{store.hours.replace(/ \| /g, '\n')}</p>
+                            <p className="text-gray-600 whitespace-pre-line">
+                              {store.hours.replace(/ \| /g, '\n')}
+                            </p>
                           </div>
                         </div>
                       )}
@@ -141,14 +138,29 @@ export default function StorePage() {
                       )}
                     </div>
                     {store.latitude && store.longitude && (
-                      <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full mt-4 px-4 py-2 border border-black rounded-lg hover:bg-black hover:text-white transition inline-block text-center"
-                      >
-                        Xem Bản Đồ
-                      </a>
+                      <div className="mt-4 flex flex-col gap-3">
+                        <div className="w-full h-48 rounded-xl overflow-hidden border border-gray-200">
+                          <iframe
+                            width="100%"
+                            height="100%"
+                            frameBorder="0"
+                            style={{ border: 0 }}
+                            src={`https://maps.google.com/maps?q=${store.latitude},${store.longitude}&z=15&output=embed`}
+                            allowFullScreen
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                          ></iframe>
+                        </div>
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-2"
+                        >
+                          <Navigation className="w-4 h-4 text-blue-500" />
+                          Mở ứng dụng Google Maps
+                        </a>
+                      </div>
                     )}
                   </div>
                 ))
@@ -164,4 +176,3 @@ export default function StorePage() {
     </div>
   );
 }
-

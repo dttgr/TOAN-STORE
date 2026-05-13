@@ -59,14 +59,14 @@ export default function InventoryLogsPage() {
 
   const getReasonLabel = (reason: string) => {
     const reasons: Record<string, { label: string; color: string }> = {
-      restock: { label: 'Nhập hàng', color: 'bg-green-100 text-green-800' },
+      restock: { label: 'Nhập hàng', color: 'bg-emerald-100 text-emerald-800' },
       init: { label: 'Khởi tạo', color: 'bg-blue-100 text-blue-800' },
-      order_reserved: { label: 'Đặt hàng (Giữ chỗ)', color: 'bg-yellow-100 text-yellow-800' },
+      order_reserved: { label: 'Đặt hàng (Giữ chỗ)', color: 'bg-amber-100 text-amber-800' },
       order_cancelled: { label: 'Hủy đơn (Hoàn kho)', color: 'bg-purple-100 text-purple-800' },
       order_fulfilled: { label: 'Xuất kho (Giao hàng)', color: 'bg-gray-100 text-gray-800' },
       transfer_in: { label: 'Luân chuyển đến', color: 'bg-teal-100 text-teal-800' },
       transfer_out: { label: 'Luân chuyển đi', color: 'bg-orange-100 text-orange-800' },
-      adjustment: { label: 'Điều chỉnh thủ công', color: 'bg-red-100 text-red-800' },
+      adjustment: { label: 'Điều chỉnh thủ công', color: 'bg-rose-100 text-rose-800' },
       return: { label: 'Khách trả hàng', color: 'bg-pink-100 text-pink-800' },
     };
 
@@ -84,18 +84,18 @@ export default function InventoryLogsPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-sm text-gray-500 mb-1">
+            <div className="flex items-center gap-2 text-sm text-zinc-500 mb-1">
               <Link href="/admin/inventory" className="hover:text-black">
                 Quản lý kho
               </Link>
               <span>/</span>
               <span className="text-black font-medium">Nhật ký biến động</span>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-2">
               <History className="w-6 h-6" />
               Nhật ký biến động kho
             </h1>
-            <p className="text-gray-500 text-sm mt-1">
+            <p className="text-zinc-500 text-sm mt-1">
               Theo dõi chi tiết lịch sử nhập, xuất và điều chuyển hàng hóa
             </p>
           </div>
@@ -103,7 +103,7 @@ export default function InventoryLogsPage() {
           <div className="flex gap-2">
             <Link
               href="/admin/inventory"
-              className="px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium flex items-center gap-2"
+              className="px-4 py-2 border border-zinc-200 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium flex items-center gap-2"
             >
               <ArrowLeft className="w-4 h-4" /> Quay lại kho
             </Link>
@@ -116,22 +116,22 @@ export default function InventoryLogsPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100">
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Thời gian
                   </th>
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Sản phẩm / Kho
                   </th>
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Lý do
                   </th>
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Biến động
                   </th>
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Người thực hiện
                   </th>
-                  <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-4 text-xs font-semibold text-zinc-500 uppercase tracking-wider">
                     Ghi chú
                   </th>
                 </tr>
@@ -139,13 +139,13 @@ export default function InventoryLogsPage() {
               <tbody className="divide-y divide-gray-50">
                 {loading && logs.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-12 text-center text-zinc-500">
                       Đang tải nhật ký...
                     </td>
                   </tr>
                 ) : logs.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-12 text-center text-zinc-500">
                       Chưa có dữ liệu biến động nào.
                     </td>
                   </tr>
@@ -153,14 +153,14 @@ export default function InventoryLogsPage() {
                   logs.map((log) => (
                     <tr key={log.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-6 py-4">
-                        <div className="text-sm font-medium text-gray-900">
+                        <div className="text-sm font-medium text-zinc-900">
                           {formatDateTime(log.createdAt)}
                         </div>
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex flex-col">
-                          <span className="text-sm font-bold text-gray-900">{log.variantName}</span>
-                          <span className="text-xs text-gray-500">
+                          <span className="text-sm font-bold text-zinc-900">{log.variantName}</span>
+                          <span className="text-xs text-zinc-500">
                             SKU: {log.sku} | Size: {log.size || '-'}
                           </span>
                           <div className="flex items-center gap-1 mt-1 text-xs font-medium text-blue-600">
@@ -186,15 +186,15 @@ export default function InventoryLogsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 bg-gray-100 rounded-full flex items-center justify-center text-gray-500">
+                          <div className="w-7 h-7 bg-gray-100 rounded-full flex items-center justify-center text-zinc-500">
                             <User className="w-4 h-4" />
                           </div>
-                          <span className="text-sm text-gray-700">{log.adminName || 'System'}</span>
+                          <span className="text-sm text-zinc-700">{log.adminName || 'System'}</span>
                         </div>
                       </td>
                       <td className="px-6 py-4">
                         <p
-                          className="text-xs text-gray-500 max-w-[200px] truncate"
+                          className="text-xs text-zinc-500 max-w-[200px] truncate"
                           title={log.notes || ''}
                         >
                           {log.notes || '-'}
@@ -209,19 +209,19 @@ export default function InventoryLogsPage() {
 
           {/* Pagination */}
           <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between bg-gray-50">
-            <p className="text-sm text-gray-500">Đang hiển thị trang {page}</p>
+            <p className="text-sm text-zinc-500">Đang hiển thị trang {page}</p>
             <div className="flex gap-2">
               <button
                 disabled={page === 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="px-3 py-1 bg-white border border-gray-200 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 text-sm font-medium"
+                className="px-3 py-1 bg-white border border-zinc-200 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 text-sm font-medium"
               >
                 Trước
               </button>
               <button
                 disabled={!hasMore}
                 onClick={() => setPage((p) => p + 1)}
-                className="px-3 py-1 bg-white border border-gray-200 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 text-sm font-medium"
+                className="px-3 py-1 bg-white border border-zinc-200 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 text-sm font-medium"
               >
                 Tiếp theo
               </button>

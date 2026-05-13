@@ -1,14 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getMeiliClient, PRODUCT_INDEX } from '@/lib/search/meilisearch';
 import { db } from '@/lib/db/drizzle';
 import { searchAnalytics } from '@/lib/db/schema';
 import { getCache, setCache } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { getClientIp } from '@/lib/security/ip-utils';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Tìm kiếm sản phẩm thông minh (Full-text Search).
  */
-export async function GET(request: NextRequest) {
+async function searchHandler(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const q = searchParams.get('q') || '';
@@ -24,8 +26,10 @@ export async function GET(request: NextRequest) {
 
     // Filter construction
     const filters: string[] = ['is_active = true'];
+    // [SECURITY FIX] Sanitize category filter to prevent Meilisearch filter injection
     if (category) {
-      filters.push(`category_name = "${category}"`);
+      const safeCategory = category.replace(/["\\]/g, '');
+      filters.push(`category_name = "${safeCategory}"`);
     }
 
     const cacheKey = `search:query:${q}:${category || 'all'}:${limit}:${offset}`;
@@ -60,12 +64,10 @@ export async function GET(request: NextRequest) {
 
     await setCache(cacheKey, responseData, 1800);
 
-    // Log search query
-    const ip =
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      request.headers.get('x-real-ip') ||
-      '127.0.0.1';
+    // [M-11 FIX] Log search query with accurate IP
+    const ip = await getClientIp(request);
 
+    // Fire and forget logging
     db.insert(searchAnalytics)
       .values({
         query: q.substring(0, 255),
@@ -74,7 +76,9 @@ export async function GET(request: NextRequest) {
         processingTimeMs: searchResults.processingTimeMs || 0,
         ipAddress: ip,
       })
-      .catch(() => {});
+      .catch((e) => {
+        console.error('Search logging error:', e);
+      });
 
     return ResponseWrapper.success(responseData, 'Search results fetched', 200, pagination);
   } catch (error: any) {
@@ -82,3 +86,10 @@ export async function GET(request: NextRequest) {
     return ResponseWrapper.serverError('Lỗi khi tìm kiếm sản phẩm', error);
   }
 }
+
+// [SECURITY FIX] Rate limit: 60 req/phút cho search API
+export const GET = withRateLimit(searchHandler, {
+  tag: 'search',
+  limit: 60,
+  windowMs: 60 * 1000,
+});

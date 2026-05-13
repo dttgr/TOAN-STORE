@@ -4,7 +4,7 @@ import withSerwistInit from "@serwist/next";
 const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
   swDest: "public/sw.js",
-  disable: process.env.NODE_ENV === "development",
+  disable: process.env.NODE_ENV === "development" || process.env.DISABLE_PWA === "true",
 });
 
 
@@ -14,10 +14,10 @@ const nextConfig = {
   compress: true,
   serverExternalPackages: ['ioredis', 'bullmq'],
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: false,
   },
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   images: {
     remotePatterns: [
@@ -51,7 +51,46 @@ const nextConfig = {
       { source: "/signup", destination: "/sign-up", permanent: true },
     ];
   },
+  async headers() {
+    return [
+      {
+        source: '/(.*)',
+        headers: [
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+          },
+        ],
+      },
+      {
+        source: '/api/(.*)',
+        headers: [
+          { key: 'Access-Control-Allow-Credentials', value: 'true' },
+          // [L-02 FIX] KHONG dung wildcard '*' - luon chi dinh domain cu the
+          // Neu NEXT_PUBLIC_APP_URL chua duoc set, chac chan KHONG tra ve '*'
+          ...(process.env.NEXT_PUBLIC_APP_URL
+            ? [{ key: 'Access-Control-Allow-Origin', value: process.env.NEXT_PUBLIC_APP_URL }]
+            : []), // Khong set header neu khong co URL cu the
+          { key: 'Access-Control-Allow-Methods', value: 'GET,DELETE,PATCH,POST,PUT,OPTIONS' },
+          { key: 'Access-Control-Allow-Headers', value: 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization' },
+        ],
+      },
+    ];
+  },
 };
+
 
 export default withSentryConfig(
   withSerwist(nextConfig),
@@ -63,13 +102,18 @@ export default withSentryConfig(
     silent: true,
     org: 'toan-store',
     project: 'toan-store',
+
+    // Disable source map upload if no auth token is provided (e.g. Docker build)
+    // This prevents the build from hanging waiting for Sentry network calls
+    disableSourceMapsUpload: !process.env.SENTRY_AUTH_TOKEN,
   },
   {
     // For all available options, see:
     // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
 
     // Upload a larger set of source maps for prettier stack traces (increases build time)
-    widenClientFileUpload: true,
+    // Only when SENTRY_AUTH_TOKEN is available
+    widenClientFileUpload: !!process.env.SENTRY_AUTH_TOKEN,
 
     // Transpiles SDK to be compatible with IE11 (increases bundle size)
     transpileClientSDK: false,

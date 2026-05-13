@@ -27,8 +27,32 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
+# ============================================================
+# SECURITY: Env files — NEVER commit real secrets to git!
+# Use .env.example for documentation. Real .env stays local.
+# ============================================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.staging.local
+# Exception: example files are safe to commit
+!.env.example
+!.env.production.example
+!.env.staging.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# Secret & key files
+*.key
+*.secret
+secrets/
 
 # vercel
 .vercel
