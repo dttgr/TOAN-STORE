@@ -32,9 +32,10 @@ jobs:
 
       - name: Trigger Webhook Deploy (S1)
         run: |
+          set -euo pipefail
           REPO="thanhhtoann/toan-store"
           CONTAINER_PORT=3000
-          RESPONSE=$(curl -sS -L -w "\n%{http_code}" -X POST "${{ secrets.DEPLOY_URL }}?repo=$REPO&tag=latest&slot=1&container_port=$CONTAINER_PORT&strict_container_port=0")
+          RESPONSE=$(curl -sS -w "\n%{http_code}" --request POST --header "Accept: application/json" --post301 --post302 --post303 "${{ secrets.DEPLOY_URL }}?repo=$REPO&tag=latest&slot=1&container_port=$CONTAINER_PORT&strict_container_port=0")
           BODY=$(echo "$RESPONSE" | sed '$d')
           CODE=$(echo "$RESPONSE" | tail -n1)
           echo "Webhook HTTP: $CODE"
