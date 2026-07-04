@@ -33,7 +33,7 @@ jobs:
       - name: Trigger Webhook Deploy (S1)
         run: |
           REPO="thanhhtoann/toan-store"
-          CONTAINER_PORT=80
+          CONTAINER_PORT=3000
           RESPONSE=$(curl -sS -L -w "\n%{http_code}" -X POST "${{ secrets.DEPLOY_URL }}?repo=$REPO&tag=latest&slot=1&container_port=$CONTAINER_PORT&strict_container_port=0")
           BODY=$(echo "$RESPONSE" | sed '$d')
           CODE=$(echo "$RESPONSE" | tail -n1)

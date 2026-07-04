@@ -4,6 +4,18 @@ Tất cả thay đổi quan trọng được ghi nhận tại đây theo format 
 
 ---
 
+## [Unreleased] - 2026-07-04
+
+### What's New — update 53
+
+- Thêm nhiều API admin và AI (routes trong `src/app/api/admin/ai/*`).
+- Thêm các endpoint external API v1 (external inventory/orders/products).
+- Thêm nhiều script tiện ích trong `scripts/` và `scratch/` (backup, migrations, stress tests).
+- Cập nhật CI/CD: `.github/workflows/deploy.yml` có webhook deploy (kiểm tra `DEPLOY_URL` và tham số `repo`).
+- Cập nhật tài liệu trong `document/` (CHANGELOG, DEPLOYMENT, SECURITY).
+
+Ghi chú: các thay đổi trên đã được commit trong "update 53" — xem `git log` để biết danh sách file chi tiết.
+
 ## [2.23.0] - 2026-06-30
 
 ### 📊 Admin Modules & System Modernization
