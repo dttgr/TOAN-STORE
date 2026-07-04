@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { invalidateCache, invalidateCachePattern } from '@/lib/redis/cache';
 import { syncProductToMeilisearch, deleteProductFromMeilisearch } from '@/lib/search/meilisearch';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -18,8 +18,8 @@ import { logger } from '@/lib/utils/logger';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:products');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem danh sách sản phẩm');
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');

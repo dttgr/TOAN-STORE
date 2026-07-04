@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { NextRequest } from 'next/server';
+import { requirePermission } from '@/lib/auth/auth';
 import { getSeoMetadata, upsertSeoMetadata, deleteSeoMetadata } from '@/lib/db/repositories/seo';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -9,9 +9,9 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:seo');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem SEO');
     }
 
     const { searchParams } = new URL(request.url);
@@ -35,9 +35,9 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:seo');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật SEO');
     }
 
     const body = await request.json();
@@ -69,9 +69,9 @@ export async function POST(request: NextRequest) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:seo');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa SEO');
     }
 
     const { searchParams } = new URL(request.url);

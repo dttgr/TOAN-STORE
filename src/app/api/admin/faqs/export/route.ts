@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { faqs as faqsTable } from '@/lib/db/schema';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { asc } from 'drizzle-orm';
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:faqs');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xuất FAQ');
 
     const faqs = await db.select().from(faqsTable).orderBy(asc(faqsTable.position));
 

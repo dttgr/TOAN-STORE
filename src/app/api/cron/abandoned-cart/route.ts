@@ -4,6 +4,7 @@ import { carts, cartItems, users, products } from '@/lib/db/schema';
 import { eq, and, sql, isNull, gt, lt } from 'drizzle-orm';
 import { sendAbandonedCartEmail } from '@/lib/mail/email-templates';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { decrypt } from '@/lib/security/encryption';
 
 /**
  * Cron Job: Gửi Email nhắc nhở giỏ hàng bị bỏ quên (Abandoned Cart).
@@ -28,6 +29,8 @@ export async function GET(request: NextRequest) {
         userId: carts.userId,
         updatedAt: carts.updatedAt,
         email: users.email,
+        emailEncrypted: users.emailEncrypted,
+        isEncrypted: users.isEncrypted,
         firstName: users.firstName,
         itemCount: sql<number>`COUNT(${cartItems.id})`.as('item_count'),
         cartTotal: sql<number>`SUM(${cartItems.quantity} * ${cartItems.price})`.as('cart_total'),
@@ -46,10 +49,19 @@ export async function GET(request: NextRequest) {
           gt(carts.updatedAt, sql`DATE_SUB(NOW(), INTERVAL 72 HOUR)`),
           eq(users.isActive, 1),
           eq(users.isBanned, 0),
-          isNull(users.deletedAt)
+          isNull(users.deletedAt),
+          eq(carts.abandonedEmailSent, 0)
         )
       )
-      .groupBy(carts.id, carts.userId, carts.updatedAt, users.email, users.firstName)
+      .groupBy(
+        carts.id,
+        carts.userId,
+        carts.updatedAt,
+        users.email,
+        users.emailEncrypted,
+        users.isEncrypted,
+        users.firstName
+      )
       .having(sql`item_count > 0`)
       .limit(50);
 
@@ -57,14 +69,19 @@ export async function GET(request: NextRequest) {
 
     for (const cart of abandonedCarts) {
       try {
-        if (cart.email) {
+        const cartEmail =
+          cart.isEncrypted && cart.emailEncrypted ? decrypt(cart.emailEncrypted) : cart.email;
+        if (cartEmail) {
           await sendAbandonedCartEmail(
-            cart.email,
+            cartEmail,
             cart.firstName || 'Bạn',
             Number(cart.itemCount),
             Number(cart.cartTotal),
             cart.productNames || ''
           );
+
+          await db.update(carts).set({ abandonedEmailSent: 1 }).where(eq(carts.id, cart.cartId));
+
           sentCount++;
         }
       } catch (emailErr) {

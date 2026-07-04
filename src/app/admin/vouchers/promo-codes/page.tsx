@@ -45,8 +45,8 @@ export default function AdminCouponsPage() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
+  const [viewCoupon, setViewCoupon] = useState<Coupon | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [error, setError] = useState('');
   const [formData, setFormData] = useState({
     code: '',
     description: '',
@@ -107,7 +107,6 @@ export default function AdminCouponsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
 
     try {
       const payload = {
@@ -168,25 +167,7 @@ export default function AdminCouponsPage() {
       }
     } catch (error) {
       console.error('Error deleting coupon:', error);
-    }
-  };
-
-  const handleDuplicate = async (coupon: Coupon) => {
-    try {
-      const response = await fetch('/api/admin/promo-codes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...coupon,
-          code: `${coupon.code}_COPY_${Date.now().toString().slice(-4)}`,
-        }),
-      });
-      if (response.ok) {
-        toast.success('Đã nhân bản coupon');
-        fetchCoupons();
-      }
-    } catch (error) {
-      toast.error('Lỗi khi nhân bản');
+      toast.error('Lỗi khi xóa coupon');
     }
   };
 
@@ -206,6 +187,7 @@ export default function AdminCouponsPage() {
         fetchCoupons();
       }
     } catch (error) {
+      console.error('Error in bulk action:', error);
       toast.error('Lỗi khi thực hiện hành động hàng loạt');
     }
   };
@@ -256,7 +238,6 @@ export default function AdminCouponsPage() {
   const resetForm = () => {
     setShowForm(false);
     setEditingCoupon(null);
-    setError('');
     setFormData({
       code: '',
       description: '',
@@ -271,6 +252,11 @@ export default function AdminCouponsPage() {
       applicable_tier: 'bronze',
     });
   };
+
+  const formatDiscount = (coupon: Coupon) =>
+    coupon.discount_type === 'percent'
+      ? `${coupon.discount_value}%`
+      : formatCurrency(coupon.discount_value);
 
   return (
     <AdminLayout>
@@ -316,7 +302,7 @@ export default function AdminCouponsPage() {
               />
               <button
                 onClick={() => document.getElementById('import-csv')?.click()}
-                className="px-4 py-2 bg-zinc-100 text-zinc-600 rounded-xl font-bold border border-indigo-100 hover:bg-indigo-100 transition-colors flex items-center gap-2"
+                className="px-4 py-2 bg-zinc-100 text-zinc-600 rounded-xl font-bold border border-zinc-100 hover:bg-zinc-100 transition-colors flex items-center gap-2"
               >
                 <Package className="w-4 h-4" /> Import Excel/CSV
               </button>
@@ -343,19 +329,19 @@ export default function AdminCouponsPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} coupon đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('extend', 7)}
-                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 Gia hạn 7 ngày
               </button>
               <button
                 onClick={() => handleBulkAction('delete')}
-                className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
+                className="text-sm font-bold text-zinc-400 hover:text-zinc-300 transition-colors flex items-center gap-2"
               >
                 <Trash2 className="w-4 h-4" /> Xóa tất cả
               </button>
@@ -618,14 +604,14 @@ export default function AdminCouponsPage() {
                       )}
                       <div className="mt-1">
                         <span
-                          className={`px-2 py-0.5 text-[10px] font-bold uppercase rounded ${
+                          className={`px-2.5 py-0.5 text-[9px] font-bold uppercase rounded-md border ${
                             coupon.applicable_tier === 'platinum'
-                              ? 'bg-purple-100 text-purple-700'
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-100/50'
                               : coupon.applicable_tier === 'gold'
-                                ? 'bg-yellow-100 text-yellow-700'
+                                ? 'bg-amber-50 text-amber-700 border-amber-100/50'
                                 : coupon.applicable_tier === 'silver'
-                                  ? 'bg-blue-100 text-blue-700'
-                                  : 'bg-gray-100 text-zinc-700'
+                                  ? 'bg-slate-50 text-slate-700 border-slate-200/50'
+                                  : 'bg-orange-50 text-orange-700 border-orange-100/50'
                           }`}
                         >
                           {coupon.applicable_tier || 'bronze'}
@@ -667,30 +653,46 @@ export default function AdminCouponsPage() {
                             <button
                               onClick={async () => {
                                 try {
-                                  await fetch('/api/admin/vouchers', {
-                                    method: 'PUT',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                      id: coupon.id,
-                                      is_active: coupon.is_active === 1 ? 0 : 1,
-                                    }),
-                                  });
+                                  const response = await fetch(
+                                    `/api/admin/promo-codes/${coupon.id}`,
+                                    {
+                                      method: 'PUT',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({
+                                        is_active: coupon.is_active === 1 ? 0 : 1,
+                                      }),
+                                    }
+                                  );
+
+                                  if (!response.ok) {
+                                    const data = await response.json().catch(() => null);
+                                    toast.error(data?.message || 'Lỗi cập nhật trạng thái');
+                                    return;
+                                  }
+
+                                  toast.success(
+                                    coupon.is_active === 1 ? 'Đã tắt coupon' : 'Đã bật coupon'
+                                  );
                                   fetchCoupons();
                                 } catch (e) {
-                                  toast.error('Lỗi cập nhật');
+                                  toast.error('Lỗi cập nhật trạng thái');
                                 }
                               }}
                               className={`p-2 border rounded-lg transition-colors ${
                                 coupon.is_active === 1
-                                  ? 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100'
-                                  : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100'
+                                  ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                  : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                               }`}
-                              title={coupon.is_active === 1 ? 'Hide' : 'Show'}
+                              title={
+                                coupon.is_active === 1
+                                  ? 'Đang bật - bấm để tắt'
+                                  : 'Đang tắt - bấm để bật'
+                              }
                             >
                               {coupon.is_active === 1 ? (
-                                <ToggleLeft className="w-4 h-4" />
-                              ) : (
                                 <ToggleRight className="w-4 h-4" />
+                              ) : (
+                                <ToggleLeft className="w-4 h-4" />
                               )}
                             </button>
                           </HasPermission>
@@ -698,7 +700,7 @@ export default function AdminCouponsPage() {
                           <HasPermission do="view:audit_logs">
                             <button
                               onClick={() => openLogs(coupon.id, coupon.code)}
-                              className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                              className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
                               title="Nhật ký thay đổi"
                             >
                               <History className="w-4 h-4" />
@@ -710,7 +712,7 @@ export default function AdminCouponsPage() {
                               resetForm();
                               setShowForm(true);
                             }}
-                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                            className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
                             title="Thêm mới"
                           >
                             <Plus className="w-4 h-4" />
@@ -720,7 +722,8 @@ export default function AdminCouponsPage() {
                         {/* Row 2: View, Edit, Delete */}
                         <div className="flex items-center justify-end gap-2">
                           <button
-                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                            onClick={() => setViewCoupon(coupon)}
+                            className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
                             title="Xem chi tiết"
                           >
                             <Eye className="w-4 h-4" />
@@ -729,7 +732,7 @@ export default function AdminCouponsPage() {
                           <HasPermission do="write:vouchers">
                             <button
                               onClick={() => editCoupon(coupon)}
-                              className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors"
+                              className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
                               title="Chỉnh sửa"
                             >
                               <Edit className="w-4 h-4" />
@@ -739,7 +742,7 @@ export default function AdminCouponsPage() {
                           <HasPermission do="delete:vouchers">
                             <button
                               onClick={() => deleteCoupon(coupon.id)}
-                              className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                              className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
                               title="Xóa"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -756,10 +759,117 @@ export default function AdminCouponsPage() {
         </div>
       </div>
 
+      {viewCoupon && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-3xl bg-white rounded-xl shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="p-6 border-b flex items-center justify-between bg-zinc-50">
+              <div>
+                <h2 className="text-xl font-bold text-zinc-900">Chi tiết Coupon</h2>
+                <p className="text-sm text-zinc-500">{viewCoupon.code}</p>
+              </div>
+              <button
+                onClick={() => setViewCoupon(null)}
+                className="p-2 text-zinc-400 hover:text-zinc-700 transition-colors"
+                title="Đóng"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto">
+              <dl className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <dt className="text-zinc-500">Mã</dt>
+                  <dd className="font-semibold text-zinc-900">{viewCoupon.code}</dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Trạng thái</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.is_active === 1 ? 'Đang bật' : 'Đang tắt'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Giảm giá</dt>
+                  <dd className="font-semibold text-zinc-900">{formatDiscount(viewCoupon)}</dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Hạng áp dụng</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.applicable_tier || 'bronze'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Đơn tối thiểu</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.min_order_amount
+                      ? formatCurrency(viewCoupon.min_order_amount)
+                      : 'Không giới hạn'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Giảm tối đa</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.max_discount_amount
+                      ? formatCurrency(viewCoupon.max_discount_amount)
+                      : 'Không giới hạn'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Số lượt dùng</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.times_used || 0}
+                    {viewCoupon.usage_limit ? ` / ${viewCoupon.usage_limit}` : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Mỗi người dùng</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.usage_limit_per_user || 'Không giới hạn'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Bắt đầu</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.starts_at ? formatDateTime(viewCoupon.starts_at) : 'Ngay lập tức'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Kết thúc</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.ends_at ? formatDateTime(viewCoupon.ends_at) : 'Không giới hạn'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-zinc-500">Ngày tạo</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {formatDateTime(viewCoupon.created_at)}
+                  </dd>
+                </div>
+                <div className="md:col-span-2">
+                  <dt className="text-zinc-500">Mô tả</dt>
+                  <dd className="font-semibold text-zinc-900">
+                    {viewCoupon.description || 'Không có mô tả'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="p-4 border-t bg-zinc-50 text-right">
+              <button
+                onClick={() => setViewCoupon(null)}
+                className="px-5 py-2 bg-black text-white rounded-lg hover:bg-zinc-800 transition-colors"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <AuditLogModal
         isOpen={logModal.isOpen}
         onClose={() => setLogModal({ ...logModal, isOpen: false })}
-        entityType="vouchers"
+        entityType="coupons"
         entityId={logModal.couponId || ''}
         title={`Coupon: ${logModal.couponCode}`}
       />

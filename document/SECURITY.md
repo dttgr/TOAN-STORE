@@ -202,7 +202,7 @@ Implementation: **100% Redis-backed sliding window**. Không còn phụ thuộc 
 ### Security Headers (Anti-Spectre & XSS Hardened)
 
 ```http
-Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-{BASE64_NONCE}' 'strict-dynamic' https://maps.googleapis.com; connect-src 'self' https://maps.googleapis.com https://api.toanstore.com; object-src 'none'; frame-ancestors 'none'; ...
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://maps.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://maps.googleapis.com https://api.toanstore.com; object-src 'none'; frame-ancestors 'none'; ...
 X-Content-Type-Options: nosniff
 X-Frame-Options: DENY
 X-XSS-Protection: 1; mode=block

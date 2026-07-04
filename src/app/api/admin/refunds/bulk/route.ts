@@ -1,15 +1,15 @@
 import { NextRequest } from 'next/server';
-import { db } from '@/lib/db/drizzle';
-import { refundRequests as refundsTable } from '@/lib/db/schema';
-import { inArray, and, eq } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
+import { updateRefundStatus } from '@/lib/db/repositories/refund';
 import { ResponseWrapper } from '@/lib/api/api-response';
+
+const BULK_REFUND_STATUSES = ['approved', 'rejected'] as const;
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:refunds');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xử lý hoàn tiền');
 
     const body = await request.json();
     const { ids, action, value } = body;
@@ -18,16 +18,20 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.badRequest('No IDs provided');
     }
 
+    const refundIds = [...new Set(ids.map(Number))].filter((id) => Number.isInteger(id) && id > 0);
+    if (refundIds.length !== ids.length || refundIds.length > 200) {
+      return ResponseWrapper.badRequest('Danh sách ID hoàn tiền không hợp lệ');
+    }
+
     if (action === 'status') {
-      // Only update pending requests
-      await db
-        .update(refundsTable)
-        .set({
-          status: value,
-          adminResponse: value === 'approved' ? 'Phê duyệt hàng loạt.' : 'Từ chối hàng loạt.',
-          updatedAt: new Date(),
-        })
-        .where(and(inArray(refundsTable.id, ids), eq(refundsTable.status, 'pending')));
+      if (!BULK_REFUND_STATUSES.includes(value)) {
+        return ResponseWrapper.badRequest('Trạng thái hoàn tiền không hợp lệ');
+      }
+
+      const adminResponse = value === 'approved' ? 'Phê duyệt hàng loạt.' : 'Từ chối hàng loạt.';
+      for (const id of refundIds) {
+        await updateRefundStatus(id, value, adminResponse);
+      }
     } else {
       return ResponseWrapper.badRequest('Invalid action');
     }
@@ -39,7 +43,7 @@ export async function POST(request: NextRequest) {
       'refunds',
       'multiple',
       null,
-      { ids, status: value },
+      { ids: refundIds, status: value },
       request
     );
 

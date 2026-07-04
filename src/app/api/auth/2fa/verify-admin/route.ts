@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
-import { adminUsers as adminUsersTable, roles } from '@/lib/db/schema';
+import { adminUsers as adminUsersTable } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { cookies } from 'next/headers';
@@ -9,6 +9,8 @@ import { ADMIN_TOKEN, getJwtSecret, isSecureCookie } from '@/lib/auth/auth';
 import { logSecurityEvent } from '@/lib/db/repositories/audit';
 import { verifyTOTPToken } from '@/lib/auth/totp';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { getClientIp } from '@/lib/security/ip-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +20,7 @@ export const dynamic = 'force-dynamic';
  * 1. TOTP: Sử dụng mã 6 số từ ứng dụng lưu khóa (Google Authenticator).
  * 2. Email OTP: Sử dụng mã 6 số được gửi qua email (Lưu trữ tạm thời trong Redis).
  */
-export async function POST(request: NextRequest) {
+async function verifyAdmin2FAHandler(request: NextRequest) {
   try {
     const { adminId, otp } = await request.json();
 
@@ -35,6 +37,7 @@ export async function POST(request: NextRequest) {
         fullName: adminUsersTable.fullName,
         twoFactorSecret: adminUsersTable.twoFactorSecret,
         twoFactorType: adminUsersTable.twoFactorType,
+        tokenVersion: adminUsersTable.tokenVersion,
       })
       .from(adminUsersTable)
       .where(eq(adminUsersTable.id, Number(adminId)))
@@ -44,7 +47,7 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.unauthorized('Invalid administrative account');
     }
 
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+    const ip = await getClientIp(request);
 
     let isTokenValid = false;
 
@@ -80,11 +83,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Generate Admin Token
-    const token = jwt.sign({ userId: user.id, email: user.email }, getJwtSecret(), {
-      expiresIn: '7d',
-      issuer: 'toan-store',
-      audience: 'admin',
-    });
+    const token = jwt.sign(
+      { userId: user.id, email: user.email, tv: user.tokenVersion },
+      getJwtSecret(),
+      {
+        expiresIn: '7d',
+        issuer: 'toan-store',
+        audience: 'admin',
+      }
+    );
 
     // Set cookie
     const cookieStore = await cookies();
@@ -118,3 +125,9 @@ export async function POST(request: NextRequest) {
     return ResponseWrapper.serverError('Internal server error during 2FA verification', error);
   }
 }
+
+export const POST = withRateLimit(verifyAdmin2FAHandler, {
+  tag: 'admin_2fa',
+  limit: 5,
+  windowMs: 5 * 60 * 1000,
+});

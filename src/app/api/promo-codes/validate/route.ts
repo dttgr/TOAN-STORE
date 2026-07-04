@@ -6,28 +6,52 @@ import {
   users as usersTable,
   couponUsage,
 } from '@/lib/db/schema';
-import { eq, and, sql, count } from 'drizzle-orm';
+import { eq, and, sql, count, isNull } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
+
+const PROMO_CODE_REGEX = /^[A-Z0-9_-]{3,50}$/;
+const MAX_ORDER_AMOUNT = 1_000_000_000;
+const MAX_CART_ITEMS = 200;
 
 /**
  * API Kiểm tra tính hợp lệ của mã giảm giá (Voucher/Coupon).
  */
 async function validateCouponHandler(req: Request) {
   try {
-    const body: any = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
+
     const { code, orderAmount, items } = body;
+    const normalizedCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
+    const numericOrderAmount = Number(orderAmount);
 
     const auth = await verifyAuth();
     const userId = auth?.userId;
 
-    if (!code) {
+    if (!normalizedCode) {
       return ResponseWrapper.error('Thiếu mã voucher', 400);
     }
 
-    if (!orderAmount || orderAmount <= 0) {
+    if (!PROMO_CODE_REGEX.test(normalizedCode)) {
+      return ResponseWrapper.error('Mã giảm giá không hợp lệ', 400);
+    }
+
+    if (
+      !Number.isFinite(numericOrderAmount) ||
+      numericOrderAmount <= 0 ||
+      numericOrderAmount > MAX_ORDER_AMOUNT
+    ) {
       return ResponseWrapper.error('Số tiền đơn hàng không hợp lệ', 400);
+    }
+
+    if (items !== undefined && (!Array.isArray(items) || items.length > MAX_CART_ITEMS)) {
+      return ResponseWrapper.error('Danh sách sản phẩm không hợp lệ', 400);
     }
 
     // Helper to validate categories
@@ -83,7 +107,8 @@ async function validateCouponHandler(req: Request) {
       .from(couponsTable)
       .where(
         and(
-          eq(couponsTable.code, code.toUpperCase()),
+          eq(couponsTable.code, normalizedCode),
+          isNull(couponsTable.deletedAt),
           sql`(${couponsTable.endsAt} IS NULL OR ${couponsTable.endsAt} > NOW())`,
           sql`(${couponsTable.startsAt} IS NULL OR ${couponsTable.startsAt} <= NOW())`
         )
@@ -97,8 +122,10 @@ async function validateCouponHandler(req: Request) {
         .from(vouchersTable)
         .where(
           and(
-            eq(vouchersTable.code, code.toUpperCase()),
+            eq(vouchersTable.code, normalizedCode),
             eq(vouchersTable.status, 'active'),
+            isNull(vouchersTable.deletedAt),
+            sql`(${vouchersTable.validFrom} IS NULL OR ${vouchersTable.validFrom} <= NOW())`,
             sql`(${vouchersTable.validUntil} IS NULL OR ${vouchersTable.validUntil} > NOW())`
           )
         )
@@ -127,7 +154,7 @@ async function validateCouponHandler(req: Request) {
 
       // Check minimum order amount
       const minOrder = Number(voucher.minOrderValue || 0);
-      if (minOrder > 0 && orderAmount < minOrder) {
+      if (minOrder > 0 && numericOrderAmount < minOrder) {
         return ResponseWrapper.error(
           `Mã này yêu cầu đơn hàng tối thiểu ${new Intl.NumberFormat('vi-VN').format(minOrder)}đ`,
           400
@@ -142,17 +169,8 @@ async function validateCouponHandler(req: Request) {
         );
       }
 
-      // Check usage limit per user
-      if (userId && voucher.usageLimitPerUser !== null) {
-        const [userUsageResult] = await db
-          .select({ count: count() })
-          .from(couponUsage)
-          .where(and(eq(couponUsage.couponId, voucher.id), eq(couponUsage.userId, Number(userId))));
-
-        if (userUsageResult && userUsageResult.count >= voucher.usageLimitPerUser) {
-          return ResponseWrapper.error('Bạn đã hết lượt sử dụng mã này', 400);
-        }
-      }
+      // Personal vouchers are one-time-use by `status`, not `coupon_usage`.
+      // Do not query couponUsage here because voucher IDs may collide with coupon IDs.
 
       const discVal = Number(voucher.value || 0);
       return ResponseWrapper.success(
@@ -164,8 +182,8 @@ async function validateCouponHandler(req: Request) {
           discountValue: discVal,
           discountAmount:
             voucher.discountType === 'percent'
-              ? Math.min(Math.round((orderAmount * discVal) / 100), orderAmount)
-              : Math.min(discVal, orderAmount),
+              ? Math.min(Math.round((numericOrderAmount * discVal) / 100), numericOrderAmount)
+              : Math.min(discVal, numericOrderAmount),
           expirationDate: voucher.validUntil,
         },
         'Áp dụng mã giảm giá thành công'
@@ -184,7 +202,7 @@ async function validateCouponHandler(req: Request) {
 
     // Check minimum order amount
     const couponMinOrder = Number(coupon.minOrderAmount || 0);
-    if (couponMinOrder > 0 && orderAmount < couponMinOrder) {
+    if (couponMinOrder > 0 && numericOrderAmount < couponMinOrder) {
       return ResponseWrapper.error(
         `Đơn hàng tối thiểu ${new Intl.NumberFormat('vi-VN').format(couponMinOrder)}đ để áp dụng mã này`,
         400
@@ -217,7 +235,10 @@ async function validateCouponHandler(req: Request) {
     }
 
     // Check usage limit per user
-    if (userId && coupon.usageLimitPerUser !== null) {
+    if (coupon.usageLimitPerUser !== null) {
+      if (!userId) {
+        return ResponseWrapper.error('Mã giảm giá này yêu cầu đăng nhập để sử dụng', 401);
+      }
       const [userUsageResult] = await db
         .select({ count: count() })
         .from(couponUsage)
@@ -234,7 +255,7 @@ async function validateCouponHandler(req: Request) {
     if (coupon.discountType === 'fixed') {
       discountAmount = cDiscVal;
     } else if (coupon.discountType === 'percent') {
-      discountAmount = Math.round((orderAmount * cDiscVal) / 100);
+      discountAmount = Math.round((numericOrderAmount * cDiscVal) / 100);
 
       // Apply max discount amount cap
       const maxDiscount = Number(coupon.maxDiscountAmount || 0);
@@ -243,7 +264,7 @@ async function validateCouponHandler(req: Request) {
       }
     }
 
-    discountAmount = Math.min(discountAmount, orderAmount);
+    discountAmount = Math.min(discountAmount, numericOrderAmount);
 
     return ResponseWrapper.success(
       {

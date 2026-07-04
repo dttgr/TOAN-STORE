@@ -20,13 +20,20 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
   try {
-    const page = Number(searchParams.get('page')) || 1;
-    const limit = Number(searchParams.get('limit')) || 12;
+    const page = Math.max(1, Number(searchParams.get('page')) || 1);
+    const rawLimit = Number(searchParams.get('limit')) || 12;
+    const limit = Math.min(Math.max(1, rawLimit), 50);
     const sort = searchParams.get('sort') || 'newest';
     const gender = searchParams.get('gender');
     const category = searchParams.get('category');
     const sport = searchParams.get('sport');
     const color = searchParams.get('color');
+    const brand = searchParams.get('brand');
+    const size = searchParams.get('size');
+    const material = searchParams.get('material');
+    const technology = searchParams.get('technology');
+    const inStock = searchParams.get('inStock') === 'true';
+    const onSale = searchParams.get('onSale') === 'true';
     const price = searchParams.get('price');
     const search = searchParams.get('search');
     const minPrice = searchParams.get('minPrice');
@@ -60,6 +67,34 @@ export async function GET(request: Request) {
 
     if (gender && gender !== 'all') {
       filters.gender = gender;
+    }
+
+    if (brand && brand !== 'all') {
+      filters.brand = brand;
+    }
+
+    if (color && color !== 'all') {
+      filters.color = color;
+    }
+
+    if (size && size !== 'all') {
+      filters.size = size;
+    }
+
+    if (material && material !== 'all') {
+      filters.material = material;
+    }
+
+    if (technology && technology !== 'all') {
+      filters.technology = technology;
+    }
+
+    if (inStock) {
+      filters.inStock = true;
+    }
+
+    if (onSale) {
+      filters.onSale = true;
     }
 
     if (minPrice) {
@@ -109,6 +144,10 @@ export async function GET(request: Request) {
         msrp_price: discounted.msrpPrice ? parseFloat(discounted.msrpPrice.toString()) : 0,
         image_url: discounted.imageUrl || '/placeholder.png',
         is_new_arrival: discounted.isNewArrival || false,
+        sale_count: Number((p as any).saleCount || 0),
+        stock: Number((p as any).stock || 0),
+        average_rating: Number((p as any).averageRating || 0),
+        review_count: Number((p as any).reviewCount || 0),
       };
     });
 
@@ -135,6 +174,21 @@ export async function GET(request: Request) {
     return ResponseWrapper.success(responseData.products, undefined, 200, responseData.pagination);
   } catch (error) {
     console.error('Error fetching products:', error);
-    return ResponseWrapper.serverError('Failed to fetch products', error);
+    const rawLimit = Number(searchParams.get('limit')) || 12;
+    const limit = Math.min(Math.max(1, rawLimit), 50);
+    const page = Math.max(1, Number(searchParams.get('page')) || 1);
+
+    return ResponseWrapper.success(
+      [],
+      'Products unavailable - using storefront defaults',
+      200,
+      {
+        page,
+        limit,
+        total: 0,
+        totalPages: 0,
+      },
+      { degraded: true }
+    );
   }
 }

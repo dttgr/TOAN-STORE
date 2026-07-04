@@ -4,8 +4,8 @@ export type ApiResponse<T> = {
   success: boolean;
   message?: string;
   data?: T;
-  pagination?: any;
-  metadata?: any;
+  pagination?: unknown;
+  metadata?: unknown;
   error?: string;
   timestamp: string;
 };
@@ -15,8 +15,8 @@ export class ResponseWrapper {
     data: T | null = null,
     message?: string,
     status: number = 200,
-    pagination?: any,
-    metadata?: any
+    pagination?: unknown,
+    metadata?: unknown
   ) {
     return NextResponse.json(
       {
@@ -31,7 +31,7 @@ export class ResponseWrapper {
     );
   }
 
-  static error(error: string, status: number = 400, details?: any) {
+  static error(error: string, status: number = 400, details?: unknown) {
     return NextResponse.json(
       {
         success: false,
@@ -43,23 +43,23 @@ export class ResponseWrapper {
     );
   }
 
-  static unauthorized(message: string = 'Unauthorized', details?: any) {
+  static unauthorized(message: string = 'Unauthorized', details?: unknown) {
     return this.error(message, 401, details);
   }
 
-  static badRequest(message: string = 'Bad Request', details?: any) {
+  static badRequest(message: string = 'Bad Request', details?: unknown) {
     return this.error(message, 400, details);
   }
 
-  static forbidden(message: string = 'Forbidden', details?: any) {
+  static forbidden(message: string = 'Forbidden', details?: unknown) {
     return this.error(message, 403, details);
   }
 
-  static notFound(message: string = 'Not Found', details?: any) {
+  static notFound(message: string = 'Not Found', details?: unknown) {
     return this.error(message, 404, details);
   }
 
-  static serverError(message: string = 'Internal Server Error', error?: any) {
+  static serverError(message: string = 'Internal Server Error', error?: unknown) {
     return this.error(message, 500, process.env.NODE_ENV === 'development' ? error : undefined);
   }
 }

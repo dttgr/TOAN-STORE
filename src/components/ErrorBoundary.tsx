@@ -41,15 +41,15 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
           <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 text-center">
             <div className="mb-4">
-              <AlertTriangle className="mx-auto h-16 w-16 text-red-500" />
+              <AlertTriangle className="mx-auto h-16 w-16 text-zinc-500" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 mb-2">Oops! Có lỗi xảy ra</h1>
             <p className="text-gray-600 mb-6">
               Chúng tôi xin lỗi vì sự bất tiện này. Vui lòng thử lại sau.
             </p>
             {process.env.NODE_ENV === 'development' && this.state.error && (
-              <div className="mb-6 p-4 bg-red-50 rounded-lg text-left">
-                <p className="text-sm font-mono text-red-800 break-all">
+              <div className="mb-6 p-4 bg-zinc-50 rounded-lg text-left">
+                <p className="text-sm font-mono text-zinc-800 break-all">
                   {this.state.error.message}
                 </p>
               </div>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeQuery } from '@/lib/db/mysql';
 import bcrypt from 'bcrypt';
+import crypto from 'crypto';
 import { hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
@@ -21,15 +22,16 @@ async function resetPasswordHandler(req: Request) {
       return ResponseWrapper.error('Thiếu thông tin', 400);
     }
 
-    if (password.length < 6) {
-      return ResponseWrapper.error('Mật khẩu mới phải có ít nhất 6 ký tự', 400);
+    if (password.length < 8) {
+      return ResponseWrapper.error('Mật khẩu mới phải có ít nhất 8 ký tự', 400);
     }
 
     // Validate token
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
     const resets = (await executeQuery(
       `SELECT * FROM password_resets 
        WHERE token = ? AND used = 0 AND expires_at > NOW()`,
-      [token]
+      [hashedToken]
     )) as any[];
 
     if (resets.length === 0) {

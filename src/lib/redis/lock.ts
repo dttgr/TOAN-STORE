@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { redis } from '@/lib/redis/redis'; // Using alias directly to src/lib/redis.ts
 
 /**
@@ -18,7 +19,7 @@ export class RedisLock {
     }
 
     const key = `lock:${resource}`;
-    const val = Math.random().toString(36).substring(2) + Date.now().toString(36);
+    const val = randomUUID();
 
     // SET key val NX PX ttl
     // NX: Only set if not exists

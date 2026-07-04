@@ -4,6 +4,7 @@ import { banners as bannersTable } from '@/lib/db/schema';
 import { eq, and, or, isNull, sql, lte, gte, asc, desc, inArray } from 'drizzle-orm';
 import { getCache, setCache } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { redis } from '@/lib/redis/redis';
 
 const BANNERS_CACHE_PREFIX = 'global:banners:';
 const CACHE_TTL = 3600; // 1 hour
@@ -26,13 +27,16 @@ export async function GET(request: NextRequest) {
     // 1. Try to get from cache first
     const cachedData = await getCache<any[]>(BANNERS_CACHE_PREFIX + cacheKey);
     if (cachedData) {
-      // Background: Update impression count for active banners even if cached
+      // Background: Update impression count for active banners in Redis Cache to avoid DB locks
       if (activeOnly && cachedData.length > 0) {
         const bannerIds = cachedData.map((b) => b.id);
-        db.update(bannersTable)
-          .set({ impressionCount: sql`${bannersTable.impressionCount} + 1` })
-          .where(inArray(bannersTable.id, bannerIds))
-          .catch((e) => console.error('Error logging banner impressions (Background):', e));
+        const pipeline = redis.pipeline();
+        bannerIds.forEach((id) => {
+          pipeline.hincrby('banners:impressions', String(id), 1);
+        });
+        pipeline
+          .exec()
+          .catch((e) => console.error('Error logging banner impressions (Redis Background):', e));
       }
 
       return ResponseWrapper.success(cachedData, undefined, 200, { cached: true });
@@ -61,18 +65,25 @@ export async function GET(request: NextRequest) {
     // 3. Save to cache
     await setCache(BANNERS_CACHE_PREFIX + cacheKey, banners, CACHE_TTL);
 
-    // 4. Update impression count asynchronously
+    // 4. Update impression count asynchronously in Redis Cache to avoid DB locks
     if (activeOnly && banners.length > 0) {
       const bannerIds = banners.map((b) => b.id);
-      db.update(bannersTable)
-        .set({ impressionCount: sql`${bannersTable.impressionCount} + 1` })
-        .where(inArray(bannersTable.id, bannerIds))
-        .catch((e) => console.error('Error logging banner impressions:', e));
+      const pipeline = redis.pipeline();
+      bannerIds.forEach((id) => {
+        pipeline.hincrby('banners:impressions', String(id), 1);
+      });
+      pipeline.exec().catch((e) => console.error('Error logging banner impressions (Redis):', e));
     }
 
     return ResponseWrapper.success(banners, undefined, 200, { cached: false });
   } catch (error) {
     console.error('Error fetching banners:', error);
-    return ResponseWrapper.serverError('Lỗi server nội bộ', error);
+    return ResponseWrapper.success(
+      [],
+      'Banners unavailable - using storefront defaults',
+      200,
+      undefined,
+      { degraded: true }
+    );
   }
 }

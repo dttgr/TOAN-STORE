@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { useRouter } from 'next/navigation';
 import AdminLayout from '@/components/admin/AdminLayout';
-import { ArrowLeft, Save, Plus, Trash2, Search, Package } from 'lucide-react';
+import { ArrowLeft, Save, Plus, Trash2, Search } from 'lucide-react';
 import Link from 'next/link';
 
 interface Product {
@@ -35,7 +34,6 @@ interface FlashSale {
 }
 
 export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const router = useRouter();
   const { id } = use(params);
   const [loading, setLoading] = useState(true);
   const [flashSale, setFlashSale] = useState<FlashSale | null>(null);
@@ -55,7 +53,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
 
   useEffect(() => {
     fetchFlashSale();
-  }, [id]);
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tự động tìm kiếm với debounce 500ms
   useEffect(() => {
@@ -68,7 +66,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchFlashSale = async () => {
     try {
@@ -278,7 +276,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                 <h2 className="text-lg font-bold">Sản phẩm tham gia ({flashSale.items.length})</h2>
                 <button
                   onClick={() => setShowAddForm(!showAddForm)}
-                  className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                  className="flex items-center gap-2 bg-emerald-600 text-white px-5 py-2.5 rounded-xl hover:bg-emerald-700 transition-all font-bold shadow-md shadow-emerald-100"
                 >
                   <Plus className="w-4 h-4" /> Thêm sản phẩm
                 </button>
@@ -331,7 +329,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                             </div>
                           </div>
                           {newItem.productId === p.id && (
-                            <div className="text-green-600 text-sm font-bold">Đã chọn</div>
+                            <div className="text-zinc-600 text-sm font-bold">Đã chọn</div>
                           )}
                         </div>
                       ))}
@@ -385,14 +383,14 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                   <div className="flex justify-end gap-2 mt-4">
                     <button
                       onClick={() => setShowAddForm(false)}
-                      className="px-4 py-2 text-sm text-gray-600"
+                      className="px-5 py-2.5 text-sm font-bold text-zinc-600 hover:text-zinc-950 rounded-xl hover:bg-zinc-100 transition-all"
                     >
                       Hủy
                     </button>
                     <button
                       onClick={addItemToFlashSale}
                       disabled={!newItem.productId}
-                      className="px-6 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                      className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 disabled:opacity-50"
                     >
                       Xác nhận thêm
                     </button>
@@ -427,7 +425,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
                           </div>
                           <div className="text-xs text-zinc-500">{item.product_sku}</div>
                         </td>
-                        <td className="px-4 py-4 text-sm font-bold text-red-600">
+                        <td className="px-4 py-4 text-sm font-bold text-zinc-600">
                           {new Intl.NumberFormat('vi-VN', {
                             style: 'currency',
                             currency: 'VND',

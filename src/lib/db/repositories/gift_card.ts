@@ -1,6 +1,6 @@
 import { db } from '../drizzle';
 import { giftCards, giftCardTransactions } from '../schema';
-import { eq, and, gt, or, isNull, sql } from 'drizzle-orm';
+import { eq, and, gt, or, isNull } from 'drizzle-orm';
 
 export interface GiftCard {
   id: number;
@@ -13,7 +13,7 @@ export interface GiftCard {
   expirationDate: string;
 }
 
-export async function getGiftCardByNumber(cardNumber: string): Promise<any | null> {
+export async function getGiftCardByNumber(cardNumber: string): Promise<unknown | null> {
   // Assuming cardNumber here is the hash or needs hashing,
   // but looking at getGiftCardByNumber implementation, it uses `cardNumber_hash` column.
   const [card] = await db

@@ -204,7 +204,7 @@ export default function AccountSettings() {
     if (user && activeTab === 'addresses') {
       loadAddresses();
     }
-  }, [activeTab, user]);
+  }, [activeTab, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 4. Hook tải danh sách phiên đăng nhập khi mở tab security
   useEffect(() => {
@@ -626,6 +626,18 @@ export default function AccountSettings() {
     }
   };
 
+  // ⚠️ Kiểm tra authLoading TRƯỚC để tránh flash khi refresh
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
+          <p className="text-gray-600">Đang tải...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return null;
   }
@@ -639,7 +651,7 @@ export default function AccountSettings() {
     { id: 'wishlist', label: t.common.wishlist, icon: 'heart' },
     { id: 'notifications', label: t.common.notifications, icon: 'bell' },
     { id: 'payment', label: t.common.payment, icon: 'credit-card' },
-    { id: 'vouchers', label: 'Vouchers của tôi', icon: 'ticket' },
+    { id: 'vouchers', label: t.common.my_vouchers, icon: 'ticket' },
     { id: 'privacy', label: t.common.privacy, icon: 'shield' },
     { id: 'appearance', label: t.common.appearance, icon: 'palette' },
   ];
@@ -667,29 +679,16 @@ export default function AccountSettings() {
   const progress = getMembershipProgress(currentLifetimePoints, currentTier);
   const nextCheckpoint = getNextTierPoints(currentTier);
 
-  // Show loading while checking auth
-  if (authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-gray-600">Đang tải...</p>
-        </div>
-      </div>
-    );
-  }
-
   // Don't render anything if not authenticated (will redirect)
-  if (!isAuthenticated) {
-    return null;
-  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-12">
       <div className="max-w-7xl mx-auto px-4">
         <div className="mb-6">
           <h1 className="text-3xl font-bold mb-2">{t.common.settings}</h1>
-          <p className="text-gray-600">Quản lý thông tin và tùy chọn của bạn</p>
+          <p className="text-gray-600">
+            {t.common.settings_subtitle || 'Quản lý thông tin và tùy chọn của bạn'}
+          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
@@ -738,7 +737,7 @@ export default function AccountSettings() {
             <div className="bg-white rounded-lg shadow-sm border p-8">
               {message && (
                 <div
-                  className={`mb-6 p-4 rounded-lg ${message.includes('thành công') || message.includes('tải xuống') ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`}
+                  className={`mb-6 p-4 rounded-lg ${message.includes('thành công') || message.includes('tải xuống') ? 'bg-zinc-50 text-zinc-800 border border-zinc-200' : 'bg-zinc-50 text-zinc-800 border border-zinc-200'}`}
                 >
                   {message}
                 </div>
@@ -879,7 +878,7 @@ export default function AccountSettings() {
               </button>
               <button
                 onClick={confirmConfig.onConfirm}
-                className={`flex-1 py-3 text-white rounded-full font-medium transition-colors ${confirmConfig.danger ? 'bg-red-600 hover:bg-red-700' : 'bg-black hover:bg-gray-800'}`}
+                className={`flex-1 py-3 text-white rounded-full font-medium transition-colors ${confirmConfig.danger ? 'bg-zinc-600 hover:bg-zinc-700' : 'bg-black hover:bg-gray-800'}`}
               >
                 {confirmConfig.confirmText}
               </button>
@@ -916,11 +915,11 @@ export default function AccountSettings() {
                   type="password"
                   value={passwordValue}
                   onChange={(e) => setPasswordValue(e.target.value)}
-                  className={`w-full p-3 border rounded-xl focus:ring-2 focus:ring-black outline-none transition-all ${passwordError ? 'border-red-500' : 'border-gray-200'}`}
+                  className={`w-full p-3 border rounded-xl focus:ring-2 focus:ring-black outline-none transition-all ${passwordError ? 'border-zinc-500' : 'border-gray-200'}`}
                   placeholder="Nhập mật khẩu của bạn"
                   autoFocus
                 />
-                {passwordError && <p className="text-red-500 text-xs mt-1">{passwordError}</p>}
+                {passwordError && <p className="text-zinc-500 text-xs mt-1">{passwordError}</p>}
               </div>
 
               <div className="flex gap-3 mt-6">

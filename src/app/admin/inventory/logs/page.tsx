@@ -3,16 +3,7 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDateTime } from '@/lib/utils/date-utils';
-import {
-  Search,
-  Filter,
-  History,
-  User,
-  Package,
-  Warehouse,
-  ArrowRight,
-  ArrowLeft,
-} from 'lucide-react';
+import { History, User, Warehouse, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
 interface InventoryLog {
@@ -39,7 +30,7 @@ export default function InventoryLogsPage() {
 
   useEffect(() => {
     fetchLogs();
-  }, [page]);
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchLogs = async () => {
     try {
@@ -59,15 +50,15 @@ export default function InventoryLogsPage() {
 
   const getReasonLabel = (reason: string) => {
     const reasons: Record<string, { label: string; color: string }> = {
-      restock: { label: 'Nhập hàng', color: 'bg-emerald-100 text-emerald-800' },
-      init: { label: 'Khởi tạo', color: 'bg-blue-100 text-blue-800' },
-      order_reserved: { label: 'Đặt hàng (Giữ chỗ)', color: 'bg-amber-100 text-amber-800' },
-      order_cancelled: { label: 'Hủy đơn (Hoàn kho)', color: 'bg-purple-100 text-purple-800' },
+      restock: { label: 'Nhập hàng', color: 'bg-zinc-100 text-zinc-800' },
+      init: { label: 'Khởi tạo', color: 'bg-zinc-100 text-zinc-800' },
+      order_reserved: { label: 'Đặt hàng (Giữ chỗ)', color: 'bg-zinc-100 text-zinc-800' },
+      order_cancelled: { label: 'Hủy đơn (Hoàn kho)', color: 'bg-zinc-100 text-zinc-800' },
       order_fulfilled: { label: 'Xuất kho (Giao hàng)', color: 'bg-gray-100 text-gray-800' },
-      transfer_in: { label: 'Luân chuyển đến', color: 'bg-teal-100 text-teal-800' },
-      transfer_out: { label: 'Luân chuyển đi', color: 'bg-orange-100 text-orange-800' },
-      adjustment: { label: 'Điều chỉnh thủ công', color: 'bg-rose-100 text-rose-800' },
-      return: { label: 'Khách trả hàng', color: 'bg-pink-100 text-pink-800' },
+      transfer_in: { label: 'Luân chuyển đến', color: 'bg-zinc-100 text-zinc-800' },
+      transfer_out: { label: 'Luân chuyển đi', color: 'bg-zinc-100 text-zinc-800' },
+      adjustment: { label: 'Điều chỉnh thủ công', color: 'bg-zinc-100 text-zinc-800' },
+      return: { label: 'Khách trả hàng', color: 'bg-zinc-100 text-zinc-800' },
     };
 
     const config = reasons[reason] || { label: reason, color: 'bg-gray-100 text-gray-800' };
@@ -163,7 +154,7 @@ export default function InventoryLogsPage() {
                           <span className="text-xs text-zinc-500">
                             SKU: {log.sku} | Size: {log.size || '-'}
                           </span>
-                          <div className="flex items-center gap-1 mt-1 text-xs font-medium text-blue-600">
+                          <div className="flex items-center gap-1 mt-1 text-xs font-medium text-zinc-600">
                             <Warehouse className="w-3 h-3" />
                             {log.warehouseName}
                           </div>
@@ -179,7 +170,7 @@ export default function InventoryLogsPage() {
                       </td>
                       <td className="px-6 py-4">
                         <span
-                          className={`text-sm font-bold ${log.quantityChange > 0 ? 'text-green-600' : 'text-red-600'}`}
+                          className={`text-sm font-bold ${log.quantityChange > 0 ? 'text-zinc-600' : 'text-zinc-600'}`}
                         >
                           {log.quantityChange > 0 ? `+${log.quantityChange}` : log.quantityChange}
                         </span>
@@ -214,14 +205,14 @@ export default function InventoryLogsPage() {
               <button
                 disabled={page === 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="px-3 py-1 bg-white border border-zinc-200 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 text-sm font-medium"
+                className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
               >
                 Trước
               </button>
               <button
                 disabled={!hasMore}
                 onClick={() => setPage((p) => p + 1)}
-                className="px-3 py-1 bg-white border border-zinc-200 rounded hover:bg-gray-50 transition-colors disabled:opacity-50 text-sm font-medium"
+                className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
               >
                 Tiếp theo
               </button>

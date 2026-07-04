@@ -2,14 +2,16 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { users as usersSchema } from '@/lib/db/schema';
 import { inArray, eq, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { getRedisConnection } from '@/lib/redis/redis';
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    // [S3 FIX] Yêu cầu quyền write:users cho hành động hàng loạt
+    const admin = await requirePermission('write:users');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền thực hiện hành động này');
 
     const body = await request.json();
     const { ids, action, value } = body;
@@ -36,8 +38,28 @@ export async function POST(request: NextRequest) {
           updatedAt: new Date(),
         })
         .where(inArray(usersSchema.id, ids));
+    } else if (action === 'restore') {
+      await db
+        .update(usersSchema)
+        .set({
+          deletedAt: null,
+          isActive: 1,
+        })
+        .where(inArray(usersSchema.id, ids));
     } else {
       return ResponseWrapper.badRequest('Invalid action');
+    }
+
+    // Invalidate Redis cache for all bulk updated users
+    try {
+      const redis = getRedisConnection();
+      const pipeline = redis.pipeline();
+      for (const id of ids) {
+        pipeline.del(`user_auth:${id}`);
+      }
+      await pipeline.exec();
+    } catch (redisErr) {
+      console.error('Failed to invalidate Redis cache in bulk user action:', redisErr);
     }
 
     // Log action

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { fetchWithTimeout } from '@/lib/http/fetch-with-timeout';
 
 interface Banner {
   id: number;
@@ -47,7 +48,11 @@ export default function BannerCarousel({
 
   const loadBanners = async () => {
     try {
-      const response = await fetch(`/api/banners?position=${position}&activeOnly=true`);
+      const response = await fetchWithTimeout(
+        `/api/banners?position=${position}&activeOnly=true`,
+        {},
+        5000
+      );
       const result = await response.json();
 
       if (result.success) {
@@ -65,7 +70,9 @@ export default function BannerCarousel({
         setValidBannerIds(new Set(bannersWithValidImages.map((b: Banner) => b.id)));
       }
     } catch (error) {
-      console.error('Error loading banners:', error);
+      if (!(error instanceof Error) || error.name !== 'AbortError') {
+        console.error('Error loading banners:', error);
+      }
     } finally {
       setLoading(false);
     }
@@ -110,11 +117,20 @@ export default function BannerCarousel({
     return <div className="w-full h-[500px] bg-gray-200 animate-pulse rounded-lg"></div>;
   }
 
-  if (banners.length === 0) {
-    return null;
-  }
-
-  const currentBanner = banners[currentIndex];
+  const displayBanners =
+    banners.length > 0
+      ? banners
+      : [
+          {
+            id: -1,
+            title: t.home.hero_title || 'TOAN Store',
+            description: t.home.hero_subtitle || 'Nâng tầm phong cách mỗi ngày',
+            imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=1600&q=80',
+            linkUrl: '/shoes',
+            linkText: t.home.shop_now || 'Mua ngay',
+            position,
+          },
+        ];
 
   return (
     <div
@@ -123,7 +139,7 @@ export default function BannerCarousel({
       onMouseLeave={() => setIsPaused(false)}
     >
       {/* Banners */}
-      {banners.map((banner, index) => (
+      {displayBanners.map((banner, index) => (
         <div
           key={banner.id}
           className={`absolute inset-0 transition-opacity duration-700 ${
@@ -180,7 +196,7 @@ export default function BannerCarousel({
       ))}
 
       {/* Navigation Arrows */}
-      {banners.length > 1 && (
+      {displayBanners.length > 1 && (
         <>
           <button
             onClick={goToPrevious}
@@ -201,9 +217,9 @@ export default function BannerCarousel({
       )}
 
       {/* Dots Indicator */}
-      {banners.length > 1 && (
+      {displayBanners.length > 1 && (
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2">
-          {banners.map((_, index) => (
+          {displayBanners.map((_, index) => (
             <button
               key={index}
               onClick={() => goToSlide(index)}

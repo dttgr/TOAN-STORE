@@ -31,9 +31,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }: PaginationProps) 
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
         className={`flex items-center px-3 py-1 rounded-md mr-2 ${
-          currentPage === 1
-            ? 'text-gray-400 cursor-not-allowed'
-            : 'text-black hover:bg-gray-100'
+          currentPage === 1 ? 'text-gray-400 cursor-not-allowed' : 'text-black hover:bg-gray-100'
         }`}
       >
         <ChevronLeft className="w-4 h-4 mr-1" />
@@ -46,9 +44,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }: PaginationProps) 
             key={page}
             onClick={() => onPageChange(page)}
             className={`mx-1 w-8 h-8 rounded-md ${
-              currentPage === page
-                ? 'bg-black text-white'
-                : 'hover:bg-gray-100'
+              currentPage === page ? 'bg-black text-white' : 'hover:bg-gray-100'
             }`}
           >
             {page}

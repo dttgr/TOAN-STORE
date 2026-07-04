@@ -490,6 +490,27 @@ export async function initDb() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
 
+    // Tạo bảng lưu lịch sử giao dịch SePay webhook
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS sepay_transactions (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        sepay_id BIGINT UNIQUE,
+        gateway VARCHAR(100),
+        transaction_date TIMESTAMP NULL,
+        account_number VARCHAR(100),
+        transfer_type ENUM('in', 'out'),
+        transfer_amount DECIMAL(20, 2),
+        accumulated DECIMAL(20, 2),
+        content TEXT,
+        code VARCHAR(100),
+        reference_code VARCHAR(255),
+        description TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_sepay_id (sepay_id),
+        INDEX idx_sepay_code (code)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
     // Migration: Thêm các cột thiếu cho orders
     try {
       const [columns]: any = await connection.query('SHOW COLUMNS FROM orders');

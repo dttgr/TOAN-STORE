@@ -40,7 +40,10 @@ export default function TrashPage() {
       return;
 
     try {
-      const endpoint = `/api/admin/${type}/bulk`;
+      let endpoint = `/api/admin/${type}/bulk`;
+      if (type === 'products') {
+        endpoint = `/api/admin/products/bulk/actions`;
+      }
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -78,14 +81,14 @@ export default function TrashPage() {
         <div className="bg-gradient-to-r from-zinc-900 to-zinc-800 rounded-3xl p-8 text-white shadow-2xl relative overflow-hidden">
           <div className="relative z-10">
             <h1 className="text-4xl font-black tracking-tight flex items-center gap-3">
-              <Trash2 className="w-10 h-10 text-red-400" />
+              <Trash2 className="w-10 h-10 text-zinc-400" />
               Thùng rác
             </h1>
             <p className="mt-2 text-zinc-400 font-medium max-w-xl">
               Nơi lưu trữ các mục đã xóa tạm thời. Bạn có thể khôi phục hoặc xóa vĩnh viễn chúng.
             </p>
           </div>
-          <div className="absolute top-0 right-0 w-64 h-64 bg-red-500/10 rounded-full blur-3xl -mr-32 -mt-32" />
+          <div className="absolute top-0 right-0 w-64 h-64 bg-zinc-500/10 rounded-full blur-3xl -mr-32 -mt-32" />
         </div>
 
         {/* Filters */}
@@ -101,6 +104,12 @@ export default function TrashPage() {
           >
             <option value="categories">Danh mục</option>
             <option value="products">Sản phẩm</option>
+            <option value="users">Người dùng</option>
+            <option value="staff">Nhân viên</option>
+            <option value="promo-codes">Mã giảm giá (Coupon)</option>
+            <option value="vouchers">Vouchers cá nhân</option>
+            <option value="flash-sales">Flash Sales</option>
+            <option value="gift-cards">Thẻ quà tặng</option>
           </select>
         </div>
 
@@ -108,13 +117,13 @@ export default function TrashPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-red-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} mục đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('restore')}
-                className="text-sm font-bold hover:text-green-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <RefreshCcw className="w-4 h-4" /> Khôi phục
               </button>
@@ -190,7 +199,7 @@ export default function TrashPage() {
                           setSelectedIds([item.id]);
                           handleBulkAction('restore');
                         }}
-                        className="p-2 hover:bg-green-50 text-green-600 rounded-lg transition-colors"
+                        className="p-2 hover:bg-zinc-50 text-zinc-600 rounded-lg transition-colors"
                         title="Khôi phục"
                       >
                         <RefreshCcw className="w-4 h-4" />

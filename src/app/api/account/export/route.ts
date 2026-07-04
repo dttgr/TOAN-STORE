@@ -13,6 +13,7 @@ import {
 import { eq, desc } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { decrypt } from '@/lib/security/encryption';
+import { consumePasswordConfirmation } from '@/lib/auth/password-confirmation';
 
 /**
  * API Xuất dữ liệu cá nhân (Personal Data Export - GDPR Compliance).
@@ -29,6 +30,20 @@ export async function GET() {
     }
 
     const userId = Number(session.userId);
+    const hasRecentPasswordConfirmation = await consumePasswordConfirmation(
+      userId,
+      Number(session.tv)
+    );
+
+    if (!hasRecentPasswordConfirmation) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Vui lòng xác thực mật khẩu trước khi xuất dữ liệu cá nhân.',
+        },
+        { status: 403 }
+      );
+    }
 
     // 1. Get User Profile and dependent data in parallel
     const [userProfile, addresses, orders, reviews, wishlist] = await Promise.all([
@@ -132,7 +147,7 @@ export async function GET() {
   } catch (error: any) {
     console.error('Error exporting personal data:', error);
     return NextResponse.json(
-      { message: 'Có lỗi xảy ra khi xuất dữ liệu', error: error.message },
+      { message: 'Có lỗi xảy ra khi xuất dữ liệu', error: 'Internal Server Error' },
       { status: 500 }
     );
   }

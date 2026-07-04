@@ -72,15 +72,15 @@ function CategoriesContent() {
   if (error) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+        <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6">
           <div className="flex justify-center items-center mb-4">
-            <AlertTriangle className="w-12 h-12 text-red-400" />
+            <AlertTriangle className="w-12 h-12 text-zinc-400" />
           </div>
-          <h3 className="text-lg font-medium text-red-800 mb-2">{t.plp.error_title}</h3>
-          <p className="text-red-600">{error}</p>
+          <h3 className="text-lg font-medium text-zinc-800 mb-2">{t.plp.error_title}</h3>
+          <p className="text-zinc-600">{error}</p>
           <button
             onClick={() => setError(null)}
-            className="mt-4 bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition-colors"
+            className="mt-4 bg-zinc-600 text-white px-4 py-2 rounded-md hover:bg-zinc-700 transition-colors"
           >
             {t.plp.try_again}
           </button>

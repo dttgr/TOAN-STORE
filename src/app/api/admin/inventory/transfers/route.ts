@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { InventoryRepository } from '@/lib/db/repositories/inventory';
 
@@ -8,13 +9,15 @@ import { InventoryRepository } from '@/lib/db/repositories/inventory';
  */
 export async function GET(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
-    if (!auth) return ResponseWrapper.unauthorized();
+    const auth = await requirePermission('read:inventory');
+    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền xem điều chuyển kho');
 
     const transfers = await InventoryRepository.getTransfers();
+
     return ResponseWrapper.success({ transfers });
   } catch (error: any) {
-    return ResponseWrapper.serverError(error.message);
+    console.error('Get transfers error:', error);
+    return ResponseWrapper.serverError('Không thể tải danh sách điều chuyển kho', error);
   }
 }
 
@@ -24,8 +27,8 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
-    if (!auth) return ResponseWrapper.unauthorized();
+    const auth = await requirePermission('write:inventory');
+    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền tạo điều chuyển kho');
 
     const body = await req.json();
     const { fromWarehouseId, toWarehouseId, productVariantId, quantity, notes } = body;
@@ -49,6 +52,7 @@ export async function POST(req: NextRequest) {
 
     return ResponseWrapper.success({ transferId }, 'Transfer request created', 201);
   } catch (error: any) {
-    return ResponseWrapper.serverError(error.message);
+    console.error('Create transfer error:', error);
+    return ResponseWrapper.serverError('Không thể tạo yêu cầu điều chuyển kho', error);
   }
 }

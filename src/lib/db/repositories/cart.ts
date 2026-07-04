@@ -114,6 +114,7 @@ export async function getCart(userId: number) {
       stockQuantity: sql<number>`i.quantity`,
       stockReserved: sql<number>`i.reserved`,
       available: sql<number>`COALESCE(i.quantity, 0) - COALESCE(i.reserved, 0)`,
+      categoryId: products.categoryId,
     })
     .from(cartItems)
     .innerJoin(carts, eq(cartItems.cartId, carts.id))
@@ -162,18 +163,18 @@ export async function bulkAddToCart(
 ) {
   const results = {
     addedCount: 0,
-    skippedItems: [] as any[],
+    skippedItems: [] as Array<{ productId: number; size: string; reason: string }>,
   };
 
   for (const item of items) {
     try {
       await addToCart(userId, item.productId, item.size, item.quantity);
       results.addedCount++;
-    } catch (error: any) {
+    } catch (error: unknown) {
       results.skippedItems.push({
         productId: item.productId,
         size: item.size,
-        reason: error.message,
+        reason: error instanceof Error ? error.message : String(error),
       });
     }
   }

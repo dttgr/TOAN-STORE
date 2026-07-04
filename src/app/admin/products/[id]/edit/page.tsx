@@ -5,6 +5,8 @@ import { useRouter, useParams } from 'next/navigation';
 import AdminLayout from '@/components/admin/AdminLayout';
 import Link from 'next/link';
 import AdminMediaUpload from '@/components/admin/AdminMediaUpload';
+import { Sparkles } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 interface ProductFormData {
   name: string;
@@ -43,6 +45,16 @@ export default function EditProductPage() {
     main_media_type: 'image',
     gallery_images: [],
   });
+
+  // AI Pricing Suggestion State
+  const [loadingPricing, setLoadingPricing] = useState(false);
+  const [pricingError, setPricingError] = useState<string | null>(null);
+  const [pricingSuggestion, setPricingSuggestion] = useState<{
+    recommendedPrice: number;
+    priceChangePercent: number;
+    reason: string;
+    campaignIdea: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!productId) return;
@@ -92,10 +104,18 @@ export default function EditProductPage() {
             description: product.description || '',
             price_cache: product.price_cache || 0,
             msrp_price: product.msrp_price || 0,
-            category_id: product.category_id || 1,
-            brand_id: product.brand_id || 1,
-            is_new_arrival: product.is_new_arrival === 1 || product.is_new_arrival === true,
-            is_active: product.is_active === 1 || product.is_active === true,
+            category_id: product.categoryId || product.category_id || 1,
+            brand_id: product.brandId || product.brand_id || 1,
+            is_new_arrival:
+              product.isNewArrival === 1 ||
+              product.isNewArrival === true ||
+              product.is_new_arrival === 1 ||
+              product.is_new_arrival === true,
+            is_active:
+              product.isActive === 1 ||
+              product.isActive === true ||
+              product.is_active === 1 ||
+              product.is_active === true,
             image_url: imageUrl,
             main_media_type: mainMediaType,
             gallery_images: galleryData,
@@ -111,6 +131,40 @@ export default function EditProductPage() {
 
     fetchProduct();
   }, [productId]);
+
+  const fetchPricingSuggestion = async () => {
+    if (!productId) return;
+    setLoadingPricing(true);
+    setPricingError(null);
+    setPricingSuggestion(null);
+    try {
+      const res = await fetch(`/api/admin/ai/dynamic-pricing?productId=${productId}`);
+      const data = await res.json();
+      if (data.success) {
+        setPricingSuggestion(data.data);
+        toast.success('Đã nhận đề xuất giá từ AI!');
+      } else {
+        const errMsg = data.error || data.message || 'Lỗi khi lấy đề xuất định giá.';
+        setPricingError(errMsg);
+        toast.error(errMsg, { duration: 6000 });
+      }
+    } catch (error) {
+      const errMsg = 'Không thể kết nối tới máy chủ API. Kiểm tra lại mạng hoặc Docker logs.';
+      setPricingError(errMsg);
+      toast.error(errMsg);
+    } finally {
+      setLoadingPricing(false);
+    }
+  };
+
+  const applyRecommendedPrice = () => {
+    if (!pricingSuggestion) return;
+    setFormData((prev) => ({
+      ...prev,
+      price_cache: pricingSuggestion.recommendedPrice,
+    }));
+    toast.success('Đã áp dụng giá đề xuất vào Form!');
+  };
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -159,11 +213,10 @@ export default function EditProductPage() {
     setError('');
 
     try {
-      // Ensure is_new_arrival is sent as 0/1 for SQL
       const submissionData = {
         ...formData,
-        is_new_arrival: formData.is_new_arrival ? 1 : 0,
-        is_active: formData.is_active ? 1 : 0,
+        is_new_arrival: Boolean(formData.is_new_arrival),
+        is_active: Boolean(formData.is_active),
       };
 
       const response = await fetch(`/api/admin/products/${productId}`, {
@@ -177,7 +230,7 @@ export default function EditProductPage() {
       if (result.success || response.ok) {
         router.push('/admin/products');
       } else {
-        setError(result.message || 'Lỗi khi cập nhật sản phẩm');
+        setError(result.error || result.message || 'Lỗi khi cập nhật sản phẩm');
       }
     } catch (err) {
       setError('Có lỗi xảy ra');
@@ -219,7 +272,7 @@ export default function EditProductPage() {
         {/* Form */}
         <div className="bg-white rounded-lg shadow p-6">
           {error && (
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-600 rounded-lg">
+            <div className="mb-4 p-4 bg-rose-50 border border-rose-100 text-rose-700 rounded-lg font-medium text-sm">
               {error}
             </div>
           )}
@@ -263,8 +316,85 @@ export default function EditProductPage() {
               />
             </div>
 
-            {/* Giá - Hiden by user request */}
-            <div className="hidden">
+            {/* AI Dynamic Pricing Widget */}
+            <div className="p-5 bg-zinc-50 border border-zinc-200 rounded-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-black animate-pulse" />
+                  <span className="font-bold text-zinc-900 text-sm">
+                    Gợi ý Định giá & Khuyến mãi AI
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchPricingSuggestion}
+                  disabled={loadingPricing}
+                  className="px-4 py-2 bg-black hover:bg-zinc-800 text-white font-bold text-xs rounded-xl shadow-sm transition-all disabled:opacity-50"
+                >
+                  {loadingPricing ? 'AI đang tính toán...' : 'Phân tích & Đề xuất'}
+                </button>
+              </div>
+
+              {/* Error Banner */}
+              {pricingError && !pricingSuggestion && (
+                <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl">
+                  <span className="text-red-500 text-lg leading-none mt-0.5">⚠️</span>
+                  <div>
+                    <p className="text-xs font-bold text-red-700 mb-0.5">
+                      Không thể lấy đề xuất AI
+                    </p>
+                    <p className="text-xs text-red-600 leading-relaxed">{pricingError}</p>
+                  </div>
+                </div>
+              )}
+
+              {pricingSuggestion && (
+                <div className="space-y-3 p-4 bg-white rounded-xl border border-zinc-200 animate-in fade-in slide-in-from-top-2 duration-300">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-[10px] uppercase font-bold text-zinc-400">Giá đề xuất</p>
+                      <p className="text-lg font-extrabold text-zinc-950">
+                        {new Intl.NumberFormat('vi-VN', {
+                          style: 'currency',
+                          currency: 'VND',
+                        }).format(pricingSuggestion.recommendedPrice)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase font-bold text-zinc-400">Thay đổi</p>
+                      <p className="text-base font-extrabold flex items-center gap-1 text-zinc-900">
+                        {pricingSuggestion.priceChangePercent > 0 ? '+' : ''}
+                        {pricingSuggestion.priceChangePercent}%
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase font-bold text-zinc-400">Lý do định giá</p>
+                    <p className="text-sm text-zinc-700 leading-relaxed mt-0.5">
+                      {pricingSuggestion.reason}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase font-bold text-zinc-400">
+                      Gợi ý Chiến dịch Marketing
+                    </p>
+                    <p className="text-xs text-zinc-700 bg-zinc-50 p-2 rounded-lg border border-zinc-200 mt-1 font-medium italic">
+                      💡 {pricingSuggestion.campaignIdea}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={applyRecommendedPrice}
+                    className="w-full mt-2 py-2 bg-zinc-950 text-white rounded-lg hover:bg-zinc-800 transition-colors font-bold text-xs"
+                  >
+                    Áp dụng giá đề xuất vào Form
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Giá sản phẩm */}
+            <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-1">
                   Giá bán (base price) *

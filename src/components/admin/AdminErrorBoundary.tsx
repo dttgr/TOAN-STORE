@@ -38,16 +38,16 @@ export class AdminErrorBoundary extends React.Component<ErrorBoundaryProps, Erro
 
       return (
         <div className="min-h-[400px] flex items-center justify-center p-8">
-          <div className="max-w-md w-full text-center bg-white rounded-lg shadow-lg p-8 border border-red-100">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-50 flex items-center justify-center">
-              <AlertTriangle className="w-8 h-8 text-red-500" />
+          <div className="max-w-md w-full text-center bg-white rounded-lg shadow-lg p-8 border border-zinc-100">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-zinc-50 flex items-center justify-center">
+              <AlertTriangle className="w-8 h-8 text-zinc-500" />
             </div>
             <h2 className="text-xl font-bold text-gray-900 mb-2">Đã xảy ra lỗi</h2>
             <p className="text-sm text-gray-500 mb-4">
               Trang này gặp sự cố không mong muốn. Vui lòng thử tải lại.
             </p>
             {process.env.NODE_ENV !== 'production' && this.state.error && (
-              <pre className="text-xs text-left bg-gray-100 p-3 rounded mb-4 overflow-auto max-h-32 text-red-600">
+              <pre className="text-xs text-left bg-gray-100 p-3 rounded mb-4 overflow-auto max-h-32 text-zinc-600">
                 {this.state.error.message}
               </pre>
             )}

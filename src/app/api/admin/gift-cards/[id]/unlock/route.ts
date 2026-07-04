@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { giftCards } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { withErrorHandling, createSuccessResponse, createErrorResponse } from '@/lib/api/api-utils';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
@@ -14,9 +14,9 @@ async function unlockGiftCardHandler(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
-  const admin = await checkAdminAuth();
+  const admin = await requirePermission('write:gift_cards');
   if (!admin) {
-    return createErrorResponse('Unauthorized', 401);
+    return createErrorResponse('Forbidden', 403);
   }
 
   const { id: paramId } = await params;

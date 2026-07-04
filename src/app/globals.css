@@ -61,61 +61,116 @@
 
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-feature-settings:
+      'rlig' 1,
+      'calt' 1;
   }
 }
 
-@font-face {
-  font-family: 'TOAN Heading';
-  src: url('https://ext.same-assets.com/4169129157/1782967134.bin') format('woff2');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+@layer utilities {
+  html.dark body {
+    background: #000;
+    color: #fff;
+  }
 
-@font-face {
-  font-family: 'HelveticaNowText';
-  src: url('https://ext.same-assets.com/4169129157/1136028172.bin') format('woff2');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+  html.dark .bg-white {
+    background-color: #000 !important;
+  }
 
-@font-face {
-  font-family: 'HelveticaNowTextMedium';
-  src: url('https://ext.same-assets.com/4169129157/1177668055.bin') format('woff2');
-  font-weight: medium;
-  font-style: normal;
-  font-display: swap;
-}
+  html.dark .bg-gray-50,
+  html.dark .bg-zinc-50 {
+    background-color: #0a0a0a !important;
+  }
 
-@font-face {
-  font-family: 'HelveticaNowDisplayMedium';
-  src: url('https://ext.same-assets.com/4169129157/1404521182.bin') format('woff2');
-  font-weight: medium;
-  font-style: normal;
-  font-display: swap;
+  html.dark .bg-gray-100,
+  html.dark .bg-zinc-100,
+  html.dark .hover\:bg-gray-100:hover,
+  html.dark .hover\:bg-zinc-100:hover {
+    background-color: #171717 !important;
+  }
+
+  html.dark .bg-gray-200,
+  html.dark .bg-zinc-200,
+  html.dark .bg-gray-300,
+  html.dark .bg-zinc-300 {
+    background-color: #262626 !important;
+  }
+
+  html.dark .text-black,
+  html.dark .text-gray-900,
+  html.dark .text-zinc-900,
+  html.dark .text-gray-800,
+  html.dark .text-zinc-800,
+  html.dark .text-gray-700,
+  html.dark .text-zinc-700 {
+    color: #fff !important;
+  }
+
+  html.dark .text-gray-600,
+  html.dark .text-zinc-600,
+  html.dark .text-gray-500,
+  html.dark .text-zinc-500 {
+    color: #d4d4d4 !important;
+  }
+
+  html.dark .text-gray-400,
+  html.dark .text-zinc-400,
+  html.dark .text-gray-300,
+  html.dark .text-zinc-300 {
+    color: #a3a3a3 !important;
+  }
+
+  html.dark .border-gray-50,
+  html.dark .border-gray-100,
+  html.dark .border-gray-200,
+  html.dark .border-gray-300,
+  html.dark .border-zinc-50,
+  html.dark .border-zinc-100,
+  html.dark .border-zinc-200,
+  html.dark .border-zinc-300 {
+    border-color: #262626 !important;
+  }
+
+  html.dark input,
+  html.dark select,
+  html.dark textarea {
+    background-color: #000 !important;
+    color: #fff !important;
+    border-color: #404040 !important;
+  }
+
+  html.dark option {
+    background-color: #000;
+    color: #fff;
+  }
+
+  html.dark .shadow-sm,
+  html.dark .shadow-md,
+  html.dark .shadow-lg,
+  html.dark .shadow-2xl {
+    box-shadow: 0 0 0 1px #262626 !important;
+  }
 }
 
 .toan-heading {
-  font-family: 'TOAN Heading', sans-serif;
+  font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
   font-weight: bold;
   text-transform: uppercase;
 }
 
 .toan-text {
-  font-family: 'HelveticaNowText', sans-serif;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
 }
 
 .toan-text-medium {
-  font-family: 'HelveticaNowTextMedium', sans-serif;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 600;
 }
 
 .toan-display {
-  font-family: 'HelveticaNowDisplayMedium', sans-serif;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 600;
 }
-
-
 
 .toan-container {
   @apply max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8;
@@ -155,6 +210,51 @@ html.high-contrast li:not(.text-white) {
   color: #000 !important;
 }
 
+/* Ensure text inside white-text elements and dark backgrounds remains white in high-contrast mode */
+html.high-contrast .text-white,
+html.high-contrast .text-white *,
+html.high-contrast .bg-black,
+html.high-contrast .bg-black *,
+html.high-contrast .bg-zinc-950,
+html.high-contrast .bg-zinc-950 *,
+html.high-contrast .bg-zinc-900,
+html.high-contrast .bg-zinc-900 *,
+html.high-contrast .bg-zinc-800,
+html.high-contrast .bg-zinc-800 *,
+html.high-contrast .bg-gray-950,
+html.high-contrast .bg-gray-950 *,
+html.high-contrast .bg-gray-900,
+html.high-contrast .bg-gray-900 *,
+html.high-contrast .bg-gray-800,
+html.high-contrast .bg-gray-800 *,
+html.high-contrast .bg-neutral-900,
+html.high-contrast .bg-neutral-900 *,
+html.high-contrast .bg-neutral-850,
+html.high-contrast .bg-neutral-850 *,
+html.high-contrast .bg-neutral-800,
+html.high-contrast .bg-neutral-800 * {
+  color: #fff !important;
+}
+
+/* Explicit specificity overrides for child tags inside dark containers */
+html.high-contrast
+  :is(
+    .text-white,
+    .bg-black,
+    .bg-zinc-950,
+    .bg-zinc-900,
+    .bg-zinc-800,
+    .bg-gray-950,
+    .bg-gray-900,
+    .bg-gray-800,
+    .bg-neutral-900,
+    .bg-neutral-850,
+    .bg-neutral-800
+  )
+  :is(a, h1, h2, h3, h4, h5, h6, span, p, label, li, button) {
+  color: #fff !important;
+}
+
 html.high-contrast .text-gray-400:not(.bg-black .text-gray-400):not(footer .text-gray-400),
 html.high-contrast .text-gray-500:not(.bg-black .text-gray-500):not(footer .text-gray-500),
 html.high-contrast .text-gray-600:not(.bg-black .text-gray-600):not(footer .text-gray-600) {
@@ -185,45 +285,67 @@ html.high-contrast button {
 }
 
 html.high-contrast .border,
-html.high-contrast [class*="border-"] {
+html.high-contrast [class*='border-'] {
   border-color: #555 !important;
 }
 
-/* ===== Color Blind Friendly Mode (Deuteranopia) ===== */
+/* ===== Monochrome Friendly Mode ===== */
 html.color-blind-friendly {
-  filter: url('#colorblind-filter');
+  filter: grayscale(1);
 }
 
 html.color-blind-friendly .text-red-500,
 html.color-blind-friendly .text-red-600,
 html.color-blind-friendly .text-red-700 {
-  color: #d55e00 !important;
-  /* Orange instead of red */
+  color: #111 !important;
 }
 
 html.color-blind-friendly .bg-red-500,
 html.color-blind-friendly .bg-red-600 {
-  background-color: #d55e00 !important;
+  background-color: #111 !important;
 }
 
 html.color-blind-friendly .text-green-500,
 html.color-blind-friendly .text-green-600,
 html.color-blind-friendly .text-green-700 {
-  color: #009e73 !important;
-  /* Teal instead of green */
+  color: #111 !important;
 }
 
 html.color-blind-friendly .bg-green-500,
 html.color-blind-friendly .bg-green-600 {
-  background-color: #009e73 !important;
+  background-color: #111 !important;
 }
 
 html.color-blind-friendly .border-red-200,
 html.color-blind-friendly .border-red-500 {
-  border-color: #d55e00 !important;
+  border-color: #111 !important;
 }
 
 html.color-blind-friendly .border-green-200,
 html.color-blind-friendly .border-green-500 {
-  border-color: #009e73 !important;
+  border-color: #111 !important;
+}
+
+html.dark.color-blind-friendly .text-red-500,
+html.dark.color-blind-friendly .text-red-600,
+html.dark.color-blind-friendly .text-red-700,
+html.dark.color-blind-friendly .text-green-500,
+html.dark.color-blind-friendly .text-green-600,
+html.dark.color-blind-friendly .text-green-700 {
+  color: #fff !important;
+}
+
+html.dark.color-blind-friendly .bg-red-500,
+html.dark.color-blind-friendly .bg-red-600,
+html.dark.color-blind-friendly .bg-green-500,
+html.dark.color-blind-friendly .bg-green-600 {
+  background-color: #fff !important;
+  color: #000 !important;
+}
+
+html.dark.color-blind-friendly .border-red-200,
+html.dark.color-blind-friendly .border-red-500,
+html.dark.color-blind-friendly .border-green-200,
+html.dark.color-blind-friendly .border-green-500 {
+  border-color: #fff !important;
 }

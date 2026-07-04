@@ -5,17 +5,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import TableSkeleton from '@/components/admin/TableSkeleton';
-import {
-  History,
-  Eye,
-  Edit,
-  Trash2,
-  Plus,
-  ToggleLeft,
-  ToggleRight,
-  Search,
-  Filter,
-} from 'lucide-react';
+import { History, Eye, Edit, Trash2, Plus, ToggleLeft, ToggleRight } from 'lucide-react';
 
 interface Page {
   id: number;
@@ -286,7 +276,7 @@ export default function AdminPagesManager() {
                     <td className="px-6 py-4 text-sm text-zinc-500">/help/{p.slug}</td>
                     <td className="px-6 py-4 text-sm">
                       <span
-                        className={`px-2 py-1 rounded-full text-xs ${p.isActive === 1 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}
+                        className={`px-2 py-1 rounded-full text-xs ${p.isActive === 1 ? 'bg-zinc-100 text-zinc-800' : 'bg-zinc-100 text-zinc-800'}`}
                       >
                         {p.isActive === 1 ? 'Hoạt động' : 'Đã ẩn'}
                       </span>
@@ -312,17 +302,17 @@ export default function AdminPagesManager() {
                                   console.error('Lỗi cập nhật');
                                 }
                               }}
-                              className={`p-2 rounded-lg transition-colors ${
+                              className={`p-2 border rounded-xl transition-all ${
                                 p.isActive
-                                  ? 'hover:bg-amber-50 text-amber-600'
-                                  : 'hover:bg-emerald-50 text-emerald-600'
+                                  ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                  : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                               }`}
                               title={p.isActive ? 'Tạm ẩn trang' : 'Kích hoạt trang'}
                             >
                               {p.isActive ? (
-                                <ToggleLeft className="w-4 h-4" />
-                              ) : (
                                 <ToggleRight className="w-4 h-4" />
+                              ) : (
+                                <ToggleLeft className="w-4 h-4" />
                               )}
                             </button>
                           </HasPermission>
@@ -330,7 +320,7 @@ export default function AdminPagesManager() {
                           <HasPermission do="view:audit_logs">
                             <button
                               onClick={() => openLogs(p.id, p.title)}
-                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                              className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                               title="Xem nhật ký"
                             >
                               <History className="w-4 h-4" />
@@ -342,7 +332,7 @@ export default function AdminPagesManager() {
                               resetForm();
                               setShowForm(true);
                             }}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
                             title="Thêm trang mới"
                           >
                             <Plus className="w-4 h-4" />
@@ -354,7 +344,7 @@ export default function AdminPagesManager() {
                           <a
                             href={`/help/${p.slug}`}
                             target="_blank"
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                             title="Xem trang"
                           >
                             <Eye className="w-4 h-4" />
@@ -363,7 +353,7 @@ export default function AdminPagesManager() {
                           <HasPermission do="write:pages">
                             <button
                               onClick={() => handleEdit(p)}
-                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                              className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
                               title="Chỉnh sửa"
                             >
                               <Edit className="w-4 h-4" />
@@ -373,7 +363,7 @@ export default function AdminPagesManager() {
                           <HasPermission do="delete:pages">
                             <button
                               onClick={() => handleDelete(p.id)}
-                              className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                              className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                               title="Xóa"
                             >
                               <Trash2 className="w-4 h-4" />

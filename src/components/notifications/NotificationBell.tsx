@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'react-hot-toast';
 import { useSocket } from '@/hooks/useSocket';
 
@@ -27,7 +28,7 @@ interface Notification {
   message: string;
   link?: string;
   is_read: boolean;
-  created_at: string;
+  created_at?: string | null;
 }
 
 export default function NotificationBell() {
@@ -63,6 +64,8 @@ export default function NotificationBell() {
   useEffect(() => {
     if (socket && isAuthenticated) {
       const handleNewNotification = (data: any) => {
+        if (!data?.data) return;
+
         // Add to list and bump count
         setNotifications((prev) => [data.data, ...prev]);
         setUnreadCount((prev) => prev + 1);
@@ -134,14 +137,26 @@ export default function NotificationBell() {
   const getIcon = (type: string) => {
     switch (type) {
       case 'order':
-        return <Package className="text-blue-500" size={18} />;
+        return <Package className="text-zinc-500" size={18} />;
       case 'social':
-        return <MessageSquare className="text-green-500" size={18} />;
+        return <MessageSquare className="text-zinc-500" size={18} />;
       case 'promo':
-        return <Tag className="text-red-500" size={18} />;
+        return <Tag className="text-zinc-500" size={18} />;
       default:
         return <Bell className="text-gray-500" size={18} />;
     }
+  };
+
+  const { t, language } = useLanguage();
+
+  const getNotificationTimeText = (created_at?: string | null) => {
+    if (!created_at) return t.notifications.just_now;
+    const date = new Date(created_at);
+    if (Number.isNaN(date.getTime())) return t.notifications.just_now;
+    return formatDistanceToNow(date, {
+      addSuffix: true,
+      locale: language === 'vi' ? vi : undefined,
+    });
   };
 
   if (!isAuthenticated) return null;
@@ -151,7 +166,7 @@ export default function NotificationBell() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors group text-black"
-        aria-label="Thông báo"
+        aria-label={t.common.notifications || 'Thông báo'}
       >
         <Bell className="w-6 h-6" />
         {unreadCount > 0 && (
@@ -171,19 +186,21 @@ export default function NotificationBell() {
           >
             <div className="p-4 border-b border-gray-50 flex items-center justify-between bg-white sticky top-0 z-10">
               <div>
-                <h3 className="font-bold text-gray-900">Thông báo</h3>
+                <h3 className="font-bold text-gray-900">{t.common.notifications || 'Thông báo'}</h3>
                 <p className="text-[10px] text-gray-400 font-medium uppercase tracking-wider">
-                  Bạn có {unreadCount} thông báo mới
+                  {unreadCount > 0
+                    ? t.notifications.unread_count.replace('{count}', String(unreadCount))
+                    : t.notifications.no_unread}
                 </p>
               </div>
               <div className="flex gap-2">
                 {notifications.length > 0 && (
                   <button
                     onClick={() => markAsRead(undefined, true)}
-                    className="text-[10px] font-bold text-blue-600 hover:text-blue-800 transition-colors uppercase tracking-tight"
-                    title="Đánh dấu tất cả là đã đọc"
+                    className="text-[10px] font-bold text-zinc-600 hover:text-zinc-800 transition-colors uppercase tracking-tight"
+                    title={t.notifications.mark_all_read}
                   >
-                    Đọc tất cả
+                    {t.notifications.read_all}
                   </button>
                 )}
                 <button
@@ -220,10 +237,7 @@ export default function NotificationBell() {
                       </p>
                       <div className="flex items-center gap-3 mt-2">
                         <span className="text-[10px] font-medium text-gray-400">
-                          {formatDistanceToNow(new Date(notification.created_at), {
-                            addSuffix: true,
-                            locale: vi,
-                          })}
+                          {getNotificationTimeText(notification.created_at)}
                         </span>
                         {notification.link && (
                           <Link
@@ -234,7 +248,7 @@ export default function NotificationBell() {
                             }}
                             className="text-[10px] font-bold text-black flex items-center gap-1 hover:underline"
                           >
-                            Xem chi tiết <ExternalLink size={10} />
+                            {t.notifications.view_detail} <ExternalLink size={10} />
                           </Link>
                         )}
                       </div>
@@ -243,16 +257,16 @@ export default function NotificationBell() {
                       {!notification.is_read && (
                         <button
                           onClick={() => markAsRead(notification.id)}
-                          className="p-1.5 hover:bg-green-50 text-green-600 rounded-lg transition-colors"
-                          title="Đánh dấu đã đọc"
+                          className="p-1.5 hover:bg-zinc-50 text-zinc-600 rounded-lg transition-colors"
+                          title={t.notifications.mark_read}
                         >
                           <Check size={14} />
                         </button>
                       )}
                       <button
                         onClick={() => deleteNotification(notification.id)}
-                        className="p-1.5 hover:bg-red-50 text-red-600 rounded-lg transition-colors"
-                        title="Xóa thông báo"
+                        className="p-1.5 hover:bg-zinc-50 text-zinc-600 rounded-lg transition-colors"
+                        title={t.notifications.delete}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -264,10 +278,8 @@ export default function NotificationBell() {
                   <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
                     <BellOff size={24} className="text-gray-300" />
                   </div>
-                  <h4 className="font-bold text-gray-900">Không có thông báo nào</h4>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Chúng tôi sẽ báo cho bạn khi có tin mới!
-                  </p>
+                  <h4 className="font-bold text-gray-900">{t.notifications.empty}</h4>
+                  <p className="text-xs text-gray-500 mt-1">{t.notifications.empty_desc}</p>
                 </div>
               )}
             </div>
@@ -276,9 +288,9 @@ export default function NotificationBell() {
               <div className="p-3 bg-white border-t border-gray-50 text-center">
                 <button
                   onClick={() => deleteNotification(undefined, true)}
-                  className="text-[10px] font-bold text-gray-400 hover:text-red-500 transition-colors uppercase tracking-widest"
+                  className="text-[10px] font-bold text-gray-400 hover:text-zinc-500 transition-colors uppercase tracking-widest"
                 >
-                  Xóa tất cả thông báo
+                  {t.notifications.clear_all}
                 </button>
               </div>
             )}

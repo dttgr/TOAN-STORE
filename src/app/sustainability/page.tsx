@@ -1,102 +1,92 @@
+'use client';
+
 import React from 'react';
 import { Target, Lightbulb, Recycle, Sun, RefreshCcw, Package, Flag, Check } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function SustainabilityPage() {
+  const { t } = useLanguage();
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="toan-container py-12">
         <div className="max-w-4xl mx-auto">
-          <h1 className="text-4xl font-bold mb-6">Tính Bền Vững</h1>
+          <h1 className="text-4xl font-bold mb-6">{t.sustainability.title}</h1>
 
           <div className="bg-white rounded-lg p-8 shadow-sm space-y-6">
             <section>
               <h2 className="text-2xl font-helvetica-medium mb-4 flex items-center gap-2">
                 <Target className="w-6 h-6 text-black" />
-                Cam Kết Của Chúng Tôi
+                {t.sustainability.commitment_title}
               </h2>
-              <p className="text-gray-700 leading-relaxed">
-                TOAN Store cam kết giảm thiểu tác động đến môi trường và tạo ra một tương lai bền vững hơn
-                cho thế hệ mai sau. Chúng tôi đang nỗ lực để đạt được mục tiêu không phát thải carbon
-                vào năm 2030.
-              </p>
+              <p className="text-gray-700 leading-relaxed">{t.sustainability.commitment_desc}</p>
             </section>
 
             <section>
               <h2 className="text-2xl font-helvetica-medium mb-4 flex items-center gap-2">
-                <Lightbulb className="w-6 h-6 text-yellow-500" />
-                Các Sáng Kiến Bền Vững
+                <Lightbulb className="w-6 h-6 text-zinc-500" />
+                {t.sustainability.initiatives_title}
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <h3 className="font-helvetica-medium text-lg mb-2 flex items-center gap-2">
-                    <Recycle className="w-5 h-5 text-green-600" />
-                    Vật Liệu Tái Chế
+                    <Recycle className="w-5 h-5 text-zinc-600" />
+                    {t.sustainability.materials_title}
                   </h3>
-                  <p className="text-gray-700">
-                    Chúng tôi sử dụng vật liệu tái chế trong sản xuất để giảm thiểu chất thải và bảo vệ môi trường.
-                  </p>
+                  <p className="text-gray-700">{t.sustainability.materials_desc}</p>
                 </div>
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <h3 className="font-helvetica-medium text-lg mb-2 flex items-center gap-2">
-                    <Sun className="w-5 h-5 text-orange-500" />
-                    Năng Lượng Tái Tạo
+                    <Sun className="w-5 h-5 text-zinc-500" />
+                    {t.sustainability.energy_title}
                   </h3>
-                  <p className="text-gray-700">
-                    Các cơ sở sản xuất của chúng tôi sử dụng năng lượng tái tạo từ mặt trời và gió.
-                  </p>
+                  <p className="text-gray-700">{t.sustainability.energy_desc}</p>
                 </div>
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <h3 className="font-helvetica-medium text-lg mb-2 flex items-center gap-2">
-                    <RefreshCcw className="w-5 h-5 text-blue-500" />
-                    Chương Trình Tái Chế
+                    <RefreshCcw className="w-5 h-5 text-zinc-500" />
+                    {t.sustainability.program_title}
                   </h3>
-                  <p className="text-gray-700">
-                    Khách hàng có thể trả lại giày cũ để tái chế và nhận ưu đãi cho đơn hàng tiếp theo.
-                  </p>
+                  <p className="text-gray-700">{t.sustainability.program_desc}</p>
                 </div>
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <h3 className="font-helvetica-medium text-lg mb-2 flex items-center gap-2">
                     <Package className="w-5 h-5 text-brown-500" />
-                    Bao Bì Thân Thiện
+                    {t.sustainability.packaging_title}
                   </h3>
-                  <p className="text-gray-700">
-                    Chúng tôi sử dụng bao bì có thể tái chế và giảm thiểu nhựa trong đóng gói.
-                  </p>
+                  <p className="text-gray-700">{t.sustainability.packaging_desc}</p>
                 </div>
               </div>
             </section>
 
             <section>
               <h2 className="text-2xl font-helvetica-medium mb-4 flex items-center gap-2">
-                <Flag className="w-6 h-6 text-red-500" />
-                Mục Tiêu 2030
+                <Flag className="w-6 h-6 text-zinc-500" />
+                {t.sustainability.goals_title}
               </h2>
               <ul className="space-y-3 text-gray-700">
                 <li className="flex items-center gap-2">
-                  <Check className="w-5 h-5 text-green-600" />
-                  Giảm 50% lượng khí thải carbon
+                  <Check className="w-5 h-5 text-zinc-600" />
+                  {t.sustainability.goal_1}
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-5 h-5 text-green-600" />
-                  Sử dụng 100% năng lượng tái tạo
+                  <Check className="w-5 h-5 text-zinc-600" />
+                  {t.sustainability.goal_2}
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-5 h-5 text-green-600" />
-                  Tái chế 100% chất thải sản xuất
+                  <Check className="w-5 h-5 text-zinc-600" />
+                  {t.sustainability.goal_3}
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-5 h-5 text-green-600" />
-                  Sử dụng 80% vật liệu tái chế trong sản phẩm
+                  <Check className="w-5 h-5 text-zinc-600" />
+                  {t.sustainability.goal_4}
                 </li>
               </ul>
             </section>
 
             <section>
-              <h2 className="text-2xl font-helvetica-medium mb-4">Tham Gia Cùng Chúng Tôi</h2>
-              <p className="text-gray-700">
-                Bạn có thể đóng góp vào mục tiêu bền vững bằng cách tham gia chương trình tái chế,
-                chọn sản phẩm làm từ vật liệu tái chế, và chia sẻ thông điệp về tính bền vững.
-              </p>
+              <h2 className="text-2xl font-helvetica-medium mb-4">{t.sustainability.join_title}</h2>
+              <p className="text-gray-700">{t.sustainability.join_desc}</p>
             </section>
           </div>
         </div>
@@ -104,4 +94,3 @@ export default function SustainabilityPage() {
     </div>
   );
 }
-

@@ -106,7 +106,7 @@ export default function NewProductPage() {
       if (result.success || response.ok) {
         router.push('/admin/products');
       } else {
-        setError(result.message || 'Lỗi khi tạo sản phẩm');
+        setError(result.error || result.message || 'Lỗi khi tạo sản phẩm');
       }
     } catch (err) {
       setError('Có lỗi xảy ra');
@@ -135,7 +135,7 @@ export default function NewProductPage() {
         {/* Form */}
         <div className="bg-white rounded-lg shadow p-6">
           {error && (
-            <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-600 rounded-lg">
+            <div className="mb-4 p-4 bg-rose-50 border border-rose-100 text-rose-700 rounded-lg font-medium text-sm">
               {error}
             </div>
           )}
@@ -199,7 +199,7 @@ export default function NewProductPage() {
                     }
                   }}
                   id="ai-gen-btn"
-                  className="text-xs font-bold text-purple-600 flex items-center gap-1 hover:text-purple-800 transition-colors"
+                  className="text-xs font-bold text-zinc-600 flex items-center gap-1 hover:text-zinc-800 transition-colors"
                 >
                   <Sparkles className="w-4 h-4" />
                   Viết bằng AI Smart
@@ -215,8 +215,8 @@ export default function NewProductPage() {
               />
             </div>
 
-            {/* Giá - Hidden by user request */}
-            <div className="hidden">
+            {/* Giá sản phẩm */}
+            <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-1">
                   Giá bán (base price) *

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { adminUsers } from '@/lib/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import bcrypt from 'bcrypt';
 
@@ -44,6 +45,9 @@ export async function PATCH(request: NextRequest) {
 
     // 1. Nếu muốn đổi mật khẩu, phải xác minh mật khẩu hiện tại
     if (password) {
+      if (typeof password !== 'string' || password.length < 8) {
+        return ResponseWrapper.error('Mật khẩu mới phải có ít nhất 8 ký tự', 400);
+      }
       if (!currentPassword) {
         return ResponseWrapper.error('Vui lòng nhập mật khẩu hiện tại để thay đổi bảo mật', 400);
       }
@@ -68,8 +72,7 @@ export async function PATCH(request: NextRequest) {
     if (fullName) updates.fullName = fullName;
     if (password) {
       updates.password = await bcrypt.hash(password, 10);
-      // Khi đổi mật khẩu, nên update token version (nếu có dùng logic này cho Admin)
-      // Hiện tại schema admin_users chưa có token_version, có thể bổ sung sau
+      updates.tokenVersion = sql`${adminUsers.tokenVersion} + 1`;
     }
 
     if (Object.keys(updates).length === 0) {
@@ -77,6 +80,16 @@ export async function PATCH(request: NextRequest) {
     }
 
     await db.update(adminUsers).set(updates).where(eq(adminUsers.id, session.userId));
+
+    if (password) {
+      try {
+        const { getRedisConnection } = await import('@/lib/redis/redis');
+        const redis = getRedisConnection();
+        await redis.del(`admin_auth:${session.userId}`);
+      } catch {
+        // Redis unavailable; token_version still invalidates the next DB verification.
+      }
+    }
 
     return ResponseWrapper.success(null, 'Cập nhật thông tin thành công');
   } catch (error) {

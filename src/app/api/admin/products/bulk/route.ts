@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { db } from '@/lib/db/drizzle';
 import { products as productsTable, categories, brands } from '@/lib/db/schema';
 import { eq, and, isNull, sql, desc } from 'drizzle-orm';
@@ -25,9 +25,9 @@ const MAX_NAME_LENGTH = 500;
  */
 export async function GET() {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xuất sản phẩm');
     }
 
     const products = await db
@@ -94,9 +94,9 @@ export async function GET() {
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền nhập sản phẩm');
     }
 
     const formData = await request.formData();

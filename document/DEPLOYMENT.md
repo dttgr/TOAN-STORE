@@ -34,9 +34,9 @@ npm run infra:up
 
 Khởi động:
 
-- **MySQL** — `localhost:3307` (user: root, pass: root, db: toan_store)
-- **Redis** — `localhost:6379`
-- **MailHog** — SMTP `localhost:1025`, Web UI `localhost:8025`
+- **MySQL** — `localhost:3307` (user ứng dụng cấu hình trong `.env`, db: toan_store)
+- **Redis** — chỉ mở trong Docker network, yêu cầu `REDIS_PASSWORD`
+- **Meilisearch** — `localhost:7700`, yêu cầu `MEILISEARCH_MASTER_KEY`
 
 ### 3. Configure Environment
 
@@ -50,8 +50,9 @@ Chỉnh sửa `.env`:
 # Database
 DB_HOST=localhost
 DB_PORT=3307
-DB_USER=root
-DB_PASSWORD=root
+DB_USER=toan_app
+DB_PASSWORD=<random_app_db_password>
+MYSQL_ROOT_PASSWORD=<random_root_db_password_different_from_db_password>
 DB_NAME=toan_store
 
 # Security (BẮT BUỘC - Sẽ lỗi khi build nếu thiếu hoặc sai định dạng)

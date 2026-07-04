@@ -6,8 +6,8 @@ export interface NewsletterSub {
   id: number;
   email: string;
   name: string | null;
-  status: 'active' | 'unsubscribed' | 'bounced';
-  subscribedAt: Date;
+  status: 'active' | 'unsubscribed' | 'bounced' | null;
+  subscribedAt: Date | null;
 }
 
 /**
@@ -18,7 +18,7 @@ export async function getSubscriptions(
     page?: number;
     limit?: number;
   } = {}
-): Promise<{ data: any[]; total: number }> {
+): Promise<{ data: NewsletterSub[]; total: number }> {
   const page = options.page || 1;
   const limit = options.limit || 30;
   const offset = (page - 1) * limit;
@@ -38,13 +38,13 @@ export async function getSubscriptions(
   }));
 
   const [totalResult] = await db
-    .select({ count: sql`count(*)` })
+    .select({ count: sql<number>`count(*)` })
     .from(newsletterSubscriptions)
     .where(eq(newsletterSubscriptions.status, 'active'));
 
   return {
     data: decryptedData,
-    total: Number((totalResult as any)?.count || 0),
+    total: Number(totalResult?.count || 0),
   };
 }
 

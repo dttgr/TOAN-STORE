@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { db } from '@/lib/db/drizzle';
 import { categories as categoriesSchema } from '@/lib/db/schema';
@@ -16,8 +16,8 @@ const CATEGORIES_CACHE_KEY = 'global:categories';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:categories');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem danh mục');
 
     const data = await db
       .select({
@@ -25,8 +25,10 @@ export async function GET(request: NextRequest) {
         name: categoriesSchema.name,
         slug: categoriesSchema.slug,
         description: categoriesSchema.description,
+        imageUrl: categoriesSchema.imageUrl,
         image_url: categoriesSchema.imageUrl,
         position: categoriesSchema.position,
+        isActive: categoriesSchema.isActive,
         is_active: categoriesSchema.isActive,
         created_at: categoriesSchema.createdAt,
         updated_at: categoriesSchema.updatedAt,

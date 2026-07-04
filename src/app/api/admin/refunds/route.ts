@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { NextRequest } from 'next/server';
+import { requirePermission } from '@/lib/auth/auth';
 import { getAllRefunds } from '@/lib/db/repositories/refund';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
@@ -9,9 +9,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:refunds');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem hoàn tiền');
     }
 
     const { searchParams } = new URL(request.url);
@@ -24,6 +24,6 @@ export async function GET(request: NextRequest) {
     return ResponseWrapper.success(result);
   } catch (error: any) {
     console.error('Admin Get Refunds Error:', error);
-    return ResponseWrapper.serverError(error.message || 'Lỗi khi tải danh sách hoàn tiền', error);
+    return ResponseWrapper.serverError('Lỗi khi tải danh sách hoàn tiền', error);
   }
 }

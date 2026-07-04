@@ -112,7 +112,7 @@ export default function AdminRefundDetailPage({ params }: { params: Promise<{ id
       <AdminLayout>
         <div className="p-8 text-center">
           <h2 className="text-2xl font-bold">Không tìm thấy yêu cầu</h2>
-          <Link href="/admin/refunds" className="text-blue-600 hover:underline mt-4 inline-block">
+          <Link href="/admin/refunds" className="text-zinc-600 hover:underline mt-4 inline-block">
             Quay lại
           </Link>
         </div>
@@ -146,10 +146,10 @@ export default function AdminRefundDetailPage({ params }: { params: Promise<{ id
             <span
               className={`px-3 py-1 rounded-full text-sm font-medium ${
                 refund.status === 'approved'
-                  ? 'bg-emerald-100 text-emerald-800'
+                  ? 'bg-zinc-100 text-zinc-800'
                   : refund.status === 'rejected'
-                    ? 'bg-rose-100 text-rose-800'
-                    : 'bg-amber-100 text-amber-800'
+                    ? 'bg-zinc-100 text-zinc-800'
+                    : 'bg-zinc-100 text-zinc-800'
               }`}
             >
               {refund.status.toUpperCase()}
@@ -200,7 +200,7 @@ export default function AdminRefundDetailPage({ params }: { params: Promise<{ id
                 <label className="text-xs text-zinc-500 uppercase font-semibold">Đơn hàng</label>
                 <Link
                   href={`/admin/orders/${refund.order_id}`}
-                  className="block text-blue-600 hover:underline font-medium"
+                  className="block text-zinc-600 hover:underline font-medium"
                 >
                   #{refund.order_number}
                 </Link>
@@ -217,18 +217,17 @@ export default function AdminRefundDetailPage({ params }: { params: Promise<{ id
 
             {/* Actions */}
             {refund.status === 'pending' && (
-              <div className="bg-white rounded-xl shadow-sm border p-6 space-y-3">
-                <h2 className="font-semibold text-gray-800">Hành động</h2>
+              <div className="bg-white rounded-xl shadow-sm border border-zinc-100 p-6 space-y-3">
+                <h2 className="font-semibold text-zinc-800">Hành động</h2>
                 <Button
-                  className="w-full bg-green-600 hover:bg-green-700"
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-all font-bold shadow-md shadow-emerald-100"
                   onClick={() => handleUpdateStatus('approved')}
                   disabled={processing}
                 >
                   Duyệt hoàn tiền
                 </Button>
                 <Button
-                  variant="outline"
-                  className="w-full text-red-600 border-red-200 hover:bg-red-50"
+                  className="w-full bg-rose-50 text-rose-600 border border-rose-100 rounded-xl hover:bg-rose-100 hover:text-rose-700 transition-all font-bold shadow-xs"
                   onClick={() => handleUpdateStatus('rejected')}
                   disabled={processing}
                 >

@@ -1,11 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { coupons as couponsTable, couponUsage } from '@/lib/db/schema';
 import { eq, and, sql, desc, count, isNull, or, lte, gte, lt, gt } from 'drizzle-orm';
 import { invalidateCache } from '@/lib/redis/cache';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { parseVietnamDateTime } from '@/lib/utils/date-utils';
 
 /**
  * GET - Lấy danh sách coupons (cho admin).
@@ -17,9 +18,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:vouchers');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem coupon');
     }
 
     const { searchParams } = new URL(request.url);
@@ -58,6 +59,7 @@ export async function GET(request: NextRequest) {
         usage_limit: couponsTable.usageLimit,
         usage_limit_per_user: couponsTable.usageLimitPerUser,
         applicable_tier: couponsTable.applicableTier,
+        is_active: sql<number>`CASE WHEN (${couponsTable.startsAt} IS NULL OR ${couponsTable.startsAt} <= NOW()) AND (${couponsTable.endsAt} IS NULL OR ${couponsTable.endsAt} > NOW()) THEN 1 ELSE 0 END`,
         created_at: couponsTable.createdAt,
         updated_at: couponsTable.updatedAt,
         times_used: count(couponUsage.id),
@@ -106,12 +108,17 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:vouchers');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền tạo coupon');
     }
 
-    const body = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
     const {
       code,
       description,
@@ -151,15 +158,15 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.error('Mã giảm giá đã tồn tại', 400);
     }
 
-    await db.insert(couponsTable).values({
+    const [insertResult] = await db.insert(couponsTable).values({
       code: code.toUpperCase(),
       description: description || null,
       discountType: discount_type,
       discountValue: String(discount_value),
       minOrderAmount: min_order_amount ? String(min_order_amount) : null,
       maxDiscountAmount: max_discount_amount ? String(max_discount_amount) : null,
-      startsAt: starts_at ? new Date(starts_at) : null,
-      endsAt: ends_at ? new Date(ends_at) : null,
+      startsAt: starts_at ? parseVietnamDateTime(starts_at) : null,
+      endsAt: ends_at ? parseVietnamDateTime(ends_at) : null,
       usageLimit: usage_limit || null,
       usageLimitPerUser: usage_limit_per_user || null,
       applicableTier: applicable_tier || 'bronze',
@@ -171,7 +178,7 @@ export async function POST(request: NextRequest) {
       admin.userId,
       'CREATE_COUPON',
       'coupons',
-      0,
+      insertResult.insertId,
       null,
       { code, discount_type, discount_value },
       request
@@ -190,12 +197,17 @@ export async function POST(request: NextRequest) {
  */
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:vouchers');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật coupon');
     }
 
-    const body = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
     const { id, ...updates } = body;
 
     if (!id) {
@@ -214,19 +226,32 @@ export async function PUT(request: NextRequest) {
         ? String(updates.max_discount_amount)
         : null;
     if (updates.starts_at !== undefined)
-      setClause.startsAt = updates.starts_at ? new Date(updates.starts_at) : null;
+      setClause.startsAt = updates.starts_at ? parseVietnamDateTime(updates.starts_at) : null;
     if (updates.ends_at !== undefined)
-      setClause.endsAt = updates.ends_at ? new Date(updates.ends_at) : null;
+      setClause.endsAt = updates.ends_at ? parseVietnamDateTime(updates.ends_at) : null;
     if (updates.usage_limit !== undefined) setClause.usageLimit = updates.usage_limit;
     if (updates.usage_limit_per_user !== undefined)
       setClause.usageLimitPerUser = updates.usage_limit_per_user;
     if (updates.applicable_tier !== undefined) setClause.applicableTier = updates.applicable_tier;
+    if (updates.is_active !== undefined) {
+      const shouldEnable = Number(updates.is_active) === 1;
+      setClause.startsAt = shouldEnable ? new Date() : null;
+      setClause.endsAt = shouldEnable ? null : new Date();
+    }
 
     if (Object.keys(setClause).length === 0) {
       return ResponseWrapper.error('Không có trường nào để cập nhật', 400);
     }
 
     setClause.updatedAt = new Date();
+
+    const [oldCoupon] = await db
+      .select()
+      .from(couponsTable)
+      .where(eq(couponsTable.id, Number(id)))
+      .limit(1);
+
+    if (!oldCoupon) return ResponseWrapper.notFound('Coupon not found');
 
     await db
       .update(couponsTable)
@@ -240,7 +265,7 @@ export async function PUT(request: NextRequest) {
       'UPDATE_COUPON',
       'coupons',
       Number(id),
-      null,
+      oldCoupon,
       setClause,
       request
     );
@@ -258,9 +283,9 @@ export async function PUT(request: NextRequest) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('delete:vouchers');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa coupon');
     }
 
     const { searchParams } = new URL(request.url);
@@ -269,6 +294,14 @@ export async function DELETE(request: NextRequest) {
     if (!id) {
       return ResponseWrapper.error('Thiếu ID mã giảm giá', 400);
     }
+
+    const [oldCoupon] = await db
+      .select()
+      .from(couponsTable)
+      .where(eq(couponsTable.id, Number(id)))
+      .limit(1);
+
+    if (!oldCoupon) return ResponseWrapper.notFound('Coupon not found');
 
     await db
       .update(couponsTable)
@@ -285,7 +318,7 @@ export async function DELETE(request: NextRequest) {
       'DELETE_COUPON',
       'coupons',
       Number(id),
-      null,
+      oldCoupon,
       { deleted: true },
       request
     );

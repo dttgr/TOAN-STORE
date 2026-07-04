@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
+import AuditLogModal from '@/components/admin/AuditLogModal';
 import {
   Plus,
   Trash2,
@@ -11,7 +12,6 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  ChevronRight,
   Loader2,
   Percent,
   Eye,
@@ -38,6 +38,12 @@ export default function BulkDiscountPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingDiscount, setEditingDiscount] = useState<BulkDiscount | null>(null);
+  const [now, setNow] = useState(new Date());
+
+  // Audit Log State
+  const [auditOpen, setAuditOpen] = useState(false);
+  const [auditTarget, setAuditTarget] = useState<{ id: number; name: string }>({ id: 0, name: '' });
 
   // New discount form
   const [formData, setFormData] = useState({
@@ -51,6 +57,11 @@ export default function BulkDiscountPage() {
   useEffect(() => {
     fetchDiscounts();
     fetchCategories();
+
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 5000);
+    return () => clearInterval(timer);
   }, []);
 
   const fetchDiscounts = async () => {
@@ -60,6 +71,7 @@ export default function BulkDiscountPage() {
       const data = await res.json();
       if (data.success) setDiscounts(data.data);
     } catch (error) {
+      console.error('Error fetching discounts:', error);
       toast.error('Lỗi khi tải dữ liệu');
     } finally {
       setLoading(false);
@@ -72,37 +84,65 @@ export default function BulkDiscountPage() {
     if (data.success) setCategories(data.data);
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCloseModal = () => {
+    setShowModal(false);
+    setEditingDiscount(null);
+    setFormData({
+      name: '',
+      discountPercentage: 10,
+      categoryId: '',
+      startTime: '',
+      endTime: '',
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setSaving(true);
+      const method = editingDiscount ? 'PUT' : 'POST';
+      const bodyPayload = editingDiscount ? { id: editingDiscount.id, ...formData } : formData;
+
       const res = await fetch('/api/admin/marketing/bulk-discounts', {
-        method: 'POST',
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(bodyPayload),
       });
-      if (res.ok) {
-        toast.success('Đã lên lịch chiến dịch mới');
-        setShowModal(false);
+      const data = await res.json();
+      if (data.success) {
+        toast.success(
+          editingDiscount ? 'Đã cập nhật chiến dịch thành công' : 'Đã lên lịch chiến dịch mới'
+        );
+        handleCloseModal();
         fetchDiscounts();
+      } else {
+        toast.error(data.message || 'Lỗi khi lưu');
       }
     } catch (error) {
+      console.error('Error saving discount:', error);
       toast.error('Lỗi khi lưu');
     } finally {
       setSaving(false);
     }
   };
 
-  const isExpired = (endTime: string) => new Date(endTime) < new Date();
-  const isStarted = (startTime: string) => new Date(startTime) <= new Date();
+  const isExpired = (endTime: string) => new Date(endTime) < now;
+  const isStarted = (startTime: string) => new Date(startTime) <= now;
 
   const getStatus = (discount: BulkDiscount) => {
-    if (discount.isActive === 0) return { label: 'Tạm dừng', color: 'bg-gray-100 text-gray-800' };
+    if (discount.isActive === 0)
+      return { label: 'Tạm dừng', color: 'bg-rose-50 text-rose-700 border border-rose-100/60' };
     if (isExpired(discount.endTime))
-      return { label: 'Đã kết thúc', color: 'bg-rose-100 text-rose-800' };
+      return { label: 'Đã kết thúc', color: 'bg-zinc-100 text-zinc-600 border border-zinc-200/60' };
     if (!isStarted(discount.startTime))
-      return { label: 'Chờ bắt đầu', color: 'bg-amber-100 text-amber-800' };
-    return { label: 'Đang chạy', color: 'bg-emerald-100 text-emerald-800' };
+      return {
+        label: 'Chờ bắt đầu',
+        color: 'bg-amber-50 text-amber-700 border border-amber-100/60',
+      };
+    return {
+      label: 'Đang chạy',
+      color: 'bg-emerald-50 text-emerald-700 border border-emerald-100/60',
+    };
   };
 
   return (
@@ -129,7 +169,7 @@ export default function BulkDiscountPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {loading ? (
             <div className="col-span-full py-20 text-center">
-              <Loader2 className="w-10 h-10 animate-spin mx-auto text-blue-500 mb-2" />
+              <Loader2 className="w-10 h-10 animate-spin mx-auto text-zinc-500 mb-2" />
               <p className="text-gray-400">Đang đồng bộ chiến dịch...</p>
             </div>
           ) : discounts.length === 0 ? (
@@ -140,7 +180,7 @@ export default function BulkDiscountPage() {
               </p>
               <button
                 onClick={() => setShowModal(true)}
-                className="text-blue-500 text-sm font-bold mt-2 hover:underline"
+                className="text-zinc-500 text-sm font-bold mt-2 hover:underline"
               >
                 Tạo chiến dịch ngay
               </button>
@@ -203,13 +243,14 @@ export default function BulkDiscountPage() {
                           });
                           fetchDiscounts();
                         } catch (e) {
+                          console.error('Error toggling discount:', e);
                           toast.error('Lỗi cập nhật');
                         }
                       }}
-                      className={`p-2 rounded-lg transition-all ${
+                      className={`p-2 border rounded-lg transition-all ${
                         discount.isActive === 1
-                          ? 'hover:bg-amber-50 text-amber-600'
-                          : 'hover:bg-emerald-50 text-emerald-600'
+                          ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                          : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                       }`}
                       title={discount.isActive === 1 ? 'Tạm dừng chiến dịch' : 'Kích hoạt lại'}
                     >
@@ -220,25 +261,82 @@ export default function BulkDiscountPage() {
                       )}
                     </button>
                     <button
-                      className="p-2 text-zinc-400 hover:text-black hover:bg-white rounded-lg transition-all"
+                      onClick={() => {
+                        setAuditTarget({ id: discount.id, name: discount.name });
+                        setAuditOpen(true);
+                      }}
+                      className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                       title="Lịch sử"
                     >
                       <History size={16} />
                     </button>
                     <button
-                      className="p-2 text-zinc-400 hover:text-black hover:bg-white rounded-lg transition-all"
+                      onClick={() => {
+                        const categoriesText = discount.categoryName || 'Tất cả sản phẩm';
+                        const activeText =
+                          discount.isActive === 1 ? 'Đang kích hoạt' : 'Đang tạm dừng';
+                        toast.success(
+                          `Chiến dịch: ${discount.name}\nGiảm: -${discount.discountPercentage}%\nÁp dụng: ${categoriesText}\nTrạng thái: ${activeText}`,
+                          { duration: 4000 }
+                        );
+                      }}
+                      className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-all"
                       title="Xem chi tiết"
                     >
                       <Eye size={16} />
                     </button>
                     <button
-                      className="p-2 text-zinc-400 hover:text-black hover:bg-white rounded-lg transition-all"
+                      onClick={() => {
+                        setEditingDiscount(discount);
+                        const formatForInput = (dateStr?: string) => {
+                          if (!dateStr) return '';
+                          const d = new Date(dateStr);
+                          return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+                            .toISOString()
+                            .slice(0, 16);
+                        };
+                        setFormData({
+                          name: discount.name,
+                          discountPercentage: discount.discountPercentage,
+                          categoryId: discount.categoryId ? String(discount.categoryId) : '',
+                          startTime: formatForInput(discount.startTime),
+                          endTime: formatForInput(discount.endTime),
+                        });
+                        setShowModal(true);
+                      }}
+                      className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-all"
                       title="Cài đặt"
                     >
                       <Settings size={16} />
                     </button>
                     <button
-                      className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                      onClick={async () => {
+                        if (
+                          window.confirm(
+                            `Bạn có chắc chắn muốn xóa chiến dịch giảm giá "${discount.name}" không?`
+                          )
+                        ) {
+                          try {
+                            const res = await fetch(
+                              `/api/admin/marketing/bulk-discounts?id=${discount.id}`,
+                              {
+                                method: 'DELETE',
+                              }
+                            );
+                            const data = await res.json();
+                            if (data.success) {
+                              toast.success('Đã xóa chiến dịch thành công');
+                              fetchDiscounts();
+                            } else {
+                              toast.error(data.message || 'Lỗi khi xóa');
+                            }
+                          } catch (e) {
+                            console.error('Error deleting discount:', e);
+                            toast.error('Lỗi khi kết nối server');
+                          }
+                        }
+                      }}
+                      className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-all"
                       title="Xóa"
                     >
                       <Trash2 size={16} />
@@ -251,21 +349,23 @@ export default function BulkDiscountPage() {
         </div>
       </div>
 
-      {/* Modal Creating */}
+      {/* Modal Creating / Editing */}
       {showModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           <div
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setShowModal(false)}
+            onClick={handleCloseModal}
           />
           <div className="relative bg-white w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden">
             <div className="p-6 border-b border-gray-50 flex items-center justify-between">
-              <h3 className="text-xl font-bold text-zinc-900">Chiến dịch Marketing Mới</h3>
-              <button onClick={() => setShowModal(false)}>
+              <h3 className="text-xl font-bold text-zinc-900">
+                {editingDiscount ? 'Cập Nhật Chiến Dịch Giảm Giá' : 'Chiến dịch Marketing Mới'}
+              </h3>
+              <button onClick={handleCloseModal}>
                 <XCircle className="text-gray-400 pointer hover:text-gray-600" />
               </button>
             </div>
-            <form onSubmit={handleCreate} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
                   Tên chiến dịch
@@ -343,7 +443,7 @@ export default function BulkDiscountPage() {
               <div className="pt-4 flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={handleCloseModal}
                   className="flex-1 px-4 py-3 border border-gray-100 text-gray-600 rounded-xl text-sm font-bold hover:bg-gray-50"
                 >
                   Huỷ bỏ
@@ -358,13 +458,22 @@ export default function BulkDiscountPage() {
                   ) : (
                     <CheckCircle className="w-4 h-4" />
                   )}
-                  Kích hoạt chiến dịch
+                  {editingDiscount ? 'Cập nhật chiến dịch' : 'Kích hoạt chiến dịch'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* Audit Log Modal */}
+      <AuditLogModal
+        isOpen={auditOpen}
+        onClose={() => setAuditOpen(false)}
+        entityType="bulk_discounts"
+        entityId={auditTarget.id}
+        title={auditTarget.name}
+      />
     </AdminLayout>
   );
 }

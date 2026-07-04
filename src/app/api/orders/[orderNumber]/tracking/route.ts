@@ -2,16 +2,28 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db/mysql';
 import { sendShippingNotificationEmail } from '@/lib/mail/email-templates';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { verifyAuth, requirePermission } from '@/lib/auth/auth';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * Update order tracking information
  * PATCH /api/orders/[orderNumber]/tracking
  */
-export async function PATCH(
+async function updateTrackingHandler(
   request: NextRequest,
   { params }: { params: Promise<{ orderNumber: string }> }
 ) {
   try {
+    const auth = await verifyAuth();
+    if (auth) {
+      return ResponseWrapper.forbidden('Chỉ quản trị viên mới được cập nhật thông tin vận chuyển');
+    }
+
+    const admin = await requirePermission('write:orders');
+    if (!admin) {
+      return ResponseWrapper.forbidden('Không có quyền cập nhật thông tin vận chuyển');
+    }
+
     const { orderNumber } = await params;
     const body = await request.json();
     const { trackingNumber, carrier, status } = body;
@@ -82,15 +94,26 @@ export async function PATCH(
  * Get order tracking information
  * GET /api/orders/[orderNumber]/tracking
  */
-export async function GET(
+async function getTrackingHandler(
   request: NextRequest,
   { params }: { params: Promise<{ orderNumber: string }> }
 ) {
   try {
     const { orderNumber } = await params;
 
+    const auth = await verifyAuth();
+    let adminAllowed = false;
+
+    if (!auth) {
+      const admin = await requirePermission('read:orders');
+      if (!admin) {
+        return ResponseWrapper.forbidden('Không có quyền truy cập thông tin vận chuyển');
+      }
+      adminAllowed = true;
+    }
+
     const [order] = await query(
-      `SELECT order_number, status, tracking_number, carrier, 
+      `SELECT order_number, status, tracking_number, carrier, user_id,
               shipped_at, delivered_at, placed_at as created_at
        FROM orders
        WHERE order_number = ?`,
@@ -101,9 +124,27 @@ export async function GET(
       return ResponseWrapper.notFound('Order not found');
     }
 
+    if (!adminAllowed && (!auth || order.user_id !== auth.userId)) {
+      return ResponseWrapper.forbidden('Không có quyền truy cập đơn hàng này');
+    }
+
+    delete order.user_id;
+
     return ResponseWrapper.success(order);
   } catch (error) {
     console.error('Get tracking error:', error);
     return ResponseWrapper.serverError('Failed to get tracking information', error);
   }
 }
+
+export const PATCH = withRateLimit(updateTrackingHandler, {
+  tag: 'orders_tracking_patch',
+  limit: 30,
+  windowMs: 15 * 60 * 1000,
+});
+
+export const GET = withRateLimit(getTrackingHandler, {
+  tag: 'orders_tracking_get',
+  limit: 100,
+  windowMs: 15 * 60 * 1000,
+});

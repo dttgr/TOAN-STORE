@@ -3,6 +3,7 @@ import { db } from '@/lib/db/drizzle';
 import { userConsents } from '@/lib/db/schema';
 import { eq, and, sql, inArray } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Quản lý Consent người dùng (GDPR Compliance).
@@ -63,7 +64,7 @@ export async function GET() {
 }
 
 // Cập nhật consent
-export async function POST(request: NextRequest) {
+async function updateConsentHandler(request: NextRequest) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -124,3 +125,9 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withRateLimit(updateConsentHandler, {
+  tag: 'account_consent_update',
+  limit: 60,
+  windowMs: 15 * 60 * 1000,
+});

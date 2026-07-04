@@ -66,6 +66,12 @@ export async function GET(request: NextRequest) {
     return ResponseWrapper.success(grouped);
   } catch (error) {
     console.error('Error fetching page sections:', error);
-    return ResponseWrapper.serverError('Internal server error');
+    return ResponseWrapper.success(
+      {},
+      'Page sections unavailable - using page defaults',
+      200,
+      undefined,
+      { degraded: true }
+    );
   }
 }

@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate } from '@/lib/utils/date-utils';
-import { History, Trash2, CheckCircle, CheckSquare, Square, X, MailOpen, Mail } from 'lucide-react';
+import { HasPermission } from '@/contexts/AdminAuthContext';
+import AuditLogModal from '@/components/admin/AuditLogModal';
+import { History, Trash2 } from 'lucide-react';
 
 interface Contact {
   id: number;
@@ -13,7 +15,8 @@ interface Contact {
   subject: string;
   message: string;
   status: string;
-  created_at: string;
+  createdAt?: string;
+  created_at?: string;
 }
 
 export default function AdminContactPage() {
@@ -24,10 +27,19 @@ export default function AdminContactPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [logModal, setLogModal] = useState<{
+    isOpen: boolean;
+    contactId: number | null;
+    title: string;
+  }>({
+    isOpen: false,
+    contactId: null,
+    title: '',
+  });
 
   useEffect(() => {
     fetchContacts();
-  }, [page, search, status]);
+  }, [page, search, status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchContacts = async () => {
     try {
@@ -62,11 +74,75 @@ export default function AdminContactPage() {
 
       if (response.ok) {
         fetchContacts();
+      } else {
+        const data = await response.json().catch(() => null);
+        alert(data?.message || 'Không thể cập nhật trạng thái yêu cầu');
       }
     } catch (error) {
       console.error('Error updating contact:', error);
+      alert('Lỗi khi cập nhật trạng thái yêu cầu');
     }
   };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('Xóa yêu cầu liên hệ này?')) return;
+
+    try {
+      const response = await fetch(`/api/admin/contact/${id}`, {
+        method: 'DELETE',
+      });
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !data?.success) {
+        alert(data?.message || 'Không thể xóa yêu cầu liên hệ');
+        return;
+      }
+
+      if (selectedId === id) setSelectedId(null);
+      fetchContacts();
+    } catch (error) {
+      console.error('Error deleting contact:', error);
+      alert('Lỗi khi xóa yêu cầu liên hệ');
+    }
+  };
+
+  const openLogs = (contact: Contact) => {
+    setLogModal({
+      isOpen: true,
+      contactId: contact.id,
+      title: contact.subject,
+    });
+  };
+
+  const getStatusLabel = (value: string) => {
+    switch (value) {
+      case 'new':
+        return 'Mới';
+      case 'read':
+        return 'Đã đọc';
+      case 'in_progress':
+        return 'Đang xử lý';
+      case 'replied':
+        return 'Phản hồi';
+      case 'resolved':
+        return 'Đã xử lý';
+      case 'closed':
+        return 'Đã đóng';
+      default:
+        return value;
+    }
+  };
+
+  const getStatusClass = (value: string) =>
+    value === 'new'
+      ? 'bg-amber-50 text-amber-700 border-amber-100'
+      : value === 'read'
+        ? 'bg-zinc-50 text-zinc-500 border-zinc-200/50'
+        : value === 'in_progress'
+          ? 'bg-sky-50 text-sky-700 border-sky-100'
+          : value === 'resolved' || value === 'replied'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+            : 'bg-zinc-100 text-zinc-600 border-zinc-200';
 
   return (
     <AdminLayout>
@@ -98,7 +174,10 @@ export default function AdminContactPage() {
             <option value="all">Tất cả trạng thái</option>
             <option value="new">Mới</option>
             <option value="read">Đã đọc</option>
+            <option value="in_progress">Đang xử lý</option>
             <option value="replied">Đã trả lời</option>
+            <option value="resolved">Đã xử lý</option>
+            <option value="closed">Đã đóng</option>
           </select>
         </div>
 
@@ -119,48 +198,61 @@ export default function AdminContactPage() {
                       <p className="text-sm text-gray-600 mt-1">
                         {contact.name} ({contact.email})
                       </p>
-                      <p className="text-xs text-zinc-500 mt-1">{formatDate(contact.created_at)}</p>
+                      <p className="text-xs text-zinc-500 mt-1">
+                        {formatDate(contact.createdAt || contact.created_at || '')}
+                      </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation(); /* Logic to open logs */
-                        }}
-                        className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
-                        title="Lịch sử xử lý"
-                      >
-                        <History className="w-4 h-4" />
-                      </button>
+                      <HasPermission do="view:audit_logs">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openLogs(contact);
+                          }}
+                          className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
+                          title="Lịch sử xử lý"
+                        >
+                          <History className="w-4 h-4" />
+                        </button>
+                      </HasPermission>
 
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm('Xóa tin nhắn này?')) {
-                            /* Logic delete */
-                          }
-                        }}
-                        className="p-2 hover:bg-red-50 rounded-lg text-red-400 transition-colors"
-                        title="Xóa tin nhắn"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <HasPermission do="delete:contact">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(contact.id);
+                          }}
+                          className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
+                          title="Xóa tin nhắn"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </HasPermission>
 
-                      <select
-                        value={contact.status}
-                        onChange={(e) => handleStatusChange(contact.id, e.target.value)}
-                        onClick={(e) => e.stopPropagation()}
-                        className={`px-3 py-1.5 border rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${
-                          contact.status === 'new'
-                            ? 'bg-blue-50 text-blue-700 border-blue-200'
-                            : contact.status === 'read'
-                              ? 'bg-zinc-50 text-zinc-600 border-zinc-200'
-                              : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        }`}
+                      <HasPermission
+                        do="write:contact"
+                        fallback={
+                          <span
+                            className={`px-3 py-1.5 border rounded-lg text-xs font-bold uppercase tracking-wider ${getStatusClass(contact.status)}`}
+                          >
+                            {getStatusLabel(contact.status)}
+                          </span>
+                        }
                       >
-                        <option value="new">Mới</option>
-                        <option value="read">Đã đọc</option>
-                        <option value="replied">Phản hồi</option>
-                      </select>
+                        <select
+                          value={contact.status}
+                          onChange={(e) => handleStatusChange(contact.id, e.target.value)}
+                          onClick={(e) => e.stopPropagation()}
+                          className={`px-3 py-1.5 border rounded-lg text-xs font-bold uppercase tracking-wider transition-all ${getStatusClass(contact.status)}`}
+                        >
+                          <option value="new">Mới</option>
+                          <option value="read">Đã đọc</option>
+                          <option value="in_progress">Đang xử lý</option>
+                          <option value="replied">Phản hồi</option>
+                          <option value="resolved">Đã xử lý</option>
+                          <option value="closed">Đã đóng</option>
+                        </select>
+                      </HasPermission>
                     </div>
                   </div>
 
@@ -183,22 +275,30 @@ export default function AdminContactPage() {
             <button
               onClick={() => setPage(Math.max(1, page - 1))}
               disabled={page === 1}
-              className="px-4 py-2 border border-zinc-200 rounded-lg disabled:opacity-50"
+              className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
               Trước
             </button>
-            <span className="px-4 py-2">
+            <span className="px-4 py-2 text-sm text-zinc-600">
               Trang {page} / {totalPages}
             </span>
             <button
               onClick={() => setPage(Math.min(totalPages, page + 1))}
               disabled={page === totalPages}
-              className="px-4 py-2 border border-zinc-200 rounded-lg disabled:opacity-50"
+              className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
               Sau
             </button>
           </div>
         )}
+
+        <AuditLogModal
+          isOpen={logModal.isOpen}
+          onClose={() => setLogModal({ ...logModal, isOpen: false })}
+          entityType="contact_messages"
+          entityId={logModal.contactId || ''}
+          title={`Yêu cầu liên hệ: ${logModal.title}`}
+        />
       </div>
     </AdminLayout>
   );

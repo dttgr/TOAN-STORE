@@ -3,7 +3,7 @@ info:
   title: TOAN Store API
   description: |
     TOAN Store E-commerce System API Documentation (Vietnam Context)
-    
+
     **Authentication**: JWT via HTTP-Only Cookies (`toan_auth_session` / `toan_admin_session`)  
     **Rate Limiting**: Redis-backed sliding window, Fail-Closed for sensitive endpoints.
   version: 2.13.0

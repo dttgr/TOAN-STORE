@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { NextRequest } from 'next/server';
+import { requirePermission } from '@/lib/auth/auth';
 import { db } from '@/lib/db/drizzle';
 import { coupons as couponsTable } from '@/lib/db/schema';
 import ExcelJS from 'exceljs';
@@ -12,8 +12,8 @@ const MAX_ROWS = 500;
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:vouchers');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền nhập coupon');
 
     const formData = await request.formData();
     const file = formData.get('file') as File | null;

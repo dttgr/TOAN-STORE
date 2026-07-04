@@ -1,7 +1,7 @@
 import { db } from '@/lib/db/drizzle';
 import { permissions } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { asc } from 'drizzle-orm';
 
 /**
@@ -10,8 +10,8 @@ import { asc } from 'drizzle-orm';
  */
 export async function GET() {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:roles');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem danh sách quyền');
 
     const allPermissions = await db.select().from(permissions).orderBy(asc(permissions.name));
 

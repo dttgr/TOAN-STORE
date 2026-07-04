@@ -175,16 +175,16 @@ function TransactionsPageContent() {
 
   const getStatusBadge = (type: string, status: string) => {
     const styles: Record<string, string> = {
-      completed: 'bg-green-100 text-green-700',
-      pending: 'bg-yellow-100 text-yellow-700',
-      cancelled: 'bg-red-100 text-red-700',
-      earn: 'bg-blue-100 text-blue-700',
-      spend: 'bg-orange-100 text-orange-700',
-      purchase: 'bg-purple-100 text-purple-700',
-      approved: 'bg-green-100 text-green-700',
-      rejected: 'bg-red-100 text-red-700',
+      completed: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
+      pending: 'bg-amber-50 text-amber-700 border border-amber-100',
+      cancelled: 'bg-rose-50 text-rose-700 border border-rose-100',
+      earn: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
+      spend: 'bg-rose-50 text-rose-700 border border-rose-100',
+      purchase: 'bg-rose-50 text-rose-700 border border-rose-100',
+      approved: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
+      rejected: 'bg-rose-50 text-rose-700 border border-rose-100',
     };
-    return styles[status] || 'bg-gray-100 text-gray-700';
+    return styles[status] || 'bg-gray-50 text-gray-700 border border-gray-100';
   };
 
   const getAmountDisplay = (tx: Transaction) => {
@@ -192,7 +192,7 @@ function TransactionsPageContent() {
       const isEarn = tx.transaction_status === 'earn';
       return (
         <span
-          className={`flex items-center gap-1 font-bold ${isEarn ? 'text-green-600' : 'text-red-500'}`}
+          className={`flex items-center gap-1 font-bold ${isEarn ? 'text-emerald-600' : 'text-rose-600'}`}
         >
           {isEarn ? (
             <ArrowDownLeft className="w-3.5 h-3.5" />
@@ -208,7 +208,7 @@ function TransactionsPageContent() {
     const isIncoming = tx.transaction_type === 'refund';
     return (
       <span
-        className={`flex items-center gap-1 font-bold ${isIncoming ? 'text-green-600' : 'text-gray-900'}`}
+        className={`flex items-center gap-1 font-bold ${isIncoming ? 'text-emerald-600' : 'text-rose-600'}`}
       >
         {isIncoming ? (
           <ArrowDownLeft className="w-3.5 h-3.5" />
@@ -311,7 +311,7 @@ function TransactionsPageContent() {
           </div>
         ) : error ? (
           <div className="text-center py-16 bg-white rounded-xl">
-            <p className="text-red-500 mb-4">{error}</p>
+            <p className="text-zinc-500 mb-4">{error}</p>
             <Link href="/sign-in" className="text-sm underline text-black hover:no-underline">
               {isVi ? 'Đăng nhập' : 'Sign In'}
             </Link>
@@ -357,11 +357,11 @@ function TransactionsPageContent() {
                     <div
                       className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
                         tx.transaction_type === 'refund'
-                          ? 'bg-green-100 text-green-600'
+                          ? 'bg-zinc-100 text-zinc-600'
                           : tx.transaction_type === 'points'
-                            ? 'bg-blue-100 text-blue-600'
+                            ? 'bg-zinc-100 text-zinc-600'
                             : tx.transaction_type === 'gift_card'
-                              ? 'bg-purple-100 text-purple-600'
+                              ? 'bg-zinc-100 text-zinc-600'
                               : 'bg-gray-100 text-gray-600'
                       }`}
                     >

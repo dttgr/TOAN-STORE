@@ -216,6 +216,7 @@ export default function CategoriesPage() {
         fetchCategories();
       }
     } catch (error) {
+      console.error('Error toggling category status:', error);
       toast.error('Lỗi khi cập nhật trạng thái');
     }
   };
@@ -236,6 +237,7 @@ export default function CategoriesPage() {
         fetchCategories();
       }
     } catch (error) {
+      console.error('Error in bulk action:', error);
       toast.error('Lỗi khi thực hiện hành động hàng loạt');
     }
   };
@@ -269,8 +271,8 @@ export default function CategoriesPage() {
           </div>
           <div className="flex items-center gap-3">
             {saving && (
-              <span className="text-sm text-blue-600 font-bold flex items-center gap-2 bg-blue-50 px-3 py-2 rounded-lg">
-                <span className="animate-spin h-4 w-4 border-2 border-blue-600 border-t-transparent rounded-full" />
+              <span className="text-sm text-zinc-600 font-bold flex items-center gap-2 bg-zinc-50 px-3 py-2 rounded-lg">
+                <span className="animate-spin h-4 w-4 border-2 border-zinc-600 border-t-transparent rounded-full" />
                 Đang lưu thứ tự...
               </span>
             )}
@@ -302,6 +304,7 @@ export default function CategoriesPage() {
                       toast.error(data.error || 'Lỗi nhập dữ liệu', { id: toastId });
                     }
                   } catch (err) {
+                    console.error('Error importing categories:', err);
                     toast.error('Lỗi hệ thống', { id: toastId });
                   } finally {
                     e.target.value = ''; // Reset file input
@@ -310,7 +313,7 @@ export default function CategoriesPage() {
               />
               <button
                 onClick={() => document.getElementById('import-csv')?.click()}
-                className="px-4 py-2 bg-zinc-100 text-zinc-600 rounded-xl font-bold border border-indigo-100 hover:bg-indigo-100 transition-colors flex items-center gap-2 text-sm"
+                className="px-4 py-2 bg-zinc-100 text-zinc-600 rounded-xl font-bold border border-zinc-100 hover:bg-zinc-100 transition-colors flex items-center gap-2 text-sm"
               >
                 <Package className="w-4 h-4" /> Import Excel/CSV
               </button>
@@ -334,13 +337,13 @@ export default function CategoriesPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} mục đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('status', true)}
-                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <CheckSquare className="w-4 h-4" /> Kích hoạt
               </button>
@@ -367,7 +370,7 @@ export default function CategoriesPage() {
         )}
 
         {/* Drag hint */}
-        <div className="bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 text-sm text-blue-700 flex items-center gap-2">
+        <div className="bg-zinc-50 border border-zinc-200 rounded-lg px-4 py-3 text-sm text-zinc-700 flex items-center gap-2">
           <ArrowDownUp className="w-5 h-5 flex-shrink-0" />
           Kéo thả các hàng trong bảng bên dưới để sắp xếp thứ tự danh mục. Thay đổi được lưu tự
           động.
@@ -511,7 +514,7 @@ export default function CategoriesPage() {
                             <tr
                               ref={provided.innerRef}
                               {...provided.draggableProps}
-                              className={`${snapshot.isDragging ? 'bg-blue-50 shadow-lg' : 'hover:bg-zinc-50/50'} transition-colors`}
+                              className={`${snapshot.isDragging ? 'bg-zinc-50 shadow-lg' : 'hover:bg-zinc-50/50'} transition-colors`}
                               style={{
                                 ...provided.draggableProps.style,
                                 display: snapshot.isDragging ? 'table' : undefined,
@@ -586,8 +589,8 @@ export default function CategoriesPage() {
                                 <span
                                   className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border ${
                                     cat.isActive === 1
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-zinc-100 text-zinc-500 border-zinc-200'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                      : 'bg-zinc-100 text-zinc-600 border-zinc-200'
                                   }`}
                                 >
                                   {cat.isActive === 1 ? 'Active' : 'Hidden'}
@@ -620,7 +623,7 @@ export default function CategoriesPage() {
                                     <div className="flex gap-2">
                                       <button
                                         onClick={handleUpdate}
-                                        className="text-[10px] font-bold px-2 py-1 bg-emerald-900 text-white border border-emerald-950 rounded uppercase hover:bg-emerald-800 transition-colors"
+                                        className="text-[10px] font-bold px-2 py-1 bg-zinc-900 text-white border border-zinc-950 rounded uppercase hover:bg-zinc-800 transition-colors"
                                       >
                                         Save
                                       </button>
@@ -638,19 +641,19 @@ export default function CategoriesPage() {
                                         <HasPermission do="write:categories">
                                           <button
                                             onClick={() => handleToggleStatus(cat.id, cat.isActive)}
-                                            className={`p-2 border rounded-lg transition-colors ${
+                                            className={`p-2 border rounded-xl transition-all ${
                                               cat.isActive === 1
-                                                ? 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100'
-                                                : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100'
+                                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                                : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                                             }`}
                                             title={
                                               cat.isActive === 1 ? 'Ẩn danh mục' : 'Hiện danh mục'
                                             }
                                           >
                                             {cat.isActive === 1 ? (
-                                              <ToggleLeft className="w-4 h-4" />
-                                            ) : (
                                               <ToggleRight className="w-4 h-4" />
+                                            ) : (
+                                              <ToggleLeft className="w-4 h-4" />
                                             )}
                                           </button>
                                         </HasPermission>
@@ -664,7 +667,7 @@ export default function CategoriesPage() {
                                                 categoryName: cat.name,
                                               });
                                             }}
-                                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                            className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                                             title="Lịch sử"
                                           >
                                             <History className="w-4 h-4" />
@@ -673,7 +676,7 @@ export default function CategoriesPage() {
 
                                         <Link
                                           href={`/admin/products?category=${cat.id}`}
-                                          className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                          className="p-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all"
                                           title="Sản phẩm"
                                         >
                                           <Package className="w-4 h-4" />
@@ -685,7 +688,7 @@ export default function CategoriesPage() {
                                         <a
                                           href={`/category/${cat.slug}`}
                                           target="_blank"
-                                          className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                          className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                                           title="Xem trên Web"
                                         >
                                           <Globe className="w-4 h-4" />
@@ -694,7 +697,7 @@ export default function CategoriesPage() {
                                         <HasPermission do="write:categories">
                                           <button
                                             onClick={() => handleEdit(cat)}
-                                            className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors"
+                                            className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
                                             title="Chỉnh sửa"
                                           >
                                             <Edit className="w-4 h-4" />
@@ -704,7 +707,7 @@ export default function CategoriesPage() {
                                         <HasPermission do="delete:categories">
                                           <button
                                             onClick={() => handleDelete(cat.id)}
-                                            className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                                            className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                                             title="Xóa"
                                           >
                                             <Trash2 className="w-4 h-4" />

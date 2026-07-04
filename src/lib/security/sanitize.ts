@@ -111,3 +111,23 @@ export function normalizeEmail(email: string): string {
   if (!email) return '';
   return email.toLowerCase().trim();
 }
+
+export function isSafePublicUrl(value: unknown, allowRelative: boolean = true): value is string {
+  if (typeof value !== 'string') return false;
+
+  const input = value.trim();
+  if (!input || input.length > 2048 || /[\u0000-\u001f\u007f]/.test(input)) {
+    return false;
+  }
+
+  if (allowRelative && input.startsWith('/') && !input.startsWith('//') && !input.includes('\\')) {
+    return true;
+  }
+
+  try {
+    const url = new URL(input);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}

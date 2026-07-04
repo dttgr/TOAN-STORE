@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { vouchers as vouchersTable, users, notifications } from '@/lib/db/schema';
 import { eq, and, sql, desc, count, isNull, ne } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { hashEmail, decrypt } from '@/lib/security/encryption';
@@ -12,9 +12,9 @@ import { hashEmail, decrypt } from '@/lib/security/encryption';
  */
 export async function GET(request: NextRequest) {
   try {
-    const adminAuth = await checkAdminAuth();
+    const adminAuth = await requirePermission('read:vouchers');
     if (!adminAuth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem voucher');
     }
 
     const { searchParams } = new URL(request.url);
@@ -81,9 +81,9 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const adminAuth = await checkAdminAuth();
+    const adminAuth = await requirePermission('write:vouchers');
     if (!adminAuth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền tạo voucher');
     }
 
     const body = await request.json();
@@ -92,6 +92,7 @@ export async function POST(request: NextRequest) {
       value,
       description,
       recipient_email,
+      recipient_user_id, // Direct user ID — dùng cho chức năng Tặng Code AI từ trang Users
       valid_until,
       discount_type,
       min_order_value,
@@ -116,9 +117,22 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.error('Mã voucher này đã tồn tại và đang hoạt động.', 400);
     }
 
-    // Validate and lookup recipient_email if provided
-    let targetUserId = null;
-    if (recipient_email) {
+    // Resolve recipient user:
+    // Priority: recipient_user_id (direct, from AI gift) > recipient_email (lookup by hash)
+    let targetUserId: number | null = null;
+
+    if (recipient_user_id) {
+      // Direct user ID — skip email lookup entirely (handles encrypted-email users)
+      const [user] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, Number(recipient_user_id)))
+        .limit(1);
+      if (!user) {
+        return ResponseWrapper.error('Không tìm thấy người dùng với ID này', 400);
+      }
+      targetUserId = user.id;
+    } else if (recipient_email) {
       const emailHash = hashEmail(recipient_email);
       const [user] = await db
         .select({ id: users.id })
@@ -127,9 +141,19 @@ export async function POST(request: NextRequest) {
         .limit(1);
 
       if (!user) {
-        return ResponseWrapper.error('Email người nhận không tồn tại', 400);
+        // Fallback: try plain email column for non-encrypted users
+        const [userByPlain] = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.email, recipient_email))
+          .limit(1);
+        if (userByPlain) {
+          targetUserId = userByPlain.id;
+        }
+        // If still not found — allow creating voucher without user binding (don't block)
+      } else {
+        targetUserId = user.id;
       }
-      targetUserId = user.id;
     }
 
     // Parse values
@@ -244,9 +268,9 @@ export async function POST(request: NextRequest) {
  */
 export async function PUT(request: NextRequest) {
   try {
-    const adminAuth = await checkAdminAuth();
+    const adminAuth = await requirePermission('write:vouchers');
     if (!adminAuth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật voucher');
     }
 
     const {
@@ -383,9 +407,9 @@ export async function PUT(request: NextRequest) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    const adminAuth = await checkAdminAuth();
+    const adminAuth = await requirePermission('delete:vouchers');
     if (!adminAuth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa voucher');
     }
 
     const { searchParams } = new URL(request.url);

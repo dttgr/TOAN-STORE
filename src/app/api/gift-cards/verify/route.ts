@@ -1,20 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { giftCards, giftCardLockouts } from '@/lib/db/schema';
 import { eq, and, or, sql, desc, isNull, gt, gte } from 'drizzle-orm';
 import { decrypt, hashGiftCard } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { getClientIp } from '@/lib/security/ip-utils';
 
 // Cấu hình giới hạn
 const MAX_IP_ATTEMPTS_PER_30MIN = 8;
 const MAX_CARD_FAILED_ATTEMPTS = 5;
-
-// Lấy IP của user
-function getClientIp(req: NextRequest) {
-  let ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown';
-  if (ip.includes(',')) ip = ip.split(',')[0].trim();
-  return ip;
-}
 
 // Hàm ghi log phạt IP
 async function handleIpPenalty(
@@ -49,7 +44,7 @@ async function handleIpPenalty(
 /**
  * API Kiểm tra số dư và trạng thái thẻ quà tặng.
  */
-export async function POST(req: NextRequest) {
+async function verifyGiftCardHandler(req: NextRequest) {
   try {
     const body: any = await req.json();
     const { cardNumber, pin } = body;
@@ -69,7 +64,7 @@ export async function POST(req: NextRequest) {
     const hashedCardNumber = hashGiftCard(cardNumber);
 
     // 1. Kiểm tra IP Lockout
-    const clientIp = getClientIp(req);
+    const clientIp = await getClientIp(req);
     const [lockout] = await db
       .select()
       .from(giftCardLockouts)
@@ -156,3 +151,9 @@ export async function POST(req: NextRequest) {
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }
 }
+
+export const POST = withRateLimit(verifyGiftCardHandler, {
+  tag: 'gift-card-verify',
+  limit: 20,
+  windowMs: 30 * 60 * 1000,
+});

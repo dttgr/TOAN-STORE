@@ -43,10 +43,10 @@ echo "✅ Backup completed: ${DB_NAME}_${TIMESTAMP}.sql.gz"
 
 ```bash
 # Backup
-docker exec toan-store-db mysqldump -u root toan_store | gzip > backup_$(date +%F).sql.gz
+docker exec toan-store-db sh -lc 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" toan_store' | gzip > backup_$(date +%F).sql.gz
 
 # Restore
-gunzip < backup_2026-03-04.sql.gz | docker exec -i toan-store-db mysql -u root toan_store
+gunzip < backup_2026-03-04.sql.gz | docker exec -i toan-store-db sh -lc 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" toan_store'
 ```
 
 ### Redis Container
@@ -65,10 +65,10 @@ docker restart toan-store-redis
 
 ```bash
 # Backup (dump)
-curl -X POST 'http://localhost:7700/dumps' -H 'Authorization: Bearer masterKey'
+curl -X POST 'http://localhost:7700/dumps' -H "Authorization: Bearer ${MEILISEARCH_MASTER_KEY}"
 
 # Tạo snapshot
-curl -X POST 'http://localhost:7700/snapshots' -H 'Authorization: Bearer masterKey'
+curl -X POST 'http://localhost:7700/snapshots' -H "Authorization: Bearer ${MEILISEARCH_MASTER_KEY}"
 ```
 
 ---
@@ -85,13 +85,13 @@ pm2 stop toan-store      # Nếu dùng PM2
 ### Step 2: Restore MySQL
 
 ```bash
-mysql -u root -p toan_store < backup_file.sql
+mysql -u root -p"$MYSQL_ROOT_PASSWORD" toan_store < backup_file.sql
 ```
 
 ### Step 3: Verify Data
 
 ```bash
-mysql -u root -p toan_store -e "SELECT COUNT(*) FROM users; SELECT COUNT(*) FROM orders; SELECT COUNT(*) FROM products;"
+mysql -u root -p"$MYSQL_ROOT_PASSWORD" toan_store -e "SELECT COUNT(*) FROM users; SELECT COUNT(*) FROM orders; SELECT COUNT(*) FROM products;"
 ```
 
 ### Step 4: Re-sync Meilisearch

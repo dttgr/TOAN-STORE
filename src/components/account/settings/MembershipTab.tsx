@@ -30,8 +30,8 @@ const TIER_CONFIG: {
     benefits: ['Tích điểm đổi quà', 'Ưu đãi sinh nhật'],
     gradient: 'from-[#8D5524] to-[#C68642]',
     icon: Star,
-    textColor: 'text-amber-900',
-    borderColor: 'border-amber-200',
+    textColor: 'text-zinc-900',
+    borderColor: 'border-zinc-200',
   },
   silver: {
     name: 'Bạc (Silver)',
@@ -48,8 +48,8 @@ const TIER_CONFIG: {
     benefits: ['Tất cả quyền lợi hạng Bạc', 'Giảm 10% khi mua hàng', 'Quà tặng độc quyền'],
     gradient: 'from-[#D4AF37] to-[#FFD700]',
     icon: Crown,
-    textColor: 'text-yellow-700',
-    borderColor: 'border-yellow-300',
+    textColor: 'text-zinc-700',
+    borderColor: 'border-zinc-300',
   },
   platinum: {
     name: 'Bạch kim (Platinum)',
@@ -57,8 +57,8 @@ const TIER_CONFIG: {
     benefits: ['Tất cả quyền lợi hạng Vàng', 'Giảm 15% khi mua hàng', 'Ưu đãi VIP & Early Access'],
     gradient: 'from-[#303F9F] to-[#7986CB]',
     icon: ShieldCheck,
-    textColor: 'text-indigo-900',
-    borderColor: 'border-indigo-200',
+    textColor: 'text-zinc-900',
+    borderColor: 'border-zinc-200',
   },
 };
 
@@ -180,7 +180,9 @@ export default function MembershipTab({
               }`}
             >
               {isActive && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-black text-white text-[10px] font-black uppercase px-3 py-1 rounded-full shadow-lg whitespace-nowrap">
+                <div
+                  className={`absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r ${config.gradient} text-white text-[10px] font-black uppercase px-3 py-1 rounded-full shadow-lg whitespace-nowrap`}
+                >
                   Hạng của bạn
                 </div>
               )}
@@ -207,7 +209,7 @@ export default function MembershipTab({
                     className="flex items-start gap-2 text-xs font-bold text-gray-700 leading-relaxed"
                   >
                     <div
-                      className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? 'bg-black' : 'bg-gray-300'}`}
+                      className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 bg-gradient-to-br ${isActive ? config.gradient : 'from-gray-300 to-gray-300'}`}
                     />
                     {benefit}
                   </li>

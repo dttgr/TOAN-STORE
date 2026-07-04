@@ -59,7 +59,7 @@ Address Management
 60: ✅ Xóa địa chỉ giao hàng
 61: ✅ Đặt địa chỉ mặc định
 62: ✅ Hỗ trợ nhiều địa chỉ (tối đa 10)
-63: [ ] Google Places API integration (Auto-complete địa chỉ)
+63: ✅ Google Places API integration (Auto-complete địa chỉ)
 64: ✅ Validate địa chỉ tồn tại
 
 Account Settings

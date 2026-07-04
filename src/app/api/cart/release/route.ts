@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { releaseStock } from '@/lib/inventory/reservation';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Giải phóng tài nguyên đặt chỗ (Release Reservation).
@@ -9,7 +10,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * - Được gọi khi người dùng HỦY thanh toán hoặc quay lại giỏ hàng.
  * - Giải phóng số lượng sản phẩm được tạm giữ để người khác có thể mua.
  */
-export async function POST(request: NextRequest) {
+async function releaseCartReservationHandler(request: NextRequest) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -18,7 +19,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { sessionId } = body;
 
-    if (!sessionId) {
+    if (typeof sessionId !== 'string' || !/^[A-Za-z0-9:_-]{8,128}$/.test(sessionId)) {
       return ResponseWrapper.error('Session ID là bắt buộc', 400);
     }
 
@@ -34,3 +35,9 @@ export async function POST(request: NextRequest) {
     return ResponseWrapper.serverError('Lỗi server khi giải phóng sản phẩm', error);
   }
 }
+
+export const POST = withRateLimit(releaseCartReservationHandler, {
+  tag: 'cart_release',
+  limit: 60,
+  windowMs: 15 * 60 * 1000,
+});

@@ -11,6 +11,20 @@ import * as z from 'zod';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 
+function getPublicFooterHref(href?: string) {
+  if (!href) return '#';
+  if (href === '/orders' || href.startsWith('/orders?') || href.startsWith('/orders/')) {
+    return '/order-lookup';
+  }
+  if (href === '/wishlist' || href.startsWith('/wishlist?') || href.startsWith('/wishlist/')) {
+    return '/sign-in?returnUrl=/wishlist';
+  }
+  if (href === '/account' || href.startsWith('/account?') || href.startsWith('/account/')) {
+    return '/sign-in?returnUrl=/account/settings';
+  }
+  return href;
+}
+
 /**
  * Footer Component
  * Hiển thị phần chân trang của toàn bộ website.
@@ -103,32 +117,32 @@ const Footer = () => {
   // Đối tượng chứa toàn bộ các link ở Footer phân chia theo từng danh mục
   const footerLinks = {
     featured: [
-      { name: 'Air Force 1', href: '/air-force-1' },
-      { name: 'Jordan 1', href: '/jordan-1' },
-      { name: 'Air Max Dn', href: '/air-max-dn' },
-      { name: 'Vomero', href: '/vomero' },
+      { name: 'Air Force 1', href: '/search?q=Air%20Force%201' },
+      { name: 'Jordan 1', href: '/search?q=Jordan%201' },
+      { name: 'Air Max Dn', href: '/search?q=Air%20Max' },
+      { name: 'Vomero', href: '/search?q=Vomero' },
     ],
     shoes: [
       { name: 'All Shoes', href: '/shoes' },
-      { name: 'Jordan Shoes', href: '/jordan-shoes' },
-      { name: 'Running Shoes', href: '/running-shoes' },
-      { name: 'Basketball Shoes', href: '/basketball-shoes' },
+      { name: 'Jordan Shoes', href: '/shoes?brand=jordan' },
+      { name: 'Running Shoes', href: '/shoes?sport=running' },
+      { name: 'Basketball Shoes', href: '/shoes?sport=basketball' },
     ],
     clothing: [
       { name: 'All Clothing', href: '/clothing' },
-      { name: 'Tops & T-Shirts', href: '/tops-t-shirts' },
-      { name: 'Shorts', href: '/shorts' },
-      { name: 'Hoodies & Pullovers', href: '/hoodies-pullovers' },
+      { name: 'Tops & T-Shirts', href: '/clothing?type=tops' },
+      { name: 'Shorts', href: '/clothing?type=shorts' },
+      { name: 'Hoodies & Pullovers', href: '/clothing?type=hoodies' },
     ],
     kids: [
-      { name: 'Infant & Toddler Shoes', href: '/kids/infant-toddler-shoes' },
-      { name: 'Kids Shoes', href: '/kids-shoes' },
-      { name: 'Kids Basketball Shoes', href: '/kids-basketball-shoes' },
-      { name: 'Kids Running Shoes', href: '/kids-running-shoes' },
+      { name: 'Infant & Toddler Shoes', href: '/kids?age=toddler' },
+      { name: 'Kids Shoes', href: '/kids?category=shoes' },
+      { name: 'Kids Basketball Shoes', href: '/kids?sport=basketball' },
+      { name: 'Kids Running Shoes', href: '/kids?sport=running' },
     ],
     help: [
       { name: t.footer.get_help, href: '/help' },
-      { name: t.footer.order_status, href: '/orders' },
+      { name: t.footer.order_status, href: '/order-lookup' },
       { name: t.footer.shipping, href: '/help/shipping-delivery' },
       { name: t.footer.returns, href: '/help/returns' },
       { name: t.footer.cancellation, href: '/help/order-cancellation' },
@@ -152,6 +166,10 @@ const Footer = () => {
     ],
   };
 
+  if (!isMounted) {
+    return <footer className="bg-[#111] min-h-[400px]" />;
+  }
+
   return (
     <footer className="bg-[#111] text-white pt-10">
       <div className="toan-container">
@@ -164,7 +182,7 @@ const Footer = () => {
                 dynamicData.menus.footer_main.map((link: any, idx: number) => (
                   <Link
                     key={link.id || idx}
-                    href={link.href}
+                    href={getPublicFooterHref(link.href)}
                     className="text-white font-helvetica-medium text-sm"
                   >
                     {language === 'en' ? link.titleEn || link.title : link.title}
@@ -199,7 +217,7 @@ const Footer = () => {
               ).map((link: any, idx: number) => (
                 <Link
                   key={link.id || idx}
-                  href={link.href}
+                  href={getPublicFooterHref(link.href)}
                   className="text-gray-400 hover:text-white text-xs"
                 >
                   {language === 'en'
@@ -220,7 +238,7 @@ const Footer = () => {
               ).map((link: any, idx: number) => (
                 <Link
                   key={link.id || idx}
-                  href={link.href}
+                  href={getPublicFooterHref(link.href)}
                   className="text-gray-400 hover:text-white text-xs"
                 >
                   {language === 'en'
@@ -239,7 +257,7 @@ const Footer = () => {
                 ? dynamicData.menus.footer_promos.map((link: any, idx: number) => (
                     <Link
                       key={link.id || idx}
-                      href={link.href}
+                      href={getPublicFooterHref(link.href)}
                       className="text-gray-400 hover:text-white text-xs"
                     >
                       {language === 'en' ? link.titleEn || link.title : link.title}
@@ -294,7 +312,7 @@ const Footer = () => {
               {/* Hiển thị thông báo trạng thái Gửi Email */}
               {isMounted && message && (
                 <p
-                  className={`text-xs mt-2 ${messageType === 'success' ? 'text-green-400' : 'text-red-400'}`}
+                  className={`text-xs mt-2 ${messageType === 'success' ? 'text-zinc-400' : 'text-zinc-400'}`}
                 >
                   {message}
                 </p>
@@ -304,71 +322,79 @@ const Footer = () => {
         </div>
 
         {/* Khối biểu tượng Mạng xã hội (Social Media Links) */}
-        <div className="flex space-x-4 py-5">
-          <a
-            href={dynamicData?.socialLinks?.twitter || '#'}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-gray-500 rounded-full p-2 hover:bg-white hover:text-gray-800 transition"
-          >
-            <Twitter className="w-6 h-6" />
-          </a>
-          <a
-            href={dynamicData?.socialLinks?.facebook || '#'}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-gray-500 rounded-full p-2 hover:bg-white hover:text-gray-800 transition"
-          >
-            <Facebook className="w-6 h-6" />
-          </a>
-          <a
-            href={dynamicData?.socialLinks?.youtube || '#'}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-gray-500 rounded-full p-2 hover:bg-white hover:text-gray-800 transition"
-          >
-            <Youtube className="w-6 h-6" />
-          </a>
-          <a
-            href={dynamicData?.socialLinks?.instagram || '#'}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="bg-gray-500 rounded-full p-2 hover:bg-white hover:text-gray-800 transition"
-          >
-            <Instagram className="w-6 h-6" />
-          </a>
-        </div>
+        {(() => {
+          const activeSocials = [
+            { name: 'Facebook', icon: Facebook, href: dynamicData?.socialLinks?.facebook },
+            { name: 'Instagram', icon: Instagram, href: dynamicData?.socialLinks?.instagram },
+            { name: 'Twitter', icon: Twitter, href: dynamicData?.socialLinks?.twitter },
+            { name: 'YouTube', icon: Youtube, href: dynamicData?.socialLinks?.youtube },
+          ].filter(
+            (item) =>
+              item.href &&
+              typeof item.href === 'string' &&
+              item.href.trim() !== '' &&
+              item.href !== '#'
+          );
+
+          if (activeSocials.length === 0) return null;
+
+          return (
+            <div className="flex items-center space-x-3 py-5">
+              {activeSocials.map((item) => {
+                const IconComponent = item.icon;
+                return (
+                  <a
+                    key={item.name}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={item.name}
+                    className="bg-zinc-800 text-zinc-300 hover:bg-white hover:text-black rounded-full p-2.5 transition-all duration-300 shadow-xs border border-zinc-700/50 hover:scale-110 active:scale-95"
+                  >
+                    <IconComponent className="w-5 h-5" />
+                  </a>
+                );
+              })}
+            </div>
+          );
+        })()}
 
         {/* Khối bản quyền, Vị trí và Các chính sách (Privacy & Legal Links) */}
-        <div className="py-6 border-t border-gray-700 flex flex-col md:flex-row justify-between text-gray-400 text-[10px]">
-          <div className="flex items-center space-x-2 mb-4 md:mb-0">
-            <div className="flex items-center gap-4">
-              <span className="flex items-center text-white">
-                <MapPin className="w-4 h-4" />
-                <span className="ml-1">
-                  {dynamicData?.settings?.store_address || t.footer.location}
+        <div className="py-6 border-t border-gray-700 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 text-gray-400 text-[10px]">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 flex-wrap w-full lg:w-auto">
+            <span className="flex items-center text-white break-words text-left">
+              <MapPin className="w-4 h-4 flex-shrink-0" />
+              <span className="ml-1 leading-normal">
+                {dynamicData?.settings?.store_address || t.footer.location}
+              </span>
+              {dynamicData?.settings?.store_phone && (
+                <span className="ml-2 text-gray-400 flex-shrink-0">
+                  | {dynamicData?.settings?.store_phone}
                 </span>
-                {dynamicData?.settings?.store_phone && (
-                  <span className="ml-4 text-gray-400">| {dynamicData?.settings?.store_phone}</span>
-                )}
-              </span>
+              )}
+            </span>
 
-              {/* Nút Đổi Ngôn Ngữ (VI/EN) */}
+            {/* Nút Đổi Ngôn Ngữ (VI/EN) */}
+            <div className="flex-shrink-0 text-left">
               <LanguageSwitcher theme="dark" />
-
-              <span className="text-white">
-                {(language === 'en'
-                  ? dynamicData?.settings?.copyright_text_en
-                  : dynamicData?.settings?.copyright_text) ||
-                  `© ${new Date().getFullYear()} TOAN Store, Inc. ${t.footer.rights}`}
-              </span>
             </div>
+
+            <span className="text-white text-left leading-normal">
+              {(language === 'en'
+                ? dynamicData?.settings?.copyright_text_en
+                : dynamicData?.settings?.copyright_text) ||
+                `© ${new Date().getFullYear()} TOAN Store, Inc. ${t.footer.rights}`}
+            </span>
           </div>
 
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {dynamicData?.menus?.footer_bottom && dynamicData.menus.footer_bottom.length > 0 ? (
               dynamicData.menus.footer_bottom.map((link: any, idx: number) => (
-                <Link key={link.id || idx} href={link.href} className="hover:text-white">
+                <Link
+                  key={link.id || idx}
+                  href={getPublicFooterHref(link.href)}
+                  className="hover:text-white"
+                >
                   {language === 'en' ? link.titleEn || link.title : link.title}
                 </Link>
               ))

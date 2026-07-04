@@ -105,21 +105,20 @@ export default function OrdersPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'confirmed':
-        return 'bg-blue-100 text-blue-800';
-      case 'shipping':
-        return 'bg-purple-100 text-purple-800';
-      case 'delivered':
-        return 'bg-green-100 text-green-800';
-      case 'cancelled':
-        return 'bg-red-100 text-red-800';
       case 'pending_payment_confirmation':
-        return 'bg-orange-100 text-orange-800';
+        return 'bg-amber-50 text-amber-700 border border-amber-200/60';
+      case 'confirmed':
       case 'payment_received':
-        return 'bg-teal-100 text-teal-800';
+        return 'bg-emerald-50 text-emerald-700 border border-emerald-200/60';
+      case 'shipping':
+      case 'shipped':
+        return 'bg-sky-50 text-sky-700 border border-sky-200/60';
+      case 'delivered':
+        return 'bg-teal-50 text-teal-700 border border-teal-200/60';
+      case 'cancelled':
+        return 'bg-rose-50 text-rose-700 border border-rose-200/60';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-gray-50 text-gray-700 border border-gray-200/60';
     }
   };
 
@@ -208,7 +207,7 @@ export default function OrdersPage() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <p className="text-red-600 mb-4">{error}</p>
+          <p className="text-zinc-600 mb-4">{error}</p>
           <Link href="/sign-in" className="text-black underline hover:no-underline">
             {t.common.login}
           </Link>
@@ -227,7 +226,7 @@ export default function OrdersPage() {
               <h1 className="text-3xl font-bold mb-2">{t.orders.title}</h1>
               <p className="text-gray-600">{t.orders.subtitle}</p>
             </div>
-            <Link href="/" className="text-blue-600 hover:text-blue-800">
+            <Link href="/" className="text-zinc-600 hover:text-zinc-800">
               ← {t.orders.back_home}
             </Link>
           </div>
@@ -341,7 +340,7 @@ export default function OrdersPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="rounded-full border-blue-500 text-blue-500 hover:bg-blue-50"
+                          className="rounded-full border-zinc-500 text-zinc-500 hover:bg-zinc-50"
                         >
                           {t.orders.track_order}
                         </Button>

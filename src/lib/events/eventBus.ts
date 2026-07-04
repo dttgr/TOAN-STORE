@@ -18,13 +18,26 @@ export interface AppEvent<T = any> {
 }
 
 class EventBus {
-  private queue: Queue;
+  private queue: Queue | null = null;
   private static instance: EventBus;
 
-  private constructor() {
-    this.queue = new Queue('app-events', {
-      connection: redisConfiguration,
-    });
+  private constructor() {}
+
+  private getQueue() {
+    if (!this.queue) {
+      this.queue = new Queue('app-events', {
+        connection: redisConfiguration,
+      });
+    }
+
+    return this.queue;
+  }
+
+  public async close() {
+    if (this.queue) {
+      await this.queue.close();
+      this.queue = null;
+    }
   }
 
   public static getInstance(): EventBus {
@@ -47,7 +60,7 @@ class EventBus {
       };
 
       // 1. Async Processing (BullMQ)
-      await this.queue.add(type, event, {
+      await this.getQueue().add(type, event, {
         attempts: 3,
         backoff: { type: 'exponential', delay: 1000 },
         removeOnComplete: true,

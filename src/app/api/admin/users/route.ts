@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { encrypt, decrypt } from '@/lib/security/encryption';
 import { db } from '@/lib/db/drizzle';
 import { users as usersSchema } from '@/lib/db/schema';
@@ -18,8 +18,8 @@ import { stripHtmlTags } from '@/lib/security/sanitize';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:users');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem danh sách người dùng');
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
@@ -97,8 +97,8 @@ export async function GET(request: NextRequest) {
  */
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:users');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật người dùng');
 
     const body = await request.json();
     const { id, ...updates } = body;
@@ -224,8 +224,8 @@ export async function PUT(request: NextRequest) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('delete:users');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xóa người dùng');
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

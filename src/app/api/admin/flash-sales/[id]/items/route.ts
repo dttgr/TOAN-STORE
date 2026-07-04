@@ -2,16 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { flashSales as flashSalesTable, flashSaleItems, products } from '@/lib/db/schema';
 import { eq, and, ne, or, lt, gt, lte, gte, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * POST - Add product to flash sale
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:flash_sales');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const { id: idStr } = await params;
@@ -146,6 +147,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         },
       });
 
+    await logAdminAction(
+      admin.userId,
+      'ADD_FLASH_SALE_ITEM',
+      'flash_sale_items',
+      id,
+      null,
+      { flashSaleId: id, productId, productName: product.name, flashPrice, quantityLimit },
+      request
+    );
+
     return NextResponse.json({ success: true, message: 'Product added to flash sale' });
   } catch (error) {
     console.error('Add flash sale item error:', error);
@@ -161,9 +172,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:flash_sales');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const { id: idStr } = await params;
@@ -179,6 +190,16 @@ export async function DELETE(
     await db
       .delete(flashSaleItems)
       .where(and(eq(flashSaleItems.flashSaleId, id), eq(flashSaleItems.productId, productId)));
+
+    await logAdminAction(
+      admin.userId,
+      'REMOVE_FLASH_SALE_ITEM',
+      'flash_sale_items',
+      id,
+      { flashSaleId: id, productId },
+      null,
+      request
+    );
 
     return NextResponse.json({ success: true, message: 'Product removed from flash sale' });
   } catch (error) {

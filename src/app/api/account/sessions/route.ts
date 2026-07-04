@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { verifyAuth } from '@/lib/auth/auth';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * GET /api/account/sessions
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
  * Thu hồi một phiên đăng nhập cụ thể theo sessionId.
  * Nếu sessionId = 'all' thì thu hồi tất cả (ngoại trừ phiên hiện tại).
  */
-export async function DELETE(req: NextRequest) {
+async function deleteSessionHandler(req: NextRequest) {
   const session = await verifyAuth();
   if (!session) {
     return ResponseWrapper.unauthorized();
@@ -66,7 +67,7 @@ export async function DELETE(req: NextRequest) {
       return ResponseWrapper.success(null, 'Đã đăng xuất khỏi tất cả thiết bị');
     }
 
-    if (!sessionId) {
+    if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 128) {
       return ResponseWrapper.error('Thiếu sessionId', 400);
     }
 
@@ -77,3 +78,9 @@ export async function DELETE(req: NextRequest) {
     return ResponseWrapper.serverError('Lỗi server', error);
   }
 }
+
+export const DELETE = withRateLimit(deleteSessionHandler, {
+  tag: 'auth_account_sessions',
+  limit: 20,
+  windowMs: 15 * 60 * 1000,
+});

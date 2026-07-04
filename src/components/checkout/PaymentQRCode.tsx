@@ -13,9 +13,17 @@ export default function PaymentQRCode({
   amount,
   description,
   accountName = process.env.NEXT_PUBLIC_BANK_ACCOUNT_NAME || 'TOAN Store',
-  accountNumber = process.env.NEXT_PUBLIC_BANK_ACCOUNT_NUMBER || '113366668888',
+  accountNumber = process.env.NEXT_PUBLIC_BANK_ACCOUNT_NUMBER || '',
   bankId = process.env.NEXT_PUBLIC_BANK_ID || 'MB',
 }: PaymentQRCodeProps) {
+  if (!accountNumber || !bankId) {
+    return (
+      <div className="p-4 bg-zinc-50 border border-zinc-200 rounded-lg text-sm text-zinc-700">
+        Chưa cấu hình thông tin chuyển khoản.
+      </div>
+    );
+  }
+
   // Securely generate URL via server proxy to hide API KEY
   const params = new URLSearchParams({
     acc: accountNumber,
@@ -40,7 +48,7 @@ export default function PaymentQRCode({
       <p className="text-sm text-gray-500 mb-2">Quét mã để thanh toán</p>
       <div className="text-center text-sm">
         <p>
-          <strong>Ngân hàng:</strong> MB Bank
+          <strong>Ngân hàng:</strong> {bankId}
         </p>
         <p>
           <strong>Số tài khoản:</strong> {accountNumber}
@@ -57,7 +65,7 @@ export default function PaymentQRCode({
         </p>
       </div>
       {process.env.NODE_ENV !== 'production' && (
-        <div className="mt-4 p-3 bg-yellow-50 text-yellow-800 text-xs rounded border border-yellow-200">
+        <div className="mt-4 p-3 bg-zinc-50 text-zinc-800 text-xs rounded border border-zinc-200">
           Lưu ý: Đây là mã demo. Không chuyển tiền thật!
         </div>
       )}

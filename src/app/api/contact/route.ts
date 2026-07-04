@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { saveContactMessage } from '@/lib/db/mysql';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
@@ -71,7 +71,7 @@ async function contactHandler(req: NextRequest) {
   }
 }
 
-export const POST = withRateLimit(contactHandler as any, {
+export const POST = withRateLimit(contactHandler, {
   tag: 'contact',
   limit: 5,
   windowMs: 60 * 1000, // 5 requests per minute

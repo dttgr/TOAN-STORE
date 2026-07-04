@@ -82,12 +82,22 @@ export async function GET() {
       })),
     };
 
-    // Cache for 5 minutes
-    await setCache(CACHE_KEY, responseData, 300);
+    // Cache for remaining time of the flash sale, max 5 minutes (300 seconds)
+    const ttl = Math.min(
+      300,
+      Math.max(1, Math.floor((new Date(flashSale.endTime).getTime() - Date.now()) / 1000))
+    );
+    await setCache(CACHE_KEY, responseData, ttl);
 
     return ResponseWrapper.success(responseData);
   } catch (error) {
     console.error('Get flash sale error:', error);
-    return ResponseWrapper.serverError('Failed to get flash sale', error);
+    return ResponseWrapper.success(
+      null,
+      'Flash sale unavailable - defaulting to inactive',
+      200,
+      undefined,
+      { degraded: true }
+    );
   }
 }

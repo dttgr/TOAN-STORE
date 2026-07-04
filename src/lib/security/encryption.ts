@@ -66,7 +66,7 @@ export function decrypt(encryptedText: string): string {
     let decrypted = decipher.update(encrypted, 'hex', 'utf8');
     decrypted += decipher.final('utf8');
     return decrypted;
-  } catch (error) {
+  } catch (_error) {
     // If it fails, it might have been encrypted with the legacy default key
     const DEFAULT_KEY = crypto
       .createHash('sha256')
@@ -82,7 +82,7 @@ export function decrypt(encryptedText: string): string {
       let decrypted = decipherFallback.update(encrypted, 'hex', 'utf8');
       decrypted += decipherFallback.final('utf8');
       return decrypted;
-    } catch (fallbackError) {
+    } catch (_fallbackError) {
       console.warn('Decryption failed for both current and legacy keys.');
       return encryptedText;
     }

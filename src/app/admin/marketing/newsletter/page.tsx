@@ -17,15 +17,9 @@ import {
   Smartphone,
   Monitor,
   Zap,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-
-interface Subscriber {
-  id: number;
-  email: string;
-  name: string | null;
-  subscribedAt: string;
-}
 
 interface Campaign {
   id: number;
@@ -42,6 +36,14 @@ export default function NewsletterMarketingPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [sampleName, setSampleName] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
+
+  // AI Generation States
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiCampaignType, setAiCampaignType] = useState('promotion');
+  const [aiTone, setAiTone] = useState('năng động');
+  const [aiDiscountInfo, setAiDiscountInfo] = useState('');
 
   // Form state
   const [formData, setFormData] = useState({
@@ -69,9 +71,53 @@ export default function NewsletterMarketingPage() {
         }
       }
     } catch (error) {
+      console.error('Error fetching subscribers:', error);
       toast.error('Lỗi khi tải dữ liệu');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGenerateAiContent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiTopic.trim()) {
+      toast.error('Vui lòng nhập chủ đề bản tin');
+      return;
+    }
+
+    try {
+      setAiGenerating(true);
+      const response = await fetch('/api/admin/ai/generate-newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: aiTopic,
+          campaignType: aiCampaignType,
+          tone: aiTone,
+          discountInfo: aiDiscountInfo || null,
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        setFormData({
+          subject: data.data.subject,
+          title: data.data.title,
+          message: data.data.message,
+        });
+        toast.success('Đã sinh nội dung bản tin bằng AI thành công!');
+        setIsAiModalOpen(false);
+        // Reset AI Form
+        setAiTopic('');
+        setAiDiscountInfo('');
+      } else {
+        toast.error(data.message || 'Lỗi khi tạo nội dung bằng AI');
+      }
+    } catch (error) {
+      console.error('AI generation error:', error);
+      toast.error('Lỗi kết nối với máy chủ AI');
+    } finally {
+      setAiGenerating(false);
     }
   };
 
@@ -94,6 +140,7 @@ export default function NewsletterMarketingPage() {
         toast.error(data.message || 'Lỗi khi gửi email');
       }
     } catch (error) {
+      console.error('Error sending broadcast:', error);
       toast.error('Có lỗi xảy ra');
     } finally {
       setSending(false);
@@ -107,7 +154,7 @@ export default function NewsletterMarketingPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black text-zinc-900 tracking-tight flex items-center gap-3">
-              <div className="p-2 bg-red-500 rounded-lg text-white">
+              <div className="p-2 bg-zinc-500 rounded-lg text-white">
                 <Mail className="w-6 h-6" />
               </div>
               Newsletter Campaign
@@ -119,7 +166,7 @@ export default function NewsletterMarketingPage() {
 
           <div className="flex items-center gap-3">
             <div className="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+              <div className="w-2 h-2 rounded-full bg-zinc-500 animate-pulse" />
               <div>
                 <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
                   Target Audience
@@ -147,11 +194,21 @@ export default function NewsletterMarketingPage() {
                 <div className="lg:w-1/2 p-6 space-y-6">
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                      <Layout className="w-5 h-5 text-blue-500" /> Cấu hình Nội dung
+                      <Layout className="w-5 h-5 text-zinc-500" /> Cấu hình Nội dung
                     </h2>
-                    <span className="px-2 py-1 bg-blue-100 text-blue-700 text-[10px] font-bold uppercase rounded">
-                      Editor
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsAiModalOpen(true)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-black hover:bg-zinc-800 text-white rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Viết bằng AI 🤖
+                      </button>
+                      <span className="px-2 py-1 bg-zinc-100 text-zinc-700 text-[10px] font-bold uppercase rounded">
+                        Editor
+                      </span>
+                    </div>
                   </div>
 
                   <form id="newsletter-form" onSubmit={handleSendBroadcast} className="space-y-4">
@@ -202,21 +259,21 @@ export default function NewsletterMarketingPage() {
                         className="w-full px-4 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all resize-none leading-relaxed"
                       />
                       <div className="mt-1 flex items-center gap-2 text-[10px] text-zinc-500 font-medium">
-                        <Info size={12} className="text-blue-500" />
+                        <Info size={12} className="text-zinc-500" />
                         Mẹo: Sử dụng{' '}
-                        <code className="bg-gray-100 px-1 rounded text-blue-600 font-bold">
+                        <code className="bg-gray-100 px-1 rounded text-zinc-600 font-bold">
                           {'{name}'}
                         </code>{' '}
                         để chèn tên người nhận (nếu có).
                       </div>
                     </div>
 
-                    <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
+                    <div className="p-4 bg-zinc-50 rounded-lg border border-zinc-200">
                       <div className="flex gap-3">
-                        <AlertTriangle className="w-5 h-5 text-amber-500 flex-shrink-0" />
+                        <AlertTriangle className="w-5 h-5 text-zinc-500 flex-shrink-0" />
                         <div className="space-y-1">
-                          <div className="text-sm font-bold text-amber-900">Lưu ý quan trọng</div>
-                          <p className="text-xs text-amber-800 opacity-80 leading-relaxed">
+                          <div className="text-sm font-bold text-zinc-900">Lưu ý quan trọng</div>
+                          <p className="text-xs text-zinc-800 opacity-80 leading-relaxed">
                             Email sẽ được gửi tới <strong>{total} người đăng ký</strong>. Hãy kiểm
                             tra kỹ nội dung trước khi nhấn nút.
                           </p>
@@ -322,12 +379,12 @@ export default function NewsletterMarketingPage() {
           <div className="xl:col-span-4 lg:col-span-6">
             <div className="bg-white rounded-3xl p-8 border border-gray-100 shadow-xl shadow-gray-200/50 h-full">
               <h3 className="font-bold text-zinc-900 mb-6 flex items-center gap-2">
-                <Info className="w-5 h-5 text-blue-500" /> Best Practices
+                <Info className="w-5 h-5 text-zinc-500" /> Best Practices
               </h3>
               <div className="space-y-6">
                 <div className="flex gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center flex-shrink-0">
-                    <CheckCircle className="w-5 h-5 text-green-500" />
+                  <div className="w-10 h-10 rounded-xl bg-zinc-50 flex items-center justify-center flex-shrink-0">
+                    <CheckCircle className="w-5 h-5 text-zinc-500" />
                   </div>
                   <div>
                     <p className="text-sm font-bold text-zinc-900 mb-1">Unsubscribe Link</p>
@@ -338,8 +395,8 @@ export default function NewsletterMarketingPage() {
                   </div>
                 </div>
                 <div className="flex gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0">
-                    <Zap className="w-5 h-5 text-orange-500" />
+                  <div className="w-10 h-10 rounded-xl bg-zinc-50 flex items-center justify-center flex-shrink-0">
+                    <Zap className="w-5 h-5 text-zinc-500" />
                   </div>
                   <div>
                     <p className="text-sm font-bold text-zinc-900 mb-1">Auto-Formatting</p>
@@ -358,7 +415,7 @@ export default function NewsletterMarketingPage() {
               <div className="relative z-10 flex flex-col md:flex-row gap-8">
                 <div className="flex-1 space-y-4">
                   <h4 className="font-bold flex items-center gap-2 text-lg">
-                    <Calendar className="w-5 h-5 text-red-500" /> Recent Campaign History
+                    <Calendar className="w-5 h-5 text-zinc-500" /> Recent Campaign History
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {campaigns.length === 0 ? (
@@ -366,7 +423,7 @@ export default function NewsletterMarketingPage() {
                         Chưa có lịch sử chiến dịch nào được gửi.
                       </div>
                     ) : (
-                      campaigns.map((item, i) => (
+                      campaigns.map((item) => (
                         <div
                           key={item.id}
                           className="p-4 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition-all group"
@@ -379,7 +436,7 @@ export default function NewsletterMarketingPage() {
                               {new Date(item.sentAt).toLocaleDateString('vi-VN')}
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5 text-[10px] text-red-400 font-black tracking-widest uppercase">
+                          <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-black tracking-widest uppercase">
                             <Users size={10} /> {item.recipientCount} users
                           </div>
                           <div className="text-[10px] text-zinc-500 truncate mt-1">
@@ -390,7 +447,7 @@ export default function NewsletterMarketingPage() {
                     )}
                   </div>
                 </div>
-                <div className="md:w-1/3 flex flex-col justify-center items-center text-center p-6 bg-red-500 rounded-2xl shadow-xl shadow-red-500/20">
+                <div className="md:w-1/3 flex flex-col justify-center items-center text-center p-6 bg-zinc-500 rounded-2xl shadow-xl shadow-zinc-500/20">
                   <Users className="w-10 h-10 mb-3" />
                   <div className="text-2xl font-black">{total}</div>
                   <div className="text-[10px] font-black uppercase tracking-widest opacity-80">
@@ -405,6 +462,127 @@ export default function NewsletterMarketingPage() {
           </div>
         </div>
       </div>
+
+      {/* AI Newsletter Generator Modal */}
+      {isAiModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-50 p-4 backdrop-blur-sm animate-fade-in">
+          <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden border border-zinc-100 flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="p-6 border-b flex justify-between items-center bg-zinc-50">
+              <div>
+                <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-zinc-900 animate-pulse" />
+                  Soạn thảo Bản tin bằng AI Gemini
+                </h3>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Nhập ý tưởng cơ bản, AI sẽ soạn thảo đầy đủ tiêu đề và nội dung email marketing.
+                </p>
+              </div>
+              <button
+                onClick={() => setIsAiModalOpen(false)}
+                className="text-zinc-400 hover:text-zinc-600 transition-colors text-2xl"
+              >
+                &times;
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <form
+              onSubmit={handleGenerateAiContent}
+              className="flex-1 overflow-y-auto p-6 space-y-4"
+            >
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-700 ml-1">
+                  Chủ đề / Ý tưởng bản tin *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={aiTopic}
+                  onChange={(e) => setAiTopic(e.target.value)}
+                  placeholder="Ví dụ: Giới thiệu bộ sưu tập giày Nike Air Max 2026 mới với thiết kế gọn nhẹ, hỗ trợ phản hồi năng lượng..."
+                  className="w-full px-4 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all resize-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-zinc-700 ml-1">
+                    Loại chiến dịch
+                  </label>
+                  <select
+                    value={aiCampaignType}
+                    onChange={(e) => setAiCampaignType(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
+                  >
+                    <option value="khuyến mãi">Khuyến mãi & Giảm giá</option>
+                    <option value="sản phẩm mới">Ra mắt sản phẩm mới</option>
+                    <option value="bản tin định kỳ">Bản tin định kỳ (Newsletter)</option>
+                    <option value="chúc mừng">Tri ân khách hàng</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-zinc-700 ml-1">
+                    Giọng điệu (Tone)
+                  </label>
+                  <select
+                    value={aiTone}
+                    onChange={(e) => setAiTone(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
+                  >
+                    <option value="năng động">Năng động & Thể thao</option>
+                    <option value="sang trọng">Sang trọng & Đẳng cấp</option>
+                    <option value="thân thiện">Thân thiện & Gần gũi</option>
+                    <option value="khẩn cấp">Hối thúc & Tạo khan hiếm</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-zinc-700 ml-1">
+                  Thông tin ưu đãi kèm theo (nếu có)
+                </label>
+                <input
+                  type="text"
+                  value={aiDiscountInfo}
+                  onChange={(e) => setAiDiscountInfo(e.target.value)}
+                  placeholder="Ví dụ: Tặng mã GIAM20 giảm 20% cho 100 khách hàng đầu tiên"
+                  className="w-full px-4 py-2 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-2 focus:ring-black focus:border-transparent outline-none transition-all"
+                />
+              </div>
+
+              {/* Modal Footer */}
+              <div className="pt-4 border-t flex justify-end gap-3 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setIsAiModalOpen(false)}
+                  className="px-4 py-2 border border-zinc-200 text-zinc-700 rounded-lg text-sm font-medium hover:bg-zinc-50 transition-colors"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  disabled={aiGenerating}
+                  className="px-5 py-2 bg-black hover:bg-zinc-800 text-white rounded-lg text-sm font-bold flex items-center gap-2 transition-colors disabled:bg-zinc-300 disabled:cursor-not-allowed"
+                >
+                  {aiGenerating ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Đang biên soạn...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      Tạo nội dung bản tin
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <style jsx>{`
         .custom-scrollbar::-webkit-scrollbar {

@@ -1,6 +1,7 @@
 import { db } from '../drizzle';
 import { products, productImages, categories, productEmbeddings } from '../schema';
 import { eq, and, ne, sql, isNull } from 'drizzle-orm';
+import { getCache, setCache } from '@/lib/redis/cache';
 
 /**
  * Calculates cosine similarity between two vectors
@@ -21,8 +22,24 @@ function cosineSimilarity(vecA: number[], vecB: number[]) {
 }
 
 export async function getSimilarProducts(productId: number, limit: number = 6) {
+  const cacheKey = `products:similar:${productId}:${limit}`;
   try {
-    // 1. Get embedding for the target product
+    // 0. Check cache first
+    const cachedResult = await getCache<any[]>(cacheKey);
+    if (cachedResult) {
+      return cachedResult;
+    }
+
+    // 1. Get the category of the target product
+    const [targetProduct] = await db
+      .select({ categoryId: products.categoryId })
+      .from(products)
+      .where(eq(products.id, productId))
+      .limit(1);
+
+    const categoryId = targetProduct?.categoryId;
+
+    // 2. Get embedding for the target product
     const [targetEmbed] = await db
       .select({ embedding: productEmbeddings.embedding })
       .from(productEmbeddings)
@@ -30,14 +47,10 @@ export async function getSimilarProducts(productId: number, limit: number = 6) {
       .limit(1);
 
     if (!targetEmbed) {
-      // Fallback: If no embedding, return products in same category
-      const targetProduct = db
-        .select({ categoryId: products.categoryId })
-        .from(products)
-        .where(eq(products.id, productId))
-        .limit(1);
+      if (!categoryId) return [];
 
-      return await db
+      // Fallback: If no embedding, return products in the same category
+      const fallbackResult = await db
         .select({
           id: products.id,
           name: products.name,
@@ -53,18 +66,35 @@ export async function getSimilarProducts(productId: number, limit: number = 6) {
         .leftJoin(categories, eq(products.categoryId, categories.id))
         .where(
           and(
-            eq(products.categoryId, sql`(${targetProduct})`),
+            eq(products.categoryId, categoryId),
             ne(products.id, productId),
             eq(products.isActive, 1),
             isNull(products.deletedAt)
           )
         )
         .limit(limit);
+
+      await setCache(cacheKey, fallbackResult, 86400); // Cache fallback results for 24h
+      return fallbackResult;
     }
 
-    const targetEmbedding = JSON.parse(targetEmbed.embedding as string);
+    const targetEmbedding =
+      typeof targetEmbed.embedding === 'string'
+        ? JSON.parse(targetEmbed.embedding)
+        : (targetEmbed.embedding as unknown as number[]);
 
-    // 2. Fetch all other product embeddings
+    const filters = [
+      ne(productEmbeddings.productId, productId),
+      eq(products.isActive, 1),
+      isNull(products.deletedAt),
+    ];
+
+    // Optimize performance: restrict similarity scan space to the same category
+    if (categoryId) {
+      filters.push(eq(products.categoryId, categoryId));
+    }
+
+    // 3. Fetch category-scoped product embeddings
     const allEmbeds = await db
       .select({
         productId: productEmbeddings.productId,
@@ -80,28 +110,28 @@ export async function getSimilarProducts(productId: number, limit: number = 6) {
       .from(productEmbeddings)
       .innerJoin(products, eq(productEmbeddings.productId, products.id))
       .leftJoin(categories, eq(products.categoryId, categories.id))
-      .where(
-        and(
-          ne(productEmbeddings.productId, productId),
-          eq(products.isActive, 1),
-          isNull(products.deletedAt)
-        )
-      );
+      .where(and(...filters));
 
-    // 3. Calculate similarities
+    // 4. Calculate similarities
     const recommendations = allEmbeds.map((item) => {
-      const currentEmbedding = JSON.parse(item.embedding as string);
+      const currentEmbedding =
+        typeof item.embedding === 'string'
+          ? JSON.parse(item.embedding)
+          : (item.embedding as unknown as number[]);
       return {
         ...item,
         similarity: cosineSimilarity(targetEmbedding, currentEmbedding),
       };
     });
 
-    // 4. Sort and limit
-    return recommendations
+    // 5. Sort and limit
+    const finalResult = recommendations
       .sort((a, b) => b.similarity - a.similarity)
       .slice(0, limit)
       .map(({ embedding, similarity, ...rest }) => rest);
+
+    await setCache(cacheKey, finalResult, 86400); // Cache computed similarity for 24h
+    return finalResult;
   } catch (error) {
     console.error('Similar Products Error:', error);
     return [];

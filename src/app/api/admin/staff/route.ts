@@ -1,15 +1,16 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { adminUsers, roles } from '@/lib/db/schema';
-import { eq, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { eq, sql, isNull } from 'drizzle-orm';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
+import { getRedisConnection } from '@/lib/redis/redis';
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:staff');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem nhân viên');
 
     // SECURITY: Only Super Admins can view the full administrator list
     if (admin.role !== 'super_admin') {
@@ -28,7 +29,8 @@ export async function GET(request: NextRequest) {
         twoFactorEnabled: adminUsers.twoFactorEnabled,
       })
       .from(adminUsers)
-      .leftJoin(roles, eq(adminUsers.roleId, roles.id));
+      .leftJoin(roles, eq(adminUsers.roleId, roles.id))
+      .where(isNull(adminUsers.deletedAt));
 
     return ResponseWrapper.success(admins);
   } catch (error) {
@@ -39,8 +41,8 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:staff');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật nhân viên');
 
     // SECURITY: Only Super Admins can manage other admins
     if (admin.role !== 'super_admin') {
@@ -82,6 +84,13 @@ export async function PATCH(request: NextRequest) {
 
     await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id));
 
+    try {
+      const redis = getRedisConnection();
+      await redis.del(`admin_auth:${id}`);
+    } catch (redisErr) {
+      console.error('Failed to invalidate Redis cache for updated admin:', redisErr);
+    }
+
     await logAdminAction(
       admin.userId,
       'UPDATE_STAFF',
@@ -101,8 +110,8 @@ export async function PATCH(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:staff');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền tạo nhân viên');
 
     // SECURITY: Only Super Admins can create new admins
     if (admin.role !== 'super_admin') {

@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { attributes as attributesTable } from '@/lib/db/schema';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { eq, and, asc } from 'drizzle-orm';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
@@ -10,9 +11,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function GET() {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem thuộc tính sản phẩm');
     }
 
     const attributes = await db
@@ -39,9 +40,9 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền tạo thuộc tính sản phẩm');
     }
 
     const { name, slug, type, is_filterable } = await request.json();

@@ -1,19 +1,31 @@
-"use client";
-import React from "react";
-import Link from "next/link";
-import { useWishlist } from "@/contexts/WishlistContext";
-import { useAuth } from "@/contexts/AuthContext";
-import { Heart } from "lucide-react";
-import ProductCard from "@/components/ui/products/ProductCard";
+'use client';
+import React from 'react';
+import Link from 'next/link';
+import { useWishlist } from '@/contexts/WishlistContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { Heart } from 'lucide-react';
+import ProductCard from '@/components/ui/products/ProductCard';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Button } from "@/components/ui/Button";
+import { Button } from '@/components/ui/Button';
 
 export default function WishlistPage() {
   const { wishlist, loading, removeFromWishlist } = useWishlist();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const { t } = useLanguage();
 
-  // Kiểm tra đăng nhập
+  // ⚠️ Kiểm tra auth loading TRƯỚC để tránh flash màn hình "Đăng nhập" khi refresh
+  if (authLoading || loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
+          <p className="text-gray-600">{t.wishlist.loading}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Kiểm tra đăng nhập - sau khi đã load xong
   if (!isAuthenticated || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -22,21 +34,8 @@ export default function WishlistPage() {
           <h2 className="text-2xl font-bold mb-2">{t.wishlist.login_required}</h2>
           <p className="text-gray-600 mb-6">{t.wishlist.login_desc}</p>
           <Link href="/sign-in">
-            <Button className="rounded-full">
-              {t.common.login}
-            </Button>
+            <Button className="rounded-full">{t.common.login}</Button>
           </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-gray-600">{t.wishlist.loading}</p>
         </div>
       </div>
     );
@@ -49,9 +48,7 @@ export default function WishlistPage() {
         <h2 className="text-2xl font-bold mb-2">{t.wishlist.empty_title}</h2>
         <p className="text-gray-500 mb-6">{t.wishlist.empty_desc}</p>
         <Link href="/">
-          <Button className="rounded-full px-6 py-6">
-            {t.wishlist.return_shop}
-          </Button>
+          <Button className="rounded-full px-6 py-6">{t.wishlist.return_shop}</Button>
         </Link>
       </div>
     );
@@ -78,5 +75,3 @@ export default function WishlistPage() {
     </div>
   );
 }
-
-

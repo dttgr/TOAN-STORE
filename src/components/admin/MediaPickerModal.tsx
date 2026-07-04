@@ -105,7 +105,7 @@ export default function MediaPickerModal({
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white">
           <div className="flex items-center gap-3">
-            <ImageIcon className="w-6 h-6 text-blue-500" />
+            <ImageIcon className="w-6 h-6 text-zinc-500" />
             <h2 className="text-xl font-bold text-gray-900">Chọn Media</h2>
           </div>
           <button
@@ -125,7 +125,7 @@ export default function MediaPickerModal({
                 onClick={() => setActiveFolder(f)}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
                   activeFolder === f
-                    ? 'bg-blue-100 text-blue-600'
+                    ? 'bg-zinc-100 text-zinc-600'
                     : 'text-gray-500 hover:bg-gray-200'
                 }`}
               >
@@ -145,10 +145,10 @@ export default function MediaPickerModal({
                   placeholder="Tìm ảnh..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-gray-100 border-none rounded-lg text-sm focus:ring-1 focus:ring-blue-500 outline-none"
+                  className="w-full pl-10 pr-4 py-2 bg-gray-100 border-none rounded-lg text-sm focus:ring-1 focus:ring-zinc-500 outline-none"
                 />
               </div>
-              <label className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer text-sm font-medium">
+              <label className="flex items-center gap-2 px-4 py-2 bg-zinc-600 text-white rounded-lg hover:bg-zinc-700 transition-colors cursor-pointer text-sm font-medium">
                 {uploading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
@@ -163,7 +163,7 @@ export default function MediaPickerModal({
             <div className="flex-1 overflow-y-auto p-4">
               {loading ? (
                 <div className="h-full flex items-center justify-center">
-                  <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+                  <Loader2 className="w-8 h-8 text-zinc-500 animate-spin" />
                 </div>
               ) : media.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-gray-400">
@@ -179,13 +179,13 @@ export default function MediaPickerModal({
                       onDoubleClick={() => onSelect(item)}
                       className={`group relative aspect-square rounded-xl overflow-hidden cursor-pointer border-2 transition-all ${
                         selectedId === item.id
-                          ? 'border-blue-500 ring-2 ring-blue-100 scale-95'
+                          ? 'border-zinc-500 ring-2 ring-zinc-100 scale-95'
                           : 'border-transparent hover:border-gray-300'
                       }`}
                     >
                       <Image src={item.filePath} alt="" fill className="object-cover" />
                       {selectedId === item.id && (
-                        <div className="absolute top-2 right-2 bg-blue-500 text-white rounded-full p-0.5">
+                        <div className="absolute top-2 right-2 bg-zinc-500 text-white rounded-full p-0.5">
                           <CheckCircle2 size={16} />
                         </div>
                       )}

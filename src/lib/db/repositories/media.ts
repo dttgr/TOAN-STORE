@@ -6,13 +6,14 @@ export interface MediaItem {
   id: number;
   fileName: string;
   filePath: string;
-  fileSize?: number;
-  mimeType?: string;
-  width?: number;
-  height?: number;
-  altText?: string;
-  folder?: string;
-  createdAt: Date;
+  fileSize: number | null;
+  mimeType: string | null;
+  width: number | null;
+  height: number | null;
+  altText: string | null;
+  folder: string | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
 }
 
 /**
@@ -25,7 +26,7 @@ export async function getMedia(
     page?: number;
     limit?: number;
   } = {}
-): Promise<{ data: any[]; total: number }> {
+): Promise<{ data: MediaItem[]; total: number }> {
   const page = options.page || 1;
   const limit = options.limit || 30;
   const offset = (page - 1) * limit;
@@ -49,13 +50,13 @@ export async function getMedia(
     .offset(offset);
 
   const [totalResult] = await db
-    .select({ count: sql`count(*)` })
+    .select({ count: sql<number>`count(*)` })
     .from(media)
     .where(and(...filters));
 
   return {
     data,
-    total: Number((totalResult as any)?.count || 0),
+    total: Number(totalResult?.count || 0),
   };
 }
 

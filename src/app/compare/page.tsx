@@ -13,7 +13,11 @@ export default function ComparePage() {
   const { language } = useLanguage();
   const isVi = language === 'vi';
 
-  const formatPrice = (price: number) => price.toLocaleString('vi-VN');
+  const formatPrice = (price: number) =>
+    price.toLocaleString('vi-VN', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    });
 
   const hasDiscount = (p: CompareProduct) =>
     (p.sale_price || 0) > 0 && (p.sale_price || 0) < (p.price || 0);
@@ -35,17 +39,26 @@ export default function ComparePage() {
     {
       label: isVi ? 'Giá bán' : 'Sale Price',
       getValue: (p: CompareProduct) =>
-        hasDiscount(p) ? `${formatPrice(p.sale_price || 0)} ₫` : '—',
+        hasDiscount(p) ? (
+          <span className="text-[#e01f3d] font-bold">{formatPrice(p.sale_price || 0)} ₫</span>
+        ) : (
+          '—'
+        ),
     },
     {
       label: isVi ? 'Giảm giá' : 'Discount',
-      getValue: (p: CompareProduct) => (hasDiscount(p) ? `-${discountPercent(p)}%` : '—'),
+      getValue: (p: CompareProduct) =>
+        hasDiscount(p) ? (
+          <span className="text-red-500 font-bold">-{discountPercent(p)}%</span>
+        ) : (
+          '—'
+        ),
     },
     {
       label: isVi ? 'Hàng mới' : 'New Arrival',
       getValue: (p: CompareProduct) =>
         p.is_new_arrival ? (
-          <div className="flex items-center justify-center gap-1.5 text-green-600">
+          <div className="flex items-center justify-center gap-1.5 text-zinc-600">
             <Check className="w-5 h-5" />
             <span className="font-medium">{isVi ? 'Có' : 'Yes'}</span>
           </div>
@@ -83,7 +96,7 @@ export default function ComparePage() {
             {items.length > 0 && (
               <button
                 onClick={clearAll}
-                className="px-4 py-2 text-sm text-red-500 hover:bg-red-50 rounded-full transition-colors"
+                className="px-4 py-2 text-sm text-zinc-500 hover:bg-zinc-50 rounded-full transition-colors"
               >
                 {isVi ? 'Xóa tất cả' : 'Clear All'}
               </button>
@@ -131,7 +144,7 @@ export default function ComparePage() {
                 <div key={item.id} className="p-4 text-center relative group">
                   <button
                     onClick={() => removeFromCompare(item.id)}
-                    className="absolute top-2 right-2 p-1.5 bg-gray-100 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-100"
+                    className="absolute top-2 right-2 p-1.5 bg-gray-100 rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-zinc-100"
                   >
                     <X className="w-3.5 h-3.5 text-gray-500" />
                   </button>
@@ -152,7 +165,7 @@ export default function ComparePage() {
                   <div className="mt-2">
                     {hasDiscount(item) ? (
                       <div className="flex flex-col items-center">
-                        <span className="font-bold text-red-600">
+                        <span className="font-bold text-[#e01f3d]">
                           {formatPrice(item.sale_price || 0)} ₫
                         </span>
                         <span className="text-xs text-gray-400 line-through">

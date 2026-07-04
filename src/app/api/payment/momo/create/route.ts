@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { verifyAuth } from '@/lib/auth/auth';
 import { db } from '@/lib/db/drizzle';
 import { orders as ordersTable, transactions as transactionsTable } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { createMomoPayment } from '@/lib/payment/momo';
+import { createMomoPayment, isMomoConfigured } from '@/lib/payment/momo';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
@@ -19,48 +19,80 @@ async function createMomoHandler(request: NextRequest) {
       return ResponseWrapper.unauthorized();
     }
 
-    const body = await request.json();
-    const { orderId, amount } = body;
+    if (!isMomoConfigured()) {
+      return ResponseWrapper.error(
+        'MoMo chưa được cấu hình. Vui lòng chọn COD hoặc chuyển khoản ngân hàng.',
+        503
+      );
+    }
 
-    if (!orderId || !amount) {
+    let body: { orderId?: string | number | null };
+    try {
+      body = (await request.json()) as { orderId?: string | number | null };
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
+
+    const orderIdValue = body.orderId;
+
+    if (orderIdValue === undefined || orderIdValue === null || orderIdValue === '') {
       return ResponseWrapper.error('Missing required parameters', 400);
     }
 
-    // Verify Order Ownership using Drizzle ORM
+    const orderId = typeof orderIdValue === 'number' ? orderIdValue : Number(orderIdValue);
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      return ResponseWrapper.error('Invalid orderId', 400);
+    }
+
+    // Verify order ownership and amount using server-side data
     const [order] = await db
-      .select({ id: ordersTable.id, total: ordersTable.total })
+      .select({
+        id: ordersTable.id,
+        total: ordersTable.total,
+        status: ordersTable.status,
+      })
       .from(ordersTable)
-      .where(and(eq(ordersTable.id, Number(orderId)), eq(ordersTable.userId, auth.userId)))
+      .where(and(eq(ordersTable.id, orderId), eq(ordersTable.userId, auth.userId)))
       .limit(1);
 
     if (!order) {
       return ResponseWrapper.notFound('Order not found');
     }
 
-    // Create transaction record
+    const orderStatus = order.status ?? '';
+    if (!['pending', 'pending_payment_confirmation'].includes(orderStatus)) {
+      return ResponseWrapper.error('Order is not in a payable state', 400);
+    }
+
+    const amountToPay = Number(order.total);
+    if (Number.isNaN(amountToPay) || amountToPay <= 0) {
+      return ResponseWrapper.error('Invalid order total', 400);
+    }
+
+    // Create transaction record with server-validated amount
     await db.insert(transactionsTable).values({
-      orderId: Number(orderId),
+      orderId,
       userId: auth.userId,
       paymentProvider: 'momo',
-      amount: String(amount),
+      amount: String(amountToPay),
       status: 'pending',
     });
 
     const orderInfo = `Thanh TOAN Store don hang #${orderId} qua MoMo`;
-    const result = await createMomoPayment(orderId, amount, orderInfo);
+    const result = await createMomoPayment(orderId, amountToPay, orderInfo);
 
     if (result && result.payUrl) {
       return ResponseWrapper.success({ payUrl: result.payUrl });
     } else {
       return ResponseWrapper.serverError('Failed to create Momo payment', result);
     }
-  } catch (error: any) {
+  } catch (error) {
     console.error('Momo Create Payment Error:', error);
     return ResponseWrapper.serverError('Internal Server Error', error);
   }
 }
 
-export const POST = withRateLimit(createMomoHandler as any, {
+export const POST = withRateLimit(createMomoHandler, {
   tag: 'payment',
   limit: 10,
   windowMs: 60 * 60 * 1000, // 10 payment attempts per hour

@@ -1,21 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react'
-import Link from 'next/link'
-import Image from 'next/image'
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
 import {
   Carousel,
   CarouselContent,
   CarouselItem,
   CarouselNext,
   CarouselPrevious,
-} from "@/components/ui/Carousel"
+} from '@/components/ui/Carousel';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { fetchWithTimeout } from '@/lib/http/fetch-with-timeout';
 
 interface ClassicProductProps {
-  imageUrl: string
-  name: string
-  link: string
+  imageUrl: string;
+  name: string;
+  link: string;
 }
 
 const ClassicProduct = ({ imageUrl, name, link }: ClassicProductProps) => {
@@ -28,85 +29,87 @@ const ClassicProduct = ({ imageUrl, name, link }: ClassicProductProps) => {
   return (
     <Link href={link} className="flex flex-col items-center">
       <div className="relative h-[200px] w-[200px] bg-[#111] rounded-md overflow-hidden">
-        {isMounted && (
-          <Image
-            src={imageUrl}
-            alt={name}
-            fill
-            className="object-contain p-2"
-          />
-        )}
+        {isMounted && <Image src={imageUrl} alt={name} fill className="object-contain p-2" />}
       </div>
       <p className="mt-3 text-sm font-helvetica text-center">{name}</p>
     </Link>
-  )
-}
+  );
+};
 
 const ClassicsCarousel = () => {
   const { t, language } = useLanguage();
-  const [products, setProducts] = useState<Array<{
-    id: number;
-    name: string;
-    imageUrl: string;
-    link: string;
-  }>>([]);
+  const [products, setProducts] = useState<
+    Array<{
+      id: number;
+      name: string;
+      imageUrl: string;
+      link: string;
+    }>
+  >([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // Fetch products from database
-    fetch('/api/products?limit=10')
-      .then(res => res.json())
-      .then(data => {
+    fetchWithTimeout('/api/products?limit=10', {}, 5000)
+      .then((res) => res.json())
+      .then((data) => {
         if (data.success && data.products) {
           const formattedProducts = data.products.map((p: any) => ({
             id: p.id,
             name: p.name,
-            imageUrl: p.image_url || 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiB2aWV3Qm94PSIwIDAgMjAwIDIwMCI+PHJlY3Qgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiIGZpbGw9IiNmMmYyZjIiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5OTkiPk5vIEltYWdlPC90ZXh0Pjwvc3ZnPg==',
-            link: `/products/${p.slug || p.id}`
+            imageUrl:
+              p.image_url ||
+              'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiB2aWV3Qm94PSIwIDAgMjAwIDIwMCI+PHJlY3Qgd2lkdGg9IjIwMCIgaGVpZ2h0PSIyMDAiIGZpbGw9IiNmMmYyZjIiLz48dGV4dCB4PSI1MCUiIHk9IjUwJSIgZG9taW5hbnQtYmFzZWxpbmU9Im1pZGRsZSIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTQiIGZpbGw9IiM5OTkiPk5vIEltYWdlPC90ZXh0Pjwvc3ZnPg==',
+            link: `/products/${p.slug || p.id}`,
           }));
           setProducts(formattedProducts);
         }
         setLoading(false);
       })
-      .catch(err => {
-        console.error('Failed to load products:', err);
+      .catch((err) => {
+        if (!(err instanceof Error) || err.name !== 'AbortError') {
+          console.error('Failed to load products:', err);
+        }
         setLoading(false);
       });
   }, []);
 
   // Fallback static data if no products loaded
-  const displayProducts = products.length > 0 ? products : [
-    {
-      id: 0,
-      name: 'Air Max',
-      imageUrl: 'https://static.nike.com/a/images/t_default/e6da41fa-1be4-4ce5-b89c-22be4f1c0a00/air-max-90-mens-shoes-6n3vKB.png',
-      link: '/classics/air-max'
-    },
-    {
-      id: 1,
-      name: 'Blazer',
-      imageUrl: 'https://static.nike.com/a/images/t_default/6c2a2cc3-95a0-4bd4-ab9c-3a58ce9f6258/blazer-mid-77-vintage-mens-shoes-nw30B2.png',
-      link: '/classics/blazer'
-    },
-    {
-      id: 2,
-      name: 'Air Jordan 1',
-      imageUrl: 'https://static.nike.com/a/images/t_default/2d76d1ee-b5fa-4513-a05a-7f079c7b0a9a/air-jordan-1-mid-mens-shoes-B3hV2G.png',
-      link: '/classics/air-jordan-1'
-    },
-    {
-      id: 3,
-      name: 'Dunk',
-      imageUrl: 'https://static.nike.com/a/images/t_default/6c2a2cc3-95a0-4bd4-ab9c-3a58ce9f6258/blazer-mid-77-vintage-mens-shoes-nw30B2.png',
-      link: '/classics/dunk'
-    },
-    {
-      id: 4,
-      name: 'Air Force 1',
-      imageUrl: 'https://static.nike.com/a/images/t_default/b7d9211c-26e7-431a-ac24-b0540fb3c00f/air-force-1-07-mens-shoes-5QFp5Z.png',
-      link: '/classics/air-force-1'
-    },
-  ];
+  const displayProducts =
+    products.length > 0
+      ? products
+      : [
+          {
+            id: 0,
+            name: 'Air Max',
+            imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&q=80',
+            link: '/search?q=Air%20Max',
+          },
+          {
+            id: 1,
+            name: 'Blazer',
+            imageUrl: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800&q=80',
+            link: '/search?q=Blazer',
+          },
+          {
+            id: 2,
+            name: 'Air Jordan 1',
+            imageUrl: 'https://images.unsplash.com/photo-1552346154-21d32810aba3?w=800&q=80',
+            link: '/search?q=Air%20Jordan%201',
+          },
+          {
+            id: 3,
+            name: 'Dunk',
+            imageUrl: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?w=800&q=80',
+            link: '/search?q=Dunk',
+          },
+          {
+            id: 4,
+            name: 'Air Force 1',
+            imageUrl: 'https://images.unsplash.com/photo-1491553895911-0055eca6402d?w=800&q=80',
+            link: '/search?q=Air%20Force%201',
+          },
+        ];
 
   const fontClass = language === 'vi' ? 'font-bold' : 'font-toan-heading';
 
@@ -122,7 +125,7 @@ const ClassicsCarousel = () => {
         <div className="relative">
           <Carousel
             opts={{
-              align: "start",
+              align: 'start',
               loop: true,
             }}
             className="w-full"
@@ -138,13 +141,13 @@ const ClassicsCarousel = () => {
                 </CarouselItem>
               ))}
             </CarouselContent>
-            <CarouselPrevious className="hidden md:flex" />
-            <CarouselNext className="hidden md:flex" />
+            <CarouselPrevious className="left-0 hidden md:flex" />
+            <CarouselNext className="right-0 hidden md:flex" />
           </Carousel>
         </div>
       )}
     </section>
-  )
-}
+  );
+};
 
-export default ClassicsCarousel
+export default ClassicsCarousel;

@@ -53,13 +53,13 @@ export async function sendOrderConfirmationEmail(details: OrderDetails) {
     .map(
       (item) => `
     <tr>
-      <td style="padding: 12px; border-bottom: 1px solid #eee;">
-        <div style="font-weight: 500;">${item.name}</div>
+      <td class="order-product-cell break-word" style="width: 58%; padding: 12px; border-bottom: 1px solid #eee; overflow-wrap: anywhere; word-break: break-word;">
+        <div style="font-weight: 500; overflow-wrap: anywhere; word-break: break-word;">${item.name}</div>
         ${item.size ? `<div style="font-size: 12px; color: #666;">Size: ${item.size}</div>` : ''}
         ${item.color ? `<div style="font-size: 12px; color: #666;">Màu: ${item.color}</div>` : ''}
       </td>
-      <td style="padding: 12px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
-      <td style="padding: 12px; border-bottom: 1px solid #eee; text-align: right;">${formatPrice(item.price)}</td>
+      <td class="order-qty-cell" style="width: 14%; padding: 12px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
+      <td class="order-price-cell" style="width: 28%; padding: 12px; border-bottom: 1px solid #eee; text-align: right; white-space: normal;">${formatPrice(item.price)}</td>
     </tr>
   `
     )
@@ -83,12 +83,12 @@ export async function sendOrderConfirmationEmail(details: OrderDetails) {
 
           <!-- Order Items -->
           <h3 style="color: #111; margin-top: 30px;">Chi tiết đơn hàng</h3>
-          <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+          <table class="order-items-table fluid-table" style="width: 100%; border-collapse: collapse; margin: 20px 0; table-layout: fixed;">
             <thead>
               <tr style="background-color: #f5f5f5;">
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Sản phẩm</th>
-                <th style="padding: 12px; text-align: center; font-weight: 600;">SL</th>
-                <th style="padding: 12px; text-align: right; font-weight: 600;">Giá</th>
+                <th class="order-product-cell" style="width: 58%; padding: 12px; text-align: left; font-weight: 600;">Sản phẩm</th>
+                <th class="order-qty-cell" style="width: 14%; padding: 12px; text-align: center; font-weight: 600;">SL</th>
+                <th class="order-price-cell" style="width: 28%; padding: 12px; text-align: right; font-weight: 600;">Giá</th>
               </tr>
             </thead>
             <tbody>
@@ -364,11 +364,11 @@ export async function sendNewLoginEmail(
     <p>Xin chào&nbsp;<strong class="text-highlight">${customerName},</strong></p>
     <p>Chúng tôi phát hiện một phiên đăng nhập mới vào tài khoản của bạn tại TOAN Store.</p>
 
-    <div class="note-box" style="border-left: 4px solid #18181b;">
-      <p style="margin: 5px 0; color: #333;"><strong>Thời gian:</strong> ${time}</p>
-      <p style="margin: 5px 0; color: #333;"><strong>Địa chỉ IP:</strong> ${ipAddress}</p>
-      <p style="margin: 5px 0; color: #333;"><strong>Vị trí (Dự đoán):</strong> ${location}</p>
-      <p style="margin: 5px 0; color: #333;"><strong>Thiết bị/Trình duyệt:</strong> ${device}</p>
+    <div class="note-box" style="border-left: 4px solid #18181b; width: 100%; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; word-break: break-word;">
+      <p style="margin: 5px 0; color: #333; overflow-wrap: anywhere; word-break: break-word;"><strong>Thời gian:</strong> ${time}</p>
+      <p style="margin: 5px 0; color: #333; overflow-wrap: anywhere; word-break: break-word;"><strong>Địa chỉ IP:</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-all;">${ipAddress}</span></p>
+      <p style="margin: 5px 0; color: #333; overflow-wrap: anywhere; word-break: break-word;"><strong>Vị trí (Dự đoán):</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-word;">${location}</span></p>
+      <p style="margin: 5px 0; color: #333; overflow-wrap: anywhere; word-break: break-word;"><strong>Thiết bị/Trình duyệt:</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-all;">${device}</span></p>
     </div>
 
     <p style="font-size: 14px;">Nếu đây là bạn, bạn không cần làm gì cả và có thể bỏ qua email này.</p>
@@ -438,7 +438,7 @@ export async function sendBirthdayEmail(
       <div class="box" style="border: 2px solid #000; background-color: #fff; margin: 30px 0;">
         <p style="margin: 0; color: #666; font-size: 12px; letter-spacing: 2px;">VOUCHER QUÀ TẶNG</p>
         <h2 style="font-size: 40px; margin: 10px 0;">${discountValue}</h2>
-        <div style="background: #000; color: #fff; padding: 10px; display: inline-block; letter-spacing: 4px; font-weight: bold; font-size: 20px;">
+        <div class="break-word" style="background: #000; color: #fff; padding: 10px; display: inline-block; max-width: 100%; box-sizing: border-box; letter-spacing: 3px; font-weight: bold; font-size: 20px; overflow-wrap: anywhere; word-break: break-word;">
           ${voucherCode}
         </div>
       </div>
@@ -473,12 +473,24 @@ export async function sendCustomerSurveyEmail(
 
     <div class="box">
       <p style="text-transform: none; font-size: 16px; margin: 0;">Bạn đánh giá trải nghiệm của mình như thế nào?</p>
-      <div style="margin-top: 20px; display: flex; justify-content: center; gap: 10px;">
-        <a href="#" style="text-decoration: none; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Không hài lòng</a>
-        <a href="#" style="text-decoration: none; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Bình thường</a>
-        <a href="#" style="text-decoration: none; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Hài lòng</a>
-        <a href="#" style="text-decoration: none; padding: 8px 12px; border: 1px solid #000; border-radius: 4px; color: #000; font-size: 12px; font-weight: bold;">Rất hài lòng</a>
-      </div>
+      <table class="fluid-table" style="width: 100%; margin-top: 20px; border-collapse: collapse;">
+        <tr>
+          <td class="mobile-stack" style="width: 50%; padding: 4px;">
+            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Không hài lòng</a>
+          </td>
+          <td class="mobile-stack" style="width: 50%; padding: 4px;">
+            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Bình thường</a>
+          </td>
+        </tr>
+        <tr>
+          <td class="mobile-stack" style="width: 50%; padding: 4px;">
+            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Hài lòng</a>
+          </td>
+          <td class="mobile-stack" style="width: 50%; padding: 4px;">
+            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #000; border-radius: 4px; color: #000; font-size: 12px; font-weight: bold;">Rất hài lòng</a>
+          </td>
+        </tr>
+      </table>
     </div>
 
     <div class="btn-container">
@@ -516,16 +528,22 @@ export async function sendMonthlyDigestEmail(
     <p>Xin chào&nbsp;<strong class="text-highlight">${customerName},</strong></p>
     <p>Cùng nhìn lại hành trình mua sắm của bạn tại TOAN Store trong tháng vừa qua nhé!</p>
 
-    <div class="grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 25px 0;">
-      <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center;">
-        <p style="margin: 0; font-size: 12px; color: #64748b; text-transform: uppercase;">Hạng thành viên</p>
-        <p style="margin: 5px 0 0; font-size: 20px; font-weight: bold; color: #0f172a;">${tier.toUpperCase()}</p>
-      </div>
-      <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center;">
-        <p style="margin: 0; font-size: 12px; color: #64748b; text-transform: uppercase;">Điểm hiện có</p>
-        <p style="margin: 5px 0 0; font-size: 20px; font-weight: bold; color: #0f172a;">${currentPoints.toLocaleString('vi-VN')}</p>
-      </div>
-    </div>
+    <table class="metric-grid fluid-table" style="width: 100%; table-layout: fixed; border-collapse: collapse; margin: 25px 0;">
+      <tr>
+        <td class="metric-cell" style="width: 50%; padding-right: 8px; vertical-align: top;">
+          <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center;">
+            <p style="margin: 0; font-size: 12px; color: #64748b; text-transform: uppercase;">Hạng thành viên</p>
+            <p style="margin: 5px 0 0; font-size: 20px; font-weight: bold; color: #0f172a;">${tier.toUpperCase()}</p>
+          </div>
+        </td>
+        <td class="metric-cell" style="width: 50%; padding-left: 8px; vertical-align: top;">
+          <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center;">
+            <p style="margin: 0; font-size: 12px; color: #64748b; text-transform: uppercase;">Điểm hiện có</p>
+            <p style="margin: 5px 0 0; font-size: 20px; font-weight: bold; color: #0f172a;">${currentPoints.toLocaleString('vi-VN')}</p>
+          </div>
+        </td>
+      </tr>
+    </table>
 
     <div class="box" style="background-image: linear-gradient(to right, #111, #333); color: #fff; border: none;">
       <p style="color: #aaa;">Tổng cộng bạn đã tiết kiệm được</p>

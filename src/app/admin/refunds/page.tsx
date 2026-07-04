@@ -135,10 +135,10 @@ export default function AdminRefundsPage() {
 
   const getStatusBadge = (status: string) => {
     const badges: Record<string, string> = {
-      pending: 'bg-yellow-50 text-yellow-700 border-yellow-200',
-      approved: 'bg-green-50 text-green-700 border-green-200',
-      rejected: 'bg-red-50 text-red-700 border-red-200',
-      completed: 'bg-blue-50 text-blue-700 border-blue-200',
+      pending: 'bg-amber-50 text-amber-700 border-amber-100',
+      approved: 'bg-sky-50 text-sky-700 border-sky-100',
+      rejected: 'bg-rose-50 text-rose-700 border-rose-100',
+      completed: 'bg-emerald-50 text-emerald-700 border-emerald-100',
     };
     const labels: Record<string, string> = {
       pending: 'Chờ xử lý',
@@ -148,7 +148,7 @@ export default function AdminRefundsPage() {
     };
     return (
       <span
-        className={`inline-flex px-3 py-1 text-[10px] font-bold uppercase rounded-lg border ${badges[status] || 'bg-gray-50 text-zinc-700 border-zinc-200'}`}
+        className={`inline-flex px-3 py-1 text-[10px] font-bold uppercase rounded-lg border ${badges[status] || 'bg-zinc-100 text-zinc-600 border-zinc-200'}`}
       >
         {labels[status] || status}
       </span>
@@ -188,19 +188,19 @@ export default function AdminRefundsPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} yêu cầu đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('status', 'approved')}
-                className="text-sm font-bold hover:text-green-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <CheckCircle className="w-4 h-4" /> Duyệt tất cả
               </button>
               <button
                 onClick={() => handleBulkAction('status', 'rejected')}
-                className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
+                className="text-sm font-bold text-zinc-400 hover:text-zinc-300 transition-colors flex items-center gap-2"
               >
                 <XCircle className="w-4 h-4" /> Từ chối tất cả
               </button>
@@ -288,7 +288,7 @@ export default function AdminRefundsPage() {
                         <div className="text-sm font-medium text-zinc-900">{refund.user_name}</div>
                         <div className="text-sm text-zinc-500">{refund.user_email}</div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-blue-600">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-600">
                         <Link href={`/admin/orders/${refund.order_id}`} target="_blank">
                           #{refund.order_number}
                         </Link>
@@ -341,12 +341,11 @@ export default function AdminRefundsPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right">
                         <div className="flex flex-col items-end gap-2">
-                          {/* Row 1: History, Eye, Status Toggle */}
                           <div className="flex items-center justify-end gap-2">
                             <HasPermission do="view:audit_logs">
                               <button
                                 onClick={() => openLogs(refund.id, refund.order_number)}
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
                                 title="Lịch sử"
                               >
                                 <History className="w-4 h-4" />
@@ -354,7 +353,7 @@ export default function AdminRefundsPage() {
                             </HasPermission>
                             <Link href={`/admin/refunds/${refund.id}`}>
                               <button
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
                                 title="Chi tiết"
                               >
                                 <Eye className="w-4 h-4" />
@@ -362,7 +361,6 @@ export default function AdminRefundsPage() {
                             </Link>
                           </div>
 
-                          {/* Row 2: Approve/Reject Actions */}
                           <div className="flex items-center justify-end gap-2">
                             {refund.status === 'pending' ? (
                               <>
@@ -370,7 +368,7 @@ export default function AdminRefundsPage() {
                                   <button
                                     disabled={processingId === refund.id}
                                     onClick={() => handleUpdateStatus(refund.id, 'approved')}
-                                    className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                                    className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors disabled:opacity-50"
                                     title="Duyệt"
                                   >
                                     <Check className="w-4 h-4" />
@@ -380,7 +378,7 @@ export default function AdminRefundsPage() {
                                   <button
                                     disabled={processingId === refund.id}
                                     onClick={() => handleUpdateStatus(refund.id, 'rejected')}
-                                    className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors disabled:opacity-50"
+                                    className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors disabled:opacity-50"
                                     title="Từ chối"
                                   >
                                     <XCircle className="w-4 h-4" />

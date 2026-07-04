@@ -16,10 +16,10 @@ export async function aggregateDailyMetrics(dateString: string) {
     logger.info(`Aggregating metrics for ${dateString}...`);
 
     // 1. Calculate Revenue and Order Counts
-    // We only count non-cancelled orders for revenue
+    // We only count orders that have entered a payable/fulfilled state for revenue.
     const orderStats = await db
       .select({
-        totalRevenue: sql<string>`SUM(CASE WHEN ${orders.status} != 'cancelled' THEN ${orders.total} ELSE 0 END)`,
+        totalRevenue: sql<string>`SUM(CASE WHEN ${orders.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered') THEN ${orders.total} ELSE 0 END)`,
         ordersCount: sql<number>`COUNT(*)`,
         cancelledCount: sql<number>`SUM(CASE WHEN ${orders.status} = 'cancelled' THEN 1 ELSE 0 END)`,
       })

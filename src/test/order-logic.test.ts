@@ -79,15 +79,15 @@ describe('Order State Machine', () => {
 
   describe('getStockAction()', () => {
     it('cancellation from pending should release stock', () => {
-      expect(getStockAction('pending', 'cancelled')).toBe('release');
+      expect(getStockAction('pending', 'cancelled')).toBe('release_reservation');
     });
 
-    it('cancellation from confirmed should release stock', () => {
-      expect(getStockAction('confirmed', 'cancelled')).toBe('release');
+    it('cancellation from confirmed should restore stock', () => {
+      expect(getStockAction('confirmed', 'cancelled')).toBe('restore_stock');
     });
 
-    it('cancellation from shipped should release stock', () => {
-      expect(getStockAction('shipped', 'cancelled')).toBe('release');
+    it('cancellation from shipped should restore stock', () => {
+      expect(getStockAction('shipped', 'cancelled')).toBe('restore_stock');
     });
 
     it('pending → confirmed should finalize stock', () => {
@@ -98,8 +98,8 @@ describe('Order State Machine', () => {
       expect(getStockAction('pending', 'payment_received')).toBe('finalize');
     });
 
-    it('delivered → refunded should release stock', () => {
-      expect(getStockAction('delivered', 'refunded')).toBe('release');
+    it('delivered → refunded should restore stock', () => {
+      expect(getStockAction('delivered', 'refunded')).toBe('restore_stock');
     });
 
     it('confirmed → processing should be none (already finalized)', () => {

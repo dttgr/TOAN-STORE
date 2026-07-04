@@ -7,6 +7,8 @@ import {
   categories,
   sports,
   productGenderCategories,
+  brands,
+  productColors,
 } from '../schema';
 import {
   eq,
@@ -73,6 +75,13 @@ export async function getProducts(filters: {
   category?: string;
   sport?: string;
   gender?: string;
+  brand?: string;
+  color?: string;
+  size?: string;
+  material?: string;
+  technology?: string;
+  inStock?: boolean;
+  onSale?: boolean;
   minPrice?: number;
   maxPrice?: number;
   search?: string;
@@ -133,6 +142,97 @@ export async function getProducts(filters: {
     );
   }
 
+  if (filters.brand && filters.brand !== 'all') {
+    const normalizedBrand = filters.brand.toLowerCase();
+    const [brand] = await db
+      .select({ id: brands.id })
+      .from(brands)
+      .where(
+        or(
+          eq(brands.slug, filters.brand),
+          eq(brands.name, filters.brand),
+          sql`LOWER(${brands.slug}) = ${normalizedBrand}`,
+          sql`LOWER(${brands.name}) = ${normalizedBrand}`
+        )
+      )
+      .limit(1);
+    if (brand) {
+      conditions.push(eq(products.brandId, brand.id));
+    } else {
+      return { items: [], total: 0 };
+    }
+  }
+
+  if (filters.color && filters.color !== 'all') {
+    const normalizedColor = filters.color.toLowerCase();
+    conditions.push(
+      exists(
+        db
+          .select()
+          .from(productColors)
+          .where(
+            and(
+              eq(productColors.productId, products.id),
+              or(
+                eq(productColors.colorName, filters.color),
+                eq(productColors.colorCode, filters.color),
+                sql`LOWER(${productColors.colorName}) = ${normalizedColor}`
+              )
+            )
+          )
+      )
+    );
+  }
+
+  if (filters.size && filters.size !== 'all') {
+    conditions.push(
+      exists(
+        db
+          .select()
+          .from(productVariants)
+          .where(
+            and(eq(productVariants.productId, products.id), eq(productVariants.size, filters.size))
+          )
+      )
+    );
+  }
+
+  if (filters.inStock) {
+    conditions.push(sql`EXISTS (
+      SELECT 1
+      FROM product_variants pv
+      INNER JOIN inventory i ON i.product_variant_id = pv.id
+      WHERE pv.product_id = ${products.id}
+        AND (COALESCE(i.quantity, 0) - COALESCE(i.reserved, 0)) > 0
+    )`);
+  }
+
+  if (filters.onSale) {
+    conditions.push(
+      sql`${products.msrpPrice} IS NOT NULL AND ${products.msrpPrice} > ${products.priceCache}`
+    );
+  }
+
+  const addAttributeFilter = (attributeSlug: string, value?: string) => {
+    if (!value || value === 'all') return;
+    const normalizedValue = value.toLowerCase();
+    conditions.push(sql`EXISTS (
+      SELECT 1
+      FROM product_attribute_values pav
+      INNER JOIN attributes a ON a.id = pav.attribute_id
+      LEFT JOIN attribute_values av ON av.id = pav.value_id
+      WHERE pav.product_id = ${products.id}
+        AND a.slug = ${attributeSlug}
+        AND (
+          LOWER(COALESCE(pav.value_text, '')) = ${normalizedValue}
+          OR LOWER(COALESCE(av.value, '')) = ${normalizedValue}
+        )
+    )`);
+  };
+
+  addAttributeFilter('material', filters.material);
+  addAttributeFilter('technology', filters.technology);
+
   if (filters.minPrice !== undefined) {
     conditions.push(
       or(
@@ -181,6 +281,27 @@ export async function getProducts(filters: {
     variantCount: sql<number>`(SELECT COUNT(*) FROM ${productVariants} pv WHERE pv.product_id = ${products.id})`,
     category: categories.name,
     isNewArrival: products.isNewArrival,
+    saleCount: products.saleCount,
+    stock: sql<number>`(
+      SELECT COALESCE(SUM(GREATEST(COALESCE(i.quantity, 0) - COALESCE(i.reserved, 0), 0)), 0)
+      FROM inventory i
+      INNER JOIN product_variants pv ON pv.id = i.product_variant_id
+      WHERE pv.product_id = ${products.id}
+    )`,
+    averageRating: sql<number>`(
+      SELECT COALESCE(ROUND(AVG(pr.rating), 1), 0)
+      FROM product_reviews pr
+      WHERE pr.product_id = ${products.id}
+        AND pr.status = 'approved'
+        AND pr.deleted_at IS NULL
+    )`,
+    reviewCount: sql<number>`(
+      SELECT COUNT(*)
+      FROM product_reviews pr
+      WHERE pr.product_id = ${products.id}
+        AND pr.status = 'approved'
+        AND pr.deleted_at IS NULL
+    )`,
   };
 
   if (filters.search) {
@@ -190,10 +311,16 @@ export async function getProducts(filters: {
   const sortMap: Record<string, any> = {
     'price-asc': asc(products.priceCache),
     'price-desc': desc(products.priceCache),
+    price_asc: asc(products.priceCache),
+    price_desc: desc(products.priceCache),
     discount: desc(
       sql`(COALESCE(${products.msrpPrice}, ${products.priceCache}) - ${products.priceCache})`
     ),
     name: asc(products.name),
+    'name-asc': asc(products.name),
+    'name-desc': desc(products.name),
+    name_asc: asc(products.name),
+    name_desc: desc(products.name),
     newest: desc(products.createdAt),
   };
 

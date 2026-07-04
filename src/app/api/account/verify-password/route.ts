@@ -5,6 +5,8 @@ import { db } from '@/lib/db/drizzle';
 import { users as usersTable } from '@/lib/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { markPasswordConfirmed } from '@/lib/auth/password-confirmation';
 
 /**
  * API Xác thực mật khẩu (Password Verification).
@@ -16,7 +18,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * - Account Deletion
  * - Changing sensitive account settings
  */
-export async function POST(req: NextRequest) {
+async function verifyPasswordHandler(req: NextRequest) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -48,9 +50,17 @@ export async function POST(req: NextRequest) {
       return ResponseWrapper.unauthorized('Mật khẩu không chính xác');
     }
 
+    await markPasswordConfirmed(Number(userId), Number(session.tv));
+
     return ResponseWrapper.success(null, 'Xác thực thành công');
   } catch (error: any) {
     console.error('Error verifying password:', error);
     return ResponseWrapper.serverError('Có lỗi xảy ra khi xác thực mật khẩu', error);
   }
 }
+
+export const POST = withRateLimit(verifyPasswordHandler, {
+  tag: 'auth-password-confirm',
+  limit: 5,
+  windowMs: 15 * 60 * 1000,
+});

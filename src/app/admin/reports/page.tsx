@@ -524,7 +524,7 @@ function AuditTab({ data }: { data: any }) {
                   cx="50%"
                   cy="50%"
                   outerRadius={90}
-                  label={({ module, actions }: any) => `${module} (${actions})`}
+                  label={(item: any) => `${item.module} (${item.actions})`}
                 >
                   {data.statistics.byModule.slice(0, 8).map((_: any, i: number) => (
                     <Cell key={i} fill={COLORS[i % COLORS.length]} />

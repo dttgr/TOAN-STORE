@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { getSubscriptions, getActiveSubscriptionEmails } from '@/lib/db/repositories/newsletter';
 import { sendEmail, wrapEmailHtml } from '@/lib/mail/mail';
 import { newsletterCampaigns } from '@/lib/db/schema';
 import { db } from '@/lib/db/drizzle';
 import { desc } from 'drizzle-orm';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
@@ -16,14 +17,16 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function GET(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission('read:newsletter');
     if (!auth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem newsletter');
     }
 
     const { searchParams } = new URL(req.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '30');
+    const rawPage = parseInt(searchParams.get('page') || '1');
+    const page = Math.max(1, rawPage);
+    const rawLimit = parseInt(searchParams.get('limit') || '30');
+    const limit = Math.min(Math.max(1, rawLimit), 100);
 
     const result = await getSubscriptions({ page, limit });
 
@@ -46,9 +49,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission('write:newsletter');
     if (!auth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền gửi newsletter');
     }
 
     const { subject, message, title } = await req.json();

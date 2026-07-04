@@ -1,10 +1,10 @@
-import BannerCarousel from '@/components/home/BannerCarousel'
-import FlashSaleBanner from '@/components/flash-sales/FlashSaleBanner'
-import HeroSection from '@/components/home/HeroSection'
-import FeaturedSection from '@/components/home/FeaturedSection'
-import ClassicsCarousel from '@/components/home/ClassicsCarousel'
-import CategoriesSection from '@/components/home/CategoriesSection'
-import LinksSection from '@/components/home/LinksSection'
+import BannerCarousel from '@/components/home/BannerCarousel';
+import FlashSaleBanner from '@/components/flash-sales/FlashSaleBanner';
+import HeroSection from '@/components/home/HeroSection';
+import FeaturedSection from '@/components/home/FeaturedSection';
+import ClassicsCarousel from '@/components/home/ClassicsCarousel';
+import CategoriesSection from '@/components/home/CategoriesSection';
+import LinksSection from '@/components/home/LinksSection';
 
 export default function Home() {
   return (
@@ -20,5 +20,5 @@ export default function Home() {
       <CategoriesSection />
       <LinksSection />
     </div>
-  )
+  );
 }

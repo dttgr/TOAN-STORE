@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
+
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate } from '@/lib/utils/date-utils';
 import { HasPermission } from '@/contexts/AdminAuthContext';
@@ -18,6 +17,9 @@ import {
   Square,
   X,
   Plus,
+  Upload,
+  Loader2,
+  Newspaper,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -36,6 +38,27 @@ interface News {
   created_at: string;
 }
 
+function NewsThumbnail({ src, alt }: { src?: string; alt: string }) {
+  const [error, setError] = useState(false);
+
+  if (!src || error) {
+    return (
+      <div className="w-[60px] h-[40px] bg-zinc-100 border border-zinc-200 rounded flex items-center justify-center text-zinc-400 shrink-0">
+        <Newspaper className="w-5 h-5" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setError(true)}
+      className="w-[60px] h-[40px] object-cover rounded shrink-0 border border-zinc-200"
+    />
+  );
+}
+
 export default function AdminNewsPage() {
   const [news, setNews] = useState<News[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,6 +68,7 @@ export default function AdminNewsPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingNews, setEditingNews] = useState<News | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // Audit Log State
   const [logModal, setLogModal] = useState<{
@@ -70,9 +94,37 @@ export default function AdminNewsPage() {
     is_published: false,
   });
 
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setUploadingImage(true);
+      const data = new FormData();
+      data.append('file', file);
+
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: data,
+      });
+
+      const result = await res.json();
+      if (result.success && result.data?.url) {
+        setFormData((prev) => ({ ...prev, image_url: result.data.url }));
+        toast.success('Tải ảnh lên thành công!');
+      } else {
+        toast.error(result.message || result.error || 'Tải ảnh thất bại');
+      }
+    } catch {
+      toast.error('Lỗi kết nối khi tải ảnh');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   useEffect(() => {
     fetchNews();
-  }, [search, categoryFilter, publishedFilter]);
+  }, [search, categoryFilter, publishedFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchNews = async () => {
     try {
@@ -154,27 +206,8 @@ export default function AdminNewsPage() {
         fetchNews();
       }
     } catch (error) {
+      console.error('Error toggling status:', error);
       toast.error('Lỗi khi cập nhật trạng thái');
-    }
-  };
-
-  const handleDuplicate = async (newsItem: News) => {
-    try {
-      const response = await fetch('/api/admin/news', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...newsItem,
-          title: `${newsItem.title} (Copy)`,
-          is_published: false,
-        }),
-      });
-      if (response.ok) {
-        toast.success('Đã nhân bản bài viết');
-        fetchNews();
-      }
-    } catch (error) {
-      toast.error('Lỗi khi nhân bản');
     }
   };
 
@@ -194,6 +227,7 @@ export default function AdminNewsPage() {
         fetchNews();
       }
     } catch (error) {
+      console.error('Error in bulk action:', error);
       toast.error('Lỗi khi thực hiện hành động hàng loạt');
     }
   };
@@ -263,13 +297,13 @@ export default function AdminNewsPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} bài viết đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('status', true)}
-                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <CheckSquare className="w-4 h-4" /> Xuất bản
               </button>
@@ -339,14 +373,31 @@ export default function AdminNewsPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-2">URL Hình ảnh</label>
-                  <input
-                    type="url"
-                    value={formData.image_url}
-                    onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                    className="w-full border border-zinc-200 rounded-lg px-3 py-2"
-                    placeholder="https://..."
-                  />
+                  <label className="block text-sm font-medium mb-2">Hình ảnh tin tức</label>
+                  <div className="flex gap-2 items-center">
+                    <input
+                      type="text"
+                      value={formData.image_url}
+                      onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                      className="flex-1 border border-zinc-200 rounded-lg px-3 py-2 text-sm"
+                      placeholder="URL ảnh hoặc tải lên..."
+                    />
+                    <label className="cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-white px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1 shrink-0">
+                      {uploadingImage ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Upload className="w-4 h-4" />
+                      )}
+                      <span>Tải ảnh</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        disabled={uploadingImage}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-2">Danh mục</label>
@@ -506,15 +557,7 @@ export default function AdminNewsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        {item.image_url && (
-                          <Image
-                            src={item.image_url}
-                            alt={item.title}
-                            width={60}
-                            height={40}
-                            className="object-cover rounded"
-                          />
-                        )}
+                        <NewsThumbnail src={item.image_url} alt={item.title} />
                         <div className="max-w-xs">
                           <p className="font-medium line-clamp-1">{item.title}</p>
                           <p className="text-sm text-zinc-500 line-clamp-1">{item.excerpt}</p>
@@ -528,7 +571,7 @@ export default function AdminNewsPage() {
                         onClick={() => handleToggleStatus(item.id, item.is_published)}
                         className={`flex items-center gap-2 mx-auto px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all border ${
                           item.is_published === 1
-                            ? 'bg-green-50 text-green-700 border-green-200'
+                            ? 'bg-zinc-50 text-zinc-700 border-zinc-200'
                             : 'bg-zinc-100 text-zinc-500 border-zinc-200'
                         }`}
                       >
@@ -551,24 +594,24 @@ export default function AdminNewsPage() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleToggleStatus(item.id, item.is_published)}
-                            className={`p-2 rounded-lg transition-colors ${
+                            className={`p-2 border rounded-xl transition-all ${
                               item.is_published === 1
-                                ? 'hover:bg-amber-50 text-amber-600'
-                                : 'hover:bg-emerald-50 text-emerald-600'
+                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                             }`}
                             title={item.is_published === 1 ? 'Gỡ bài viết' : 'Xuất bản bài viết'}
                           >
                             {item.is_published === 1 ? (
-                              <ToggleLeft className="w-4 h-4" />
-                            ) : (
                               <ToggleRight className="w-4 h-4" />
+                            ) : (
+                              <ToggleLeft className="w-4 h-4" />
                             )}
                           </button>
 
                           <HasPermission do="read:audit_logs">
                             <button
                               onClick={() => openLogs(item.id, item.title)}
-                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                              className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                               title="Nhật ký thay đổi"
                             >
                               <History className="w-4 h-4" />
@@ -581,7 +624,7 @@ export default function AdminNewsPage() {
                               resetForm();
                               setShowForm(true);
                             }}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
                             title="Thêm mới bài viết"
                           >
                             <Plus className="w-4 h-4" />
@@ -593,7 +636,7 @@ export default function AdminNewsPage() {
                           <a
                             href={`/news/${item.slug}`}
                             target="_blank"
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                             title="Xem trên website"
                           >
                             <Eye className="w-4 h-4" />
@@ -602,7 +645,7 @@ export default function AdminNewsPage() {
                           <HasPermission do="write:news">
                             <button
                               onClick={() => handleEdit(item)}
-                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                              className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
                               title="Chỉnh sửa"
                             >
                               <Edit className="w-4 h-4" />
@@ -612,7 +655,7 @@ export default function AdminNewsPage() {
                           <HasPermission do="delete:news">
                             <button
                               onClick={() => handleDelete(item.id)}
-                              className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                              className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                               title="Xóa"
                             >
                               <Trash2 className="w-4 h-4" />

@@ -1,10 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { verifyReturnUrl } from '@/lib/payment/vnpay';
 import { db } from '@/lib/db/drizzle';
 import { orders as ordersTable, transactions as transactionsTable } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { updateOrderStatus } from '@/lib/db/repositories/order';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
+
+type LockingQuery<T> = {
+  for: (strength: 'update') => Promise<T[]>;
+};
 
 /**
  * API Xử lý thông báo thanh toán tức thời (Instant Payment Notification - IPN).
@@ -15,7 +19,7 @@ import { withRateLimit } from '@/lib/api/with-rate-limit';
  * 3. Idempotency Check (FOR UPDATE): Chống việc xử lý trùng lặp giao dịch (Double spending).
  * 4. State Machine: Cập nhật trạng thái đơn hàng và kích hoạt log hậu cần.
  */
-async function vnpayIpnHandler(request: Request) {
+async function vnpayIpnHandler(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const query = Object.fromEntries(searchParams.entries());
 
@@ -30,36 +34,71 @@ async function vnpayIpnHandler(request: Request) {
 
     return await db.transaction(async (tx) => {
       // 1. Idempotency check with FOR UPDATE to lock the transaction record
-      const [existingTx] = await (
-        tx
-          .select({ status: transactionsTable.status })
-          .from(transactionsTable)
-          .where(
-            and(
-              eq(transactionsTable.orderId, orderId),
-              eq(transactionsTable.paymentProvider, 'vnpay')
-            )
-          ) as any
-      ).for('update');
+      const existingTxQuery = tx
+        .select({ status: transactionsTable.status, amount: transactionsTable.amount })
+        .from(transactionsTable)
+        .where(
+          and(
+            eq(transactionsTable.orderId, orderId),
+            eq(transactionsTable.paymentProvider, 'vnpay')
+          )
+        ) as unknown as LockingQuery<{ status: string | null; amount: string | null }>;
+      const [existingTx] = await existingTxQuery.for('update');
+
+      if (!existingTx) {
+        return NextResponse.json({ RspCode: '01', Message: 'Transaction not found' });
+      }
 
       if (existingTx && (existingTx.status === 'success' || existingTx.status === 'failed')) {
         return NextResponse.json({ RspCode: '02', Message: 'Transaction already processed' });
       }
 
       // 2. Check Order exists
-      const [order] = await (
-        tx
-          .select({
-            id: ordersTable.id,
-            orderNumber: ordersTable.orderNumber,
-            status: ordersTable.status,
-          })
-          .from(ordersTable)
-          .where(eq(ordersTable.id, orderId)) as any
-      ).for('update');
+      const orderQuery = tx
+        .select({
+          id: ordersTable.id,
+          orderNumber: ordersTable.orderNumber,
+          status: ordersTable.status,
+          total: ordersTable.total,
+        })
+        .from(ordersTable)
+        .where(eq(ordersTable.id, orderId)) as unknown as LockingQuery<{
+        id: number;
+        orderNumber: string;
+        status: string | null;
+        total: string | null;
+      }>;
+      const [order] = await orderQuery.for('update');
 
       if (!order) {
         return NextResponse.json({ RspCode: '01', Message: 'Order not found' });
+      }
+
+      const paidAmount = Number(verify.amount);
+      const orderTotal = Number(order.total);
+      const transactionAmount = Number(existingTx.amount);
+      if (
+        Number.isNaN(paidAmount) ||
+        Number.isNaN(orderTotal) ||
+        Number.isNaN(transactionAmount) ||
+        paidAmount <= 0 ||
+        paidAmount !== orderTotal ||
+        paidAmount !== transactionAmount
+      ) {
+        await tx
+          .update(transactionsTable)
+          .set({
+            status: 'failed',
+            responseData: query,
+          })
+          .where(
+            and(
+              eq(transactionsTable.orderId, orderId),
+              eq(transactionsTable.paymentProvider, 'vnpay')
+            )
+          );
+
+        return NextResponse.json({ RspCode: '04', Message: 'Invalid amount' });
       }
 
       if (verify.isSuccess) {
@@ -78,10 +117,15 @@ async function vnpayIpnHandler(request: Request) {
           );
 
         // Use State Machine to update order status
-        if (order.status === 'pending_payment' || order.status === 'pending') {
+        if (['pending', 'pending_payment_confirmation'].includes(order.status || '')) {
           // Pass 'tx' to prevent deadlock (nested transaction on same connection)
           await updateOrderStatus(order.orderNumber, 'payment_received', tx);
         }
+
+        await tx
+          .update(ordersTable)
+          .set({ paymentStatus: 'paid' })
+          .where(eq(ordersTable.id, orderId));
       } else {
         await tx
           .update(transactionsTable)
@@ -95,6 +139,11 @@ async function vnpayIpnHandler(request: Request) {
               eq(transactionsTable.paymentProvider, 'vnpay')
             )
           );
+
+        await tx
+          .update(ordersTable)
+          .set({ paymentStatus: 'failed' })
+          .where(eq(ordersTable.id, orderId));
       }
 
       return NextResponse.json({ RspCode: '00', Message: 'Confirm Success' });

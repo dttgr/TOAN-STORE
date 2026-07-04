@@ -10,7 +10,6 @@ import AuditLogModal from '@/components/admin/AuditLogModal';
 import TableSkeleton from '@/components/admin/TableSkeleton';
 import {
   History,
-  Eye,
   Edit,
   Trash2,
   Plus,
@@ -19,7 +18,6 @@ import {
   CheckSquare,
   Square,
   X,
-  Box,
   Package,
   Globe,
 } from 'lucide-react';
@@ -65,6 +63,7 @@ export default function AdminProductsPage() {
 
   useEffect(() => {
     fetchProducts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, search, status]);
 
   const fetchProducts = async () => {
@@ -123,7 +122,7 @@ export default function AdminProductsPage() {
         toast.success('Đã cập nhật trạng thái');
         fetchProducts();
       }
-    } catch (error) {
+    } catch {
       toast.error('Lỗi khi cập nhật trạng thái');
     }
   };
@@ -143,7 +142,7 @@ export default function AdminProductsPage() {
         setSelectedIds([]);
         fetchProducts();
       }
-    } catch (error) {
+    } catch {
       toast.error('Lỗi khi thực hiện hành động hàng loạt');
     }
   };
@@ -193,13 +192,13 @@ export default function AdminProductsPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} sản phẩm đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('status', true)}
-                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <CheckSquare className="w-4 h-4" /> Bật đang bán
               </button>
@@ -373,8 +372,8 @@ export default function AdminProductsPage() {
                         <span
                           className={`inline-flex px-3 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wider border ${
                             product.isActive === 1
-                              ? 'bg-emerald-50 text-emerald-600 border-emerald-200/50'
-                              : 'bg-rose-50 text-rose-600 border-rose-200/50'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                              : 'bg-zinc-100 text-zinc-600 border-zinc-200'
                           }`}
                         >
                           {product.isActive === 1 ? 'Đang bán' : 'Đã ẩn'}
@@ -387,17 +386,17 @@ export default function AdminProductsPage() {
                             <HasPermission do="write:products">
                               <button
                                 onClick={() => handleToggleStatus(product.id, product.isActive)}
-                                className={`p-2 border rounded-lg transition-colors ${
+                                className={`p-2 border rounded-xl transition-all ${
                                   product.isActive === 1
-                                    ? 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100'
-                                    : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100'
+                                    ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                    : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                                 }`}
                                 title={product.isActive === 1 ? 'Ẩn sản phẩm' : 'Hiện sản phẩm'}
                               >
                                 {product.isActive === 1 ? (
-                                  <ToggleLeft className="w-4 h-4" />
-                                ) : (
                                   <ToggleRight className="w-4 h-4" />
+                                ) : (
+                                  <ToggleLeft className="w-4 h-4" />
                                 )}
                               </button>
                             </HasPermission>
@@ -405,7 +404,7 @@ export default function AdminProductsPage() {
                             <HasPermission do="view:audit_logs">
                               <button
                                 onClick={() => openLogs(product.id, product.name)}
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                                 title="Lịch sử"
                               >
                                 <History className="w-4 h-4" />
@@ -415,7 +414,7 @@ export default function AdminProductsPage() {
                             <HasPermission do="write:products">
                               <Link
                                 href={`/admin/inventory?productId=${product.id}`}
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-purple-50 text-purple-600 border border-purple-100 rounded-xl hover:bg-purple-100 hover:text-purple-700 transition-all"
                                 title="Kho hàng"
                               >
                                 <Package className="w-4 h-4" />
@@ -428,7 +427,7 @@ export default function AdminProductsPage() {
                             <Link
                               href={`/product/${product.id}`}
                               target="_blank"
-                              className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                              className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                               title="Xem trên Web"
                             >
                               <Globe className="w-4 h-4" />
@@ -437,7 +436,7 @@ export default function AdminProductsPage() {
                             <HasPermission do="write:products">
                               <Link
                                 href={`/admin/products/${product.id}/edit`}
-                                className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors"
+                                className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
                                 title="Chỉnh sửa"
                               >
                                 <Edit className="w-4 h-4" />
@@ -447,7 +446,7 @@ export default function AdminProductsPage() {
                             <HasPermission do="delete:products">
                               <button
                                 onClick={() => deleteProduct(product.id)}
-                                className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                                className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                                 title="Xóa"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -467,7 +466,7 @@ export default function AdminProductsPage() {
                   <button
                     onClick={() => setPage(page - 1)}
                     disabled={page === 1}
-                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-50 font-bold text-sm transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
                     Trước
                   </button>
@@ -477,7 +476,7 @@ export default function AdminProductsPage() {
                   <button
                     onClick={() => setPage(page + 1)}
                     disabled={page === totalPages}
-                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-50 font-bold text-sm transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
                     Tiếp
                   </button>

@@ -15,6 +15,9 @@ import {
   Settings2,
   ShoppingCart,
   Coins,
+  Heart,
+  Eye,
+  History,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { motion } from 'framer-motion';
@@ -93,14 +96,79 @@ const AUTOMATION_KEYS = [
     group: 'marketing',
   },
   {
+    key: 'automation_wishlist_alerts_enabled',
+    label: 'Nhắc nhở giảm giá Wishlist',
+    description: 'Tự động gửi email thông báo khi sản phẩm trong Wishlist giảm giá.',
+    icon: Heart,
+    type: 'boolean',
+    group: 'marketing',
+  },
+  {
+    key: 'automation_monthly_digest_enabled',
+    label: 'Bản tin thành viên VIP',
+    description: 'Tự động gửi email tổng hợp điểm và quyền lợi VIP hàng tháng cho hội viên.',
+    icon: Mail,
+    type: 'boolean',
+    group: 'marketing',
+  },
+  {
+    key: 'automation_customer_survey_enabled',
+    label: 'Khảo sát ý kiến khách hàng',
+    description: 'Tự động gửi email khảo sát ý kiến sau khi đơn hàng giao thành công.',
+    icon: Mail,
+    type: 'boolean',
+    group: 'marketing',
+  },
+  {
+    key: 'automation_wishlist_restock_enabled',
+    label: 'Thông báo hàng về Wishlist',
+    description:
+      'Tự động gửi email thông báo khi sản phẩm trong danh sách yêu thích có hàng trở lại.',
+    icon: Heart,
+    type: 'boolean',
+    group: 'marketing',
+  },
+  {
     key: 'automation_cleanup_points_enabled',
     label: 'Dọn dẹp điểm thưởng',
-    description: 'Tự động hủy các điểm thưởng đã hết hạn sử dụng.',
+    description: 'Tự động dọn dẹp và hủy các điểm thưởng đã hết hạn sử dụng.',
     icon: Coins,
     type: 'boolean',
     group: 'system',
   },
+  {
+    key: 'automation_sync_impressions_enabled',
+    label: 'Đồng bộ lượt xem Banner',
+    description: 'Tự động đồng bộ lượt hiển thị banner từ Redis về CSDL MySQL.',
+    icon: Eye,
+    type: 'boolean',
+    group: 'system',
+  },
+  {
+    key: 'automation_cleanup_logs_enabled',
+    label: 'Dọn dẹp nhật ký hệ thống',
+    description: 'Tự động xóa nhật ký hoạt động của admin đã quá hạn.',
+    icon: History,
+    type: 'boolean',
+    group: 'system',
+  },
+  {
+    key: 'automation_cleanup_logs_days',
+    label: 'Hạn lưu nhật ký (ngày)',
+    description: 'Số ngày lưu trữ tối đa trước khi tự động dọn dẹp.',
+    icon: Clock,
+    type: 'number',
+    group: 'system',
+  },
 ];
+
+const GROUP_COLORS: Record<string, string> = {
+  inventory: 'bg-amber-50 text-amber-600 border-amber-100/50',
+  orders: 'bg-sky-50 text-sky-600 border-sky-100/50',
+  reporting: 'bg-emerald-50 text-emerald-600 border-emerald-100/50',
+  marketing: 'bg-indigo-50 text-indigo-600 border-indigo-100/50',
+  system: 'bg-rose-50 text-rose-600 border-rose-100/50',
+};
 
 export default function AutomationPage() {
   const [settings, setSettings] = useState<Record<string, any>>({});
@@ -141,8 +209,22 @@ export default function AutomationPage() {
           finalSettings.automation_abandoned_cart_enabled = true;
         if (finalSettings.automation_customer_birthday_voucher_enabled === undefined)
           finalSettings.automation_customer_birthday_voucher_enabled = true;
+        if (finalSettings.automation_wishlist_alerts_enabled === undefined)
+          finalSettings.automation_wishlist_alerts_enabled = true;
+        if (finalSettings.automation_monthly_digest_enabled === undefined)
+          finalSettings.automation_monthly_digest_enabled = true;
+        if (finalSettings.automation_customer_survey_enabled === undefined)
+          finalSettings.automation_customer_survey_enabled = true;
+        if (finalSettings.automation_wishlist_restock_enabled === undefined)
+          finalSettings.automation_wishlist_restock_enabled = true;
         if (finalSettings.automation_cleanup_points_enabled === undefined)
           finalSettings.automation_cleanup_points_enabled = true;
+        if (finalSettings.automation_sync_impressions_enabled === undefined)
+          finalSettings.automation_sync_impressions_enabled = true;
+        if (finalSettings.automation_cleanup_logs_enabled === undefined)
+          finalSettings.automation_cleanup_logs_enabled = true;
+        if (finalSettings.automation_cleanup_logs_days === undefined)
+          finalSettings.automation_cleanup_logs_days = 90;
 
         setSettings(finalSettings);
       }
@@ -230,7 +312,7 @@ export default function AutomationPage() {
                     loading: 'Đang thực thi các tác vụ...',
                     success: (data) => {
                       const res = data.data;
-                      return `Hoàn tất: Hủy ${res.orders_cancelled} đơn, Gửi ${res.birthday_vouchers_sent} Voucher, Nhắc ${res.abandoned_carts_processed} giỏ hàng.`;
+                      return `Hoàn tất: Hủy ${res.orders_cancelled} đơn, Gửi ${res.birthday_vouchers_sent} Voucher, Gửi ${res.wishlist_alerts_sent} mail Wishlist, Nhắc ${res.abandoned_carts_processed} giỏ hàng, Gửi ${res.monthly_digests_sent} Bản tin VIP, Gửi ${res.customer_surveys_sent} Khảo sát, Gửi ${res.wishlist_restocks_sent} Restock, Đồng bộ ${res.impressions_synced} banner, Dọn dẹp ${res.points_cleaned} user, Xóa ${res.logs_cleaned} logs.`;
                     },
                     error: 'Thực thi thất bại',
                   }
@@ -274,7 +356,9 @@ export default function AutomationPage() {
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex gap-4">
-                        <div className="p-3 bg-zinc-50 rounded-xl text-zinc-900">
+                        <div
+                          className={`p-3 rounded-xl border ${GROUP_COLORS[item.group] || 'bg-zinc-50 text-zinc-900 border-zinc-150'}`}
+                        >
                           <item.icon className="w-6 h-6" />
                         </div>
                         <div>

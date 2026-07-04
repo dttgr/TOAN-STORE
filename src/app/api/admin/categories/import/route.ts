@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { NextRequest } from 'next/server';
+import { requirePermission } from '@/lib/auth/auth';
 import { db } from '@/lib/db/drizzle';
 import { categories as categoriesTable } from '@/lib/db/schema';
 import ExcelJS from 'exceljs';
@@ -11,9 +11,9 @@ const MAX_ROWS = 500;
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:categories');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền nhập danh mục');
     }
 
     const formData = await request.formData();

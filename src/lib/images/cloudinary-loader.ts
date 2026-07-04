@@ -16,17 +16,16 @@ export default function cloudinaryLoader({
   // Basic URL: https://res.cloudinary.com/[cloud_name]/image/upload/v[version]/[public_id]
   // We want to insert transformations: https://res.cloudinary.com/[cloud_name]/image/upload/[transformations]/v[version]/[public_id]
 
-  const params = [`w_${width}`, 'c_limit', `q_${quality || 'auto'}`, 'f_auto'].join(',');
+  const params = [`w_${width}`, 'c_limit', `q_${quality || 'auto'}`, 'f_auto', 'fl_inline'].join(
+    ','
+  );
 
   // Check if there are already transformations in the URL
   if (src.includes('/upload/')) {
     const parts = src.split('/upload/');
-    // part[0] is everything before /upload/
-    // part[1] is everything after /upload/
-
-    // If there are existing transformations (e.g., /upload/c_fill,h_100/v123...),
-    // we should prepend our automated transformations
-    return `${parts[0]}/upload/${params}/${parts[1]}`;
+    // Avoid duplicating fl_inline if already present
+    const cleanSecondPart = parts[1].replace('fl_inline/', '');
+    return `${parts[0]}/upload/${params}/${cleanSecondPart}`;
   }
 
   return src;

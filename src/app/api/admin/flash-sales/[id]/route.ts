@@ -2,18 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { flashSales as flashSalesTable, flashSaleItems, products } from '@/lib/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { invalidateCache } from '@/lib/redis/cache';
+import { parseVietnamDateTime } from '@/lib/utils/date-utils';
 
 /**
  * GET - Get individual flash sale detail for admin
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:flash_sales');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const { id: idStr } = await params;
@@ -73,9 +74,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:flash_sales');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const { id: idStr } = await params;
@@ -86,8 +87,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const setValues: any = {};
     if (name !== undefined) setValues.name = name;
     if (description !== undefined) setValues.description = description;
-    if (startTime !== undefined) setValues.startTime = new Date(startTime);
-    if (endTime !== undefined) setValues.endTime = new Date(endTime);
+    if (startTime !== undefined)
+      setValues.startTime = parseVietnamDateTime(startTime) || new Date();
+    if (endTime !== undefined) setValues.endTime = parseVietnamDateTime(endTime) || new Date();
     if (isActive !== undefined) setValues.isActive = isActive ? 1 : 0;
 
     if (Object.keys(setValues).length === 0) {
@@ -127,9 +129,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('delete:flash_sales');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const { id: idStr } = await params;

@@ -52,7 +52,7 @@ export default function NewsComments({ slug }: { slug: string }) {
       const response = await fetch(`/api/news/${slug}/comments`);
       const data = await response.json();
       if (data.success) {
-        setComments(data.data);
+        setComments(Array.isArray(data.data) ? data.data : []);
       }
     } catch (error) {
       console.error('Error fetching comments:', error);
@@ -91,7 +91,7 @@ export default function NewsComments({ slug }: { slug: string }) {
         }
         fetchComments();
       } else {
-        toast.error(data.message || 'Lỗi khi gửi bình luận');
+        toast.error(data.error || data.message || 'Lỗi khi gửi bình luận');
       }
     } catch (error) {
       toast.error('Đã xảy ra lỗi kết nối');
@@ -114,10 +114,11 @@ export default function NewsComments({ slug }: { slug: string }) {
       });
       const data = await response.json();
       if (data.success) {
+        const payload = data.data ?? data;
         setComments((prev) =>
           prev.map((c) =>
             c.id === commentId
-              ? { ...c, is_liked: data.liked ? 1 : 0, likes_count: data.likesCount }
+              ? { ...c, is_liked: payload.liked ? 1 : 0, likes_count: payload.likesCount }
               : c
           )
         );
@@ -143,7 +144,7 @@ export default function NewsComments({ slug }: { slug: string }) {
         setEditingComment(null);
         fetchComments();
       } else {
-        toast.error(data.message);
+        toast.error(data.error || data.message || 'Lỗi khi cập nhật');
       }
     } catch (error) {
       toast.error('Lỗi khi cập nhật');
@@ -165,7 +166,7 @@ export default function NewsComments({ slug }: { slug: string }) {
         toast.success('Đã xóa bình luận');
         fetchComments();
       } else {
-        toast.error(data.message);
+        toast.error(data.error || data.message || 'Lỗi khi xóa');
       }
     } catch (error) {
       toast.error('Lỗi khi xóa');
@@ -259,14 +260,14 @@ export default function NewsComments({ slug }: { slug: string }) {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setEditingComment({ id: comment.id, text: comment.comment })}
-                    className="p-1 hover:bg-gray-100 rounded-full text-gray-400 hover:text-blue-600 transition-colors"
+                    className="p-1 hover:bg-gray-100 rounded-full text-gray-400 hover:text-zinc-600 transition-colors"
                     title="Sửa"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => setDeleteModal({ isOpen: true, commentId: comment.id })}
-                    className="p-1.5 hover:bg-gray-100 rounded-full text-gray-400 hover:text-red-600 transition-colors"
+                    className="p-1.5 hover:bg-gray-100 rounded-full text-gray-400 hover:text-zinc-600 transition-colors"
                     title="Xóa"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -279,7 +280,7 @@ export default function NewsComments({ slug }: { slug: string }) {
           <div className="flex items-center gap-4 mt-2 ml-2">
             <button
               onClick={() => handleLike(comment.id)}
-              className={`flex items-center gap-1.5 text-[11px] font-helvetica-bold transition-colors ${comment.is_liked ? 'text-red-500' : 'text-gray-400 hover:text-red-500'}`}
+              className={`flex items-center gap-1.5 text-[11px] font-helvetica-bold transition-colors ${comment.is_liked ? 'text-zinc-500' : 'text-gray-400 hover:text-zinc-500'}`}
             >
               <motion.div
                 whileTap={{ scale: 1.4 }}
@@ -413,7 +414,7 @@ export default function NewsComments({ slug }: { slug: string }) {
                 <div className="flex justify-between items-center mt-4">
                   <div className="flex items-center text-xs text-gray-400 font-medium">
                     <div
-                      className={`w-1 h-1 rounded-full mr-2 ${newComment.length > 900 ? 'bg-red-500' : 'bg-gray-300'}`}
+                      className={`w-1 h-1 rounded-full mr-2 ${newComment.length > 900 ? 'bg-zinc-500' : 'bg-gray-300'}`}
                     />
                     {newComment.length}/1000 ký tự
                   </div>

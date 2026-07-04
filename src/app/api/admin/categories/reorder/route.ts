@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { categories } from '@/lib/db/schema';
 import { eq, isNull, and } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Sắp xếp lại thứ tự Danh mục (Drag & Drop Reorder)
@@ -21,9 +22,9 @@ const MAX_ITEMS = 100;
  */
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:categories');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const body = await request.json();
@@ -64,6 +65,16 @@ export async function PUT(request: NextRequest) {
         updatedCount++;
       }
     });
+
+    await logAdminAction(
+      admin.userId,
+      'REORDER_CATEGORIES',
+      'categories',
+      null,
+      null,
+      { updatedCount, itemCount: items.length },
+      request
+    );
 
     return NextResponse.json({
       success: true,

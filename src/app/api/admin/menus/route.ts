@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { menuItems } from '@/lib/db/schema';
 import { eq, asc, isNull } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
@@ -11,8 +11,8 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:menus');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem menu');
 
     const { searchParams } = new URL(request.url);
     const location = searchParams.get('location');
@@ -37,8 +37,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:menus');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền tạo menu');
 
     const body = await request.json();
     const { title, titleEn, href, location, order, isActive, parentId } = body;
@@ -74,8 +74,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:menus');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật menu');
 
     const body = await request.json();
     const { id, title, titleEn, href, location, order, isActive, parentId } = body;
@@ -104,8 +104,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('delete:menus');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xóa menu');
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

@@ -1,9 +1,16 @@
 node_modules
 npm-debug.log
+*.log
+*.pid
 README.md
 .next
 .git
 .github
 Dockerfile
 docker-compose.yml
-.env*.local
+.env
+.env*
+playwright-report
+test-results
+tsconfig.tsbuildinfo
+.codex-*

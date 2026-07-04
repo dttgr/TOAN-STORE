@@ -18,22 +18,32 @@ const poolConfig: any = {
   database: process.env.DB_NAME || 'toan_store',
   port: Number(process.env.DB_PORT) || 3306,
   waitForConnections: true,
-  connectionLimit: 15,
+  connectionLimit: Number(process.env.DB_CONNECTION_LIMIT) || 100,
   queueLimit: 0,
+  connectTimeout: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 3000,
   charset: 'utf8mb4',
   timezone: '+07:00',
 };
+
+// Declare a global variable to store the connection pool
+const globalForPool = globalThis as unknown as { mysqlPool: mysql.Pool | undefined };
 
 // Chỉ thêm password vào config nếu có giá trị
 if (dbPassword !== undefined) {
   poolConfig.password = dbPassword;
 }
 
-export const pool = mysql.createPool(poolConfig);
+export const pool = globalForPool.mysqlPool ?? mysql.createPool(poolConfig);
 
-console.log(
-  `[SERVICE_INITIALIZATION] MySQL Pool created for database: ${poolConfig.database} on ${poolConfig.host}`
-);
+if (!globalForPool.mysqlPool) {
+  console.log(
+    `[SERVICE_INITIALIZATION] MySQL Pool created for database: ${poolConfig.database} on ${poolConfig.host}`
+  );
+}
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPool.mysqlPool = pool;
+}
 
 /**
  * Kiểm tra kết nối nhanh để hiển thị log hoặc xem db có hoạt động không

@@ -5,8 +5,8 @@ import { render, screen } from '@testing-library/react';
 const SimpleComponent = () => <div>Hello Test</div>;
 
 describe('SimpleComponent', () => {
-    it('should render correct text', () => {
-        render(<SimpleComponent />);
-        expect(screen.getByText('Hello Test')).toBeInTheDocument();
-    });
+  it('should render correct text', () => {
+    render(<SimpleComponent />);
+    expect(screen.getByText('Hello Test')).toBeInTheDocument();
+  });
 });

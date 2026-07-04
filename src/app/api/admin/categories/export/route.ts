@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { categories as categoriesTable } from '@/lib/db/schema';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { desc } from 'drizzle-orm';
 
@@ -10,9 +10,9 @@ import { desc } from 'drizzle-orm';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:categories');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xuất danh mục');
     }
 
     const categoriesList = await db

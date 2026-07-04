@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
@@ -11,11 +11,17 @@ const ADMIN_NAVIGATION = [
   { name: 'Bảng điều khiển', href: '/admin/dashboard' },
   { name: 'Hồ sơ cá nhân', href: '/admin/profile' },
   { name: 'Sản phẩm', href: '/admin/products' },
+  { name: 'Bảng quy đổi Size', href: '/admin/size-charts' },
   { name: 'Danh mục', href: '/admin/categories' },
   { name: 'Kho hàng', href: '/admin/inventory' },
+  { name: 'Nhà cung cấp', href: '/admin/suppliers' },
+  { name: 'Đơn nhập hàng (PO)', href: '/admin/purchase-orders' },
+  { name: 'Cửa hàng', href: '/admin/stores' },
   { name: 'Đơn hàng', href: '/admin/orders' },
+  { name: 'Vận chuyển & Phí ship', href: '/admin/shipping' },
   { name: 'Hoàn tiền', href: '/admin/refunds' },
   { name: 'Người dùng', href: '/admin/users' },
+  { name: 'Tích điểm & Hội viên', href: '/admin/loyalty' },
   { name: 'Nhân viên', href: '/admin/staff' },
   { name: 'Vai trò & Quyền hạn', href: '/admin/roles' },
   { name: 'Cấu hình Email', href: '/admin/settings/emails' },
@@ -24,6 +30,7 @@ const ADMIN_NAVIGATION = [
   { name: 'Thùng rác', href: '/admin/trash' },
   { name: 'Thẻ quà tặng', href: '/admin/gift-cards' },
   { name: 'Liên hệ', href: '/admin/contact' },
+  { name: 'Yêu cầu dữ liệu', href: '/admin/data-requests' },
   { name: 'Danh sách mong muốn', href: '/admin/wishlist' },
   { name: 'Câu hỏi thường gặp', href: '/admin/faqs' },
   { name: 'Voucher', href: '/admin/vouchers' },
@@ -33,6 +40,7 @@ const ADMIN_NAVIGATION = [
   { name: 'Chiến dịch giảm giá', href: '/admin/marketing/discounts' },
   { name: 'Bản tin Marketing', href: '/admin/marketing/newsletter' },
   { name: 'Tin tức', href: '/admin/news' },
+  { name: 'Tuyển dụng', href: '/admin/careers' },
   { name: 'Hỗ trợ', href: '/admin/support' },
   { name: 'Trang nội dung (CMS)', href: '/admin/pages' },
   { name: 'Quản lý Menu', href: '/admin/menus' },
@@ -41,6 +49,7 @@ const ADMIN_NAVIGATION = [
   { name: 'Bảo mật', href: '/admin/security' },
   { name: 'Báo cáo tài chính', href: '/admin/reports' },
   { name: 'Trung tâm Tự động hóa', href: '/admin/automation' },
+  { name: 'Quản lý API Keys', href: '/admin/settings/keys' },
   { name: 'Cài đặt', href: '/admin/settings' },
 ];
 
@@ -54,6 +63,20 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const { admin, isLoading: checkingAuth } = useAdminAuth();
   // [UI-01 FIX] Responsive sidebar state
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Ref để giữ scroll position của sidebar nav
+  const navRef = useRef<HTMLElement>(null);
+
+  // Khôi phục vị trí cuộn chính xác của Sidebar khi chuyển trang
+  useEffect(() => {
+    const savedScroll = sessionStorage.getItem('admin_sidebar_scroll');
+    if (savedScroll !== null && navRef.current) {
+      navRef.current.scrollTop = Number(savedScroll);
+    }
+  }, [pathname]);
+
+  const handleNavScroll = (e: React.UIEvent<HTMLElement>) => {
+    sessionStorage.setItem('admin_sidebar_scroll', String(e.currentTarget.scrollTop));
+  };
 
   useEffect(() => {
     if (!checkingAuth && !admin) {
@@ -109,9 +132,15 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             TOAN STORE Admin
           </Link>
         </div>
-        <nav className="mt-4 space-y-1 flex-1 overflow-y-auto px-0">
+        <nav
+          ref={navRef}
+          onScroll={handleNavScroll}
+          className="mt-4 space-y-1 flex-1 overflow-y-auto px-0"
+        >
           {ADMIN_NAVIGATION.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive =
+              pathname === item.href ||
+              (item.href !== '/admin/dashboard' && Boolean(pathname?.startsWith(item.href)));
             return (
               <Link
                 key={item.name}
@@ -134,7 +163,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
               document.cookie = 'toan_admin_session=; Max-Age=0; path=/;';
               window.location.href = '/admin/login';
             }}
-            className="w-full px-4 py-2 text-sm bg-red-600 hover:bg-red-700 rounded-md transition-colors"
+            className="w-full px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded-md transition-colors"
           >
             Logout
           </button>

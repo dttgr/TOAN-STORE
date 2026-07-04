@@ -57,7 +57,7 @@ export default function AdminOrdersPage() {
 
   useEffect(() => {
     fetchOrders();
-  }, [page, statusFilter]);
+  }, [page, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchOrders = async () => {
     try {
@@ -137,15 +137,15 @@ export default function AdminOrdersPage() {
 
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
-      pending: 'bg-amber-50 text-amber-600 border-amber-200/50',
-      processing: 'bg-zinc-100 text-zinc-600 border-indigo-200/50',
-      shipped: 'bg-fuchsia-50 text-fuchsia-600 border-fuchsia-200/50',
-      delivered: 'bg-emerald-50 text-emerald-600 border-emerald-200/50',
-      cancelled: 'bg-rose-50 text-rose-600 border-rose-200/50',
-      pending_payment_confirmation: 'bg-orange-50 text-orange-600 border-orange-200/50',
-      payment_received: 'bg-teal-50 text-teal-600 border-teal-200/50',
+      pending: 'bg-amber-50 text-amber-700 border-amber-100',
+      processing: 'bg-sky-50 text-sky-700 border-sky-100',
+      shipped: 'bg-sky-50 text-sky-700 border-sky-100',
+      delivered: 'bg-emerald-50 text-emerald-700 border-emerald-100',
+      cancelled: 'bg-rose-50 text-rose-700 border-rose-100',
+      pending_payment_confirmation: 'bg-amber-50 text-amber-700 border-amber-100',
+      payment_received: 'bg-emerald-50 text-emerald-700 border-emerald-100',
     };
-    return colors[status] || 'bg-zinc-100 text-zinc-800 border-zinc-200/50';
+    return colors[status] || 'bg-zinc-100 text-zinc-600 border-zinc-200';
   };
 
   const formatStatus = (status: string) => {
@@ -180,25 +180,25 @@ export default function AdminOrdersPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} đơn hàng đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('status', 'processing')}
-                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 Đóng gói (Processing)
               </button>
               <button
                 onClick={() => handleBulkAction('status', 'shipped')}
-                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <Truck className="w-4 h-4" /> Giao hàng (Shipped)
               </button>
               <button
                 onClick={() => handleBulkAction('status', 'delivered')}
-                className="text-sm font-bold hover:text-green-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4" /> Hoàn tất (Delivered)
               </button>
@@ -328,7 +328,7 @@ export default function AdminOrdersPage() {
                             <HasPermission do="view:audit_logs">
                               <button
                                 onClick={() => openLogs(order.id, order.order_number)}
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
                                 title="Lịch sử"
                                 type="button"
                               >
@@ -340,23 +340,25 @@ export default function AdminOrdersPage() {
                               onClick={() =>
                                 window.open(`/admin/orders/${order.id}/print`, '_blank')
                               }
-                              className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                              className="p-2 bg-purple-50 text-purple-600 border border-purple-100 rounded-lg hover:bg-purple-100 hover:text-purple-700 transition-colors"
                               title="In đơn hàng"
                               type="button"
                             >
                               <Printer className="w-4 h-4" />
                             </button>
 
-                            <HasPermission do="write:orders">
-                              <button
-                                onClick={() => updateOrderStatus(order.id, 'cancelled')}
-                                className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
-                                title="Hủy đơn"
-                                type="button"
-                              >
-                                <XCircle className="w-4 h-4" />
-                              </button>
-                            </HasPermission>
+                            {order.status !== 'cancelled' && order.status !== 'delivered' && (
+                              <HasPermission do="write:orders">
+                                <button
+                                  onClick={() => updateOrderStatus(order.id, 'cancelled')}
+                                  className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
+                                  title="Hủy đơn"
+                                  type="button"
+                                >
+                                  <XCircle className="w-4 h-4" />
+                                </button>
+                              </HasPermission>
+                            )}
                           </div>
 
                           {/* Row 2: View, Status Select */}
@@ -364,7 +366,7 @@ export default function AdminOrdersPage() {
                             <HasPermission do="view:orders">
                               <a
                                 href={`/admin/orders/${order.id}`}
-                                className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors"
+                                className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
                                 title="Chi tiết"
                               >
                                 <Eye className="w-4 h-4" />
@@ -406,7 +408,7 @@ export default function AdminOrdersPage() {
                   <button
                     onClick={() => setPage(page - 1)}
                     disabled={page === 1}
-                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-50 font-bold text-sm transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
                     Trước
                   </button>
@@ -416,7 +418,7 @@ export default function AdminOrdersPage() {
                   <button
                     onClick={() => setPage(page + 1)}
                     disabled={page === totalPages}
-                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-50 font-bold text-sm transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
                     Tiếp
                   </button>

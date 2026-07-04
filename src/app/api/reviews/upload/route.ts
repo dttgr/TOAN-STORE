@@ -1,8 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import path from 'path';
 import { verifyAuth } from '@/lib/auth/auth';
-import { uploadImage } from '@/lib/images/cloudinary';
+import {
+  CloudinaryConfigError,
+  isCloudinaryConfigured,
+  uploadImage,
+} from '@/lib/images/cloudinary';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 const ALLOWED_IMAGE_TYPES = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
 const ALLOWED_VIDEO_TYPES = ['.mp4', '.webm', '.mov'];
@@ -13,7 +18,7 @@ const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50MB
  * API Tải lên hình ảnh/video cho đánh giá sản phẩm.
  * Hỗ trợ xác thực, kiểm tra định dạng và dung lượng trước khi đẩy lên Cloudinary.
  */
-export async function POST(request: NextRequest) {
+async function reviewUploadHandler(request: NextRequest) {
   try {
     // 1. Authentication Check
     const session = await verifyAuth();
@@ -64,6 +69,13 @@ export async function POST(request: NextRequest) {
       mediaType = 'video';
     }
 
+    if (!isCloudinaryConfigured()) {
+      return ResponseWrapper.error(
+        'Upload service is not configured. Please configure Cloudinary credentials.',
+        503
+      );
+    }
+
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
     const base64Image = `data:${file.type};base64,${buffer.toString('base64')}`;
@@ -80,6 +92,18 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Review upload error:', error);
+    if (error instanceof CloudinaryConfigError) {
+      return ResponseWrapper.error(
+        'Upload service is not configured. Please configure Cloudinary credentials.',
+        503
+      );
+    }
     return ResponseWrapper.serverError('Upload failed', error);
   }
 }
+
+export const POST = withRateLimit(reviewUploadHandler, {
+  tag: 'review-upload',
+  limit: 20,
+  windowMs: 60 * 60 * 1000,
+});

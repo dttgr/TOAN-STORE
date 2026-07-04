@@ -97,6 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else if (response.status === 401) {
           // Lỗi 401 Unauthorized -> Token hết hạn hoặc không tồn tại
           // Cố gắng tự động nối lại phiên qua route /api/auth/refresh
+          if (response.headers.get('X-Auth-Can-Refresh') !== 'true') {
+            setUser(null);
+            return;
+          }
+
           const refreshRes = await fetch('/api/auth/refresh', { method: 'POST' });
           if (refreshRes.ok) {
             // Refresh thành công, thử lấy thông tin user lại một lần nữa
@@ -205,6 +210,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: 'POST',
       });
       setUser(null);
+      // Ép buộc hard redirect về trang đăng nhập để xóa sạch cache và state client-side
+      window.location.href = '/sign-in';
     } catch (error) {
       console.error('Lỗi đăng xuất:', error);
     }

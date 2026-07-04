@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, X, Loader2, Mic } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import Link from 'next/link';
 import Image from 'next/image';
 
@@ -46,7 +47,21 @@ export default function SearchBar() {
       };
 
       recognition.onend = () => setIsListening(false);
-      recognition.onerror = () => setIsListening(false);
+      recognition.onerror = (e: any) => {
+        setIsListening(false);
+        console.error('Speech recognition error:', e.error);
+        if (e.error === 'not-allowed') {
+          toast.error(
+            'Vui lòng cấp quyền truy cập Micro trong cài đặt trình duyệt để sử dụng tìm kiếm giọng nói.'
+          );
+        } else if (e.error === 'service-not-allowed') {
+          toast.error('Dịch vụ nhận diện giọng nói không khả dụng hoặc bị chặn bởi trình duyệt.');
+        } else if (e.error === 'no-speech') {
+          // Thao tác kết thúc tự động nếu không nghe thấy gì, không cần báo lỗi to lớn
+        } else {
+          toast.error(`Lỗi nhận diện giọng nói: ${e.error}`);
+        }
+      };
 
       recognitionRef.current = recognition;
     }
@@ -121,22 +136,28 @@ export default function SearchBar() {
 
   const formatPrice = (price: number | undefined | null) => {
     if (!price || typeof price !== 'number') return '0 ₫';
-    return price.toLocaleString('vi-VN') + ' ₫';
+    return (
+      price.toLocaleString('vi-VN', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }) + ' ₫'
+    );
   };
 
   return (
     <div ref={searchRef} className="relative w-full max-w-2xl">
-      <form onSubmit={handleSubmit} className="relative">
+      <form onSubmit={handleSubmit} className="relative" suppressHydrationWarning>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
           <input
             ref={inputRef}
+            suppressHydrationWarning
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => query.length >= 2 && results.length > 0 && setIsOpen(true)}
             placeholder={isListening ? 'Đang nghe...' : 'Tìm kiếm sản phẩm...'}
-            className={`w-full pl-10 pr-20 py-2 border ${isListening ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded-full focus:outline-none focus:border-black transition-all`}
+            className={`w-full pl-10 pr-20 py-2 border ${isListening ? 'border-zinc-500 bg-zinc-50' : 'border-gray-300'} rounded-full focus:outline-none focus:border-black transition-all`}
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {(isLoading && (
@@ -159,7 +180,7 @@ export default function SearchBar() {
                 onClick={toggleVoiceSearch}
                 className={`p-2 rounded-full transition-all ${
                   isListening
-                    ? 'bg-red-500 text-white animate-pulse'
+                    ? 'bg-zinc-500 text-white animate-pulse'
                     : 'text-gray-400 hover:text-black hover:bg-gray-100'
                 }`}
                 title={isListening ? 'Dừng nghe' : 'Tìm kiếm bằng giọng nói'}
@@ -223,7 +244,7 @@ export default function SearchBar() {
               <Link
                 href={`/search?q=${encodeURIComponent(query)}`}
                 onClick={() => setIsOpen(false)}
-                className="text-sm text-center block text-blue-600 hover:text-blue-700 font-medium"
+                className="text-sm text-center block text-zinc-600 hover:text-zinc-700 font-medium"
               >
                 Xem tất cả kết quả cho "{query}"
               </Link>

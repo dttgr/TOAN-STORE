@@ -171,8 +171,9 @@ export const pointTransactions = mysqlTable(
     userId: bigint('user_id', { mode: 'number', unsigned: true })
       .notNull()
       .references(() => users.id),
+    orderId: bigint('order_id', { mode: 'number', unsigned: true }),
     points: int('points').notNull(),
-    type: mysqlEnum('type', ['earn', 'redeem', 'expire', 'refund', 'adjust']).notNull(),
+    type: mysqlEnum('type', ['earn', 'redeem', 'expire', 'refund', 'adjust', 'bonus']).notNull(),
     description: varchar('description', { length: 255 }),
     createdAt: timestamp('created_at').defaultNow(),
     balanceAfter: int('balance_after').notNull().default(0),
@@ -641,11 +642,13 @@ export const giftCards = mysqlTable(
     expiresAt: timestamp('expires_at'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
   },
   (table) => ({
     cardNumberHashUnq: unique('idx_card_hash').on(table.cardNumberHash),
     purchasedIdx: index('idx_gift_purchased').on(table.purchasedBy),
     statusIdx: index('idx_gift_status').on(table.status),
+    deletedAtIdx: index('idx_gift_deleted_at').on(table.deletedAt),
   })
 );
 
@@ -701,6 +704,7 @@ export const carts = mysqlTable('carts', {
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
   expiresAt: timestamp('expires_at'),
+  abandonedEmailSent: tinyint('abandoned_email_sent').default(0),
 });
 
 export const cartItems = mysqlTable('cart_items', {
@@ -1313,6 +1317,8 @@ export const dailyMetrics = mysqlTable('daily_metrics', {
   cancelledCount: int('cancelled_count').default(0),
   totalCost: decimal('total_cost', { precision: 15, scale: 2 }).default('0.00'),
   netProfit: decimal('net_profit', { precision: 15, scale: 2 }).default('0.00'),
+  pageviewsCount: int('pageviews_count').default(0),
+  visitorsCount: int('visitors_count').default(0),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
 
@@ -1343,7 +1349,9 @@ export const refundRequests = mysqlTable(
     amount: decimal('amount', { precision: 12, scale: 2 }).notNull().default('0.00'),
     reason: text('reason').notNull(),
     images: text('images'), // Store image URLs as JSON or newline-separated
-    status: mysqlEnum('status', ['pending', 'approved', 'rejected']).default('pending'),
+    status: mysqlEnum('status', ['pending', 'approved', 'rejected', 'completed']).default(
+      'pending'
+    ),
     adminResponse: text('admin_response'),
     adminNotes: text('admin_notes'), // Keep existing if it was there, but DB showed admin_response
     createdAt: timestamp('created_at').defaultNow(),
@@ -1361,15 +1369,17 @@ export const refunds = mysqlTable(
   {
     id: serial('id').primaryKey(),
     orderId: bigint('order_id', { mode: 'number', unsigned: true }).notNull(),
-    amount: decimal('amount', { precision: 12, scale: 2 }).notNull(),
+    requestId: bigint('request_id', { mode: 'number', unsigned: true }).references(
+      () => refundRequests.id
+    ),
+    amount: decimal('refund_amount', { precision: 12, scale: 2 }).notNull(),
     reason: text('reason'),
-    status: mysqlEnum('status', ['pending', 'completed', 'failed']).default('pending'),
-    transactionId: varchar('transaction_id', { length: 100 }),
+    status: varchar('status', { length: 50 }).default('completed'),
     createdAt: timestamp('created_at').defaultNow(),
-    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
   },
   (table) => ({
     orderIdx: index('order_id').on(table.orderId),
+    requestIdx: index('request_id').on(table.requestId),
   })
 );
 
@@ -1465,6 +1475,30 @@ export const cookieConsents = mysqlTable('cookie_consents', {
   consents: json('consents').notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
+
+export const dataRequests = mysqlTable(
+  'data_requests',
+  {
+    id: serial('id').primaryKey(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    requestType: mysqlEnum('request_type', ['export', 'delete', 'modify']).notNull(),
+    status: mysqlEnum('status', ['pending', 'processing', 'completed', 'rejected']).default(
+      'pending'
+    ),
+    reason: text('reason'),
+    adminNotes: text('admin_notes'),
+    completedAt: timestamp('completed_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    userIdx: index('idx_user').on(table.userId),
+    statusIdx: index('idx_status').on(table.status),
+    createdAtIdx: index('idx_created_at').on(table.createdAt),
+  })
+);
 
 export const contactMessages = mysqlTable('contact_messages', {
   id: serial('id').primaryKey(),
@@ -1655,5 +1689,201 @@ export const emailTemplates = mysqlTable('email_templates', {
   htmlBody: longtext('html_body').notNull(),
   variables: text('variables'), // Ghi chú các biến khả dụng: "customer_name, order_id"
   description: varchar('description', { length: 500 }),
+  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+});
+
+export const externalApiKeys = mysqlTable(
+  'external_api_keys',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name', { length: 255 }).notNull(),
+    prefix: varchar('prefix', { length: 16 }).notNull(),
+    hashedKey: varchar('hashed_key', { length: 64 }).notNull(),
+    scopes: json('scopes').notNull(),
+    status: mysqlEnum('status', ['active', 'revoked']).default('active').notNull(),
+    expiresAt: timestamp('expires_at'),
+    lastUsedAt: timestamp('last_used_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    hashedKeyUnq: unique('idx_hashed_key').on(table.hashedKey),
+  })
+);
+
+export const adminAuditLogs = mysqlTable(
+  'admin_audit_logs',
+  {
+    id: serial('id').primaryKey(),
+    adminId: bigint('admin_id', { mode: 'number', unsigned: true }),
+    adminEmail: varchar('admin_email', { length: 255 }),
+    action: varchar('action', { length: 100 }).notNull(),
+    targetType: varchar('target_type', { length: 50 }),
+    targetId: varchar('target_id', { length: 100 }),
+    details: json('details'),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    adminIdx: index('idx_aal_admin').on(table.adminId),
+    actionIdx: index('idx_aal_action').on(table.action),
+    targetIdx: index('idx_aal_target').on(table.targetType, table.targetId),
+    createdAtIdx: index('idx_aal_created').on(table.createdAt),
+  })
+);
+
+export const backInStockSubscriptions = mysqlTable(
+  'back_in_stock_subscriptions',
+  {
+    id: serial('id').primaryKey(),
+    productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
+    productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true }),
+    size: varchar('size', { length: 20 }),
+    email: varchar('email', { length: 255 }).notNull(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }),
+    status: mysqlEnum('status', ['pending', 'notified', 'cancelled']).default('pending').notNull(),
+    notifiedAt: timestamp('notified_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    prodVariantIdx: index('idx_biss_prod_variant').on(table.productId, table.productVariantId),
+    emailIdx: index('idx_biss_email').on(table.email),
+    statusIdx: index('idx_biss_status').on(table.status),
+  })
+);
+
+export const jobPositions = mysqlTable(
+  'job_positions',
+  {
+    id: serial('id').primaryKey(),
+    title: varchar('title', { length: 255 }).notNull(),
+    department: varchar('department', { length: 100 }).notNull(),
+    location: varchar('location', { length: 255 }).notNull(),
+    type: mysqlEnum('type', ['Full-time', 'Part-time', 'Remote', 'Hybrid'])
+      .default('Full-time')
+      .notNull(),
+    status: mysqlEnum('status', ['active', 'closed']).default('active').notNull(),
+    description: text('description'),
+    requirements: text('requirements'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    deptIdx: index('idx_jp_dept').on(table.department),
+    statusIdx: index('idx_jp_status').on(table.status),
+  })
+);
+
+export const jobApplications = mysqlTable(
+  'job_applications',
+  {
+    id: serial('id').primaryKey(),
+    jobId: bigint('job_id', { mode: 'number', unsigned: true }),
+    fullName: varchar('full_name', { length: 255 }).notNull(),
+    email: varchar('email', { length: 255 }).notNull(),
+    phone: varchar('phone', { length: 50 }),
+    resumeUrl: text('resume_url'),
+    coverLetter: text('cover_letter'),
+    status: mysqlEnum('status', ['pending', 'reviewed', 'interviewed', 'accepted', 'rejected'])
+      .default('pending')
+      .notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    jobIdx: index('idx_ja_job').on(table.jobId),
+    emailIdx: index('idx_ja_email').on(table.email),
+  })
+);
+
+// ─── FOOTWEAR & ERP EXTENSIONS ───────────────────────────────────────────
+
+export const sizeCharts = mysqlTable(
+  'size_charts',
+  {
+    id: serial('id').primaryKey(),
+    brand: varchar('brand', { length: 100 }).notNull(),
+    category: varchar('category', { length: 100 }).default('shoes').notNull(),
+    gender: mysqlEnum('gender', ['men', 'women', 'unisex', 'kids']).default('unisex').notNull(),
+    chartData: json('chart_data').notNull(), // Matrix [{ eu: '40', us: '7', uk: '6.5', cm: '25' }, ...]
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    brandIdx: index('idx_sc_brand').on(table.brand),
+  })
+);
+
+export const suppliers = mysqlTable(
+  'suppliers',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name', { length: 255 }).notNull(),
+    code: varchar('code', { length: 50 }).notNull().unique(),
+    contactName: varchar('contact_name', { length: 255 }),
+    email: varchar('email', { length: 255 }),
+    phone: varchar('phone', { length: 50 }),
+    address: text('address'),
+    status: mysqlEnum('status', ['active', 'inactive']).default('active').notNull(),
+    notes: text('notes'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    codeIdx: index('idx_sup_code').on(table.code),
+    statusIdx: index('idx_sup_status').on(table.status),
+  })
+);
+
+export const purchaseOrders = mysqlTable(
+  'purchase_orders',
+  {
+    id: serial('id').primaryKey(),
+    poNumber: varchar('po_number', { length: 100 }).notNull().unique(),
+    supplierId: bigint('supplier_id', { mode: 'number', unsigned: true }).notNull(),
+    status: mysqlEnum('status', ['draft', 'sent', 'shipping', 'received', 'cancelled'])
+      .default('draft')
+      .notNull(),
+    totalAmount: decimal('total_amount', { precision: 15, scale: 2 }).default('0.00').notNull(),
+    expectedDelivery: timestamp('expected_delivery'),
+    receivedAt: timestamp('received_at'),
+    notes: text('notes'),
+    createdByAdminId: bigint('created_by_admin_id', { mode: 'number', unsigned: true }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    supplierIdx: index('idx_po_supplier').on(table.supplierId),
+    statusIdx: index('idx_po_status').on(table.status),
+  })
+);
+
+export const purchaseOrderItems = mysqlTable(
+  'purchase_order_items',
+  {
+    id: serial('id').primaryKey(),
+    purchaseOrderId: bigint('purchase_order_id', { mode: 'number', unsigned: true }).notNull(),
+    productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true }).notNull(),
+    quantity: int('quantity').notNull(),
+    unitCost: decimal('unit_cost', { precision: 12, scale: 2 }).notNull(),
+    receivedQuantity: int('received_quantity').default(0).notNull(),
+  },
+  (table) => ({
+    poIdx: index('idx_poi_po').on(table.purchaseOrderId),
+    variantIdx: index('idx_poi_variant').on(table.productVariantId),
+  })
+);
+
+export const shippingCarriers = mysqlTable('shipping_carriers', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull(),
+  code: varchar('code', { length: 50 }).notNull().unique(),
+  baseFee: decimal('base_fee', { precision: 12, scale: 2 }).default('30000.00').notNull(),
+  freeShippingThreshold: decimal('free_shipping_threshold', { precision: 12, scale: 2 }).default(
+    '1000000.00'
+  ),
+  estimatedDays: varchar('estimated_days', { length: 50 }).default('2-4 ngày'),
+  isActive: tinyint('is_active').default(1).notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });

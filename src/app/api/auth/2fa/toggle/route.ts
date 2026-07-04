@@ -3,6 +3,7 @@ import { executeQuery } from '@/lib/db/mysql';
 import { verifyAuth } from '@/lib/auth/auth';
 import bcrypt from 'bcrypt';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export async function GET() {
 /**
  * API Bật/Tắt bảo mật 2 lớp cho tài khoản người dùng.
  */
-export async function POST(request: NextRequest) {
+async function toggle2FAHandler(request: NextRequest) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -42,6 +43,10 @@ export async function POST(request: NextRequest) {
     }
 
     const { enabled, password } = await request.json();
+
+    if (typeof enabled !== 'boolean') {
+      return ResponseWrapper.error('Trạng thái 2FA không hợp lệ', 400);
+    }
 
     if (!password) {
       return ResponseWrapper.error('Vui lòng nhập mật khẩu để xác nhận', 400);
@@ -76,3 +81,9 @@ export async function POST(request: NextRequest) {
     return ResponseWrapper.serverError('Server error', error);
   }
 }
+
+export const POST = withRateLimit(toggle2FAHandler, {
+  tag: 'auth_2fa_toggle',
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+});

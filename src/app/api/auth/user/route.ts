@@ -1,7 +1,8 @@
 import { db } from '@/lib/db/drizzle';
 import { users as usersTable } from '@/lib/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
-import { verifyAuth } from '@/lib/auth/auth';
+import { cookies } from 'next/headers';
+import { REFRESH_TOKEN, verifyAuth } from '@/lib/auth/auth';
 import { decrypt } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
@@ -15,7 +16,12 @@ export async function GET() {
     const session = await verifyAuth();
 
     if (!session) {
-      return ResponseWrapper.unauthorized();
+      const cookieStore = await cookies();
+      const response = ResponseWrapper.unauthorized();
+      if (cookieStore.get(REFRESH_TOKEN)?.value) {
+        response.headers.set('X-Auth-Can-Refresh', 'true');
+      }
+      return response;
     }
 
     // Lấy thông tin người dùng từ CSDL sử dụng Drizzle ORM

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { users, orders as ordersTable } from '@/lib/db/schema';
 import { eq, ne, gte, sql, desc, count, sum, and, isNull, inArray } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 
 /**
  * RFM Segmentation Rules:
@@ -30,9 +30,9 @@ function classifySegment(r: number, f: number, m: number): string {
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:reports');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const [customers, tierDistribution] = await Promise.all([

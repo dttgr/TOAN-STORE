@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Button } from '@/components/ui/Button';
 import { formatDate, formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
 
@@ -29,6 +30,7 @@ interface VoucherHistory {
 }
 
 export default function VouchersPage() {
+  const { t, language } = useLanguage();
   const { user } = useAuth();
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,7 +50,7 @@ export default function VouchersPage() {
       const response = await fetch('/api/promo-codes/available');
       const data = await response.json();
       if (data.success) {
-        setCoupons(data.data);
+        setCoupons(Array.isArray(data.data) ? data.data : []);
       }
     } catch (error) {
       console.error('Error fetching coupons:', error);
@@ -59,24 +61,26 @@ export default function VouchersPage() {
 
   const copyToClipboard = (code: string) => {
     navigator.clipboard.writeText(code);
-    alert(`Đã sao chép mã: ${code}`);
+    alert(t.vouchers.copied_alert.replace('{code}', code));
   };
-
-  // local formatDate removed, using import from @/lib/date-utils
 
   const getDiscountText = (coupon: Coupon) => {
     if (coupon.discountType === 'percent') {
-      return `Giảm ${coupon.discountValue}%`;
+      return language === 'en' ? `${coupon.discountValue}% OFF` : `Giảm ${coupon.discountValue}%`;
     }
-    return `Giảm ${formatCurrency(coupon.discountValue)}`;
+    return language === 'en'
+      ? `${formatCurrency(coupon.discountValue)} OFF`
+      : `Giảm ${formatCurrency(coupon.discountValue)}`;
   };
 
   const getUsageText = (coupon: Coupon) => {
     if (coupon.usageLimit === null) {
-      return 'Không giới hạn';
+      return t.vouchers.limit_none;
     }
     const remaining = (coupon.usageLimit || 0) - (coupon.timesUsed || 0);
-    return `Còn ${remaining}/${coupon.usageLimit} lượt`;
+    return t.vouchers.limit_remaining
+      .replace('{remaining}', String(remaining))
+      .replace('{limit}', String(coupon.usageLimit));
   };
 
   const fetchHistory = async () => {
@@ -101,7 +105,7 @@ export default function VouchersPage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p>Đang tải voucher...</p>
+          <p>{t.vouchers.loading}</p>
         </div>
       </div>
     );
@@ -111,8 +115,8 @@ export default function VouchersPage() {
     <div className="min-h-screen bg-gray-50">
       <div className="bg-white border-b">
         <div className="toan-container py-8">
-          <h1 className="text-4xl font-bold mb-2">Mã Giảm Giá</h1>
-          <p className="text-gray-600 mb-4">Khám phá các ưu đãi đặc biệt dành cho bạn</p>
+          <h1 className="text-4xl font-bold mb-2">{t.vouchers.title}</h1>
+          <p className="text-gray-600 mb-4">{t.vouchers.subtitle}</p>
 
           {user && (
             <div className="flex gap-4 border-b">
@@ -124,7 +128,7 @@ export default function VouchersPage() {
                     : 'text-gray-600 hover:text-black'
                 }`}
               >
-                Danh Sách Voucher
+                {t.vouchers.tab_list}
               </button>
               <button
                 onClick={() => setActiveTab('history')}
@@ -134,7 +138,7 @@ export default function VouchersPage() {
                     : 'text-gray-600 hover:text-black'
                 }`}
               >
-                Lịch Sử Sử Dụng
+                {t.vouchers.tab_history}
               </button>
             </div>
           )}
@@ -147,9 +151,9 @@ export default function VouchersPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {coupons.length === 0 ? (
                 <div className="col-span-full text-center py-12">
-                  <p className="text-gray-600 text-lg mb-4">Hiện chưa có voucher nào</p>
+                  <p className="text-gray-600 text-lg mb-4">{t.vouchers.empty_list}</p>
                   <Link href="/">
-                    <Button className="rounded-full">Quay lại trang chủ</Button>
+                    <Button className="rounded-full">{t.vouchers.back_home}</Button>
                   </Link>
                 </div>
               ) : (
@@ -166,43 +170,55 @@ export default function VouchersPage() {
                     <div className="p-6">
                       <div className="mb-4">
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-sm text-gray-600">Mã voucher:</span>
+                          <span className="text-sm text-gray-600">{t.vouchers.code_label}</span>
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => copyToClipboard(coupon.code)}
-                            className="text-blue-600 hover:text-blue-800 hover:bg-blue-50 h-auto p-0 px-2"
+                            className="text-zinc-600 hover:text-zinc-800 hover:bg-zinc-50 h-auto p-0 px-2"
                           >
-                            Sao chép
+                            {t.vouchers.copy_btn}
                           </Button>
                         </div>
-                        <div className="bg-gray-100 rounded-lg px-4 py-3 text-center">
-                          <span className="text-xl font-bold tracking-wider">{coupon.code}</span>
+                        <div className="bg-zinc-50 border border-zinc-200/80 rounded-xl px-4 py-3 text-center shadow-2xs">
+                          <span className="text-xl font-black tracking-widest text-zinc-900">
+                            {coupon.code}
+                          </span>
                         </div>
                       </div>
 
                       <div className="space-y-2 text-sm">
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Hiệu lực:</span>
+                          <span className="text-gray-600">
+                            {language === 'en' ? 'Validity:' : 'Hiệu lực:'}
+                          </span>
                           <span className="font-medium text-right">
                             {!coupon.startsAt && !coupon.endsAt
-                              ? 'Vô thời hạn'
+                              ? t.vouchers.unlimited
                               : coupon.startsAt && !coupon.endsAt
-                                ? `Từ ${formatDate(coupon.startsAt)}`
+                                ? t.vouchers.valid_from.replace(
+                                    '{date}',
+                                    formatDate(coupon.startsAt)
+                                  )
                                 : !coupon.startsAt && coupon.endsAt
-                                  ? `Đến ${formatDate(coupon.endsAt)}`
+                                  ? t.vouchers.valid_to.replace('{date}', formatDate(coupon.endsAt))
                                   : `${formatDate(coupon.startsAt)} - ${formatDate(coupon.endsAt)}`}
                           </span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Số lượng:</span>
+                          <span className="text-gray-600">{t.vouchers.quantity}</span>
                           <span className="font-medium">{getUsageText(coupon)}</span>
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-4 border-t">
-                        <Link href="/checkout">
-                          <Button className="w-full rounded-lg">Sử dụng ngay</Button>
+                      <div className="mt-4 pt-4 border-t border-zinc-100">
+                        <Link
+                          href={user ? '/checkout' : '/sign-in?returnUrl=/checkout'}
+                          prefetch={!!user}
+                        >
+                          <Button className="w-full rounded-full font-bold shadow-sm py-3">
+                            {t.vouchers.use_now}
+                          </Button>
                         </Link>
                       </div>
                     </div>
@@ -212,42 +228,45 @@ export default function VouchersPage() {
             </div>
 
             <div className="mt-12 bg-white rounded-lg shadow-sm border p-8">
-              <h2 className="text-2xl font-helvetica-medium mb-4">Hướng dẫn sử dụng voucher</h2>
+              <h2 className="text-2xl font-helvetica-medium mb-4">{t.vouchers.guide_title}</h2>
               <ul className="space-y-3 text-gray-600">
                 <li className="flex items-start">
                   <span className="text-black font-bold mr-2">1.</span>
-                  <span>Chọn sản phẩm và thêm vào giỏ hàng</span>
+                  <span>{t.vouchers.guide_step_1}</span>
                 </li>
                 <li className="flex items-start">
                   <span className="text-black font-bold mr-2">2.</span>
-                  <span>Tiến hành thanh toán tại trang checkout</span>
+                  <span>{t.vouchers.guide_step_2}</span>
                 </li>
                 <li className="flex items-start">
                   <span className="text-black font-bold mr-2">3.</span>
-                  <span>Nhập mã voucher vào ô "Mã giảm giá" và nhấn "Áp dụng"</span>
+                  <span>{t.vouchers.guide_step_3}</span>
                 </li>
                 <li className="flex items-start">
                   <span className="text-black font-bold mr-2">4.</span>
-                  <span>Hoàn tất đặt hàng và tận hưởng ưu đãi</span>
+                  <span>{t.vouchers.guide_step_4}</span>
                 </li>
               </ul>
             </div>
           </>
         ) : (
           <div className="bg-white rounded-lg shadow-sm border p-8">
-            <h2 className="text-2xl font-helvetica-medium mb-6">Lịch Sử Sử Dụng Voucher</h2>
+            <h2 className="text-2xl font-helvetica-medium mb-6">{t.vouchers.history_title}</h2>
 
             {loadingHistory ? (
               <div className="text-center py-12">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-                <p className="text-gray-600">Đang tải lịch sử...</p>
+                <p className="text-gray-600">{t.vouchers.loading_history}</p>
               </div>
             ) : history.length === 0 ? (
               <div className="text-center py-12">
-                <p className="text-gray-600 text-lg mb-4">Bạn chưa sử dụng voucher nào</p>
+                <p className="text-gray-600 text-lg mb-4">{t.vouchers.empty_history}</p>
                 <Link href="/vouchers">
-                  <Button className="rounded-full" onClick={() => setActiveTab('list')}>
-                    Xem Danh Sách Voucher
+                  <Button
+                    className="rounded-full font-bold px-6"
+                    onClick={() => setActiveTab('list')}
+                  >
+                    {t.vouchers.tab_list}
                   </Button>
                 </Link>
               </div>
@@ -256,28 +275,31 @@ export default function VouchersPage() {
                 {history.map((item) => (
                   <div
                     key={item.id}
-                    className="border rounded-lg p-6 hover:shadow-md transition-shadow"
+                    className="border rounded-2xl p-6 hover:shadow-md transition-all bg-white"
                   >
                     <div className="flex justify-between items-start mb-3">
                       <div>
                         <div className="flex items-center gap-2 mb-2">
-                          <span className="font-bold text-lg">{item.code}</span>
-                          <span className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-full">
-                            Đã sử dụng
+                          <span className="font-bold text-lg text-zinc-900">{item.code}</span>
+                          <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs rounded-full font-bold">
+                            {t.vouchers.used_status}
                           </span>
                         </div>
                         <p className="text-gray-600">{item.description}</p>
                         {item.orderNumber && (
                           <Link
                             href={`/orders/${item.orderNumber}`}
-                            className="text-sm text-blue-600 hover:underline mt-2 inline-block"
+                            className="text-sm font-semibold text-black hover:underline mt-2 inline-block"
                           >
-                            Xem đơn hàng {item.orderNumber}
+                            {t.vouchers.view_order.replace(
+                              '{orderNumber}',
+                              String(item.orderNumber)
+                            )}
                           </Link>
                         )}
                       </div>
                       <div className="text-right">
-                        <p className="text-lg font-bold text-green-600">
+                        <p className="text-lg font-black text-emerald-600">
                           -{formatCurrency(item.discountAmount)}
                         </p>
                         <p className="text-sm text-gray-500 mt-1">{formatDateTime(item.usedAt)}</p>

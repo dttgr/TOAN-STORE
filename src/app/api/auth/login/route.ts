@@ -12,6 +12,7 @@ import {
   REFRESH_TOKEN,
   generateAccessToken,
   generateRefreshToken,
+  isSecureCookie,
 } from '@/lib/auth/auth';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { logSecurityEvent } from '@/lib/db/repositories/audit';
@@ -19,6 +20,7 @@ import { getRedisConnection } from '@/lib/redis/redis';
 import { decrypt, hashEmail } from '@/lib/security/encryption';
 import { IpBlocklistRepository } from '@/lib/db/repositories/ip-blocklist';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { getClientIp } from '@/lib/security/ip-utils';
 
 /**
  * API Xử lý Đăng nhập người dùng.
@@ -36,7 +38,8 @@ async function loginHandler(req: Request): Promise<NextResponse> {
   } catch (err) {
     return ResponseWrapper.error('Dữ liệu yêu cầu không hợp lệ.', 400);
   }
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+  // [S4 FIX] Dùng getClientIp() an toàn — chống giả mạo IP bypass rate limit
+  const ip = await getClientIp(req);
 
   // 0. Check if IP is blocked
   const isIpBlocked = await IpBlocklistRepository.isBlocked(ip);
@@ -72,6 +75,8 @@ async function loginHandler(req: Request): Promise<NextResponse> {
 
   if (users.length === 0) {
     await logSecurityEvent('login_failed', ip, null, { emailHash, reason: 'User not found' });
+    // Timing attack mitigation: perform a dummy bcrypt comparison
+    await bcrypt.compare(password, '$2b$10$EG8L8bFz16G2G3vLhC22EuK2B4fW5Y7c8d9e0f1g2h3i4j5k6l7m8');
     return ResponseWrapper.unauthorized('Email hoặc mật khẩu không chính xác');
   }
 
@@ -176,6 +181,10 @@ async function loginHandler(req: Request): Promise<NextResponse> {
           429
         );
       }
+
+      return ResponseWrapper.unauthorized('Email hoặc mật khẩu không chính xác', {
+        attemptsLeft: Math.max(0, remaining),
+      });
     } catch (e) {
       await logSecurityEvent('login_failed', ip, user.id, {
         emailHash,
@@ -275,13 +284,12 @@ async function loginHandler(req: Request): Promise<NextResponse> {
 
   // Set cookies
   const cookieStore = await cookies();
-  const isProd = process.env.NODE_ENV === 'production';
 
   // Access Token Cookie
   cookieStore.set(AUTH_TOKEN, accessToken, {
     httpOnly: true,
     path: '/',
-    secure: isProd,
+    secure: isSecureCookie(),
     maxAge: 15 * 60, // 15 minutes
     sameSite: 'strict',
   });
@@ -290,7 +298,7 @@ async function loginHandler(req: Request): Promise<NextResponse> {
   cookieStore.set(REFRESH_TOKEN, refreshToken, {
     httpOnly: true,
     path: '/',
-    secure: isProd,
+    secure: isSecureCookie(),
     maxAge: 7 * 24 * 60 * 60, // 7 days
     sameSite: 'strict',
   });
@@ -346,7 +354,7 @@ async function loginHandler(req: Request): Promise<NextResponse> {
 
 // Apply Rate Limit and Error Handling
 export const POST = withRateLimit(withErrorHandling(loginHandler), {
-  tag: 'auth',
+  tag: 'auth-login',
   limit: 10,
   windowMs: 60 * 1000,
 });

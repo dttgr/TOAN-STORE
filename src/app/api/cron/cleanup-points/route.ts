@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { cleanupExpiredPoints } from '@/lib/db/repositories/points';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
@@ -11,11 +11,8 @@ export async function GET(request: NextRequest) {
     const authHeader = request.headers.get('authorization');
     const cronSecret = process.env.CRON_SECRET;
 
-    // Security: Yêu cầu CRON_SECRET để bảo mật
-    if (
-      process.env.NODE_ENV === 'production' &&
-      (!cronSecret || authHeader !== `Bearer ${cronSecret}`)
-    ) {
+    // Security: ALWAYS require CRON_SECRET — reject if not configured
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return ResponseWrapper.unauthorized('Unauthorized cron target access');
     }
 

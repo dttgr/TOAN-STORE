@@ -4,12 +4,13 @@ import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { toast } from 'react-hot-toast';
 import { ShieldCheck, Smartphone, ChevronRight, Mail } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export default function AdminSecurityPage() {
+  const router = useRouter();
   const [setupData, setSetupData] = useState<{
     qrCode: string;
     secret: string;
-    uri: string;
   } | null>(null);
   const [token, setToken] = useState('');
   const [loading, setLoading] = useState(false);
@@ -37,14 +38,19 @@ export default function AdminSecurityPage() {
   const handleStartSetup = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/admin/auth/2fa/setup');
+      const res = await fetch('/api/admin/auth/2fa/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'generate' }),
+      });
       const data = await res.json();
       if (data.success) {
         setSetupData(data.data);
       } else {
-        toast.error(data.message || 'Lỗi khi bắt đầu thiết lập');
+        toast.error(data.error || data.message || 'Lỗi khi bắt đầu thiết lập');
       }
     } catch (err) {
+      console.error('Error starting setup:', err);
       toast.error('Lỗi kết nối');
     } finally {
       setLoading(false);
@@ -62,18 +68,19 @@ export default function AdminSecurityPage() {
       const res = await fetch('/api/admin/auth/2fa/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
+        body: JSON.stringify({ action: 'enable', otp: token, secret: setupData?.secret }),
       });
       const data = await res.json();
       if (data.success) {
-        toast.success(data.message);
+        toast.success('Kích hoạt 2FA thành công. Vui lòng đăng nhập lại.');
         setSetupData(null);
         setToken('');
-        fetchCurrent2FAStatus();
+        router.push('/admin/login');
       } else {
-        toast.error(data.message || 'Xác thực thất bại');
+        toast.error(data.error || data.message || 'Xác thực thất bại');
       }
     } catch (err) {
+      console.error('Error confirming setup:', err);
       toast.error('Lỗi kết nối');
     } finally {
       setLoading(false);
@@ -96,7 +103,7 @@ export default function AdminSecurityPage() {
           <div className="flex items-start justify-between">
             <div className="space-y-1">
               <h2 className="text-xl font-bold flex items-center gap-2">
-                <span className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                <span className="p-2 bg-zinc-100 text-zinc-900 rounded-lg">
                   <ShieldCheck className="w-5 h-5" />
                 </span>
                 Xác thực 2 lớp (2FA)
@@ -107,7 +114,7 @@ export default function AdminSecurityPage() {
               </p>
             </div>
             <div
-              className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider ${current2FA?.enabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-zinc-500'}`}
+              className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider ${current2FA?.enabled ? 'bg-zinc-900 text-white' : 'bg-gray-100 text-zinc-500'}`}
             >
               {current2FA?.enabled ? `Đang bật (${current2FA.type})` : 'Đang tắt'}
             </div>
@@ -163,8 +170,8 @@ export default function AdminSecurityPage() {
                     </p>
                   </div>
 
-                  <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg">
-                    <p className="text-xs text-amber-800 font-bold uppercase mb-1">
+                  <div className="bg-zinc-50 border border-zinc-200 p-4 rounded-lg">
+                    <p className="text-xs text-zinc-800 font-bold uppercase mb-1">
                       Mật mã bí mật (Secret Key)
                     </p>
                     <code className="text-sm font-mono break-all">{setupData.secret}</code>
@@ -196,7 +203,7 @@ export default function AdminSecurityPage() {
 
                   <button
                     onClick={() => setSetupData(null)}
-                    className="text-gray-400 text-sm hover:text-red-500 transition-colors"
+                    className="text-gray-400 text-sm hover:text-black transition-colors"
                   >
                     Hủy thiết lập
                   </button>

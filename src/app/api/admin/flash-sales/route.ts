@@ -1,11 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { flashSales as flashSalesTable } from '@/lib/db/schema';
 import { eq, isNull, desc } from 'drizzle-orm';
 import { invalidateCache } from '@/lib/redis/cache';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { parseVietnamDateTime } from '@/lib/utils/date-utils';
 
 /**
  * API Quản lý chương trình Flash Sale (Admin).
@@ -17,9 +18,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:flash_sales');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem flash sale');
     }
 
     const flashSalesData = await db
@@ -46,9 +47,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:flash_sales');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền tạo flash sale');
     }
 
     const body = await request.json();
@@ -63,15 +64,18 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.error('Thiếu các trường bắt buộc (name, startTime, endTime)', 400);
     }
 
-    if (new Date(finalStart) >= new Date(finalEnd)) {
+    const startDate = parseVietnamDateTime(finalStart) || new Date();
+    const endDate = parseVietnamDateTime(finalEnd) || new Date();
+
+    if (startDate >= endDate) {
       return ResponseWrapper.error('Thời gian kết thúc phải sau thời gian bắt đầu', 400);
     }
 
     const [result] = await db.insert(flashSalesTable).values({
       name,
       description: description || null,
-      startTime: new Date(finalStart),
-      endTime: new Date(finalEnd),
+      startTime: startDate,
+      endTime: endDate,
       isActive: finalIsActive !== undefined ? (finalIsActive ? 1 : 0) : 1,
     });
 

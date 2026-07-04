@@ -1,4 +1,4 @@
-import { redis } from './redis'; // Both in src/lib/redis
+import { getRedisConnection } from './redis';
 
 interface RateLimitConfig {
   limit: number; // Maximum requests
@@ -13,9 +13,9 @@ export class RedisRateLimiter {
    * @returns { success: boolean, remaining: number, reset: number }
    */
   static async check(key: string, config: RateLimitConfig = { limit: 60, window: 60 }) {
-    if (!redis) {
-      console.warn('Redis not available, skipping rate limit check');
-      return { success: true, remaining: 1, reset: Date.now() };
+    const redis = getRedisConnection();
+    if (redis.status !== 'ready') {
+      throw new Error(`Redis rate limiter unavailable: status=${redis.status}`);
     }
 
     const now = Date.now();

@@ -63,7 +63,7 @@ export default function AdminMenuManager() {
 
   useEffect(() => {
     fetchMenus();
-  }, [activeLocation]);
+  }, [activeLocation]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchMenus = async () => {
     try {
@@ -310,7 +310,7 @@ export default function AdminMenuManager() {
                     <td className="px-6 py-4 text-sm text-zinc-500">{m.order}</td>
                     <td className="px-6 py-4">
                       <span
-                        className={`px-2 py-1 rounded-full text-[10px] ${m.isActive === 1 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+                        className={`px-2 py-1 rounded-full text-[10px] ${m.isActive === 1 ? 'bg-zinc-100 text-zinc-700' : 'bg-zinc-100 text-zinc-700'}`}
                       >
                         {m.isActive === 1 ? 'HIỂN THỊ' : 'ĐANG ẨN'}
                       </span>
@@ -335,23 +335,23 @@ export default function AdminMenuManager() {
                                 console.error(e);
                               }
                             }}
-                            className={`p-2 rounded-lg transition-colors ${
+                            className={`p-2 border rounded-xl transition-all ${
                               m.isActive === 1
-                                ? 'hover:bg-amber-50 text-amber-600'
-                                : 'hover:bg-emerald-50 text-emerald-600'
+                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                             }`}
                             title={m.isActive === 1 ? 'Tạm ẩn menu' : 'Kích hoạt menu'}
                           >
                             {m.isActive === 1 ? (
-                              <ToggleLeft className="w-4 h-4" />
-                            ) : (
                               <ToggleRight className="w-4 h-4" />
+                            ) : (
+                              <ToggleLeft className="w-4 h-4" />
                             )}
                           </button>
 
                           <button
                             onClick={() => openLogs(m.id, m.title)}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                             title="Nhật ký thay đổi"
                           >
                             <History className="w-4 h-4" />
@@ -362,7 +362,7 @@ export default function AdminMenuManager() {
                               resetForm();
                               setShowForm(true);
                             }}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
                             title="Thêm menu mới"
                           >
                             <Plus className="w-4 h-4" />
@@ -373,7 +373,7 @@ export default function AdminMenuManager() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleEdit(m)}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                            className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
                             title="Chỉnh sửa"
                           >
                             <Edit className="w-4 h-4" />
@@ -381,7 +381,7 @@ export default function AdminMenuManager() {
 
                           <button
                             onClick={() => handleDelete(m.id)}
-                            className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                            className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                             title="Xóa"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -390,7 +390,7 @@ export default function AdminMenuManager() {
                           <a
                             href={m.href}
                             target="_blank"
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                             title="Xem trên website"
                           >
                             <Eye className="w-4 h-4" />

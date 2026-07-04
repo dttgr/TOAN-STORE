@@ -1,8 +1,32 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+export const dynamic = 'force-dynamic';
+
+import { useState, useEffect, useRef } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
-import { Mail, Save, List, Eye, Settings2, Info, Server, User, Lock } from 'lucide-react';
+import {
+  Mail,
+  Save,
+  List,
+  Eye,
+  Settings2,
+  Info,
+  Server,
+  User,
+  Lock,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  List as ListIcon,
+  ListOrdered,
+  FileJson,
+  Code,
+  EyeOff,
+} from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import DOMPurify from 'isomorphic-dompurify';
 
@@ -14,6 +38,210 @@ interface EmailTemplate {
   htmlBody: string;
   variables: string;
   description: string;
+}
+
+function VisualHtmlEditor({
+  value,
+  onChange,
+  templateId,
+  variables,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  templateId: number;
+  variables: string[];
+}) {
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  // Sync content only when switching templates
+  useEffect(() => {
+    if (editorRef.current) {
+      editorRef.current.innerHTML = value || '';
+    }
+  }, [templateId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleInput = () => {
+    if (editorRef.current) {
+      onChange(editorRef.current.innerHTML);
+    }
+  };
+
+  const executeCmd = (command: string, arg: string = '') => {
+    document.execCommand(command, false, arg);
+    handleInput();
+  };
+
+  const insertVariable = (variableName: string) => {
+    if (editorRef.current) {
+      editorRef.current.focus();
+    }
+    const varText = `{{${variableName}}}`;
+    const sel = window.getSelection();
+    if (sel && sel.getRangeAt && sel.rangeCount) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const node = document.createTextNode(varText);
+      range.insertNode(node);
+
+      // Move cursor after the inserted variable
+      range.setStartAfter(node);
+      range.setEndAfter(node);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      if (editorRef.current) {
+        editorRef.current.innerHTML += varText;
+      }
+    }
+    handleInput();
+  };
+
+  return (
+    <div className="border border-zinc-200 rounded-3xl overflow-hidden bg-white shadow-inner">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-1.5 p-3 bg-zinc-50 border-b border-zinc-200">
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('bold')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700 font-bold"
+          title="In đậm (Ctrl+B)"
+        >
+          <Bold className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('italic')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700"
+          title="In nghiêng (Ctrl+I)"
+        >
+          <Italic className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('underline')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700"
+          title="Gạch chân (Ctrl+U)"
+        >
+          <Underline className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('strikeThrough')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700"
+          title="Gạch đè"
+        >
+          <Strikethrough className="w-4 h-4" />
+        </button>
+        <div className="w-px h-5 bg-zinc-300 mx-1" />
+
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('justifyLeft')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700"
+          title="Căn trái"
+        >
+          <AlignLeft className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('justifyCenter')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700"
+          title="Căn giữa"
+        >
+          <AlignCenter className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('justifyRight')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700"
+          title="Căn phải"
+        >
+          <AlignRight className="w-4 h-4" />
+        </button>
+        <div className="w-px h-5 bg-zinc-300 mx-1" />
+
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('insertUnorderedList')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700"
+          title="Danh sách không thứ tự"
+        >
+          <ListIcon className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCmd('insertOrderedList')}
+          className="p-2 hover:bg-zinc-200 rounded-lg transition text-zinc-700"
+          title="Danh sách có thứ tự"
+        >
+          <ListOrdered className="w-4 h-4" />
+        </button>
+        <div className="w-px h-5 bg-zinc-300 mx-1" />
+
+        {/* Heading selectors */}
+        <select
+          onMouseDown={(e) => e.preventDefault()}
+          onChange={(e) => {
+            executeCmd('formatBlock', e.target.value);
+            e.target.value = 'p'; // Reset
+          }}
+          className="px-2 py-1 bg-white border border-zinc-200 rounded-lg text-xs font-medium text-zinc-700 focus:outline-none cursor-pointer"
+          defaultValue="p"
+        >
+          <option value="p">Đoạn văn (P)</option>
+          <option value="h1">Tiêu đề 1 (H1)</option>
+          <option value="h2">Tiêu đề 2 (H2)</option>
+          <option value="h3">Tiêu đề 3 (H3)</option>
+          <option value="h4">Tiêu đề 4 (H4)</option>
+        </select>
+
+        <div className="w-px h-5 bg-zinc-300 mx-1" />
+
+        {/* Variables dropdown */}
+        <span className="text-[10px] font-bold text-zinc-400 ml-2 uppercase tracking-wider">
+          Chèn nhanh biến:
+        </span>
+        <select
+          onMouseDown={(e) => e.preventDefault()}
+          onChange={(e) => {
+            if (e.target.value) {
+              insertVariable(e.target.value);
+              e.target.value = ''; // Reset select
+            }
+          }}
+          className="px-3 py-1 bg-zinc-900 text-white rounded-lg text-xs font-bold focus:outline-none cursor-pointer hover:bg-zinc-800 transition"
+          defaultValue=""
+        >
+          <option value="" disabled>
+            -- Chọn biến --
+          </option>
+          {variables.map((v) => (
+            <option key={v} value={v.trim()} className="bg-white text-zinc-800 font-medium">
+              {v.trim()}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Editor Body */}
+      <div
+        ref={editorRef}
+        contentEditable
+        onInput={handleInput}
+        className="w-full min-h-[400px] max-h-[600px] p-6 focus:outline-none overflow-y-auto prose max-w-none text-zinc-800 focus:ring-0 focus:border-transparent"
+        style={{ minHeight: '400px' }}
+      />
+    </div>
+  );
 }
 
 export default function EmailTemplatesPage() {
@@ -29,7 +257,7 @@ export default function EmailTemplatesPage() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [previewMode, setPreviewMode] = useState(false);
+  const [editorMode, setEditorMode] = useState<'visual' | 'code' | 'preview'>('visual');
 
   useEffect(() => {
     fetchTemplates();
@@ -46,6 +274,7 @@ export default function EmailTemplatesPage() {
         if (data.data.length > 0) setSelectedTemplate(data.data[0]);
       }
     } catch (error) {
+      console.error('Error fetching templates:', error);
       toast.error('Không thể tải mẫu email');
     } finally {
       setLoading(false);
@@ -85,6 +314,7 @@ export default function EmailTemplatesPage() {
         toast.error(data.message || 'Lỗi khi lưu');
       }
     } catch (error) {
+      console.error('Error saving SMTP settings:', error);
       toast.error('Lỗi hệ thống');
     } finally {
       setSaving(false);
@@ -112,6 +342,7 @@ export default function EmailTemplatesPage() {
         toast.error(data.message || 'Lỗi khi lưu');
       }
     } catch (error) {
+      console.error('Error saving template:', error);
       toast.error('Lỗi hệ thống');
     } finally {
       setSaving(false);
@@ -127,6 +358,7 @@ export default function EmailTemplatesPage() {
         fetchTemplates();
       }
     } catch (error) {
+      console.error('Error seeding templates:', error);
       toast.error('Lỗi');
     }
   };
@@ -180,7 +412,7 @@ export default function EmailTemplatesPage() {
                     key={t.id}
                     onClick={() => {
                       setSelectedTemplate(t);
-                      setPreviewMode(false);
+                      setEditorMode('visual');
                     }}
                     className={`
                     w-full text-left px-5 py-4 rounded-2xl transition-all border-2
@@ -226,17 +458,45 @@ export default function EmailTemplatesPage() {
                         <p className="text-xs text-zinc-500">{selectedTemplate.description}</p>
                       </div>
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex bg-zinc-100 p-1 rounded-2xl border border-zinc-200">
                       <button
-                        onClick={() => setPreviewMode(!previewMode)}
-                        className={`
-                          flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all
-                          ${previewMode ? 'bg-zinc-900 text-white' : 'bg-white border border-zinc-200 text-zinc-700'}
-                        `}
+                        type="button"
+                        onClick={() => setEditorMode('visual')}
+                        className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                          editorMode === 'visual'
+                            ? 'bg-white text-black shadow-sm'
+                            : 'text-zinc-600 hover:text-zinc-900'
+                        }`}
                       >
-                        <Eye className="w-4 h-4" />
-                        {previewMode ? 'Quay lại soạn thảo' : 'Xem thử (Preview)'}
+                        <Eye className="w-3.5 h-3.5" />
+                        Trực quan
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditorMode('code')}
+                        className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                          editorMode === 'code'
+                            ? 'bg-white text-black shadow-sm'
+                            : 'text-zinc-600 hover:text-zinc-900'
+                        }`}
+                      >
+                        <Code className="w-3.5 h-3.5" />
+                        Mã nguồn (HTML)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditorMode('preview')}
+                        className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                          editorMode === 'preview'
+                            ? 'bg-white text-black shadow-sm'
+                            : 'text-zinc-600 hover:text-zinc-900'
+                        }`}
+                      >
+                        <FileJson className="w-3.5 h-3.5" />
+                        Xem thử
+                      </button>
+                    </div>
+                    <div className="flex gap-3">
                       <button
                         onClick={handleSave}
                         disabled={saving}
@@ -292,12 +552,21 @@ export default function EmailTemplatesPage() {
                         <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
                           Nội dung HTML (Body)
                         </label>
-                        {previewMode ? (
+                        {editorMode === 'preview' ? (
                           <div
-                            className="w-full min-h-[400px] p-8 border border-zinc-200 rounded-3xl bg-zinc-50 overflow-auto"
+                            className="w-full min-h-[400px] p-8 border border-zinc-200 rounded-3xl bg-zinc-50 overflow-auto prose max-w-none"
                             dangerouslySetInnerHTML={{
                               __html: DOMPurify.sanitize(selectedTemplate.htmlBody),
                             }}
+                          />
+                        ) : editorMode === 'visual' ? (
+                          <VisualHtmlEditor
+                            value={selectedTemplate.htmlBody}
+                            onChange={(val) =>
+                              setSelectedTemplate({ ...selectedTemplate, htmlBody: val })
+                            }
+                            templateId={selectedTemplate.id}
+                            variables={selectedTemplate.variables.split(',')}
                           />
                         ) : (
                           <textarea
@@ -436,11 +705,11 @@ export default function EmailTemplatesPage() {
                   </p>
                 </div>
 
-                <div className="p-6 bg-yellow-50 rounded-2xl border border-yellow-100 flex gap-4">
+                <div className="p-6 bg-zinc-50 rounded-2xl border border-zinc-100 flex gap-4">
                   <div className="p-2 bg-white rounded-xl h-fit shadow-sm">
-                    <Info className="w-5 h-5 text-yellow-600" />
+                    <Info className="w-5 h-5 text-zinc-600" />
                   </div>
-                  <div className="text-sm text-yellow-800 leading-relaxed">
+                  <div className="text-sm text-zinc-800 leading-relaxed">
                     <strong className="block mb-1">Mẹo nhỏ cho Gmail:</strong>
                     Để gửi mail qua Gmail, bạn cần bật <strong>2FA</strong> và tạo{' '}
                     <strong>Mật khẩu ứng dụng (App Password)</strong>. Không dùng mật khẩu đăng nhập

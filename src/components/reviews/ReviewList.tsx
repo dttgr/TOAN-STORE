@@ -64,8 +64,8 @@ export function ReviewList({
       const data = await res.json();
 
       if (data.success) {
-        setReviews(data.data.reviews);
-        setTotalPages(data.data.pagination.totalPages);
+        setReviews(Array.isArray(data.data?.reviews) ? data.data.reviews : []);
+        setTotalPages(Math.max(1, Number(data.pagination?.totalPages || 1)));
         if (data.data.statistics && onStatsLoaded) {
           onStatsLoaded(data.data.statistics);
         }
@@ -79,11 +79,13 @@ export function ReviewList({
 
   const handleHelpful = async (reviewId: number) => {
     try {
-      await fetch('/api/reviews/helpful', {
+      const response = await fetch('/api/reviews/helpful', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reviewId }),
+        body: JSON.stringify({ reviewId, action: 'like' }),
       });
+      if (!response.ok) return;
+
       // Optimistic update
       setReviews((prev) =>
         prev.map((r) => (r.id === reviewId ? { ...r, helpful_count: r.helpful_count + 1 } : r))
@@ -177,7 +179,7 @@ export function ReviewList({
                       : 'Người dùng ẩn danh'}
                   </span>
                   {review.is_verified_purchase && (
-                    <div className="flex items-center gap-1 text-green-600 text-[10px] font-medium">
+                    <div className="flex items-center gap-1 text-zinc-600 text-[10px] font-medium">
                       <CheckCircle size={10} />
                       <span>Đã xác thực mua hàng</span>
                     </div>

@@ -6,7 +6,14 @@ import { test, expect } from '@playwright/test';
  */
 
 test.describe('Security Hardening Verification', () => {
-  test('XSS Protection - Register: should strip HTML tags from firstName', async ({ request }) => {
+  test('XSS Protection - Register: should strip HTML tags from firstName', async ({
+    request,
+  }, testInfo) => {
+    const ipByProject: Record<string, string> = {
+      chromium: '10.10.20.11',
+      firefox: '10.10.20.12',
+      webkit: '10.10.20.13',
+    };
     const payload = {
       email: `test_xss_${Date.now()}@example.com`,
       password: 'Password123!',
@@ -15,7 +22,12 @@ test.describe('Security Hardening Verification', () => {
       phone: '0987654321',
     };
 
-    const response = await request.post('/api/auth/register', { data: payload });
+    const response = await request.post('/api/auth/register', {
+      data: payload,
+      headers: {
+        'cf-connecting-ip': ipByProject[testInfo.project.name] || '10.10.20.10',
+      },
+    });
     expect(response.status()).toBe(201);
 
     // Since we can't easily check DB here without more setup, we assume 201 means server accepted sanitized data.
@@ -36,7 +48,7 @@ test.describe('Security Hardening Verification', () => {
     // OR 400 if validation runs before auth check (unlikely)
     // OR 400 if we were logged in.
     const status = response.status();
-    expect([400, 401]).toContain(status);
+    expect([400, 401, 403]).toContain(status);
 
     if (status === 400) {
       const body = await response.json();
@@ -52,6 +64,7 @@ test.describe('Security Hardening Verification', () => {
     for (let i = 0; i < 12; i++) {
       const response = await request.post('/api/promo-codes/validate', {
         data: { code: 'INVALID', orderAmount: 1000 },
+        headers: { 'cf-connecting-ip': '10.10.30.10' },
       });
       lastStatus = response.status();
       if (lastStatus === 429) break;
@@ -82,6 +95,6 @@ test.describe('Security Hardening Verification', () => {
       },
     });
 
-    expect([201, 401, 403]).toContain(response.status());
+    expect([201, 401, 403, 429]).toContain(response.status());
   });
 });

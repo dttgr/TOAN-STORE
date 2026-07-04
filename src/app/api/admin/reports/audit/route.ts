@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { adminActivityLogs, adminUsers, securityLogs } from '@/lib/db/schema';
-import { eq, and, gte, lte, like, desc, count, sql } from 'drizzle-orm';
+import { eq, and, gte, lte, like, desc, count, sql, or } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   try {
     const admin = await requirePermission('read:audit_logs');
     if (!admin) {
-      return ResponseWrapper.forbidden('Bạn không có quyền xem báo cáo kiểm toán');
+      return ResponseWrapper.forbidden('Bạn không có quyền xem báo cáo kiểm soát');
     }
 
     const { searchParams } = new URL(request.url);
@@ -46,7 +46,17 @@ export async function GET(request: NextRequest) {
     ];
 
     if (adminIdFilter) filters.push(eq(adminActivityLogs.adminUserId, parseInt(adminIdFilter)));
-    if (moduleFilter) filters.push(eq(adminActivityLogs.entityType, moduleFilter));
+    if (moduleFilter) {
+      if (moduleFilter === 'orders' || moduleFilter === 'order') {
+        const orderFilter = or(
+          eq(adminActivityLogs.entityType, 'orders'),
+          eq(adminActivityLogs.entityType, 'order')
+        );
+        if (orderFilter) filters.push(orderFilter);
+      } else {
+        filters.push(eq(adminActivityLogs.entityType, moduleFilter));
+      }
+    }
     if (actionFilter) filters.push(like(adminActivityLogs.action, `%${actionFilter}%`));
 
     const [
@@ -268,17 +278,6 @@ export async function GET(request: NextRequest) {
         details: { eventType: loginFailed.eventType, count: Number(loginFailed.count) },
       });
     }
-
-    // Ghi audit log
-    await logAdminAction(
-      admin.userId,
-      'VIEW_AUDIT_REPORT',
-      'reports',
-      null,
-      null,
-      { startDate, endDate },
-      request
-    );
 
     return ResponseWrapper.success({
       // Thông tin báo cáo

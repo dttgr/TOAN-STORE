@@ -10,12 +10,8 @@ import {
   Grid,
   List,
   Folder,
-  MoreVertical,
-  CheckCircle2,
   Loader2,
-  Filter,
   RefreshCw,
-  Plus,
 } from 'lucide-react';
 import Image from 'next/image';
 import { toast } from 'react-hot-toast';
@@ -45,7 +41,6 @@ export default function MediaManagerPage() {
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
   const [mediaStats, setMediaStats] = useState({ totalSize: 0, totalFiles: 0 });
 
   // Audit Log State
@@ -65,7 +60,7 @@ export default function MediaManagerPage() {
 
   useEffect(() => {
     fetchMedia();
-  }, [page, selectedFolder]);
+  }, [page, selectedFolder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchMedia = async () => {
     try {
@@ -82,7 +77,6 @@ export default function MediaManagerPage() {
       if (data.success) {
         setMedia(data.data || []);
         setTotalPages(data.pagination?.totalPages || 1);
-        setTotalItems(data.pagination?.total || 0);
         if (data.metadata?.stats) {
           setMediaStats(data.metadata.stats);
         }
@@ -142,6 +136,7 @@ export default function MediaManagerPage() {
         fetchMedia();
       }
     } catch (error) {
+      console.error('Error deleting media:', error);
       toast.error('Lỗi khi xóa ảnh');
     }
   };
@@ -200,7 +195,7 @@ export default function MediaManagerPage() {
           <div className="md:col-span-1 space-y-4">
             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
               <h3 className="font-semibold text-zinc-900 mb-4 flex items-center gap-2">
-                <Folder className="w-4 h-4 text-blue-500" /> Thư mục
+                <Folder className="w-4 h-4 text-zinc-500" /> Thư mục
               </h3>
               <div className="space-y-1">
                 {['all', 'products', 'banners', 'general', 'reviews'].map((folder) => (
@@ -209,7 +204,7 @@ export default function MediaManagerPage() {
                     onClick={() => setSelectedFolder(folder)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-all ${
                       selectedFolder === folder
-                        ? 'bg-blue-50 text-blue-600 font-bold'
+                        ? 'bg-zinc-50 text-zinc-600 font-bold'
                         : 'text-gray-600 hover:bg-gray-50'
                     }`}
                   >
@@ -231,7 +226,7 @@ export default function MediaManagerPage() {
               <h3 className="font-semibold text-zinc-900 mb-2 text-sm">Tổng dung lượng</h3>
               <div className="h-2 bg-gray-100 rounded-full overflow-hidden mb-2">
                 <div
-                  className="h-full bg-blue-500 transition-all duration-500"
+                  className="h-full bg-zinc-500 transition-all duration-500"
                   style={{
                     width: `${Math.min(100, (mediaStats.totalSize / (10 * 1024 * 1024 * 1024)) * 100)}%`,
                   }}
@@ -254,7 +249,7 @@ export default function MediaManagerPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && fetchMedia()}
-                  className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-lg text-sm focus:ring-1 focus:ring-blue-500 outline-none"
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 border-none rounded-lg text-sm focus:ring-1 focus:ring-zinc-500 outline-none"
                 />
               </div>
               <div className="flex items-center gap-2 ml-4">
@@ -275,7 +270,7 @@ export default function MediaManagerPage() {
 
             {loading && (!media || media.length === 0) ? (
               <div className="flex flex-col items-center justify-center p-20 bg-white rounded-xl border border-dashed border-zinc-200">
-                <Loader2 className="w-10 h-10 text-blue-500 animate-spin mb-4" />
+                <Loader2 className="w-10 h-10 text-zinc-500 animate-spin mb-4" />
                 <p className="text-zinc-500">Đang đồng bộ hóa thư viện...</p>
               </div>
             ) : !media || media.length === 0 ? (
@@ -310,7 +305,7 @@ export default function MediaManagerPage() {
                         <HasPermission do="delete:media">
                           <button
                             onClick={() => handleDeleteMedia(item.id)}
-                            className="p-2 bg-red-500 rounded-full text-white hover:bg-red-600"
+                            className="p-2 bg-zinc-500 rounded-full text-white hover:bg-zinc-600"
                           >
                             <Trash2 size={16} />
                           </button>
@@ -386,7 +381,7 @@ export default function MediaManagerPage() {
                             <HasPermission do="delete:media">
                               <button
                                 onClick={() => handleDeleteMedia(item.id)}
-                                className="text-red-400 hover:text-red-600 p-2"
+                                className="text-zinc-400 hover:text-zinc-600 p-2"
                               >
                                 <Trash2 size={16} />
                               </button>
@@ -406,7 +401,7 @@ export default function MediaManagerPage() {
                 <button
                   disabled={page === 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="px-4 py-2 border border-zinc-200 rounded-lg text-sm font-medium disabled:opacity-40 hover:bg-gray-50 transition-colors"
+                  className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                 >
                   Trước
                 </button>
@@ -416,7 +411,7 @@ export default function MediaManagerPage() {
                 <button
                   disabled={page === totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="px-4 py-2 border border-zinc-200 rounded-lg text-sm font-medium disabled:opacity-40 hover:bg-gray-50 transition-colors"
+                  className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                 >
                   Sau
                 </button>

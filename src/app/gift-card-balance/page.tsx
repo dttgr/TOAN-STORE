@@ -4,6 +4,17 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatDate, formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
 
+type GiftCardTransaction = {
+  id: number;
+  type: 'purchase' | 'redeem' | 'refund' | 'adjustment' | string;
+  amount: number | string;
+  balanceBefore: number | string;
+  balanceAfter: number | string;
+  description: string | null;
+  orderId: number | null;
+  createdAt: string;
+};
+
 export default function GiftCardBalancePage() {
   const { user } = useAuth();
   const [cardNumber, setCardNumber] = useState('');
@@ -14,7 +25,7 @@ export default function GiftCardBalancePage() {
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<GiftCardTransaction[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
@@ -81,18 +92,28 @@ export default function GiftCardBalancePage() {
     if (!cardNumber || !pin) return;
 
     setLoadingHistory(true);
+    setError('');
     try {
-      const response = await fetch(
-        `/api/gift-cards/history?cardNumber=${encodeURIComponent(cardNumber)}&pin=${encodeURIComponent(pin)}`
-      );
+      const response = await fetch('/api/gift-cards/history', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ cardNumber, pin }),
+      });
       const data = await response.json();
 
       if (data.success && data.data?.transactions) {
         setHistory(data.data.transactions);
         setShowHistory(true);
+      } else {
+        throw new Error(data.message || 'Không thể tải lịch sử giao dịch.');
       }
     } catch (err) {
       console.error('Lỗi khi tải lịch sử:', err);
+      const errorMessage =
+        err instanceof Error ? err.message : 'Đã xảy ra lỗi khi tải lịch sử giao dịch';
+      setError(errorMessage);
     } finally {
       setLoadingHistory(false);
     }
@@ -143,15 +164,15 @@ export default function GiftCardBalancePage() {
               </div>
 
               {error && (
-                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                  <p className="text-red-800">{error}</p>
+                <div className="bg-rose-50 border border-rose-100 rounded-lg p-4">
+                  <p className="text-rose-700 text-sm font-medium">{error}</p>
                 </div>
               )}
 
               {balanceData !== null && (
-                <div className="bg-green-50 border border-green-200 rounded-lg p-6">
+                <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6">
                   <h3 className="text-lg font-helvetica-medium mb-2">Số Dư Thẻ Quà Tặng</h3>
-                  <p className="text-3xl font-bold text-green-800 mb-2">
+                  <p className="text-3xl font-bold text-zinc-800 mb-2">
                     {formatCurrency(balanceData.balance)}
                   </p>
                   {balanceData.expiresAt && (
@@ -163,7 +184,7 @@ export default function GiftCardBalancePage() {
                   <button
                     onClick={loadHistory}
                     disabled={loadingHistory}
-                    className="text-sm text-blue-600 hover:text-blue-800 underline"
+                    className="text-sm text-zinc-600 hover:text-zinc-800 underline"
                   >
                     {loadingHistory ? 'Đang tải...' : 'Xem lịch sử giao dịch'}
                   </button>
@@ -201,10 +222,10 @@ export default function GiftCardBalancePage() {
                             </div>
                             <div className="text-right">
                               <p
-                                className={`font-bold ${transaction.type === 'redeem' ? 'text-red-600' : 'text-green-600'}`}
+                                className={`font-bold ${transaction.type === 'redeem' ? 'text-zinc-600' : 'text-zinc-600'}`}
                               >
                                 {transaction.type === 'redeem' ? '-' : '+'}
-                                {formatCurrency(Math.abs(transaction.amount))}
+                                {formatCurrency(Math.abs(Number(transaction.amount)))}
                               </p>
                               <p className="text-xs text-gray-500">
                                 {formatDateTime(transaction.createdAt)}
@@ -212,8 +233,8 @@ export default function GiftCardBalancePage() {
                             </div>
                           </div>
                           <div className="text-xs text-gray-500 mt-2">
-                            Số dư: {formatCurrency(transaction.balanceBefore)} →{' '}
-                            {formatCurrency(transaction.balanceAfter)}
+                            Số dư: {formatCurrency(Number(transaction.balanceBefore))} →{' '}
+                            {formatCurrency(Number(transaction.balanceAfter))}
                           </div>
                         </div>
                       ))

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { news as newsTable } from '@/lib/db/schema';
 import { eq, and, desc, count } from 'drizzle-orm';
@@ -13,9 +13,11 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const rawLimit = Number.parseInt(searchParams.get('limit') || '10', 10);
+    const limit = Math.min(Math.max(Number.isInteger(rawLimit) ? rawLimit : 10, 1), 50);
     const category = searchParams.get('category') || '';
-    const page = parseInt(searchParams.get('page') || '1');
+    const rawPage = Number.parseInt(searchParams.get('page') || '1', 10);
+    const page = Math.max(Number.isInteger(rawPage) ? rawPage : 1, 1);
     const offset = (page - 1) * limit;
 
     const filters = [eq(newsTable.isPublished, 1)];
@@ -50,7 +52,7 @@ export async function GET(request: NextRequest) {
       .limit(limit)
       .offset(offset);
 
-    return ResponseWrapper.success(news, undefined, 200, {
+    return ResponseWrapper.success({ news }, undefined, 200, {
       page,
       limit,
       total,
@@ -58,6 +60,17 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error fetching public news:', error);
-    return ResponseWrapper.serverError('Error fetching news', error);
+    return ResponseWrapper.success(
+      { news: [] },
+      'News unavailable - returning empty list',
+      200,
+      {
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+      },
+      { degraded: true }
+    );
   }
 }

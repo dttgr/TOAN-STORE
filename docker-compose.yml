@@ -4,22 +4,27 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_BANK_ID: ${NEXT_PUBLIC_BANK_ID:-MB}
+        NEXT_PUBLIC_BANK_ACCOUNT_NUMBER: ${NEXT_PUBLIC_BANK_ACCOUNT_NUMBER}
+        NEXT_PUBLIC_BANK_ACCOUNT_NAME: ${NEXT_PUBLIC_BANK_ACCOUNT_NAME:-TOAN Store}
     container_name: toan-store-app
     restart: always
     ports:
-      - "3000:3000"
+      - '3000:3000'
     environment:
       - NODE_ENV=production
       - DB_HOST=db
-      - DB_USER=${DB_USER:-root}
-      - DB_PASSWORD=${DB_PASSWORD:-root}
+      - DB_USER=${DB_USER:?DB_USER is required}
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
       - DB_NAME=${DB_NAME:-toan_store}
       - DB_PORT=3306
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      - MEILISEARCH_HOST=http://meilisearch:7700
       - NEXT_PUBLIC_MEILISEARCH_HOST=http://meilisearch:7700
-      - MEILISEARCH_MASTER_KEY=${MEILI_MASTER_KEY}
+      - MEILISEARCH_MASTER_KEY=${MEILISEARCH_MASTER_KEY:?MEILISEARCH_MASTER_KEY is required}
       - JWT_SECRET=${JWT_SECRET}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
       - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
@@ -30,6 +35,32 @@ services:
       - SMTP_FROM=${SMTP_FROM}
       - CRON_SECRET=${CRON_SECRET}
       - REFRESH_TOKEN_SECRET=${REFRESH_TOKEN_SECRET}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - SEPAY_API_TOKEN=${SEPAY_API_TOKEN}
+      - SEPAY_WEBHOOK_SECRET=${SEPAY_WEBHOOK_SECRET}
+      - NEXT_PUBLIC_BANK_ID=${NEXT_PUBLIC_BANK_ID:-MB}
+      - NEXT_PUBLIC_BANK_ACCOUNT_NUMBER=${NEXT_PUBLIC_BANK_ACCOUNT_NUMBER}
+      - NEXT_PUBLIC_BANK_ACCOUNT_NAME=${NEXT_PUBLIC_BANK_ACCOUNT_NAME:-TOAN Store}
+      - VNP_TMN_CODE=${VNP_TMN_CODE}
+      - VNP_HASH_SECRET=${VNP_HASH_SECRET}
+      - VNP_URL=${VNP_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      - VNP_RETURN_URL=${VNP_RETURN_URL:-http://localhost:3000/api/payment/vnpay/return}
+      - MOMO_PARTNER_CODE=${MOMO_PARTNER_CODE}
+      - MOMO_ACCESS_KEY=${MOMO_ACCESS_KEY}
+      - MOMO_SECRET_KEY=${MOMO_SECRET_KEY}
+      - MOMO_ENDPOINT=${MOMO_ENDPOINT:-https://test-payment.momo.vn/v2/gateway/api/create}
+      - MOMO_REDIRECT_URL=${MOMO_REDIRECT_URL:-http://localhost:3000/checkout/order-result}
+      - MOMO_IPN_URL=${MOMO_IPN_URL:-http://localhost:3000/api/payment/momo/ipn}
+      - CLOUDINARY_CLOUD_NAME=${CLOUDINARY_CLOUD_NAME}
+      - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
+      - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - GOOGLE_CALLBACK_URL=${GOOGLE_CALLBACK_URL}
+      - FACEBOOK_APP_ID=${FACEBOOK_APP_ID}
+      - FACEBOOK_APP_SECRET=${FACEBOOK_APP_SECRET}
+      - FACEBOOK_CALLBACK_URL=${FACEBOOK_CALLBACK_URL}
+      - NEXT_PUBLIC_FACEBOOK_PIXEL_ID=${NEXT_PUBLIC_FACEBOOK_PIXEL_ID}
     depends_on:
       db:
         condition: service_healthy
@@ -47,17 +78,20 @@ services:
     restart: always
     environment:
       # [C-02 FIX] Bắt buộc có mật khẩu — KHÔNG dùng MYSQL_ALLOW_EMPTY_PASSWORD
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
       MYSQL_DATABASE: ${DB_NAME:-toan_store}
-      MYSQL_ROOT_HOST: "%"
+      MYSQL_USER: ${DB_USER:?DB_USER is required}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      MYSQL_ROOT_HOST: '%'
     # [C-02 FIX] Không expose port MySQL ra ngoài host — chỉ accessible trong Docker network
     # Uncomment dòng dưới NẾU cần MySQL Workbench/DBeaver truy cập local (chỉ dùng khi dev):
     ports:
-      - "127.0.0.1:3307:3306"  # Bind 127.0.0.1 thay vì 0.0.0.0
+      - '127.0.0.1:3307:3306' # Bind 127.0.0.1 thay vì 0.0.0.0
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./database.sql:/docker-entrypoint-initdb.d/001-database.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root"]
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -69,17 +103,19 @@ services:
   redis:
     image: redis:alpine
     container_name: toan-store-redis
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     # [C-03 FIX] Yêu cầu mật khẩu Redis
-    command: sh -c 'if [ -n "${REDIS_PASSWORD}" ]; then redis-server --requirepass "${REDIS_PASSWORD}" --appendonly yes; else redis-server --appendonly yes; fi'
+    command: sh -c 'if [ -z "$$REDIS_PASSWORD" ]; then echo "REDIS_PASSWORD is required" >&2; exit 1; fi; redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes'
     # [C-03 FIX] Không expose port Redis ra ngoài host
-    # Uncomment NẾU cần debug Redis local:
-    # ports:
-    #   - "127.0.0.1:6379:6379"
+    # Cho phép truy cập từ localhost để phát triển/kiểm thử local
+    ports:
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     restart: always
     healthcheck:
-      test: [ "CMD-SHELL", "if [ -n \"${REDIS_PASSWORD}\" ]; then redis-cli -a \"${REDIS_PASSWORD}\" ping; else redis-cli ping; fi" ]
+      test: ['CMD-SHELL', 'redis-cli -a "$${REDIS_PASSWORD}" ping']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -92,21 +128,20 @@ services:
     container_name: toan-store-meilisearch
     environment:
       # [H-02 FIX] Key mạnh từ biến môi trường — không fallback về "masterKey"
-      - MEILI_MASTER_KEY=${MEILI_MASTER_KEY}
-    # [Security] Không expose Meilisearch ra ngoài — chỉ app container truy cập được
-    # ports:
-    #   - "127.0.0.1:7700:7700"
+      - MEILI_MASTER_KEY=${MEILISEARCH_MASTER_KEY:?MEILISEARCH_MASTER_KEY is required}
+    # Bound to localhost for local maintenance scripts such as scripts/sync-meilisearch.ts.
+    ports:
+      - '127.0.0.1:7700:7700'
     volumes:
       - meili_data:/meili_data
     restart: always
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7700/health | grep -q 'available' || exit 1"]
+      test: ['CMD-SHELL', "wget -qO- http://127.0.0.1:7700/health | grep -q 'available' || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - toan-network
-
 
 # Define networks
 networks:
@@ -118,6 +153,3 @@ volumes:
   mysql_data:
   redis_data:
   meili_data:
-  node_modules:
-  next_build:
-

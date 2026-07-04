@@ -1,11 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { db } from '@/lib/db/drizzle';
 import { adminUsers as adminUsersTable } from '@/lib/db/schema';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { cookies } from 'next/headers';
-import { LoginRequest, AuthResponse } from '@/types/auth';
+import { LoginRequest } from '@/types/auth';
 import { ADMIN_TOKEN, getJwtSecret, isSecureCookie } from '@/lib/auth/auth';
 import { hashEmail } from '@/lib/security/encryption';
 import { getRedisConnection } from '@/lib/redis/redis';
@@ -15,6 +14,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { IpBlocklistRepository } from '@/lib/db/repositories/ip-blocklist';
+import { getClientIp } from '@/lib/security/ip-utils';
 
 /**
  * API Đăng nhập dành riêng cho quản trị viên (Admin).
@@ -27,7 +27,7 @@ import { IpBlocklistRepository } from '@/lib/db/repositories/ip-blocklist';
  */
 async function loginHandler(req: Request) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+    const ip = await getClientIp(req);
 
     // 0. Check if IP is blocked
     const isIpBlocked = await IpBlocklistRepository.isBlocked(ip);
@@ -37,7 +37,27 @@ async function loginHandler(req: Request) {
       );
     }
 
-    const { email, password }: LoginRequest = await req.json();
+    let body: Partial<LoginRequest>;
+    try {
+      body = await req.json();
+    } catch {
+      return ResponseWrapper.error('Dữ liệu yêu cầu không hợp lệ.', 400);
+    }
+
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!email || !password) {
+      return ResponseWrapper.error('Email và mật khẩu là bắt buộc', 400);
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return ResponseWrapper.error('Email không hợp lệ', 400);
+    }
+
+    if (password.length < 6) {
+      return ResponseWrapper.error('Mật khẩu phải có ít nhất 6 ký tự', 400);
+    }
 
     // Hăm email để tìm kiếm (PII Blind Index)
     const emailHash = hashEmail(email);
@@ -90,37 +110,38 @@ async function loginHandler(req: Request) {
 
     // 4. Kiểm tra 2FA
     if (user.twoFactorEnabled) {
-      // Tạo mã OTP
-      const otp = crypto.randomInt(100000, 999999).toString();
-      const redis = getRedisConnection();
-      await redis.set(`otp:admin_login:${user.id}`, otp, 'EX', 300); // 5 phút
+      if (user.twoFactorType !== 'totp') {
+        // Tạo mã OTP email chỉ khi tài khoản dùng phương thức email OTP.
+        const otp = crypto.randomInt(100000, 999999).toString();
+        const redis = getRedisConnection();
+        await redis.set(`otp:admin_login:${user.id}`, otp, 'EX', 300); // 5 phút
 
-      // Gửi Email OTP
-      const html = wrapEmailHtml(
-        'Mã xác thực Admin',
-        'lock',
+        const html = wrapEmailHtml(
+          'Mã xác thực Admin',
+          'lock',
+          `
+          <p>Xin chào&nbsp;<strong class="text-highlight">${user.fullName},</strong></p>
+          <p>Bạn vừa thực hiện đăng nhập vào trang Quản trị. Đây là mã xác thực 2 bước của bạn:</p>
+          <div class="box">
+            <p>Mã xác thực</p>
+            <h2 style="letter-spacing: 8px;">${otp}</h2>
+          </div>
+          <div class="note-box">
+            <p class="note-title">Lưu ý:</p>
+            <ul class="note-list">
+              <li>Mã này có hiệu lực trong <strong>5 phút</strong></li>
+              <li>Nếu không phải bạn, hãy đổi mật khẩu ngay lập tức</li>
+            </ul>
+          </div>
         `
-        <p>Xin chào&nbsp;<strong class="text-highlight">${user.fullName},</strong></p>
-        <p>Bạn vừa thực hiện đăng nhập vào trang Quản trị. Đây là mã xác thực 2 bước của bạn:</p>
-        <div class="box">
-          <p>Mã xác thực</p>
-          <h2 style="letter-spacing: 8px;">${otp}</h2>
-        </div>
-        <div class="note-box">
-          <p class="note-title">Lưu ý:</p>
-          <ul class="note-list">
-            <li>Mã này có hiệu lực trong <strong>5 phút</strong></li>
-            <li>Nếu không phải bạn, hãy đổi mật khẩu ngay lập tức</li>
-          </ul>
-        </div>
-      `
-      );
+        );
 
-      await sendEmail({
-        to: email,
-        subject: `[Security] Mã xác thực Admin: ${otp}`,
-        html,
-      }).catch(console.error);
+        await sendEmail({
+          to: email,
+          subject: `[Security] Mã xác thực Admin: ${otp}`,
+          html,
+        }).catch(console.error);
+      }
 
       const mfaState = {
         requires2FA: true,
@@ -133,11 +154,15 @@ async function loginHandler(req: Request) {
     }
 
     // 5. Nếu không có 2FA, cấp token như cũ
-    const token = jwt.sign({ userId: user.id, email: user.email }, getJwtSecret(), {
-      expiresIn: '7d',
-      issuer: 'toan-store',
-      audience: 'admin',
-    });
+    const token = jwt.sign(
+      { userId: user.id, email: user.email, tv: user.tokenVersion },
+      getJwtSecret(),
+      {
+        expiresIn: '7d',
+        issuer: 'toan-store',
+        audience: 'admin',
+      }
+    );
 
     // Lưu token vào cookie
     const cookieStore = await cookies();

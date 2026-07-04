@@ -60,7 +60,12 @@ export class RateLimiter {
        * Thà sập app còn hơn bị Bot càn quét lấy sạch Data trong lúc Rate Limit ngừng hoạt động.
        */
       const criticalTags = ['auth', 'admin', 'payment'];
-      if (criticalTags.includes(this.tag)) {
+      const isCriticalTag =
+        criticalTags.includes(this.tag) ||
+        criticalTags.some((prefix) => this.tag.startsWith(`${prefix}_`)) ||
+        criticalTags.some((prefix) => this.tag.startsWith(`${prefix}-`));
+
+      if (isCriticalTag) {
         return {
           success: false, // Block request if we can't verify rate limit
           limit,

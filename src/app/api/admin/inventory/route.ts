@@ -8,17 +8,22 @@ import {
   warehouses,
 } from '@/lib/db/schema';
 import { eq, and, sql, asc, count, like, or } from 'drizzle-orm';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
-import { withPermission } from '@/lib/auth/rbac-api';
+import { requirePermission } from '@/lib/auth/auth';
 import { getSettings } from '@/lib/db/settings';
 import { notifyLowStock } from '@/lib/utils/telegram';
+import { invalidateCachePattern, invalidateCache } from '@/lib/redis/cache';
 
 /**
  * API Lấy danh sách tồn kho tại các chi nhánh/kho hàng.
  */
-export const GET = withPermission('manage:inventory', async (request: NextRequest) => {
+export async function GET(request: NextRequest) {
   try {
+    const admin = await requirePermission('read:inventory');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem tồn kho');
+
     const searchParams = request.nextUrl.searchParams;
     const page = parseInt(searchParams.get('page') || '1');
     const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100); // M2: Cap limit
@@ -84,20 +89,22 @@ export const GET = withPermission('manage:inventory', async (request: NextReques
     logger.error(error, 'Error fetching inventory');
     return ResponseWrapper.serverError('Error fetching inventory');
   }
-});
+}
 
 /**
  * API Nhập hàng vào kho (Restock / Initialize).
  * Logic đặc biệt: Khi số lượng tồn kho chuyển từ 0 lên > 0, hệ thống sẽ tự động quét
  * danh sách Wishlist và gửi Email thông báo "Hàng đã về" cho khách hàng đang chờ.
  */
-export const POST = withPermission('manage:inventory', async (request: Request) => {
+export async function POST(request: Request) {
   try {
+    const admin = await requirePermission('write:inventory');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật tồn kho');
+
     const { product_id, size, color, quantity, warehouse_id, reason, notes, inventory_id, mode } =
       await request.json();
     const targetWarehouseId = warehouse_id || 1;
-    const auth = await import('@/lib/auth/auth').then((m) => m.checkAdminAuth());
-    const adminId = auth?.userId;
+    const adminId = admin.userId;
 
     // Direct adjustment by Inventory ID
     if (mode === 'adjust' && inventory_id) {
@@ -113,6 +120,48 @@ export const POST = withPermission('manage:inventory', async (request: Request) 
         reason: reason || 'adjustment',
         notes: notes || null,
       });
+
+      // Lookup product info cho audit log + cache invalidation
+      let productInfo: { slug: string; name: string; size: string | null } | null = null;
+      try {
+        const [inv] = await db
+          .select({ slug: products.slug, name: products.name, size: productVariants.size })
+          .from(inventorySchema)
+          .innerJoin(productVariants, eq(inventorySchema.productVariantId, productVariants.id))
+          .innerJoin(products, eq(productVariants.productId, products.id))
+          .where(eq(inventorySchema.id, inventory_id))
+          .limit(1);
+        if (inv) productInfo = inv;
+      } catch (e) {
+        logger.error(e, 'Product lookup failed after adjust (non-critical)');
+      }
+
+      // Audit log — luôn ghi kể cả khi lookup lỗi, dùng fallback nếu không có thông tin
+      logAdminAction(
+        adminId,
+        'ADJUST_INVENTORY',
+        'inventory',
+        String(inventory_id),
+        null,
+        {
+          productName: productInfo?.name ?? `Inventory ID: ${inventory_id}`,
+          size: productInfo?.size ?? 'N/A',
+          adjustment: quantity || 0,
+          reason: reason || 'adjustment',
+          notes: notes || null,
+        },
+        request
+      ).catch(console.error);
+
+      // Cache invalidation (best-effort)
+      try {
+        if (productInfo?.slug) {
+          await invalidateCache(`product:v3:detail:slug:${productInfo.slug}`);
+        }
+        await invalidateCachePattern('products:list:*');
+      } catch (e) {
+        logger.error(e, 'Cache invalidation failed after adjust');
+      }
 
       return ResponseWrapper.success(null, 'Inventory adjusted successfully');
     }
@@ -280,9 +329,43 @@ export const POST = withPermission('manage:inventory', async (request: Request) 
       logger.error(e, 'Failed to process low stock automation');
     }
 
+    // Invalidate Redis cache để trang sản phẩm hiển thị đúng stock ngay lập tức
+    try {
+      const [productInfo] = await db
+        .select({ slug: products.slug })
+        .from(products)
+        .where(eq(products.id, product_id))
+        .limit(1);
+      if (productInfo?.slug) {
+        await invalidateCache(`product:v3:detail:slug:${productInfo.slug}`);
+      }
+      await invalidateCachePattern('products:list:*');
+      await invalidateCachePattern('search:query:*');
+    } catch (e) {
+      logger.error(e, 'Cache invalidation failed after inventory update');
+    }
+
+    // Audit log for restock/init
+    await logAdminAction(
+      adminId,
+      'UPDATE_INVENTORY',
+      'inventory',
+      String(product_id),
+      null,
+      {
+        productId: product_id,
+        size,
+        color: color || null,
+        quantity: quantity || 0,
+        reason: reason || 'restock',
+        notes: notes || null,
+      },
+      request as any
+    ).catch(console.error);
+
     return ResponseWrapper.success(null, 'Inventory updated successfully');
   } catch (error) {
     logger.error(error, 'Error updating inventory');
     return ResponseWrapper.serverError('Internal server error');
   }
-});
+}

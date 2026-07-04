@@ -117,7 +117,7 @@ export default function AdminMediaUpload({
                   <button
                     type="button"
                     onClick={() => setShowLibrary(true)}
-                    className="flex items-center justify-center gap-2 text-blue-600 hover:text-blue-800 text-sm font-semibold w-full"
+                    className="flex items-center justify-center gap-2 text-zinc-600 hover:text-zinc-800 text-sm font-semibold w-full"
                   >
                     <FolderOpen size={16} />
                     Chọn từ thư viện
@@ -148,7 +148,7 @@ export default function AdminMediaUpload({
           <button
             type="button"
             onClick={handleRemove}
-            className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600 shadow-sm transition-colors"
+            className="absolute top-2 right-2 p-1 bg-zinc-500 text-white rounded-full hover:bg-zinc-600 shadow-sm transition-colors"
             title="Remove"
           >
             <X className="w-4 h-4" />
@@ -156,7 +156,7 @@ export default function AdminMediaUpload({
         </div>
       )}
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-zinc-600">{error}</p>}
 
       <MediaPickerModal
         isOpen={showLibrary}

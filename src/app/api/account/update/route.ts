@@ -5,7 +5,29 @@ import { eq } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { encrypt, decrypt } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { stripHtmlTags } from '@/lib/security/sanitize';
+import { stripHtmlTags, isSafePublicUrl } from '@/lib/security/sanitize';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+
+const PROFILE_NAME_MAX_LENGTH = 100;
+const ALLOWED_GENDERS = new Set(['male', 'female', 'other']);
+
+function cleanProfileText(value: unknown, fieldName: string, maxLength: number) {
+  if (value === undefined || value === null) return { value: undefined };
+  if (typeof value !== 'string') return { error: `${fieldName} không hợp lệ` };
+
+  const cleaned = stripHtmlTags(value);
+  if (cleaned.length > maxLength) {
+    return { error: `${fieldName} không được vượt quá ${maxLength} ký tự` };
+  }
+
+  return { value: cleaned };
+}
+
+function isValidDateOnly(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date <= new Date();
+}
 
 /**
  * API Cập nhật thông tin cá nhân (Profile Update).
@@ -14,7 +36,7 @@ import { stripHtmlTags } from '@/lib/security/sanitize';
  * 2. Số điện thoại (Phone) được mã hóa AES-256-GCM để bảo vệ quyền riêng tư (PII).
  * 3. Tự động ghi nhận thời gian update (updatedAt).
  */
-export async function PUT(request: NextRequest) {
+async function updateAccountHandler(request: NextRequest) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -22,6 +44,10 @@ export async function PUT(request: NextRequest) {
     }
 
     const body = await request.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return ResponseWrapper.badRequest('Dữ liệu cập nhật không hợp lệ');
+    }
+
     const {
       firstName,
       lastName,
@@ -41,10 +67,18 @@ export async function PUT(request: NextRequest) {
 
     const updateData: any = {};
 
-    if (firstName !== undefined) updateData.firstName = stripHtmlTags(firstName);
-    if (lastName !== undefined) updateData.lastName = stripHtmlTags(lastName);
+    const cleanedFirstName = cleanProfileText(firstName, 'Tên', PROFILE_NAME_MAX_LENGTH);
+    if (cleanedFirstName.error) return ResponseWrapper.error(cleanedFirstName.error, 400);
+    if (cleanedFirstName.value !== undefined) updateData.firstName = cleanedFirstName.value;
+
+    const cleanedLastName = cleanProfileText(lastName, 'Họ', PROFILE_NAME_MAX_LENGTH);
+    if (cleanedLastName.error) return ResponseWrapper.error(cleanedLastName.error, 400);
+    if (cleanedLastName.value !== undefined) updateData.lastName = cleanedLastName.value;
 
     if (phone !== undefined) {
+      if (phone !== null && typeof phone !== 'string') {
+        return ResponseWrapper.error('Số điện thoại không hợp lệ', 400);
+      }
       if (phone && !/^[0-9+()-\s]{10,15}$/.test(phone)) {
         return ResponseWrapper.error('Số điện thoại không hợp lệ', 400);
       }
@@ -54,13 +88,30 @@ export async function PUT(request: NextRequest) {
     }
 
     if (dateOfBirth !== undefined) {
+      if (dateOfBirth !== null && dateOfBirth !== '' && typeof dateOfBirth !== 'string') {
+        return ResponseWrapper.error('Ngày sinh không hợp lệ', 400);
+      }
+      if (dateOfBirth && !isValidDateOnly(dateOfBirth)) {
+        return ResponseWrapper.error('Ngày sinh không hợp lệ', 400);
+      }
       updateData.dateOfBirth = null; // Corrected from legacy dummy date
       updateData.dateOfBirthEncrypted = dateOfBirth ? encrypt(dateOfBirth) : null;
       updateData.isEncrypted = 1;
     }
 
-    if (gender !== undefined) updateData.gender = gender || null;
-    if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl || null;
+    if (gender !== undefined) {
+      if (gender !== null && gender !== '' && !ALLOWED_GENDERS.has(String(gender))) {
+        return ResponseWrapper.error('Giới tính không hợp lệ', 400);
+      }
+      updateData.gender = gender || null;
+    }
+
+    if (avatarUrl !== undefined) {
+      if (avatarUrl !== null && avatarUrl !== '' && !isSafePublicUrl(avatarUrl)) {
+        return ResponseWrapper.error('Avatar URL không hợp lệ', 400);
+      }
+      updateData.avatarUrl = avatarUrl || null;
+    }
 
     if (email_notifications !== undefined)
       updateData.emailNotifications = email_notifications ? 1 : 0;
@@ -117,3 +168,9 @@ export async function PUT(request: NextRequest) {
     return ResponseWrapper.serverError('Có lỗi xảy ra khi cập nhật thông tin', error);
   }
 }
+
+export const PUT = withRateLimit(updateAccountHandler, {
+  tag: 'account_update',
+  limit: 30,
+  windowMs: 15 * 60 * 1000,
+});

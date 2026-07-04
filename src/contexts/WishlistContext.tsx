@@ -24,7 +24,7 @@ export interface WishlistItem {
 interface WishlistContextType {
   wishlist: WishlistItem[]; // Danh sách sản phẩm thả tim
   loading: boolean; // Trạng thái đang tải từ API
-  addToWishlist: (item: WishlistItem) => Promise<void>; // Hàm thêm mới (gửi API POST)
+  addToWishlist: (item: WishlistItem) => Promise<boolean>; // Hàm thêm mới (gửi API POST)
   removeFromWishlist: (id: string | number) => Promise<void>; // Hàm xóa bỏ (gửi API DELETE)
   isInWishlist: (id: string | number) => boolean; // Kiểm tra sản phẩm đã nằm trong Wishlist chưa (đổi màu trái tim)
 }
@@ -103,7 +103,7 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
         type: 'auth',
         onConfirm: () => router.push('/sign-in'),
       });
-      return;
+      return false;
     }
 
     try {
@@ -119,6 +119,7 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
         if (!wishlist.find((i) => String(i.id) === String(item.id))) {
           setWishlist((prev) => [...prev, item]);
         }
+        return true;
       } else {
         throw new Error('Không thể thêm vào wishlist');
       }
@@ -129,6 +130,7 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
         message: 'Có lỗi xảy ra khi thêm vào yêu thích. Vui lòng thử lại sau.',
         type: 'error',
       });
+      return false;
     }
   };
 

@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { passwordResets } from '@/lib/db/schema';
 import { eq, and, lt, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 
 /**
  * API Dọn dẹp các mã Token khôi phục mật khẩu (Cleanup).
@@ -10,9 +11,9 @@ import { checkAdminAuth } from '@/lib/auth/auth';
  */
 export async function DELETE() {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:settings');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     // Delete expired tokens (older than now)
@@ -34,6 +35,12 @@ export async function DELETE() {
     const usedCount = usedResult.affectedRows || 0;
     const totalDeleted = expiredCount + usedCount;
 
+    await logAdminAction(admin.userId, 'CLEANUP_TOKENS', 'password_resets', null, null, {
+      expiredDeleted: expiredCount,
+      usedDeleted: usedCount,
+      totalDeleted,
+    });
+
     return NextResponse.json({
       success: true,
       message: `Đã xóa ${totalDeleted} token (${expiredCount} expired, ${usedCount} used)`,
@@ -54,9 +61,9 @@ export async function DELETE() {
  */
 export async function GET() {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:settings');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const [stats] = await db

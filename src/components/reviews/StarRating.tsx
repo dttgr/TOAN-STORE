@@ -40,12 +40,12 @@ export function StarRating({
         )}
       >
         {isFull ? (
-          <Star size={size} fill="currentColor" className="text-yellow-400" />
+          <Star size={size} fill="currentColor" className="text-zinc-400" />
         ) : isHalf ? (
           <div className="relative">
             <Star size={size} className="text-gray-300" />
             <div className="absolute top-0 left-0 overflow-hidden w-1/2">
-              <Star size={size} fill="currentColor" className="text-yellow-400" />
+              <Star size={size} fill="currentColor" className="text-zinc-400" />
             </div>
           </div>
         ) : (

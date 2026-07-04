@@ -4,6 +4,34 @@ Tất cả thay đổi quan trọng được ghi nhận tại đây theo format 
 
 ---
 
+## [2.23.0] - 2026-06-30
+
+### 📊 Admin Modules & System Modernization
+
+- **Size Charts Management** (`/admin/size-charts`) — Hệ thống thiết lập ma trận quy đổi size giày chi tiết cho từng thương hiệu và đối tượng (Nam, Nữ, Unisex, Trẻ em) hỗ trợ đầy đủ các chuẩn quốc tế (EU, US, UK, CM).
+- **Suppliers Management** (`/admin/suppliers`) — Danh bạ quản lý nhà cung cấp sỉ, nhà nhập khẩu với đầy đủ thông tin liên hệ và phân loại trạng thái hợp tác.
+- **Purchase Orders (PO) & Inventory Sync** (`/admin/purchase-orders`) — Chức năng tạo đơn nhập hàng chi tiết cho từng biến thể giày. Tự động cộng dồn số lượng hàng hóa vào kho (`inventory`) khi nhấn xác nhận nhập kho.
+- **Loyalty Program & Tiering** (`/admin/loyalty`) — Quản lý lịch sử tích điểm và cho phép Admin điều chỉnh điểm thủ công. Hệ thống tự động tính toán tổng điểm trọn đời và xếp hạng thành viên (Bronze, Silver, Gold, Platinum).
+- **Shipping Carriers** (`/admin/shipping`) — Quản lý danh sách các đơn vị vận chuyển đối tác, thiết lập cước phí mặc định và ngưỡng miễn phí vận chuyển (Freeship).
+- **Audit Log UI Integration** — Tích hợp thành công `AuditLogModal` lên toàn bộ các bảng danh sách quản lý để xem vết thay đổi dữ liệu nhanh chóng.
+
+### 🌐 Global i18n & Static Page Localization
+
+- **User-facing Static & Policy Pages** — Chuyển đổi hoàn toàn các trang tĩnh sang Client Component và áp dụng đa ngôn ngữ (VI/EN) chuẩn SEO:
+  - `/about` (Về chúng tôi)
+  - `/help/contact` (Liên hệ hỗ trợ)
+  - `/investors` (Nhà đầu tư)
+  - `/purpose` (Mục đích)
+  - `/sustainability` (Tính bền vững)
+  - `/vouchers` (Mã giảm giá/Khuyến mãi)
+  - `/help` (Trung tâm trợ giúp)
+  - `/help/[slug]` (Các trang bài viết trợ giúp chi tiết)
+
+### 🐛 Bug Fixes & Refactoring
+
+- **Sửa lỗi ESLint (no-assign-module-variable)** — Tái cấu trúc các tham số và thuộc tính mang tên `module` thành `moduleVal` hoặc `moduleFilter` để tránh xung đột với biến môi trường của NodeJS.
+- **Đồng bộ hóa nhãn Vouchers** — Bổ sung nhãn `my_vouchers` và cấu hình phụ đề động cho trang thiết lập tài khoản.
+
 ## [2.22.0] - 2026-04-27
 
 ### 🛡️ Server-side RBAC Enforcement (Fine-grained Authorization)

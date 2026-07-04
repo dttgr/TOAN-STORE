@@ -27,6 +27,14 @@ interface Settings {
   twitter?: string;
   copyright_text?: string;
   copyright_text_en?: string;
+  shipping_fee: number;
+  free_shipping_threshold: number;
+  order_prefix: string;
+  products_per_page: number;
+  facebook_pixel_id: string;
+  google_analytics_id: string;
+  store_working_hours?: string;
+  logo_url?: string;
 }
 
 export default function SettingsPage() {
@@ -50,6 +58,14 @@ export default function SettingsPage() {
     twitter: '',
     copyright_text: '',
     copyright_text_en: '',
+    shipping_fee: 30000,
+    free_shipping_threshold: 500000,
+    order_prefix: 'TS',
+    products_per_page: 12,
+    facebook_pixel_id: '',
+    google_analytics_id: '',
+    store_working_hours: 'Thứ 2 - Chủ Nhật: 8:00 - 22:00',
+    logo_url: '',
   });
 
   const [loading, setLoading] = useState(true);
@@ -75,18 +91,25 @@ export default function SettingsPage() {
       if (data.success && Array.isArray(data.data)) {
         // Convert array [{key, value}, ...] to object {key: value, ...}
         const settingsObj: any = {};
+        let dbSocialLinks: any = {};
         data.data.forEach((item: any) => {
-          if (item.key === 'social_links' && typeof item.value === 'object') {
-            // Handle legacy nested object
-            Object.assign(settingsObj, item.value);
-          } else {
-            settingsObj[item.key] = item.value;
+          if (item.key === 'social_links') {
+            try {
+              dbSocialLinks = typeof item.value === 'string' ? JSON.parse(item.value) : item.value;
+            } catch (e) {
+              console.error('Error parsing social_links:', e);
+            }
           }
+          settingsObj[item.key] = item.value;
         });
 
         // Map database values into the state format
         const formattedSettings: Partial<Settings> = {
           ...settingsObj,
+          facebook: settingsObj.facebook || dbSocialLinks.facebook || '',
+          instagram: settingsObj.instagram || dbSocialLinks.instagram || '',
+          youtube: settingsObj.youtube || dbSocialLinks.youtube || '',
+          twitter: settingsObj.twitter || dbSocialLinks.twitter || '',
           maintenance_mode:
             settingsObj.maintenance_mode === 'true' ||
             settingsObj.maintenance_mode === '1' ||
@@ -108,6 +131,18 @@ export default function SettingsPage() {
             settingsObj.gift_wrap_fee !== undefined
               ? parseFloat(settingsObj.gift_wrap_fee)
               : settings.gift_wrap_fee,
+          shipping_fee:
+            settingsObj.shipping_fee !== undefined
+              ? parseFloat(settingsObj.shipping_fee)
+              : settings.shipping_fee,
+          free_shipping_threshold:
+            settingsObj.free_shipping_threshold !== undefined
+              ? parseFloat(settingsObj.free_shipping_threshold)
+              : settings.free_shipping_threshold,
+          products_per_page:
+            settingsObj.products_per_page !== undefined
+              ? parseInt(settingsObj.products_per_page, 10)
+              : settings.products_per_page,
         };
 
         setSettings((prev) => ({ ...prev, ...formattedSettings }));
@@ -148,10 +183,20 @@ export default function SettingsPage() {
     setMessage('');
 
     try {
+      const payload = {
+        ...settings,
+        social_links: JSON.stringify({
+          facebook: settings.facebook || '',
+          instagram: settings.instagram || '',
+          youtube: settings.youtube || '',
+          twitter: settings.twitter || '',
+        }),
+      };
+
       const response = await fetch('/api/admin/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings),
+        body: JSON.stringify(payload),
       });
 
       const data = await response.json();
@@ -207,7 +252,7 @@ export default function SettingsPage() {
         {/* Form */}
         <div className="bg-white rounded-lg shadow p-6">
           {message && (
-            <div className="mb-4 p-4 bg-blue-50 border border-blue-200 text-blue-600 rounded-lg">
+            <div className="mb-4 p-4 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-lg font-medium text-sm">
               {message}
             </div>
           )}
@@ -286,6 +331,35 @@ export default function SettingsPage() {
                       name="store_country"
                       value={settings.store_country}
                       onChange={handleChange}
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      Giờ làm việc cửa hàng
+                    </label>
+                    <input
+                      type="text"
+                      name="store_working_hours"
+                      value={settings.store_working_hours || ''}
+                      onChange={handleChange}
+                      placeholder="Thứ 2 - Chủ Nhật: 8:00 - 22:00"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      Đường dẫn Logo (Logo URL)
+                    </label>
+                    <input
+                      type="text"
+                      name="logo_url"
+                      value={settings.logo_url || ''}
+                      onChange={handleChange}
+                      placeholder="/icons/icon-512x512.png hoặc https://..."
                       className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
@@ -380,6 +454,76 @@ export default function SettingsPage() {
               </div>
             </section>
 
+            {/* Cấu hình Đơn hàng & Hiển thị */}
+            <section className="border-t pt-6">
+              <h2 className="text-xl font-semibold mb-4">Cấu hình Đơn hàng & Hiển thị</h2>
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      Tiền tố mã đơn hàng (order_prefix)
+                    </label>
+                    <input
+                      type="text"
+                      name="order_prefix"
+                      value={settings.order_prefix}
+                      onChange={handleChange}
+                      placeholder="TS"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      Số sản phẩm mỗi trang (products_per_page)
+                    </label>
+                    <input
+                      type="number"
+                      name="products_per_page"
+                      value={settings.products_per_page}
+                      onChange={handleChange}
+                      min="1"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Cài đặt Tiếp thị & Phân tích */}
+            <section className="border-t pt-6">
+              <h2 className="text-xl font-semibold mb-4">Tiếp thị & Phân tích</h2>
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      Facebook Pixel ID
+                    </label>
+                    <input
+                      type="text"
+                      name="facebook_pixel_id"
+                      value={settings.facebook_pixel_id || ''}
+                      onChange={handleChange}
+                      placeholder="Ví dụ: 123456789012345"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      Google Analytics ID
+                    </label>
+                    <input
+                      type="text"
+                      name="google_analytics_id"
+                      value={settings.google_analytics_id || ''}
+                      onChange={handleChange}
+                      placeholder="Ví dụ: G-XXXXXXXXXX"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
             {/* Cài đặt tài chính */}
             <section className="border-t pt-6">
               <h2 className="text-xl font-semibold mb-4">Cài đặt tài chính</h2>
@@ -452,6 +596,37 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      Phí vận chuyển mặc định (shipping_fee)
+                    </label>
+                    <input
+                      type="number"
+                      name="shipping_fee"
+                      value={settings.shipping_fee}
+                      onChange={handleChange}
+                      step="1000"
+                      min="0"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      Ngưỡng miễn phí vận chuyển (free_shipping_threshold)
+                    </label>
+                    <input
+                      type="number"
+                      name="free_shipping_threshold"
+                      value={settings.free_shipping_threshold}
+                      onChange={handleChange}
+                      step="1000"
+                      min="0"
+                      className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
                       Phí gói quà
                     </label>
                     <input
@@ -487,7 +662,7 @@ export default function SettingsPage() {
 
             {/* Cài đặt bảo mật */}
             <section className="border-t pt-6">
-              <h2 className="text-xl font-semibold mb-4 text-red-600">Bảo mật & Quản trị</h2>
+              <h2 className="text-xl font-semibold mb-4 text-zinc-600">Bảo mật & Quản trị</h2>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">
@@ -499,7 +674,7 @@ export default function SettingsPage() {
                     placeholder="Ví dụ: 1.1.1.1, 8.8.8.8 (Để trống để bỏ qua check IP)"
                     value={settings.admin_ip_whitelist}
                     onChange={handleChange}
-                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-zinc-500 focus:border-transparent"
                   />
                   <p className="mt-1 text-xs text-zinc-500 italic">
                     * Các IP được phép truy cập vào trang Admin, cách nhau bởi dấu phẩy. Dùng * để

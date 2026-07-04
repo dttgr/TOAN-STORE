@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { siteSettings } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
-import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
@@ -11,8 +11,8 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:settings');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem cài đặt hệ thống');
 
     const allSettings = await db.select().from(siteSettings);
     return ResponseWrapper.success(allSettings);
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
 
       // Log action
       await logAdminAction(
-        (admin as any).id,
+        admin.userId,
         'UPDATE_SETTING',
         'site_settings',
         key,
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
 
       // Log action
       await logAdminAction(
-        (admin as any).id,
+        admin.userId,
         'CREATE_SETTING',
         'site_settings',
         key,
@@ -94,7 +94,7 @@ export async function PUT(request: NextRequest) {
           await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key));
 
           await logAdminAction(
-            (admin as any).id,
+            admin.userId,
             'UPDATE_SETTING',
             'site_settings',
             key,
@@ -107,7 +107,7 @@ export async function PUT(request: NextRequest) {
         await db.insert(siteSettings).values({ key, value });
 
         await logAdminAction(
-          (admin as any).id,
+          admin.userId,
           'CREATE_SETTING',
           'site_settings',
           key,

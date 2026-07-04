@@ -49,25 +49,26 @@ export function isValidStatusTransition(current: string, next: string): boolean 
 export function getStockAction(
   oldStatus: string,
   newStatus: string
-): 'none' | 'reserve' | 'finalize' | 'release' {
+): 'none' | 'finalize' | 'release_reservation' | 'restore_stock' {
   // 1. Initial order (not handled here, handled in createOrder)
 
-  // 2. Cancellation from any state that had stock held
+  // 2. Cancellation before payment only releases reserved stock.
   if (
     newStatus === 'cancelled' &&
-    [
-      'pending',
-      'pending_payment_confirmation',
-      'payment_received',
-      'confirmed',
-      'processing',
-      'shipped',
-    ].includes(oldStatus)
+    ['pending', 'pending_payment_confirmation'].includes(oldStatus)
   ) {
-    return 'release';
+    return 'release_reservation';
   }
 
-  // 3. Finalizing (Paid/Processing means stock is officially deduction)
+  // 3. Cancellation after payment/fulfillment restores real stock.
+  if (
+    newStatus === 'cancelled' &&
+    ['payment_received', 'confirmed', 'processing', 'shipped'].includes(oldStatus)
+  ) {
+    return 'restore_stock';
+  }
+
+  // 4. Finalizing (Paid/Processing means stock is officially deducted)
   if (
     ['payment_received', 'confirmed', 'processing'].includes(newStatus) &&
     ['pending', 'pending_payment_confirmation'].includes(oldStatus)
@@ -75,9 +76,9 @@ export function getStockAction(
     return 'finalize';
   }
 
-  // 4. Refund/Return from Delivered -> Release back to quantity
+  // 5. Refund/Return from Delivered -> restore quantity
   if (newStatus === 'refunded' && oldStatus === 'delivered') {
-    return 'release';
+    return 'restore_stock';
   }
 
   return 'none';

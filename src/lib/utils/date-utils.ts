@@ -22,7 +22,7 @@ export function formatDate(date: string | Date | null | undefined): string {
       month: '2-digit',
       year: 'numeric',
     });
-  } catch (e) {
+  } catch {
     return 'N/A';
   }
 }
@@ -45,7 +45,7 @@ export function formatDateTime(date: string | Date | null | undefined): string {
       year: 'numeric',
       hour12: false,
     });
-  } catch (e) {
+  } catch {
     return 'N/A';
   }
 }
@@ -82,7 +82,6 @@ export function formatDateForMySQL(date: string | Date | null | undefined): stri
   if (isNaN(d.getTime())) return null;
 
   // Manual formatting to avoid UTC shift from toISOString()
-  const pad = (n: number) => n.toString().padStart(2, '0');
 
   // Use Intl to get parts in VN timezone
   const formatter = new Intl.DateTimeFormat('en-US', {
@@ -111,7 +110,7 @@ export function formatRelativeTime(date: string | Date | null | undefined): stri
 
   try {
     return formatDistanceToNow(d, { addSuffix: true, locale: vi });
-  } catch (e) {
+  } catch {
     // Fallback đơn giản nếu thư viện date-fns gặp lỗi
     const now = new Date();
     const diffInSeconds = Math.floor((now.getTime() - d.getTime()) / 1000);
@@ -122,4 +121,25 @@ export function formatRelativeTime(date: string | Date | null | undefined): stri
     if (diffInHours < 24) return `${diffInHours} giờ trước`;
     return formatDate(date);
   }
+}
+
+/**
+ * Nhận chuỗi ngày giờ từ input (ví dụ: "2026-06-20T20:45")
+ * và phân tích thành đối tượng Date theo múi giờ Việt Nam (GMT+7).
+ */
+export function parseVietnamDateTime(dateInput: string | Date | null | undefined): Date | null {
+  if (!dateInput) return null;
+  if (dateInput instanceof Date) return dateInput;
+
+  let dateStr = String(dateInput).trim();
+  if (!dateStr) return null;
+
+  // Nếu chuỗi khớp định dạng datetime-local không có múi giờ (ví dụ: YYYY-MM-DDTHH:mm hoặc YYYY-MM-DD HH:mm)
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d{3})?)?$/.test(dateStr)) {
+    // Thêm múi giờ Việt Nam (+07:00)
+    dateStr = dateStr.replace(' ', 'T') + '+07:00';
+  }
+
+  const d = new Date(dateStr);
+  return isNaN(d.getTime()) ? null : d;
 }

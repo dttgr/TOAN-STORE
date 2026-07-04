@@ -75,7 +75,7 @@ export default async function FlashSalesPage() {
   return (
     <div className="min-h-screen pb-20">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-red-600 to-orange-500 text-white py-12 px-4 shadow-lg mb-8">
+      <div className="bg-gradient-to-r from-zinc-900 to-zinc-500 text-white py-12 px-4 shadow-lg mb-8">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <div className="p-4 bg-white/20 rounded-full backdrop-blur-sm">

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import {
   searchAnalytics,
@@ -8,7 +8,7 @@ import {
   orderItems,
 } from '@/lib/db/schema';
 import { eq, and, sql, desc, count, isNull, gte, asc } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
@@ -22,9 +22,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:reports');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem phân tích tìm kiếm');
     }
 
     const searchParams = new URL(request.url).searchParams;

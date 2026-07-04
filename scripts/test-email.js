@@ -37,7 +37,6 @@
 
 // testEmail();
 
-
 const nodemailer = require('nodemailer');
 require('dotenv').config();
 
@@ -119,7 +118,6 @@ async function sendTrollEmail() {
 
     console.log('✅ Email sent successfully!');
     console.log('Message ID:', info.messageId);
-
   } catch (err) {
     console.error('❌ Error sending email:', err);
   }

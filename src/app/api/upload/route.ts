@@ -1,7 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { verifyAuth } from '@/lib/auth/auth';
-import { uploadImage } from '@/lib/images/cloudinary';
+import { NextRequest } from 'next/server';
+import { checkAdminAuth, verifyAuth } from '@/lib/auth/auth';
+import {
+  CloudinaryConfigError,
+  isCloudinaryConfigured,
+  uploadImage,
+} from '@/lib/images/cloudinary';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { getSupportChat } from '@/lib/db/supportChat';
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
@@ -12,16 +18,35 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
  * 2. Validate định dạng tệp (Chỉ cho phép ảnh và video) và dung lượng tối đa (50MB).
  * 3. Chuyển đổi sang Base64 và tải lên thư mục tương ứng trên Cloudinary.
  */
-export async function POST(request: NextRequest) {
+async function uploadHandler(request: NextRequest) {
   try {
-    // 1. Authentication Check
-    const session = await verifyAuth();
-    if (!session) {
-      return ResponseWrapper.unauthorized();
-    }
-
     const formData = await request.formData();
     const file = formData.get('file') as File;
+    const chatIdValue = formData.get('chatId')?.toString();
+
+    // 1. Authorization Check: admin uploads are allowed; customer uploads must belong to
+    // a support chat session. This prevents normal user accounts from using this endpoint
+    // as an unrestricted media bucket.
+    const session = await verifyAuth();
+    const admin = await checkAdminAuth();
+    let isAuthorized = !!admin;
+
+    if (!isAuthorized && chatIdValue) {
+      const chatId = Number(chatIdValue);
+      const token = request.headers.get('x-chat-token');
+      if (Number.isInteger(chatId)) {
+        const chat = await getSupportChat(chatId);
+        if (chat?.user_id) {
+          isAuthorized = !!session?.userId && Number(chat.user_id) === Number(session.userId);
+        } else {
+          isAuthorized = !!token && !!chat && token === chat.access_token;
+        }
+      }
+    }
+
+    if (!isAuthorized) {
+      return ResponseWrapper.unauthorized();
+    }
 
     if (!file) {
       return ResponseWrapper.error('No file uploaded', 400);
@@ -48,6 +73,13 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.error('File too large (max 50MB)', 400);
     }
 
+    if (!isCloudinaryConfigured()) {
+      return ResponseWrapper.error(
+        'Upload service is not configured. Please configure Cloudinary credentials.',
+        503
+      );
+    }
+
     // 3. Convert to Base64 for Cloudinary (Server-side)
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
@@ -55,7 +87,13 @@ export async function POST(request: NextRequest) {
 
     // 4. Upload to Cloudinary with metadata
     const resourceType = file.type.startsWith('video/') ? 'video' : 'image';
-    const folder = resourceType === 'video' ? 'toan-store/videos' : 'toan-store/products';
+    const folder = admin
+      ? resourceType === 'video'
+        ? 'toan-store/videos'
+        : 'toan-store/products'
+      : resourceType === 'video'
+        ? 'toan-store/support/videos'
+        : 'toan-store/support/images';
 
     const result = await uploadImage(base64Image, folder);
 
@@ -69,6 +107,18 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Upload error:', error);
+    if (error instanceof CloudinaryConfigError) {
+      return ResponseWrapper.error(
+        'Upload service is not configured. Please configure Cloudinary credentials.',
+        503
+      );
+    }
     return ResponseWrapper.serverError('Upload failed', error);
   }
 }
+
+export const POST = withRateLimit(uploadHandler, {
+  tag: 'upload',
+  limit: 30,
+  windowMs: 60 * 60 * 1000,
+});

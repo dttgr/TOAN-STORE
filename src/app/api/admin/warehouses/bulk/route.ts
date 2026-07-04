@@ -2,14 +2,14 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { warehouses as warehousesTable } from '@/lib/db/schema';
 import { inArray } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:warehouses');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền thực hiện hành động này');
 
     const body = await request.json();
     const { ids, action, value } = body;

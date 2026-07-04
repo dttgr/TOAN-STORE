@@ -1,29 +1,52 @@
 import { NextRequest, NextResponse } from 'next/server';
+import jwt from 'jsonwebtoken';
 import { RateLimiter } from './rate-limit';
 import { logSecurityEvent } from '../db/repositories/audit';
+import { getClientIp } from '../security/ip-utils';
+import { ADMIN_TOKEN, AUTH_TOKEN, getJwtSecret } from '../auth/auth';
 
 /**
  * Higher-order function to wrap API route handlers with Rate Limiting
  */
-export function withRateLimit(
-  handler: (req: NextRequest, ...args: any[]) => Promise<NextResponse>,
+export function withRateLimit<TArgs extends unknown[]>(
+  handler: (req: NextRequest, ...args: TArgs) => Promise<NextResponse>,
   config: { tag: string; limit: number; windowMs: number }
 ) {
-  return async (req: NextRequest, ...args: any[]) => {
+  return async (req: NextRequest, ...args: TArgs) => {
     // 1. Get identifier (UserId if available, fallback to IP)
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0] || '127.0.0.1';
+    // [S4 FIX] Dùng getClientIp() an toàn thay vì đọc trực tiếp x-forwarded-for
+    const ip = await getClientIp(req);
 
     let identifier = ip;
-    const authCookie =
-      req.cookies.get('toan_auth_session')?.value || req.cookies.get('toan_admin_session')?.value;
+    const authCookie = req.cookies.get(AUTH_TOKEN)?.value;
+    const adminCookie = req.cookies.get(ADMIN_TOKEN)?.value;
+
     if (authCookie) {
       try {
-        // Quick decode of JWT payload (middle part)
-        const payload = JSON.parse(Buffer.from(authCookie.split('.')[1], 'base64').toString());
+        const payload = jwt.verify(authCookie, getJwtSecret()) as {
+          userId?: string | number;
+          id?: string | number;
+        };
         if (payload.userId) identifier = `user:${payload.userId}`;
         else if (payload.id) identifier = `user:${payload.id}`;
-      } catch (e) {
-        // Fallback to IP if decoding fails
+      } catch {
+        // Fallback to IP if verification fails
+      }
+    }
+
+    if (identifier === ip && adminCookie) {
+      try {
+        const payload = jwt.verify(adminCookie, getJwtSecret(), {
+          issuer: 'toan-store',
+          audience: 'admin',
+        }) as {
+          userId?: string | number;
+          id?: string | number;
+        };
+        if (payload.userId) identifier = `admin:${payload.userId}`;
+        else if (payload.id) identifier = `admin:${payload.id}`;
+      } catch {
+        // Fallback to IP if verification fails
       }
     }
 

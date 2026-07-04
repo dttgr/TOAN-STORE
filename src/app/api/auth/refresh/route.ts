@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import {
   AUTH_TOKEN,
@@ -6,10 +6,12 @@ import {
   verifyRefreshToken,
   generateAccessToken,
   generateRefreshToken,
+  isSecureCookie,
 } from '@/lib/auth/auth';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { executeQuery } from '@/lib/db/mysql';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Làm mới Token (Token Refresh).
@@ -18,18 +20,25 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 2. Theft Detection: Nếu Refresh Token cũ được dùng lại, hệ thống sẽ coi là bị tấn công và hủy toàn bộ các phiên đăng nhập của người dùng đó.
  * 3. Token Versioning: Kiểm tra phiên bản token (tv) trong DB để hỗ trợ đăng xuất từ xa trên mọi thiết bị.
  */
-export async function POST(req: NextRequest) {
+async function refreshHandler(req: NextRequest) {
   try {
     const cookieStore = await cookies();
+    const clearAuthCookies = () => {
+      cookieStore.delete(AUTH_TOKEN);
+      cookieStore.delete(REFRESH_TOKEN);
+    };
+
     const refreshToken = cookieStore.get(REFRESH_TOKEN)?.value;
 
     if (!refreshToken) {
+      clearAuthCookies();
       return ResponseWrapper.unauthorized('No refresh token provided');
     }
 
     // 1. Verify JWT signature and expiration
     const decoded = verifyRefreshToken(refreshToken);
     if (!decoded) {
+      clearAuthCookies();
       return ResponseWrapper.unauthorized('Invalid or expired refresh token');
     }
 
@@ -44,18 +53,40 @@ export async function POST(req: NextRequest) {
       redisToken = refreshToken;
     }
 
-    if (redisToken !== refreshToken) {
-      // Potential theft or reused token (Rotation breach)
-      const ip = req.headers.get('x-forwarded-for') || '127.0.0.1';
-      console.warn(`[SECURITY] Refresh token mismatch for user ${decoded.userId} from IP ${ip}`);
+    let isGracePeriod = false;
+    let finalNewRefreshToken = null;
 
-      // Revoke all tokens for this user as a precaution if Redis is up
+    if (redisToken !== refreshToken) {
+      // Check if it matches the previous token within the 15-second grace period
+      let prevToken = null;
       try {
         const redis = getRedisConnection();
-        await redis.del(`refresh_token:${decoded.userId}`);
+        prevToken = await redis.get(`previous_refresh_token:${decoded.userId}`);
       } catch (e) {}
 
-      return ResponseWrapper.unauthorized('Token security breach detected');
+      if (prevToken === refreshToken) {
+        isGracePeriod = true;
+        try {
+          const redis = getRedisConnection();
+          finalNewRefreshToken = await redis.get(`refresh_token:${decoded.userId}`);
+        } catch (e) {}
+      }
+
+      if (!isGracePeriod) {
+        // Potential theft or reused token (Rotation breach)
+        const ip = req.headers.get('x-forwarded-for') || '127.0.0.1';
+        console.warn(`[SECURITY] Refresh token mismatch for user ${decoded.userId} from IP ${ip}`);
+
+        // Revoke all tokens for this user as a precaution if Redis is up
+        try {
+          const redis = getRedisConnection();
+          await redis.del(`refresh_token:${decoded.userId}`);
+          await redis.del(`previous_refresh_token:${decoded.userId}`);
+        } catch (e) {}
+
+        clearAuthCookies();
+        return ResponseWrapper.unauthorized('Token security breach detected');
+      }
     }
 
     // 3. Verify User and Token Version in Database
@@ -65,6 +96,7 @@ export async function POST(req: NextRequest) {
     )) as any[];
 
     if (users.length === 0 || !users[0].is_active) {
+      clearAuthCookies();
       return ResponseWrapper.unauthorized('User not found or inactive');
     }
 
@@ -72,6 +104,7 @@ export async function POST(req: NextRequest) {
 
     // Security check: Verify token version matches database
     if (decoded.tv !== user.token_version) {
+      clearAuthCookies();
       return ResponseWrapper.unauthorized('Session expired. Please log in again.');
     }
 
@@ -82,13 +115,17 @@ export async function POST(req: NextRequest) {
       tv: user.token_version,
     };
     const newAccessToken = generateAccessToken(payload);
-    const newRefreshToken = generateRefreshToken(payload);
+    const newRefreshToken =
+      isGracePeriod && finalNewRefreshToken ? finalNewRefreshToken : generateRefreshToken(payload);
 
-    // 4. Update Redis
-    try {
-      const redis = getRedisConnection();
-      await redis.set(`refresh_token:${decoded.userId}`, newRefreshToken, 'EX', 7 * 24 * 60 * 60);
-    } catch (error) {}
+    // 4. Update Redis (only if we did NOT reuse the grace period token)
+    if (!isGracePeriod || !finalNewRefreshToken) {
+      try {
+        const redis = getRedisConnection();
+        await redis.set(`previous_refresh_token:${decoded.userId}`, refreshToken, 'EX', 15);
+        await redis.set(`refresh_token:${decoded.userId}`, newRefreshToken, 'EX', 7 * 24 * 60 * 60);
+      } catch (error) {}
+    }
 
     // 5. Set Cookies
     const isProd = process.env.NODE_ENV === 'production';
@@ -96,7 +133,7 @@ export async function POST(req: NextRequest) {
     cookieStore.set(AUTH_TOKEN, newAccessToken, {
       httpOnly: true,
       path: '/',
-      secure: isProd,
+      secure: isSecureCookie(),
       maxAge: 15 * 60,
       sameSite: 'strict',
     });
@@ -104,7 +141,7 @@ export async function POST(req: NextRequest) {
     cookieStore.set(REFRESH_TOKEN, newRefreshToken, {
       httpOnly: true,
       path: '/',
-      secure: isProd,
+      secure: isSecureCookie(),
       maxAge: 7 * 24 * 60 * 60,
       sameSite: 'strict',
     });
@@ -112,6 +149,17 @@ export async function POST(req: NextRequest) {
     return ResponseWrapper.success(null, 'Token refreshed successfully');
   } catch (error) {
     console.error('Error in token refresh:', error);
+    try {
+      const cookieStore = await cookies();
+      cookieStore.delete(AUTH_TOKEN);
+      cookieStore.delete(REFRESH_TOKEN);
+    } catch (e) {}
     return ResponseWrapper.serverError('Internal server error', error);
   }
 }
+
+export const POST = withRateLimit(refreshHandler, {
+  tag: 'auth-refresh',
+  limit: 20,
+  windowMs: 15 * 60 * 1000,
+});

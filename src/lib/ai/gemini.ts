@@ -1,6 +1,33 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { getSystemSetting } from '@/lib/config-helper';
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+let activeGenAI: GoogleGenerativeAI | null = null;
+let lastApiKey: string | null = null;
+
+export async function getGenAI(): Promise<GoogleGenerativeAI> {
+  const apiKey = await getSystemSetting('GEMINI_API_KEY');
+  if (!activeGenAI || lastApiKey !== apiKey) {
+    activeGenAI = new GoogleGenerativeAI(apiKey || 'dev_fallback_empty_key');
+    lastApiKey = apiKey;
+  }
+  return activeGenAI;
+}
+
+/**
+ * Hàm helper: Lấy text từ Gemini response an toàn.
+ * Tránh crash "model output must contain either output text or tool calls"
+ * khi model bị safety filter block hoặc trả về empty candidates.
+ */
+function safeGetResponseText(response: any, fallback = ''): string {
+  try {
+    const candidate = response.candidates?.[0];
+    if (!candidate || !candidate.content) return fallback;
+    const textPart = candidate.content.parts?.find((p: any) => p.text);
+    return textPart?.text || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 /**
  * Tạo mô tả sản phẩm chuẩn SEO dựa trên tên và các thuộc tính cơ bản.
@@ -11,7 +38,7 @@ export async function generateProductDescription(
   keywords?: string[]
 ) {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
 
     const prompt = `
       Bạn là một chuyên gia Copywriter chuyên nghiệp cho thương hiệu thời trang TOAN Store (Nike Authorized Dealer).
@@ -32,7 +59,14 @@ export async function generateProductDescription(
 
     const result = await model.generateContent(prompt);
     const response = await result.response;
-    return response.text();
+
+    // Kiểm tra an toàn trước khi lấy text
+    const text = safeGetResponseText(response);
+    if (!text) {
+      console.warn('[Gemini] generateProductDescription: empty response, using fallback');
+      return `${productName} - Sản phẩm chất lượng cao từ Nike, mang lại hiệu suất vượt trội và phong cách thời thượng. Đặt hàng ngay hôm nay!`;
+    }
+    return text;
   } catch (error) {
     console.error('Gemini Generate Error:', error);
     throw error;
@@ -44,7 +78,7 @@ export async function generateProductDescription(
  */
 export async function summarizeReviews(reviews: string[]) {
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
 
     const prompt = `
       Dưới đây là danh sách các đánh giá của khách hàng về một sản phẩm. 
@@ -60,9 +94,763 @@ export async function summarizeReviews(reviews: string[]) {
 
     const result = await model.generateContent(prompt);
     const response = await result.response;
-    return response.text();
+
+    // Kiểm tra an toàn trước khi lấy text
+    const text = safeGetResponseText(response);
+    if (!text) {
+      console.warn('[Gemini] summarizeReviews: empty response, using fallback');
+      return 'Không thể tổng hợp đánh giá lúc này. Vui lòng thử lại sau.';
+    }
+    return text;
   } catch (error) {
     console.error('Gemini Summarize Error:', error);
     throw error;
+  }
+}
+
+/**
+ * Tự động tạo nội dung chiến dịch Email Marketing (Newsletter) dựa trên các tham số đầu vào.
+ * Trả về một đối tượng chứa subject, title, và message.
+ */
+export async function generateNewsletterContent(
+  topic: string,
+  campaignType: string,
+  tone: string,
+  discountInfo?: string
+): Promise<{ subject: string; title: string; message: string }> {
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    const prompt = `
+      Bạn là chuyên gia Email Marketing của thương hiệu TOAN Store (Nike Authorized Dealer).
+      Hãy soạn một bản tin email hấp dẫn, cuốn hút người đọc dựa trên các thông tin sau:
+      - Chủ đề chiến dịch: ${topic}
+      - Loại chiến dịch: ${campaignType} (ví dụ: khuyến mãi, sản phẩm mới, định kỳ)
+      - Giọng điệu (Tone): ${tone} (ví dụ: năng động, sang trọng, thân thiện)
+      - Thông tin ưu đãi kèm theo (nếu có): ${discountInfo || 'Không có'}
+
+      Yêu cầu về nội dung:
+      1. Ngôn ngữ: Tiếng Việt.
+      2. Trong phần "Nội dung tin nhắn", bạn PHẢI sử dụng tag "{name}" làm placeholder để hệ thống tự động chèn tên khách hàng (Ví dụ: "Chào {name}," hoặc "Chào bạn {name},").
+      3. Hãy viết nội dung thật lôi cuốn, tạo sự khan hiếm hoặc kích thích khách hàng bấm vào mua hàng ngay (kêu gọi hành động rõ ràng).
+
+      Định dạng kết quả trả về:
+      Bạn PHẢI trả về kết quả dưới dạng cấu trúc JSON hợp lệ và KHÔNG được thêm bất kỳ văn bản giải thích nào khác ngoài JSON.
+      JSON cấu trúc như sau:
+      {
+        "subject": "Tiêu đề email (Subject) ngắn gọn, kích thích click, tối đa 100 ký tự",
+        "title": "Tiêu đề lớn chính giữa email (H1 content), tối đa 100 ký tự",
+        "message": "Nội dung chi tiết email, viết thành các đoạn văn mạch lạc xuống dòng bằng \\n, chứa tag {name}"
+      }
+    `.trim();
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) {
+      throw new Error('Không nhận được phản hồi từ Gemini');
+    }
+
+    // Làm sạch chuỗi JSON phòng trường hợp Gemini bọc trong markdown block
+    let cleanJsonStr = text.trim();
+    if (cleanJsonStr.startsWith('```')) {
+      cleanJsonStr = cleanJsonStr.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
+    }
+    cleanJsonStr = cleanJsonStr.trim();
+
+    const parsed = JSON.parse(cleanJsonStr);
+    return {
+      subject: parsed.subject || `${topic}`,
+      title: parsed.title || `${topic}`,
+      message:
+        parsed.message ||
+        `Xin chào {name},\n\nChúng tôi vừa có chương trình mới: ${topic}. Hãy ghé thăm cửa hàng nhé!`,
+    };
+  } catch (error) {
+    console.error('Gemini generateNewsletterContent Error:', error);
+    // Trả về fallback an toàn nếu gặp lỗi parsing
+    return {
+      subject: `TOAN Store: Khám phá ngay - ${topic}!`,
+      title: `${topic}`,
+      message: `Xin chào {name},\n\nChúng tôi xin thông báo về chiến dịch mới: ${topic}.\n\nĐừng bỏ lỡ các ưu đãi mới nhất từ TOAN Store nhé!`,
+    };
+  }
+}
+
+/**
+ * AI gợi ý phản hồi đánh giá khách hàng dựa trên bình luận và số sao đánh giá.
+ */
+export async function generateReviewReply(rating: number, comment: string): Promise<string> {
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    const prompt = `
+      Bạn là nhân viên hỗ trợ khách hàng của cửa hàng giày thể thao TOAN Store (Nike Authorized Dealer).
+      Hãy viết một câu phản hồi (reply) lịch sự, khéo léo và chuyên nghiệp cho đánh giá sau của khách hàng:
+      - Số sao đánh giá: ${rating} / 5 sao
+      - Nội dung đánh giá của khách: "${comment}"
+
+      Yêu cầu:
+      1. Ngôn ngữ: Tiếng Việt, sử dụng giọng điệu nhã nhặn, tôn trọng và thân thiện.
+      2. Nếu đánh giá tích cực (4-5 sao): Hãy cảm ơn khách hàng chân thành, thể hiện niềm vui và chúc khách hàng có trải nghiệm tốt với sản phẩm.
+      3. Nếu đánh giá tiêu cực (1-3 sao): Hãy xin lỗi chân thành vì trải nghiệm không tốt, đề xuất họ liên hệ hotline hoặc gửi inbox để shop hỗ trợ đổi trả hoặc giải quyết khiếu nại.
+      4. Chỉ trả về nội dung câu trả lời, không bao gồm các lời dẫn giải hay dấu nháy kép bên ngoài.
+    `.trim();
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) {
+      throw new Error('Không nhận được phản hồi từ Gemini');
+    }
+
+    return text.trim();
+  } catch (error) {
+    console.error('Gemini generateReviewReply Error:', error);
+    if (rating >= 4) {
+      return 'Dạ TOAN Store xin chân thành cảm ơn bạn đã tin tưởng và đánh giá sản phẩm. Chúc bạn có những trải nghiệm tuyệt vời cùng đôi giày mới nhé! Hy vọng được phục vụ bạn trong các lần mua sắm tiếp theo ạ. 😊';
+    } else {
+      return 'Dạ TOAN Store thành thật xin lỗi bạn vì trải nghiệm mua sắm chưa được trọn vẹn lần này. Shop đã nhận được thông tin phản hồi của bạn và rất mong được hỗ trợ xử lý đổi trả/bảo hành. Bạn vui lòng liên hệ hotline hoặc nhắn tin trực tiếp để nhân viên hỗ trợ bạn ngay lập tức nhé ạ! 🙏';
+    }
+  }
+}
+
+/**
+ * AI đánh giá mức độ rủi ro bùng hàng (Fraud/Risk Assessment) của đơn hàng.
+ * Trả về một đối tượng chứa mức độ rủi ro, điểm số rủi ro, lý do phân tích và lời khuyên xử lý.
+ */
+export async function assessOrderRisk(orderData: {
+  orderNumber: string;
+  totalAmount: number;
+  paymentMethod: string;
+  deliveryName: string;
+  deliveryPhone: string;
+  deliveryAddress: string;
+  deliveryCity: string;
+  notes?: string | null;
+  userEmail?: string;
+  historyOrderCount?: number;
+  historyCancelledCount?: number;
+}): Promise<{
+  riskLevel: 'Low' | 'Medium' | 'High';
+  score: number;
+  reasons: string[];
+  advice: string;
+}> {
+  const isCod = !!orderData.paymentMethod?.toLowerCase().includes('cod');
+  const isHighValue = orderData.totalAmount > 3000000;
+
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    const prompt = `
+      Bạn là chuyên gia phân tích rủi ro và phòng chống gian lận trong thương mại điện tử.
+      Hãy phân tích đơn hàng sau để đánh giá nguy cơ bùng hàng (đặc biệt đối với đơn COD), đơn hàng ảo, hoặc thông tin giao hàng không nhất quán:
+      
+      Thông tin đơn hàng:
+      - Mã đơn hàng: ${orderData.orderNumber}
+      - Tổng tiền: ${orderData.totalAmount.toLocaleString('vi-VN')} VND
+      - Phương thức thanh toán: ${orderData.paymentMethod}
+      - Tên người nhận: ${orderData.deliveryName}
+      - Số điện thoại người nhận: ${orderData.deliveryPhone}
+      - Địa chỉ giao hàng: ${orderData.deliveryAddress}, ${orderData.deliveryCity}
+      - Ghi chú từ khách: "${orderData.notes || 'Không có'}"
+      - Số đơn hàng đã mua thành công trước đây của khách này: ${orderData.historyOrderCount ?? 0}
+      - Số đơn hàng đã bị hủy trước đây của khách này: ${orderData.historyCancelledCount ?? 0}
+
+      Các tiêu chí đánh giá gợi ý:
+      1. Tên người nhận có hợp lệ không (ví dụ tên rác, ký tự vô nghĩa).
+      2. Địa chỉ giao hàng có đầy đủ chi tiết không hay quá chung chung (thiếu số nhà, ngõ ngách).
+      3. Số điện thoại có định dạng hợp lệ không.
+      4. Giá trị đơn hàng lớn bằng COD sẽ có rủi ro cao hơn đơn đã thanh toán trước (VNPay/MoMo).
+      5. Lịch sử mua hàng: Khách hàng mới (0 đơn thành công) có mức độ rủi ro cao hơn khách quen. Tỷ lệ hủy đơn cao là dấu hiệu rủi ro.
+
+      Yêu cầu đầu ra:
+      Trả về kết quả dưới dạng JSON hợp lệ, KHÔNG bao gồm markdown block hay lời dẫn giải nào khác.
+      Cấu trúc JSON như sau:
+      {
+        "riskLevel": "Low" hoặc "Medium" hoặc "High",
+        "score": (số từ 0 đến 100, 100 là rủi ro cực kỳ cao/chắc chắn bùng hàng),
+        "reasons": ["Lý do 1", "Lý do 2", ...],
+        "advice": "Lời khuyên hành động cụ thể dành cho nhân viên duyệt đơn hàng (ví dụ: Gọi điện xác nhận lại, Yêu cầu chuyển khoản cọc trước, hoặc Duyệt giao hàng ngay)"
+      }
+    `.trim();
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) {
+      throw new Error('Không nhận được phản hồi từ Gemini');
+    }
+
+    let cleanJsonStr = text.trim();
+    if (cleanJsonStr.startsWith('```')) {
+      cleanJsonStr = cleanJsonStr.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
+    }
+    cleanJsonStr = cleanJsonStr.trim();
+
+    const parsed = JSON.parse(cleanJsonStr);
+    return {
+      riskLevel: parsed.riskLevel || 'Low',
+      score: parsed.score || 10,
+      reasons: parsed.reasons || ['Không có dấu hiệu bất thường nào phát hiện.'],
+      advice: parsed.advice || 'Đơn hàng an toàn, có thể duyệt ship ngay.',
+    };
+  } catch (error) {
+    console.error('Gemini assessOrderRisk Error:', error);
+    return {
+      riskLevel: isCod && isHighValue ? 'Medium' : 'Low',
+      score: isCod && isHighValue ? 40 : 15,
+      reasons: [
+        isCod ? 'Đơn hàng thanh toán khi nhận hàng (COD).' : 'Đơn hàng đã thanh toán trước.',
+        isHighValue ? 'Giá trị đơn hàng cao (> 3 triệu VND).' : 'Giá trị đơn hàng trung bình.',
+      ],
+      advice:
+        isCod && isHighValue
+          ? 'Vui lòng gọi điện thoại xác nhận trực tiếp với người nhận trước khi chuyển hàng.'
+          : 'Đơn hàng thông tin cơ bản hợp lệ, có thể chuẩn bị giao hàng.',
+    };
+  }
+}
+
+/**
+ * AI gợi ý size giày cho khách hàng dựa trên chiều dài, rộng chân và form giày.
+ */
+export async function recommendShoeSize(
+  footLength: number,
+  footWidth: number,
+  productName: string,
+  availableSizes: string[]
+): Promise<{
+  recommendedSize: string;
+  confidence: 'High' | 'Medium' | 'Low';
+  reason: string;
+  advice: string;
+}> {
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    const prompt = `
+      Bạn là chuyên gia tư vấn size giày của Nike.
+      Hãy đề xuất size giày phù hợp nhất cho khách hàng dựa trên các thông số sau:
+      - Chiều dài bàn chân: ${footLength} cm
+      - Chiều rộng bàn chân: ${footWidth} cm
+      - Tên dòng giày muốn mua: "${productName}"
+      - Danh sách các size giày đang có sẵn tại shop: ${availableSizes.join(', ')}
+
+      Quy chuẩn size giày của Nike (bảng size US/EU tương ứng chiều dài chân):
+      - Chân 24.0 cm -> Size EU 38.5 (US Men 6 / US Women 7.5)
+      - Chân 24.5 cm -> Size EU 39 (US Men 6.5 / US Women 8)
+      - Chân 25.0 cm -> Size EU 40 (US Men 7 / US Women 8.5)
+      - Chân 25.5 cm -> Size EU 40.5 (US Men 7.5 / US Women 9)
+      - Chân 26.0 cm -> Size EU 41 (US Men 8 / US Women 9.5)
+      - Chân 26.5 cm -> Size EU 42 (US Men 8.5 / US Women 10)
+      - Chân 27.0 cm -> Size EU 42.5 (US Men 9 / US Women 10.5)
+      - Chân 27.5 cm -> Size EU 43 (US Men 9.5 / US Women 11)
+      - Chân 28.0 cm -> Size EU 44 (US Men 10 / US Women 11.5)
+      - Chân 28.5 cm -> Size EU 44.5 (US Men 10.5 / US Women 12)
+      - Chân 29.0 cm -> Size EU 45 (US Men 11 / US Women 12.5)
+
+      Lưu ý về form giày:
+      - Dòng Nike Pegasus, Air Max thường ôm chân hơn (true-to-size hoặc nên tăng 0.5 size nếu chân bè).
+      - Dòng Nike Air Force 1 thường rộng hơn một chút (nên giảm 0.5 size so với size chuẩn của dòng khác).
+      - Nếu chiều rộng chân lớn (chân bè), nên khuyên tăng 0.5 size.
+
+      Trả về kết quả dưới dạng cấu trúc JSON hợp lệ, KHÔNG bao gồm markdown block hay giải thích bên ngoài.
+      Cấu trúc JSON:
+      {
+        "recommendedSize": "Size giày đề xuất (Ví dụ: 42 hoặc 40.5, phải nằm trong danh sách có sẵn)",
+        "confidence": "High" hoặc "Medium" hoặc "Low",
+        "reason": "Giải thích chi tiết tại sao đề xuất size này (phân tích chiều dài chân, độ bè của chân và form dòng giày cụ thể)",
+        "advice": "Lời khuyên khi mang đôi giày này (ví dụ: nên mang tất dày/mỏng, thời gian đầu giày sẽ hơi ôm, v.v.)"
+      }
+    `.trim();
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) throw new Error('Không có phản hồi từ Gemini');
+
+    let cleanJsonStr = text.trim();
+    if (cleanJsonStr.startsWith('```')) {
+      cleanJsonStr = cleanJsonStr.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
+    }
+    cleanJsonStr = cleanJsonStr.trim();
+
+    const parsed = JSON.parse(cleanJsonStr);
+    return {
+      recommendedSize: parsed.recommendedSize || availableSizes[0] || '40',
+      confidence: parsed.confidence || 'Medium',
+      reason: parsed.reason || 'Dựa trên chiều dài chân tiêu chuẩn.',
+      advice: parsed.advice || 'Nên thử trực tiếp nếu có thể.',
+    };
+  } catch (error) {
+    console.error('Gemini recommendShoeSize Error:', error);
+    // Fallback cơ bản dựa trên chiều dài chân
+    let size = '40';
+    if (footLength <= 24.2) size = '39';
+    else if (footLength <= 24.7) size = '40';
+    else if (footLength <= 25.2) size = '40.5';
+    else if (footLength <= 25.7) size = '41';
+    else if (footLength <= 26.2) size = '42';
+    else if (footLength <= 26.7) size = '42.5';
+    else if (footLength <= 27.2) size = '43';
+    else if (footLength <= 27.7) size = '44';
+    else size = '44.5';
+
+    // Đảm bảo size nằm trong danh sách có sẵn
+    const matchedSize = availableSizes.find((s) => s.includes(size)) || availableSizes[0] || size;
+
+    return {
+      recommendedSize: matchedSize,
+      confidence: 'Low',
+      reason:
+        'Hệ thống tự động đề xuất dựa trên chiều dài chân tiêu chuẩn (Fallback). Chân có độ dài ' +
+        footLength +
+        ' cm tương đương size chuẩn ' +
+        size +
+        '.',
+      advice:
+        'Do đây là gợi ý tự động dự phòng, nếu có thể bạn nên mang tất mỏng hoặc liên hệ hỗ trợ để được tư vấn chính xác nhất.',
+    };
+  }
+}
+
+/**
+ * AI Tìm kiếm sản phẩm bằng hình ảnh (Visual Search).
+ * Nhận base64 của ảnh và danh sách tóm tắt sản phẩm, so sánh đặc trưng để tìm sản phẩm tương tự nhất.
+ */
+export async function searchProductsByImage(
+  imageBase64: string,
+  productsList: Array<{ id: number; name: string; category: string; description: string }>
+): Promise<Array<{ productId: number; matchScore: number; reason: string }>> {
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    // Định dạng ảnh base64 cho Gemini Multimodal Input
+    const imagePart = {
+      inlineData: {
+        data: imageBase64,
+        mimeType: 'image/jpeg',
+      },
+    };
+
+    const prompt = `
+      Bạn là hệ thống tìm kiếm sản phẩm bằng hình ảnh thông minh (Visual Search) cho cửa hàng Nike TOAN Store.
+      Nhiệm vụ của bạn là phân tích hình ảnh đôi giày được tải lên (kiểu dáng, màu sắc, thiết kế, loại cổ giày...) và so sánh với danh sách các sản phẩm đang bán dưới đây để tìm ra các sản phẩm tương tự nhất.
+
+      Danh sách sản phẩm có sẵn:
+      ${JSON.stringify(productsList)}
+
+      Yêu cầu:
+      1. Phân tích chi tiết các đặc điểm hình học, màu sắc chủ đạo của đôi giày trong hình.
+      2. So sánh và cho điểm mức độ khớp (matchScore từ 0 đến 100) cho tối đa 5 sản phẩm tương đồng nhất trong danh sách sản phẩm có sẵn.
+      3. Giải thích ngắn gọn lý do tại sao sản phẩm đó lại khớp (ví dụ: cùng tông màu đen đỏ, cùng kiểu dáng Air Force 1 cổ thấp, v.v.).
+
+      Trả về kết quả dưới dạng cấu trúc JSON hợp lệ, KHÔNG bao gồm markdown block hay giải thích bên ngoài.
+      Cấu trúc JSON:
+      [
+        {
+          "productId": (Số ID của sản phẩm trong danh sách),
+          "matchScore": (Số từ 0 đến 100, 100 là giống hệt),
+          "reason": "Lý do so khớp cụ thể"
+        },
+        ...
+      ]
+    `.trim();
+
+    const result = await model.generateContent([prompt, imagePart]);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) throw new Error('Không nhận được kết quả từ Gemini Vision');
+
+    let cleanJsonStr = text.trim();
+    if (cleanJsonStr.startsWith('```')) {
+      cleanJsonStr = cleanJsonStr.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
+    }
+    cleanJsonStr = cleanJsonStr.trim();
+
+    return JSON.parse(cleanJsonStr);
+  } catch (error) {
+    console.error('Gemini searchProductsByImage Error:', error);
+    return []; // Trả về mảng rỗng nếu lỗi
+  }
+}
+
+/**
+ * AI Dự báo tồn kho (Inventory Forecasting).
+ * Phân tích lịch sử bán hàng và lượng tồn kho hiện tại để cảnh báo sản phẩm/size sắp hết hàng.
+ */
+export async function forecastInventory(
+  salesHistory: Array<{
+    date: string;
+    productId: number;
+    productName: string;
+    size: string;
+    quantity: number;
+  }>,
+  currentStock: Array<{ productId: number; productName: string; size: string; stock: number }>
+): Promise<
+  Array<{
+    productId: number;
+    productName: string;
+    size: string;
+    currentStock: number;
+    daysRemaining: number;
+    riskStatus: 'Critical' | 'Warning' | 'Healthy';
+    advice: string;
+  }>
+> {
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    const prompt = `
+      Bạn là chuyên gia Quản trị chuỗi cung ứng và kho hàng E-commerce.
+      Hãy phân tích lịch sử bán hàng và lượng tồn kho hiện tại để dự báo thời gian sản phẩm sẽ hết hàng (Days Remaining):
+
+      Lịch sử bán hàng (doanh số 30 ngày qua):
+      ${JSON.stringify(salesHistory.slice(0, 100))}
+
+      Tồn kho hiện tại:
+      ${JSON.stringify(currentStock.slice(0, 100))}
+
+      Yêu cầu:
+      1. Tính toán hoặc dự đoán tốc độ bán ra (run rate) hàng ngày cho từng sản phẩm và size cụ thể.
+      2. Dự báo số ngày còn lại trước khi hết hàng (daysRemaining). Nếu tốc độ bán bằng 0, đặt daysRemaining = 999.
+      3. Gắn trạng thái rủi ro (riskStatus):
+         - "Critical": nếu daysRemaining <= 7 ngày.
+         - "Warning": nếu daysRemaining <= 20 ngày.
+         - "Healthy": nếu daysRemaining > 20 ngày.
+      4. Đưa ra lời khuyên hành động (advice) (ví dụ: cần nhập thêm X đôi ngay lập tức, hoặc chạy chương trình khuyến mãi để xả bớt).
+
+      Trả về kết quả dưới dạng cấu trúc JSON hợp lệ, KHÔNG bao gồm markdown block hay giải thích bên ngoài.
+      Cấu trúc JSON:
+      [
+        {
+          "productId": (Mã ID sản phẩm),
+          "productName": "Tên sản phẩm",
+          "size": "Size giày",
+          "currentStock": (Số lượng tồn kho hiện tại),
+          "daysRemaining": (Số ngày dự báo còn lại),
+          "riskStatus": "Critical" hoặc "Warning" hoặc "Healthy",
+          "advice": "Lời khuyên kho hàng chi tiết"
+        },
+        ...
+      ]
+    `.trim();
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) throw new Error('Không có phản hồi từ Gemini');
+
+    let cleanJsonStr = text.trim();
+    if (cleanJsonStr.startsWith('```')) {
+      cleanJsonStr = cleanJsonStr.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
+    }
+    cleanJsonStr = cleanJsonStr.trim();
+
+    return JSON.parse(cleanJsonStr);
+  } catch (error) {
+    console.error('Gemini forecastInventory Error:', error);
+    // Fallback cơ bản: gán đại một số giá trị mặc định dựa trên tồn kho thực tế
+    return currentStock.map((item) => {
+      const days = item.stock * 3; // Giả định trung bình 3 ngày bán 1 sản phẩm
+      return {
+        productId: item.productId,
+        productName: item.productName,
+        size: item.size,
+        currentStock: item.stock,
+        daysRemaining: days,
+        riskStatus: item.stock <= 2 ? 'Critical' : item.stock <= 5 ? 'Warning' : 'Healthy',
+        advice:
+          item.stock <= 5
+            ? `Tồn kho thấp (${item.stock} cái). Đề xuất nhập thêm tối thiểu 10 cái.`
+            : 'Tồn kho ổn định.',
+      };
+    });
+  }
+}
+
+/**
+ * AI Định giá động (Dynamic Pricing AI).
+ * Gợi ý giá bán tối ưu dựa trên lượng hàng tồn kho và tốc độ bán sản phẩm.
+ */
+export async function suggestDynamicPricing(
+  productName: string,
+  basePrice: number,
+  stockLevel: number,
+  salesCountLast30Days: number
+): Promise<{
+  recommendedPrice: number;
+  priceChangePercent: number;
+  reason: string;
+  campaignIdea: string;
+}> {
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    const prompt = `
+      Bạn là chuyên gia Định giá và Chiến lược Doanh thu (Revenue Management) cho thương hiệu Nike.
+      Hãy tối ưu hóa giá bán của sản phẩm sau để đạt doanh thu hoặc lợi nhuận cao nhất:
+      - Tên sản phẩm: "${productName}"
+      - Giá bán hiện tại: ${basePrice.toLocaleString('vi-VN')} VND
+      - Số lượng tồn kho hiện tại: ${stockLevel} đôi
+      - Số lượng đã bán trong 30 ngày qua: ${salesCountLast30Days} đôi
+
+      Quy tắc gợi ý định giá:
+      1. Nếu hàng tồn kho còn quá nhiều (stockLevel lớn) mà doanh số bán ra thấp (salesCountLast30Days ít): Đề xuất giảm giá (khuyến mãi) từ 5% - 20% hoặc đề xuất tặng voucher đi kèm để xả hàng.
+      2. Nếu hàng bán rất chạy (salesCountLast30Days lớn) mà tồn kho sắp hết (stockLevel ít): Có thể giữ nguyên giá hoặc đề xuất tăng nhẹ giá (1% - 5%) hoặc giảm khuyến mãi để tối đa lợi nhuận.
+      3. Nếu tồn kho và sức mua ở trạng thái cân bằng: Giữ nguyên giá.
+
+      Trả về kết quả dưới dạng cấu trúc JSON hợp lệ, KHÔNG bao gồm markdown block hay giải thích bên ngoài.
+      Cấu trúc JSON:
+      {
+        "recommendedPrice": (Giá bán đề xuất mới, kiểu số nguyên),
+        "priceChangePercent": (Phần trăm thay đổi giá, ví dụ -10 cho giảm 10%, 5 cho tăng 5%, 0 cho giữ nguyên),
+        "reason": "Lý do chi tiết cho đề xuất thay đổi giá này",
+        "campaignIdea": "Ý tưởng chương trình khuyến mãi đi kèm (ví dụ: Giảm giá giờ vàng, Flash Sale cuối tuần, Mua kèm tất Nike...)"
+      }
+    `.trim();
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) throw new Error('Không có phản hồi từ Gemini');
+
+    let cleanJsonStr = text.trim();
+    if (cleanJsonStr.startsWith('```')) {
+      cleanJsonStr = cleanJsonStr.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
+    }
+    cleanJsonStr = cleanJsonStr.trim();
+
+    return JSON.parse(cleanJsonStr);
+  } catch (error: any) {
+    const errMsg = error?.message || String(error);
+    const status = error?.status;
+
+    // 429 — Hết quota API
+    if (
+      status === 429 ||
+      errMsg.includes('429') ||
+      errMsg.includes('Too Many Requests') ||
+      errMsg.includes('quota')
+    ) {
+      console.warn('[Gemini] Vượt hạn mức miễn phí (quota exceeded):', errMsg);
+      throw Object.assign(new Error('API_QUOTA_EXCEEDED'), { geminiStatus: 429 });
+    }
+
+    // 401 / 403 — API Key sai hoặc bị thu hồi
+    if (
+      status === 401 ||
+      status === 403 ||
+      errMsg.includes('API_KEY_INVALID') ||
+      errMsg.includes('401') ||
+      errMsg.includes('403')
+    ) {
+      console.error('[Gemini] API Key không hợp lệ hoặc bị từ chối:', errMsg);
+      throw Object.assign(new Error('API_KEY_INVALID'), { geminiStatus: 401 });
+    }
+
+    // Lỗi parse JSON từ response
+    if (errMsg.includes('JSON') || errMsg.includes('parse')) {
+      console.warn('[Gemini] Không thể parse JSON response từ Gemini:', errMsg);
+      throw Object.assign(new Error('INVALID_RESPONSE'), { geminiStatus: 500 });
+    }
+
+    // Lỗi mạng hoặc không xác định
+    console.error('[Gemini] Lỗi không xác định khi gọi AI định giá:', error);
+    throw Object.assign(new Error(`AI_UNAVAILABLE: ${errMsg}`), { geminiStatus: 503 });
+  }
+}
+
+/**
+ * AI Phân khúc khách hàng & Dự đoán nguy cơ rời bỏ (Customer Segmentation & Churn Risk).
+ */
+export async function analyzeCustomerSegments(
+  customersList: Array<{
+    id: number;
+    fullName: string;
+    email: string;
+    totalOrders: number;
+    totalSpent: number;
+    daysSinceLastOrder: number;
+  }>
+): Promise<
+  Array<{
+    customerId: number;
+    segment: 'VIP' | 'Regular' | 'Loyal' | 'At-Risk' | 'Lost';
+    churnProbability: number; // Tỷ lệ rời bỏ (0 đến 100%)
+    marketingAction: string; // Đề xuất hành động marketing
+  }>
+> {
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    const prompt = `
+      Bạn là chuyên gia phân tích dữ liệu khách hàng (CRM Data Analyst).
+      Hãy phân tích danh sách khách hàng sau để phân nhóm và dự đoán nguy cơ khách hàng rời bỏ thương hiệu (Churn Risk):
+
+      Danh sách khách hàng:
+      ${JSON.stringify(customersList.slice(0, 50))}
+
+      Quy tắc phân khúc:
+      - VIP: Tổng chi tiêu cao (> 10 triệu VND) và mua hàng gần đây.
+      - Loyal: Mua hàng nhiều lần (> 3 đơn) và chi tiêu tốt.
+      - Regular: Mua hàng bình thường, mua lẻ tẻ.
+      - At-Risk: Đã lâu không mua hàng (daysSinceLastOrder > 60 ngày) nhưng trước đó có mua hàng.
+      - Lost: Đã quá lâu không mua hàng (daysSinceLastOrder > 120 ngày).
+
+      Dự báo xác suất rời bỏ (churnProbability %):
+      - Càng lâu không mua hàng (daysSinceLastOrder lớn) thì tỷ lệ churn càng tăng.
+      - Khách hàng mới mua 1 đơn rồi im lặng có tỷ lệ churn cao hơn khách quen lâu năm.
+
+      Trả về kết quả dưới dạng cấu trúc JSON hợp lệ, KHÔNG bao gồm markdown block hay giải thích bên ngoài.
+      Cấu trúc JSON:
+      [
+        {
+          "customerId": (ID của khách hàng),
+          "segment": "VIP" hoặc "Regular" hoặc "Loyal" hoặc "At-Risk" hoặc "Lost",
+          "churnProbability": (Số nguyên từ 0 đến 100),
+          "marketingAction": "Đề xuất hành động giữ chân/chăm sóc cụ thể (Ví dụ: Gửi mã coupon 20%, gọi điện tri ân VIP, v.v.)"
+        },
+        ...
+      ]
+    `.trim();
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) throw new Error('Không có phản hồi từ Gemini');
+
+    let cleanJsonStr = text.trim();
+    if (cleanJsonStr.startsWith('```')) {
+      cleanJsonStr = cleanJsonStr.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
+    }
+    cleanJsonStr = cleanJsonStr.trim();
+
+    return JSON.parse(cleanJsonStr);
+  } catch (error) {
+    console.error('Gemini analyzeCustomerSegments Error:', error);
+    // Fallback cơ bản
+    return customersList.map((c) => {
+      const isAtRisk = c.daysSinceLastOrder > 60;
+      const isLost = c.daysSinceLastOrder > 120;
+      const isVip = c.totalSpent > 10000000;
+
+      let segment: 'VIP' | 'Regular' | 'Loyal' | 'At-Risk' | 'Lost' = 'Regular';
+      if (isLost) segment = 'Lost';
+      else if (isAtRisk) segment = 'At-Risk';
+      else if (isVip) segment = 'VIP';
+      else if (c.totalOrders > 3) segment = 'Loyal';
+
+      const prob = isLost ? 90 : isAtRisk ? 65 : isVip ? 10 : 30;
+
+      return {
+        customerId: c.id,
+        segment,
+        churnProbability: prob,
+        marketingAction: isVip
+          ? 'Chăm sóc đặc biệt, gửi quà tặng sinh nhật.'
+          : isAtRisk
+            ? 'Gửi email mã giảm giá 15% để kích hoạt lại tài khoản.'
+            : 'Gửi thông báo bộ sưu tập sản phẩm mới.',
+      };
+    });
+  }
+}
+
+/**
+ * AI Tư vấn Size & Phối đồ (Size & Style Recommender).
+ */
+export async function recommendSizeAndStyle(
+  height: number,
+  weight: number,
+  bodyType: string,
+  gender: string,
+  productName: string,
+  category: string
+): Promise<{
+  recommendedSize: string;
+  confidence: string;
+  fitAdvice: string;
+  outfitSuggestions: Array<{ item: string; reason: string }>;
+}> {
+  try {
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+
+    const prompt = `
+      Bạn là Stylist chuyên nghiệp và chuyên gia tư vấn chọn size của Nike TOAN Store.
+      Hãy tư vấn size và phối đồ cho khách hàng với các thông số sau:
+      - Chiều cao: ${height} cm
+      - Cân nặng: ${weight} kg
+      - Dáng người: ${bodyType} (ví dụ: gầy, thon gọn, cân đối, cơ bắp, mập)
+      - Giới tính: ${gender}
+      - Sản phẩm đang xem: "${productName}" (Danh mục: ${category})
+
+      Yêu cầu:
+      1. Đề xuất Size phù hợp nhất (Ví dụ với Áo/Quần: S, M, L, XL, XXL. Với Giày: 39, 40, 41, 42, 43...).
+      2. Giải thích lý do chọn size và lời khuyên trải nghiệm mặc/mang (fitAdvice).
+      3. Đề xuất 2-3 món đồ phối kèm (outfitSuggestions) để tạo nên một bộ trang phục (Outfit) đỉnh cao chuẩn Nike.
+
+      Trả về kết quả dưới dạng cấu trúc JSON hợp lệ, KHÔNG bao gồm markdown block hay giải thích bên ngoài.
+      Cấu trúc JSON:
+      {
+        "recommendedSize": "Size đề xuất (ví dụ: L hoặc 42)",
+        "confidence": "High" hoặc "Medium",
+        "fitAdvice": "Lời khuyên mặc vừa vặn hay thoải mái...",
+        "outfitSuggestions": [
+          { "item": "Tên món đồ phối kèm 1 (ví dụ: Quần Jogger Nike Tech Fleece)", "reason": "Lý do hợp tông" },
+          { "item": "Tên món đồ phối kèm 2 (ví dụ: Mũ Bucket Nike Dri-FIT)", "reason": "Lý do hợp tông" }
+        ]
+      }
+    `.trim();
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = safeGetResponseText(response);
+
+    if (!text) throw new Error('Không có phản hồi từ Gemini');
+
+    let cleanJsonStr = text.trim();
+    if (cleanJsonStr.startsWith('```')) {
+      cleanJsonStr = cleanJsonStr.replace(/^```json\s*/i, '').replace(/```\s*$/, '');
+    }
+    cleanJsonStr = cleanJsonStr.trim();
+
+    return JSON.parse(cleanJsonStr);
+  } catch (error) {
+    console.error('Gemini recommendSizeAndStyle Error:', error);
+    // Fallback logic
+    let size = 'M';
+    if (category.toLowerCase().includes('giày') || category.toLowerCase().includes('shoes')) {
+      size = height > 175 ? '42' : '40';
+    } else {
+      if (weight < 55) size = 'S';
+      else if (weight < 68) size = 'M';
+      else if (weight < 78) size = 'L';
+      else size = 'XL';
+    }
+
+    return {
+      recommendedSize: size,
+      confidence: 'Medium',
+      fitAdvice: `Dựa trên chiều cao ${height}cm và cân nặng ${weight}kg, size ${size} sẽ mang lại cảm giác thoải mái nhất cho bạn.`,
+      outfitSuggestions: [
+        {
+          item: 'Quần Jogger Nike Sportswear',
+          reason: 'Tạo phong cách thể thao năng động chuẩn sành điệu.',
+        },
+        { item: 'Nón Nike Dri-FIT Heritage', reason: 'Hoàn thiện outfit streetwear cá tính.' },
+      ],
+    };
   }
 }

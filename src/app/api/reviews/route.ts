@@ -12,9 +12,32 @@ import {
 import { eq, and, sql, desc, count, inArray, isNull, avg, sum } from 'drizzle-orm';
 import { checkAdminAuth, verifyAuth, requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { stripHtmlTags } from '@/lib/security/sanitize';
+import { isSafePublicUrl, stripHtmlTags } from '@/lib/security/sanitize';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 export const dynamic = 'force-dynamic';
+
+const REVIEW_TITLE_MAX_LENGTH = 200;
+const REVIEW_COMMENT_MAX_LENGTH = 2000;
+const REVIEW_MEDIA_MAX_COUNT = 5;
+const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
+
+function isValidReviewMedia(media: unknown): boolean {
+  if (media === undefined || media === null) return true;
+  if (!Array.isArray(media) || media.length > REVIEW_MEDIA_MAX_COUNT) return false;
+
+  return media.every((item) => {
+    if (!item || typeof item !== 'object') return false;
+    const mediaItem = item as { url?: unknown; type?: unknown; size?: unknown };
+    const validType = mediaItem.type === 'image' || mediaItem.type === 'video';
+    const validSize =
+      mediaItem.size === undefined ||
+      (typeof mediaItem.size === 'number' &&
+        Number.isFinite(mediaItem.size) &&
+        mediaItem.size >= 0);
+    return validType && validSize && isSafePublicUrl(mediaItem.url);
+  });
+}
 
 // GET - Lấy danh sách reviews của sản phẩm
 export async function GET(request: NextRequest) {
@@ -23,8 +46,9 @@ export async function GET(request: NextRequest) {
     const productIdStr = searchParams.get('productId');
     const statusParam = searchParams.get('status');
     const sortParam = searchParams.get('sort') || 'newest';
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
+    const rawLimit = parseInt(searchParams.get('limit') || '10');
+    const limit = Math.min(Math.max(1, rawLimit), 50);
     const offset = (page - 1) * limit;
 
     // Admin view
@@ -35,6 +59,9 @@ export async function GET(request: NextRequest) {
       }
 
       const status = (statusParam || 'pending') as any;
+      if (!REVIEW_STATUSES.has(status)) {
+        return ResponseWrapper.error('Trạng thái đánh giá không hợp lệ', 400);
+      }
 
       const reviews = await db
         .select({
@@ -229,12 +256,41 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Lỗi khi lấy reviews:', error);
-    return ResponseWrapper.serverError('Lỗi server nội bộ', error);
+    const { searchParams } = new URL(request.url);
+    const isAdminReviewList = searchParams.get('status') && !searchParams.get('productId');
+
+    if (isAdminReviewList) {
+      return ResponseWrapper.serverError('Lỗi server nội bộ', error);
+    }
+
+    return ResponseWrapper.success(
+      {
+        reviews: [],
+        statistics: {
+          averageRating: 0,
+          totalReviews: 0,
+          fiveStar: 0,
+          fourStar: 0,
+          threeStar: 0,
+          twoStar: 0,
+          oneStar: 0,
+        },
+      },
+      'Reviews unavailable - returning empty list',
+      200,
+      {
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+      },
+      { degraded: true }
+    );
   }
 }
 
 // POST - Tạo review mới
-export async function POST(request: NextRequest) {
+async function createReviewHandler(request: NextRequest) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -242,12 +298,40 @@ export async function POST(request: NextRequest) {
     }
     const userId = Number(session.userId);
 
-    const body = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
+
     const { productId, rating, title, comment, media } = body;
+    const numericProductId = Number(productId);
+    const numericRating = Number(rating);
+    const cleanTitle = stripHtmlTags(title || '');
+    const cleanComment = stripHtmlTags(comment || '');
 
     // Validate
-    if (!productId || !rating) {
+    if (!Number.isInteger(numericProductId) || numericProductId <= 0 || !rating) {
       return ResponseWrapper.error('Thiếu thông tin bắt buộc', 400);
+    }
+    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
+      return ResponseWrapper.error('Điểm đánh giá không hợp lệ', 400);
+    }
+    if (cleanTitle.length > REVIEW_TITLE_MAX_LENGTH) {
+      return ResponseWrapper.error(
+        `Tiêu đề không được vượt quá ${REVIEW_TITLE_MAX_LENGTH} ký tự`,
+        400
+      );
+    }
+    if (cleanComment.length > REVIEW_COMMENT_MAX_LENGTH) {
+      return ResponseWrapper.error(
+        `Nội dung đánh giá không được vượt quá ${REVIEW_COMMENT_MAX_LENGTH} ký tự`,
+        400
+      );
+    }
+    if (!isValidReviewMedia(media)) {
+      return ResponseWrapper.error('Media đánh giá không hợp lệ', 400);
     }
 
     // Check if user has purchased this product
@@ -258,7 +342,7 @@ export async function POST(request: NextRequest) {
       .where(
         and(
           eq(ordersTable.userId, userId),
-          eq(orderItems.productId, parseInt(productId)),
+          eq(orderItems.productId, numericProductId),
           sql`${ordersTable.status} NOT IN ('cancelled', 'failed')`
         )
       )
@@ -273,9 +357,7 @@ export async function POST(request: NextRequest) {
     const existingReview = await db
       .select({ id: productReviews.id })
       .from(productReviews)
-      .where(
-        and(eq(productReviews.userId, userId), eq(productReviews.productId, parseInt(productId)))
-      )
+      .where(and(eq(productReviews.userId, userId), eq(productReviews.productId, numericProductId)))
       .limit(1);
 
     if (existingReview.length > 0) {
@@ -286,10 +368,10 @@ export async function POST(request: NextRequest) {
     const reviewId = await db.transaction(async (tx) => {
       const [insertResult] = await tx.insert(productReviews).values({
         userId,
-        productId: parseInt(productId),
-        rating,
-        title: stripHtmlTags(title || ''),
-        comment: stripHtmlTags(comment || ''),
+        productId: numericProductId,
+        rating: numericRating,
+        title: cleanTitle,
+        comment: cleanComment,
         status: 'pending',
         isVerifiedPurchase: 1,
       });
@@ -322,13 +404,25 @@ export async function POST(request: NextRequest) {
 }
 
 // PUT - Cập nhật review
-export async function PUT(request: NextRequest) {
+async function updateReviewHandler(request: NextRequest) {
   try {
-    const body = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
+
     const { reviewId, rating, title, comment, id, status } = body;
+    const cleanTitle = stripHtmlTags(title || '');
+    const cleanComment = stripHtmlTags(comment || '');
 
     // Admin side
     if (id && status) {
+      const numericId = Number(id);
+      if (!Number.isInteger(numericId) || numericId <= 0 || !REVIEW_STATUSES.has(status)) {
+        return ResponseWrapper.error('Dữ liệu duyệt đánh giá không hợp lệ', 400);
+      }
       const isAdmin = await requirePermission('write:reviews');
       if (!isAdmin) {
         return ResponseWrapper.forbidden('Bạn không có quyền duyệt đánh giá');
@@ -337,7 +431,7 @@ export async function PUT(request: NextRequest) {
       await db
         .update(productReviews)
         .set({ status: status as any, updatedAt: new Date() })
-        .where(eq(productReviews.id, parseInt(id)));
+        .where(eq(productReviews.id, numericId));
 
       return ResponseWrapper.success(null, 'Cập nhật trạng thái thành công');
     }
@@ -348,11 +442,32 @@ export async function PUT(request: NextRequest) {
       return ResponseWrapper.unauthorized();
     }
     const userId = Number(session.userId);
+    const numericReviewId = Number(reviewId);
+    const numericRating = Number(rating);
+
+    if (!Number.isInteger(numericReviewId) || numericReviewId <= 0) {
+      return ResponseWrapper.error('Review không hợp lệ', 400);
+    }
+    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
+      return ResponseWrapper.error('Điểm đánh giá không hợp lệ', 400);
+    }
+    if (cleanTitle.length > REVIEW_TITLE_MAX_LENGTH) {
+      return ResponseWrapper.error(
+        `Tiêu đề không được vượt quá ${REVIEW_TITLE_MAX_LENGTH} ký tự`,
+        400
+      );
+    }
+    if (cleanComment.length > REVIEW_COMMENT_MAX_LENGTH) {
+      return ResponseWrapper.error(
+        `Nội dung đánh giá không được vượt quá ${REVIEW_COMMENT_MAX_LENGTH} ký tự`,
+        400
+      );
+    }
 
     const [existing] = await db
       .select()
       .from(productReviews)
-      .where(eq(productReviews.id, parseInt(reviewId)))
+      .where(eq(productReviews.id, numericReviewId))
       .limit(1);
 
     if (!existing) {
@@ -366,13 +481,13 @@ export async function PUT(request: NextRequest) {
     await db
       .update(productReviews)
       .set({
-        rating,
-        title: stripHtmlTags(title || ''),
-        comment: stripHtmlTags(comment || ''),
+        rating: numericRating,
+        title: cleanTitle,
+        comment: cleanComment,
         status: 'pending',
         updatedAt: new Date(),
       })
-      .where(eq(productReviews.id, parseInt(reviewId)));
+      .where(eq(productReviews.id, numericReviewId));
 
     return ResponseWrapper.success(null, 'Đánh giá đã được cập nhật và đang chờ duyệt lại');
   } catch (error) {
@@ -382,12 +497,13 @@ export async function PUT(request: NextRequest) {
 }
 
 // DELETE - Xóa review
-export async function DELETE(request: NextRequest) {
+async function deleteReviewHandler(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const reviewId = searchParams.get('reviewId') || searchParams.get('id');
+    const numericReviewId = Number(reviewId);
 
-    if (!reviewId) {
+    if (!Number.isInteger(numericReviewId) || numericReviewId <= 0) {
       return ResponseWrapper.error('Thiếu reviewId', 400);
     }
 
@@ -398,7 +514,7 @@ export async function DELETE(request: NextRequest) {
     const [existing] = await db
       .select()
       .from(productReviews)
-      .where(eq(productReviews.id, parseInt(reviewId)))
+      .where(eq(productReviews.id, numericReviewId))
       .limit(1);
 
     if (!existing) {
@@ -411,8 +527,8 @@ export async function DELETE(request: NextRequest) {
 
     // Atomic delete Review + Media
     await db.transaction(async (tx) => {
-      await tx.delete(reviewMedia).where(eq(reviewMedia.reviewId, parseInt(reviewId)));
-      await tx.delete(productReviews).where(eq(productReviews.id, parseInt(reviewId)));
+      await tx.delete(reviewMedia).where(eq(reviewMedia.reviewId, numericReviewId));
+      await tx.delete(productReviews).where(eq(productReviews.id, numericReviewId));
     });
 
     return ResponseWrapper.success(null, 'Đánh giá đã được xóa');
@@ -421,3 +537,21 @@ export async function DELETE(request: NextRequest) {
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }
 }
+
+export const POST = withRateLimit(createReviewHandler, {
+  tag: 'review_create',
+  limit: 10,
+  windowMs: 60 * 60 * 1000,
+});
+
+export const PUT = withRateLimit(updateReviewHandler, {
+  tag: 'review_update',
+  limit: 20,
+  windowMs: 60 * 60 * 1000,
+});
+
+export const DELETE = withRateLimit(deleteReviewHandler, {
+  tag: 'review_delete',
+  limit: 20,
+  windowMs: 60 * 60 * 1000,
+});

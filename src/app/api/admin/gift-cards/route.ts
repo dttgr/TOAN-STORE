@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { giftCards, giftCardTransactions } from '@/lib/db/schema';
-import { eq, desc, count } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
-import { decrypt, encrypt, hashGiftCard } from '@/lib/security/encryption';
+import { eq, desc, count, isNull } from 'drizzle-orm';
+import { requirePermission } from '@/lib/auth/auth';
+import { encrypt, hashGiftCard } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
@@ -17,9 +17,9 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:gift_cards');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem thẻ quà tặng');
     }
 
     const searchParams = request.nextUrl.searchParams;
@@ -30,31 +30,26 @@ export async function GET(request: NextRequest) {
     const cards = await db
       .select()
       .from(giftCards)
+      .where(isNull(giftCards.deletedAt))
       .orderBy(desc(giftCards.createdAt))
       .limit(limit)
       .offset(offset);
 
-    // Decrypt PIN and Card Number for support purposes (Admin only)
-    const decryptedCards = cards.map((card) => {
-      const decryptedPin = decrypt(card.pin || '');
-      const fullCardNumber = card.cardNumberEncrypted
-        ? decrypt(card.cardNumberEncrypted)
-        : `**** ${card.cardNumberLast4}`;
+    const cardsList = cards.map((card) => ({
+      id: card.id,
+      card_number: `**** **** **** ${card.cardNumberLast4}`,
+      initial_balance: parseFloat(card.initialBalance || '0'),
+      current_balance: parseFloat(card.currentBalance || '0'),
+      status: card.status,
+      failed_attempts: card.failedAttempts || 0,
+      expires_at: card.expiresAt,
+      created_at: card.createdAt,
+    }));
 
-      return {
-        id: card.id,
-        card_number: fullCardNumber,
-        pin: decryptedPin,
-        initial_balance: parseFloat(card.initialBalance || '0'),
-        current_balance: parseFloat(card.currentBalance || '0'),
-        status: card.status,
-        failed_attempts: card.failedAttempts || 0,
-        expires_at: card.expiresAt,
-        created_at: card.createdAt,
-      };
-    });
-
-    const [{ total }] = await db.select({ total: count() }).from(giftCards);
+    const [{ total }] = await db
+      .select({ total: count() })
+      .from(giftCards)
+      .where(isNull(giftCards.deletedAt));
 
     const pagination = {
       page,
@@ -63,7 +58,7 @@ export async function GET(request: NextRequest) {
       totalPages: Math.ceil(total / limit),
     };
 
-    return ResponseWrapper.success(decryptedCards, undefined, 200, pagination);
+    return ResponseWrapper.success(cardsList, undefined, 200, pagination);
   } catch (error) {
     console.error('Error fetching gift cards:', error);
     return ResponseWrapper.serverError('Lỗi server khi tải danh sách thẻ quà tặng', error);
@@ -72,9 +67,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:gift_cards');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền tạo thẻ quà tặng');
     }
 
     const { card_number, pin, initial_balance, expires_at } = await request.json();

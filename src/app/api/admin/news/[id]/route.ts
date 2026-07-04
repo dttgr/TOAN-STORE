@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { news as newsTable } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -18,9 +18,9 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
  */
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:news');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật tin tức');
     }
 
     const { id } = await params;
@@ -103,9 +103,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('delete:news');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa tin tức');
     }
 
     const { id } = await params;
@@ -130,8 +130,8 @@ export async function DELETE(
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:news');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật tin tức');
 
     const { id } = await params;
     const { isPublished } = await request.json();

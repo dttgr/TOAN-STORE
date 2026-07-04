@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { pages } from '@/lib/db/schema';
 import { eq, desc } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -12,8 +12,8 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:pages');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem trang CMS');
 
     const allPages = await db.select().from(pages).orderBy(desc(pages.createdAt));
 
@@ -26,8 +26,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:pages');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền tạo trang CMS');
 
     const body = await request.json();
     const { title, slug, metaTitle, metaDescription, isActive } = body;
@@ -63,8 +63,8 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:pages');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật trang CMS');
 
     const body = await request.json();
     const { id, title, slug, metaTitle, metaDescription, isActive } = body;
@@ -93,8 +93,8 @@ export async function PUT(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('delete:pages');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xóa trang CMS');
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

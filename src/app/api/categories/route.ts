@@ -49,6 +49,12 @@ export async function GET() {
     return ResponseWrapper.success(result, undefined, 200, { cached: false });
   } catch (error) {
     console.error('Error fetching categories:', error);
-    return ResponseWrapper.serverError('Error fetching categories', error);
+    return ResponseWrapper.success(
+      [],
+      'Categories unavailable - using storefront defaults',
+      200,
+      undefined,
+      { degraded: true }
+    );
   }
 }

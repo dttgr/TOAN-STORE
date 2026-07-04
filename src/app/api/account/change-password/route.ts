@@ -4,6 +4,7 @@ import { db } from '@/lib/db/drizzle';
 import { users as usersTable } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Đổi mật khẩu người dùng (Change Password).
@@ -12,7 +13,7 @@ import { verifyAuth } from '@/lib/auth/auth';
  * 2. So sánh mật khẩu hiện tại (currentPassword) với bản hash trong DB.
  * 3. Nếu khớp, thực hiện Hash mật khẩu mới và cập nhật vào Database.
  */
-export async function POST(request: NextRequest) {
+async function changePasswordHandler(request: NextRequest) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -88,3 +89,9 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withRateLimit(changePasswordHandler, {
+  tag: 'auth-password-change',
+  limit: 5,
+  windowMs: 15 * 60 * 1000,
+});

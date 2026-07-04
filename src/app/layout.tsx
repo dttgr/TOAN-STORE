@@ -86,6 +86,62 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-title" content="TOAN Store" />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function () {
+                try {
+                  var mode = localStorage.getItem('toan_theme') || 'light';
+                  var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                  document.documentElement.classList.toggle('dark', dark);
+                  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+                } catch (e) {}
+                try {
+                  var attr = 'fdprocessedid';
+                  var clean = function (root) {
+                    if (!root) return;
+                    if (root.nodeType === 1 && root.hasAttribute && root.hasAttribute(attr)) {
+                      root.removeAttribute(attr);
+                    }
+                    if (!root.querySelectorAll) return;
+                    var nodes = root.querySelectorAll('[' + attr + ']');
+                    for (var i = 0; i < nodes.length; i += 1) {
+                      nodes[i].removeAttribute(attr);
+                    }
+                  };
+                  clean(document);
+                  var observer = new MutationObserver(function (mutations) {
+                    for (var i = 0; i < mutations.length; i += 1) {
+                      var mutation = mutations[i];
+                      if (
+                        mutation.type === 'attributes' &&
+                        mutation.target &&
+                        mutation.target.removeAttribute
+                      ) {
+                        mutation.target.removeAttribute(attr);
+                      }
+                      for (var j = 0; j < mutation.addedNodes.length; j += 1) {
+                        clean(mutation.addedNodes[j]);
+                      }
+                    }
+                  });
+                  observer.observe(document.documentElement, {
+                    attributes: true,
+                    attributeFilter: [attr],
+                    childList: true,
+                    subtree: true
+                  });
+                  window.addEventListener('load', function () {
+                    window.setTimeout(function () {
+                      clean(document);
+                      observer.disconnect();
+                    }, 15000);
+                  }, { once: true });
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
       </head>
 
       <body className="overflow-x-hidden" suppressHydrationWarning>

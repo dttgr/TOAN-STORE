@@ -18,7 +18,7 @@ import {
   StickyNote,
   UserCheck,
 } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import Link from 'next/link';
 import { formatDateTime } from '@/lib/utils/date-utils';
 import { toast } from 'react-hot-toast';
@@ -61,7 +61,7 @@ interface CustomerNote {
 export default function AdminChatDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { user } = useAuth();
+  const { admin } = useAdminAuth();
   const chatId = params?.chatId as string;
 
   const [chat, setChat] = useState<ChatDetails | null>(null);
@@ -108,8 +108,9 @@ export default function AdminChatDetailPage() {
         body: formData,
       });
       const data = await res.json();
-      if (data.success) {
-        return data.imageUrl;
+      const payload = data.data ?? data;
+      if (data.success && payload?.imageUrl) {
+        return payload.imageUrl;
       }
     } catch (error) {
       console.error('Upload failed:', error);
@@ -132,9 +133,10 @@ export default function AdminChatDetailPage() {
         // Fetch messages
         const msgRes = await fetch(`/api/support/chat/${chatId}/messages`);
         const msgData = await msgRes.json();
+        const msgPayload = msgData.data ?? msgData;
 
         if (msgData.success) {
-          setMessages(msgData.messages);
+          setMessages(msgPayload.messages);
           // Mark as read when opening (Admin marks customer messages)
           if (socketRef.current) {
             fetch(`/api/support/chat/${chatId}/read`, { method: 'PATCH' });
@@ -175,10 +177,11 @@ export default function AdminChatDetailPage() {
         const res = await fetch(`/api/admin/support/chats/${chatId}`);
         if (res.ok) {
           const data = await res.json();
-          if (data.success) {
-            setChat(data.chat);
-            if (data.chat.user_id) {
-              fetchCustomerNotes(data.chat.user_id);
+          const payload = data.data ?? data;
+          if (data.success && payload.chat) {
+            setChat(payload.chat);
+            if (payload.chat.user_id) {
+              fetchCustomerNotes(payload.chat.user_id);
             }
           }
         }
@@ -197,8 +200,9 @@ export default function AdminChatDetailPage() {
     try {
       const res = await fetch(`/api/admin/customers/${userId}/notes`);
       const data = await res.json();
+      const payload = data.data ?? data;
       if (data.success) {
-        setNotes(data.notes);
+        setNotes(Array.isArray(payload) ? payload : payload.notes || []);
       }
     } catch (err) {
       console.error('Error fetching notes:', err);
@@ -247,7 +251,7 @@ export default function AdminChatDetailPage() {
 
       socketRef.current.on('connect', () => {
         console.log('Admin socket connected');
-        socketRef.current.emit('join-chat', chatId);
+        socketRef.current.emit('join-chat', { chatId });
       });
 
       socketRef.current.on('new-message', (data: Message) => {
@@ -267,7 +271,8 @@ export default function AdminChatDetailPage() {
         const res = await fetch(`/api/admin/support/chats/${chatId}`);
         if (res.ok) {
           const data = await res.json();
-          if (data.success && data.chat) setChat(data.chat);
+          const payload = data.data ?? data;
+          if (data.success && payload.chat) setChat(payload.chat);
         }
       });
 
@@ -301,7 +306,7 @@ export default function AdminChatDetailPage() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if ((!inputValue.trim() && !selectedFile) || sending || !user) return;
+    if ((!inputValue.trim() && !selectedFile) || sending || !admin) return;
 
     setSending(true);
     const messageText = inputValue.trim();
@@ -322,24 +327,25 @@ export default function AdminChatDetailPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'send_message',
-          adminId: user.id,
+          adminId: admin.id,
           message: messageText,
           imageUrl,
         }),
       });
 
       const data = await res.json();
+      const payload = data.data ?? data;
       if (data.success) {
         // Optimistic update
         const newMsg: Message = {
-          id: data.messageId,
+          id: payload.messageId,
           sender_type: 'admin',
           message: messageText,
           image_url: imageUrl,
           created_at: new Date().toISOString(),
           is_read: false, // Sent mostly
-          sender_first_name: user.firstName,
-          sender_last_name: user.lastName,
+          sender_first_name: admin.fullName,
+          sender_last_name: '',
         };
         setMessages((prev) => [...prev, newMsg]);
 
@@ -366,7 +372,12 @@ export default function AdminChatDetailPage() {
   // Typing emission
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   useEffect(() => {
-    if (!chatId || !inputValue.trim() || !socketRef.current || chat?.assigned_admin_id !== user?.id)
+    if (
+      !chatId ||
+      !inputValue.trim() ||
+      !socketRef.current ||
+      chat?.assigned_admin_id !== admin?.id
+    )
       return;
 
     socketRef.current.emit('typing', { chatId, senderType: 'admin' });
@@ -380,17 +391,17 @@ export default function AdminChatDetailPage() {
     return () => {
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
-  }, [inputValue, chatId, chat?.assigned_admin_id, user?.id]);
+  }, [inputValue, chatId, chat?.assigned_admin_id, admin?.id]);
 
   const handleAction = async (action: 'assign' | 'resolve') => {
-    if (!user) return;
+    if (!admin) return;
     try {
       const res = await fetch(`/api/admin/support/chats/${chatId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: action,
-          adminId: user.id, // For assign
+          adminId: admin.id, // For assign
         }),
       });
       const data = await res.json();
@@ -399,7 +410,8 @@ export default function AdminChatDetailPage() {
         const detailsRes = await fetch(`/api/admin/support/chats/${chatId}`);
         if (detailsRes.ok) {
           const d = await detailsRes.json();
-          setChat(d.chat);
+          const payload = d.data ?? d;
+          setChat(payload.chat);
         }
       }
     } catch (error) {
@@ -423,6 +435,76 @@ export default function AdminChatDetailPage() {
     <div className="flex flex-1 overflow-hidden">
       {/* Messages Area - Left side */}
       <div className="flex-1 flex flex-col min-w-0 bg-gray-50 border-r">
+        {/* Chat Header */}
+        <div className="bg-white border-b px-6 py-4 flex items-center justify-between shadow-sm shrink-0">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin/support"
+              className="p-2 hover:bg-gray-100 rounded-xl transition-colors text-zinc-500 hover:text-black"
+            >
+              <ArrowLeft size={20} />
+            </Link>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="font-bold text-zinc-900">
+                  {chat.user_first_name
+                    ? `${chat.user_first_name} ${chat.user_last_name}`
+                    : chat.guest_name || 'Khách'}
+                </h1>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                    chat.status === 'waiting'
+                      ? 'bg-amber-50 text-amber-700 border border-amber-100'
+                      : chat.status === 'active'
+                        ? 'bg-sky-50 text-sky-700 border border-sky-100'
+                        : 'bg-zinc-50 text-zinc-500 border border-zinc-200'
+                  }`}
+                >
+                  {chat.status === 'waiting'
+                    ? 'Chờ hỗ trợ'
+                    : chat.status === 'active'
+                      ? 'Đang hỗ trợ'
+                      : 'Đã giải quyết'}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-400 mt-0.5">{chat.user_email || chat.guest_email}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {!chat.assigned_admin_id && chat.status !== 'resolved' && chat.status !== 'closed' && (
+              <button
+                onClick={() => handleAction('assign')}
+                className="flex items-center gap-1.5 px-4 py-2 bg-black text-white hover:bg-gray-800 transition-colors text-xs font-bold rounded-xl shadow-md shadow-zinc-200"
+              >
+                <UserCheck size={14} />
+                Tiếp nhận cuộc trò chuyện
+              </button>
+            )}
+
+            {chat.assigned_admin_id && chat.assigned_admin_id !== admin?.id && (
+              <div className="text-xs text-zinc-500 font-medium">
+                Đã được tiếp nhận bởi:{' '}
+                <span className="font-bold text-zinc-900">
+                  {chat.admin_first_name
+                    ? `${chat.admin_first_name} ${chat.admin_last_name}`
+                    : 'Admin khác'}
+                </span>
+              </div>
+            )}
+
+            {chat.assigned_admin_id === admin?.id && chat.status === 'active' && (
+              <button
+                onClick={() => handleAction('resolve')}
+                className="flex items-center gap-1.5 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100 hover:text-emerald-800 transition-colors text-xs font-bold rounded-xl"
+              >
+                <CheckCircle2 size={14} />
+                Hoàn thành hỗ trợ
+              </button>
+            )}
+          </div>
+        </div>
+
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {messages.map((msg) => (
             <div
@@ -478,8 +560,8 @@ export default function AdminChatDetailPage() {
                     <div className="flex items-center justify-end gap-1 mt-1">
                       {msg.is_read ? (
                         <div className="flex -space-x-1" title="Đã xem">
-                          <CheckCircle2 size={10} className="text-blue-400" />
-                          <CheckCircle2 size={10} className="text-blue-400" />
+                          <CheckCircle2 size={10} className="text-zinc-400" />
+                          <CheckCircle2 size={10} className="text-zinc-400" />
                         </div>
                       ) : (
                         <span title="Đã gửi">
@@ -527,15 +609,15 @@ export default function AdminChatDetailPage() {
                 type="file"
                 ref={fileInputRef}
                 className="hidden"
-                accept="image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept="image/*,video/mp4,video/webm,video/quicktime"
                 onChange={handleFileSelect}
-                disabled={sending || chat.assigned_admin_id !== user?.id}
+                disabled={sending || chat.assigned_admin_id !== admin?.id}
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="p-3 text-zinc-500 hover:bg-gray-100 rounded-xl transition-colors"
-                disabled={sending || chat.assigned_admin_id !== user?.id}
+                disabled={sending || chat.assigned_admin_id !== admin?.id}
                 title="Gửi ảnh"
               >
                 <Paperclip size={20} />
@@ -545,11 +627,11 @@ export default function AdminChatDetailPage() {
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder={
-                  chat.assigned_admin_id === user?.id
+                  chat.assigned_admin_id === admin?.id
                     ? 'Nhập tin nhắn...'
                     : 'Tiếp nhận cuộc trò chuyện để trả lời'
                 }
-                disabled={sending || chat.assigned_admin_id !== user?.id}
+                disabled={sending || chat.assigned_admin_id !== admin?.id}
                 className="flex-1 px-4 py-3 border border-zinc-200 rounded-xl focus:outline-none focus:border-black focus:ring-1 focus:ring-black"
               />
               <button
@@ -557,7 +639,7 @@ export default function AdminChatDetailPage() {
                 disabled={
                   sending ||
                   (!inputValue.trim() && !selectedFile) ||
-                  chat.assigned_admin_id !== user?.id
+                  chat.assigned_admin_id !== admin?.id
                 }
                 className="px-6 bg-black text-white rounded-xl hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
@@ -596,11 +678,11 @@ export default function AdminChatDetailPage() {
 
               {chat.user_id ? (
                 <div className="grid grid-cols-1 gap-2">
-                  <div className="p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    <p className="text-[10px] text-blue-600 font-bold uppercase mb-1">
+                  <div className="p-3 bg-zinc-50 rounded-lg border border-zinc-100">
+                    <p className="text-[10px] text-zinc-600 font-bold uppercase mb-1">
                       Loại tài khoản
                     </p>
-                    <p className="text-sm font-bold text-blue-900">Thành viên</p>
+                    <p className="text-sm font-bold text-zinc-900">Thành viên</p>
                   </div>
                   <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
                     <p className="text-[10px] text-zinc-500 font-bold uppercase mb-1">
@@ -614,8 +696,8 @@ export default function AdminChatDetailPage() {
                   </div>
                 </div>
               ) : (
-                <div className="p-4 bg-orange-50 border border-orange-100 rounded-xl">
-                  <p className="text-xs text-orange-800 leading-relaxed font-medium">
+                <div className="p-4 bg-zinc-50 border border-zinc-100 rounded-xl">
+                  <p className="text-xs text-zinc-800 leading-relaxed font-medium">
                     Khách vãng lai. Khuyên khách đăng ký tài khoản để nhận ưu đãi và quản lý đơn
                     hàng tốt hơn.
                   </p>

@@ -7,7 +7,7 @@ import {
   productImages,
 } from '@/lib/db/schema';
 import { eq, and, sql, desc, count, countDistinct } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
@@ -16,9 +16,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:wishlist');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem danh sách wishlist');
     }
 
     const { searchParams } = new URL(request.url);

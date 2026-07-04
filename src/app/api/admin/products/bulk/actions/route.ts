@@ -1,8 +1,8 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { products as productsTable } from '@/lib/db/schema';
-import { inArray, eq, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { inArray } from 'drizzle-orm';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { invalidateCachePattern } from '@/lib/redis/cache';
@@ -10,15 +10,21 @@ import { deleteProductFromMeilisearch, syncProductToMeilisearch } from '@/lib/se
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
-
     const body = await request.json();
     const { ids, action, value } = body;
 
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return ResponseWrapper.badRequest('No IDs provided');
     }
+
+    const productIds = [...new Set(ids.map(Number))].filter((id) => Number.isInteger(id) && id > 0);
+    if (productIds.length !== ids.length || productIds.length > 500) {
+      return ResponseWrapper.badRequest('Danh sách ID sản phẩm không hợp lệ');
+    }
+
+    const permission = action === 'delete' ? 'delete:products' : 'write:products';
+    const admin = await requirePermission(permission);
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền thao tác sản phẩm');
 
     if (action === 'delete') {
       await db
@@ -28,10 +34,10 @@ export async function POST(request: NextRequest) {
           isActive: 0,
           updatedAt: new Date(),
         })
-        .where(inArray(productsTable.id, ids));
+        .where(inArray(productsTable.id, productIds));
 
       // Cleanup Meilisearch
-      for (const id of ids) {
+      for (const id of productIds) {
         await deleteProductFromMeilisearch(id);
       }
     } else if (action === 'status') {
@@ -41,10 +47,24 @@ export async function POST(request: NextRequest) {
           isActive: value ? 1 : 0,
           updatedAt: new Date(),
         })
-        .where(inArray(productsTable.id, ids));
+        .where(inArray(productsTable.id, productIds));
 
       // Sync Meilisearch
-      for (const id of ids) {
+      for (const id of productIds) {
+        await syncProductToMeilisearch(id);
+      }
+    } else if (action === 'restore') {
+      await db
+        .update(productsTable)
+        .set({
+          deletedAt: null,
+          isActive: 1,
+          updatedAt: new Date(),
+        })
+        .where(inArray(productsTable.id, productIds));
+
+      // Sync Meilisearch
+      for (const id of productIds) {
         await syncProductToMeilisearch(id);
       }
     } else {
@@ -62,7 +82,7 @@ export async function POST(request: NextRequest) {
       'products',
       'multiple',
       null,
-      { ids, action, value },
+      { ids: productIds, action, value },
       request
     );
 

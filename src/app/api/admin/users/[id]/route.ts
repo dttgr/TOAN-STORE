@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { users as usersTable } from '@/lib/db/schema';
 import { eq, sql } from 'drizzle-orm';
-import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { encrypt, decrypt } from '@/lib/security/encryption';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { getRedisConnection } from '@/lib/redis/redis';
 
 /**
  * PATCH /api/admin/users/[id] - Update user (admin role, status, etc.)
@@ -67,6 +68,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     await db.update(usersTable).set(updateData).where(eq(usersTable.id, userId));
 
+    if (shouldRevokeTokens) {
+      try {
+        const redis = getRedisConnection();
+        await redis.del(`user_auth:${userId}`);
+      } catch (redisErr) {
+        console.error('Failed to invalidate Redis cache for updated user:', redisErr);
+      }
+    }
+
     await logAdminAction(admin.userId, 'PATCH_USER', 'users', userId, null, body, request);
 
     const [user] = await db
@@ -109,9 +119,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    // [S2 FIX] Yêu cầu quyền delete:users thay vì chỉ checkAdminAuth
+    const admin = await requirePermission('delete:users');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa người dùng');
     }
 
     const { id } = await params;
@@ -129,6 +140,13 @@ export async function DELETE(
         updatedAt: new Date(),
       })
       .where(eq(usersTable.id, userId));
+
+    try {
+      const redis = getRedisConnection();
+      await redis.del(`user_auth:${userId}`);
+    } catch (redisErr) {
+      console.error('Failed to invalidate Redis cache for deleted user:', redisErr);
+    }
 
     await logAdminAction(
       admin.userId,

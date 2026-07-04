@@ -4,6 +4,12 @@ import { eq, and } from 'drizzle-orm';
 import { addToWishlist, getWishlist, removeFromWishlist } from '@/lib/db/repositories/wishlist';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+
+function parseProductId(value: unknown) {
+  const productId = Number(value);
+  return Number.isInteger(productId) && productId > 0 ? productId : null;
+}
 
 // GET - Lấy wishlist
 export async function GET(request: Request) {
@@ -23,7 +29,7 @@ export async function GET(request: Request) {
 }
 
 // POST - Thêm vào wishlist
-export async function POST(request: Request) {
+async function addWishlistHandler(request: Request) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -32,12 +38,13 @@ export async function POST(request: Request) {
     const userId = Number(session.userId);
 
     const { productId } = await request.json();
+    const parsedProductId = parseProductId(productId);
 
-    if (!productId) {
+    if (!parsedProductId) {
       return ResponseWrapper.error('Thiếu productId', 400);
     }
 
-    await addToWishlist(userId, productId);
+    await addToWishlist(userId, parsedProductId);
     return ResponseWrapper.success(null, 'Đã thêm vào danh sách yêu thích');
   } catch (error) {
     console.error('Lỗi thêm vào wishlist:', error);
@@ -46,7 +53,7 @@ export async function POST(request: Request) {
 }
 
 // DELETE - Xóa khỏi wishlist
-export async function DELETE(request: Request) {
+async function deleteWishlistHandler(request: Request) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -55,7 +62,7 @@ export async function DELETE(request: Request) {
     const userId = Number(session.userId);
 
     const { searchParams } = new URL(request.url);
-    const productId = Number(searchParams.get('productId'));
+    const productId = parseProductId(searchParams.get('productId'));
 
     if (!productId) {
       return ResponseWrapper.error('Thiếu productId', 400);
@@ -68,3 +75,15 @@ export async function DELETE(request: Request) {
     return ResponseWrapper.serverError('Lỗi khi xóa khỏi wishlist', error);
   }
 }
+
+export const POST = withRateLimit(addWishlistHandler, {
+  tag: 'wishlist_write',
+  limit: 60,
+  windowMs: 15 * 60 * 1000,
+});
+
+export const DELETE = withRateLimit(deleteWishlistHandler, {
+  tag: 'wishlist_write',
+  limit: 60,
+  windowMs: 15 * 60 * 1000,
+});

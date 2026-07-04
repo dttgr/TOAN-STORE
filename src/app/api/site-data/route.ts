@@ -4,6 +4,15 @@ import { menuItems, siteSettings } from '@/lib/db/schema';
 import { eq, asc } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+const emptyMenus = {
+  header: [],
+  footer_main: [],
+  footer_help: [],
+  footer_company: [],
+  footer_promos: [],
+  footer_bottom: [],
+};
+
 /**
  * Public API to fetch site configuration (Menus, Social links).
  */
@@ -17,11 +26,23 @@ export async function GET(request: NextRequest) {
     });
 
     // Provide a legacy 'socialLinks' for Footer.tsx
+    let dbSocialLinks: any = {};
+    if (settings.social_links) {
+      try {
+        dbSocialLinks =
+          typeof settings.social_links === 'string'
+            ? JSON.parse(settings.social_links)
+            : settings.social_links;
+      } catch (e) {
+        console.error('Error parsing social_links JSON:', e);
+      }
+    }
+
     const socialLinks = {
-      facebook: settings.facebook,
-      instagram: settings.instagram,
-      youtube: settings.youtube,
-      twitter: settings.twitter,
+      facebook: settings.facebook || dbSocialLinks.facebook || '',
+      instagram: settings.instagram || dbSocialLinks.instagram || '',
+      youtube: settings.youtube || dbSocialLinks.youtube || '',
+      twitter: settings.twitter || dbSocialLinks.twitter || '',
     };
 
     // 2. Fetch Active Menu Items
@@ -61,6 +82,16 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error fetching site data:', error);
-    return ResponseWrapper.serverError('Internal server error');
+    return ResponseWrapper.success(
+      {
+        socialLinks: {},
+        menus: emptyMenus,
+        settings: {},
+      },
+      'Site data unavailable - using storefront defaults',
+      200,
+      undefined,
+      { degraded: true }
+    );
   }
 }

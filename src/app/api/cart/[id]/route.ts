@@ -6,6 +6,9 @@ import { removeFromCart, updateCartItemQuantity } from '@/lib/db/repositories/ca
 import { verifyAuth } from '@/lib/auth/auth';
 import { invalidateCache } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+
+const MAX_CART_ITEM_QUANTITY = 99;
 
 /**
  * Interface cho Cart Item
@@ -29,7 +32,10 @@ interface CartItem {
  * - Kiểm tra quyền sở hữu (Ownership check) để đảm bảo User chỉ sửa được giỏ hàng của mình.
  * - Invalidate cache sau khi cập nhật để đảm bảo tính nhất quán dữ liệu.
  */
-export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function updateCartItemHandler(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -61,20 +67,26 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     const body = await request.json();
     const { quantity } = body;
+    const numericQuantity = Number(quantity);
 
-    if (quantity === undefined || quantity < 0) {
+    if (
+      quantity === undefined ||
+      !Number.isInteger(numericQuantity) ||
+      numericQuantity < 0 ||
+      numericQuantity > MAX_CART_ITEM_QUANTITY
+    ) {
       return ResponseWrapper.error('Số lượng không hợp lệ', 400);
     }
 
     // Cập nhật số lượng
-    await updateCartItemQuantity(cartItemId, quantity, Number(session.userId));
+    await updateCartItemQuantity(cartItemId, numericQuantity, Number(session.userId));
 
     // Invalidate cache
     await invalidateCache(`user:cart:${session.userId}`);
 
     return ResponseWrapper.success(
       null,
-      quantity === 0 ? 'Đã xóa sản phẩm khỏi giỏ hàng' : 'Đã cập nhật số lượng'
+      numericQuantity === 0 ? 'Đã xóa sản phẩm khỏi giỏ hàng' : 'Đã cập nhật số lượng'
     );
   } catch (error) {
     console.error('Lỗi khi cập nhật giỏ hàng:', error);
@@ -88,7 +100,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
  * - Kiểm tra quyền sở hữu.
  * - Invalidate cache cục bộ cho người dùng.
  */
-export async function DELETE(
+async function deleteCartItemHandler(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -133,3 +145,15 @@ export async function DELETE(
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }
 }
+
+export const PUT = withRateLimit(updateCartItemHandler, {
+  tag: 'cart_item_write',
+  limit: 120,
+  windowMs: 15 * 60 * 1000,
+});
+
+export const DELETE = withRateLimit(deleteCartItemHandler, {
+  tag: 'cart_item_write',
+  limit: 120,
+  windowMs: 15 * 60 * 1000,
+});

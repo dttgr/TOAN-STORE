@@ -74,10 +74,26 @@ export default function AdminSupportPage() {
 
   const getStatusBadge = (status: string) => {
     const badges = {
-      waiting: { color: 'bg-amber-100 text-amber-800', icon: Clock, label: 'Chờ' },
-      active: { color: 'bg-emerald-100 text-emerald-800', icon: MessageSquare, label: 'Đang chat' },
-      resolved: { color: 'bg-blue-100 text-blue-800', icon: CheckCircle2, label: 'Đã giải quyết' },
-      closed: { color: 'bg-gray-100 text-gray-800', icon: CheckCircle2, label: 'Đã đóng' },
+      waiting: {
+        color: 'bg-amber-50 text-amber-700 border border-amber-100/60',
+        icon: Clock,
+        label: 'Chờ',
+      },
+      active: {
+        color: 'bg-sky-50 text-sky-700 border border-sky-100/60',
+        icon: MessageSquare,
+        label: 'Đang chat',
+      },
+      resolved: {
+        color: 'bg-emerald-50 text-emerald-700 border border-emerald-100/60',
+        icon: CheckCircle2,
+        label: 'Đã giải quyết',
+      },
+      closed: {
+        color: 'bg-zinc-100 text-zinc-600 border border-zinc-200/60',
+        icon: CheckCircle2,
+        label: 'Đã đóng',
+      },
     };
 
     const badge = badges[status as keyof typeof badges] || badges.waiting;
@@ -109,10 +125,10 @@ export default function AdminSupportPage() {
             <button
               key={status}
               onClick={() => setFilter(status)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
                 filter === status
-                  ? 'bg-black text-white'
-                  : 'bg-gray-100 text-zinc-700 hover:bg-gray-200'
+                  ? 'bg-black text-white shadow-sm'
+                  : 'bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-900 shadow-2xs'
               }`}
             >
               {status === 'all'
@@ -139,7 +155,7 @@ export default function AdminSupportPage() {
           </div>
           <button
             onClick={() => loadChats()}
-            className="p-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-600 transition-colors"
+            className="p-2.5 bg-white border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-900 rounded-xl text-zinc-700 transition-all shadow-2xs"
             title="Làm mới"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
@@ -213,7 +229,7 @@ export default function AdminSupportPage() {
                       {chat.last_message || 'Chưa có tin nhắn'}
                     </div>
                     {chat.unread_count > 0 && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-rose-100 text-rose-800 mt-1">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-zinc-100 text-zinc-800 mt-1">
                         {chat.unread_count} tin nhắn mới
                       </span>
                     )}
@@ -225,13 +241,13 @@ export default function AdminSupportPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-500">
                     {chat.first_response_at ? (
                       <div className="flex flex-col">
-                        <span className="text-green-600 font-medium">Đã phản hồi</span>
+                        <span className="text-zinc-600 font-medium">Đã phản hồi</span>
                         <span className="text-[10px]">
                           {formatDateTime(chat.first_response_at)}
                         </span>
                       </div>
                     ) : (
-                      <span className="text-red-500 animate-pulse font-medium">Chưa phản hồi</span>
+                      <span className="text-zinc-500 animate-pulse font-medium">Chưa phản hồi</span>
                     )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">

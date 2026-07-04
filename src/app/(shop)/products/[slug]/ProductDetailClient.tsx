@@ -18,6 +18,8 @@ import {
   RotateCcw,
   Star,
   ThumbsUp,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils/date-utils';
 import { useWishlist } from '@/contexts/WishlistContext';
@@ -34,6 +36,8 @@ import { useReviews } from '@/hooks/queries/useReviews';
 import { useCheckPurchase } from '@/hooks/queries/useCheckPurchase';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSocket } from '@/hooks/useSocket';
+import AISizeRecommenderModal from '@/components/products/AISizeRecommenderModal';
+import BackInStockModal from '@/components/products/BackInStockModal';
 
 interface ProductSize {
   size: string;
@@ -188,6 +192,50 @@ export default function ProductDetailClient({
   });
   const [showSizeGuide, setShowSizeGuide] = useState(false);
 
+  // AI Size States
+  const [showAiSizeModal, setShowAiSizeModal] = useState(false);
+  const [showBackInStockModal, setShowBackInStockModal] = useState(false);
+  const [footLength, setFootLength] = useState(25);
+  const [footWidth, setFootWidth] = useState(10);
+  const [aiSizeLoading, setAiSizeLoading] = useState(false);
+  const [aiSizeResult, setAiSizeResult] = useState<{
+    recommendedSize: string;
+    confidence: 'High' | 'Medium' | 'Low';
+    reason: string;
+    advice: string;
+  } | null>(null);
+
+  const handleAiSizeRecommend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!product?.id) return;
+    try {
+      setAiSizeLoading(true);
+      const response = await fetch('/api/ai/recommend-size', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          footLength,
+          footWidth,
+          productId: Number(product.id),
+        }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        setAiSizeResult(data.data);
+        if (data.data.recommendedSize) {
+          setSelectedSize(data.data.recommendedSize);
+        }
+      } else {
+        alert('Không thể lấy kết quả tư vấn size từ AI');
+      }
+    } catch (err) {
+      console.error('AI Size error:', err);
+      alert('Lỗi kết nối máy chủ AI');
+    } finally {
+      setAiSizeLoading(false);
+    }
+  };
+
   // Helpful toggle state
   const [likedReviews, setLikedReviews] = useState<number[]>([]);
 
@@ -339,9 +387,9 @@ export default function ProductDetailClient({
   if (productError) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
-          <h2 className="text-lg font-semibold text-red-800 mb-2">Đã xảy ra lỗi</h2>
-          <p className="text-red-600">{error || 'Không thể tải thông tin sản phẩm'}</p>
+        <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6">
+          <h2 className="text-lg font-semibold text-zinc-800 mb-2">Đã xảy ra lỗi</h2>
+          <p className="text-zinc-600">{error || 'Không thể tải thông tin sản phẩm'}</p>
         </div>
       </div>
     );
@@ -695,10 +743,10 @@ export default function ProductDetailClient({
                   <button
                     key={`${index}-${media.url}`}
                     onClick={() => setCurrentImageIndex(index)}
-                    className={`relative aspect-square overflow-hidden rounded-lg bg-gray-100 border-2 transition-all ${
+                    className={`relative aspect-square overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-800 border-2 transition-all ${
                       currentImageIndex === index
-                        ? 'border-black'
-                        : 'border-transparent hover:border-gray-300'
+                        ? 'border-black dark:border-white'
+                        : 'border-transparent hover:border-gray-300 dark:hover:border-zinc-700'
                     }`}
                   >
                     {media.type === 'video' ? (
@@ -796,7 +844,9 @@ export default function ProductDetailClient({
             <div className="space-y-6">
               <div className="flex items-start justify-between">
                 <div>
-                  <h1 className="text-3xl font-bold text-gray-900 mb-2">{activeProduct.name}</h1>
+                  <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+                    {activeProduct.name}
+                  </h1>
                   <p className="text-lg text-gray-500 uppercase tracking-wide">
                     {activeProduct.category}
                   </p>
@@ -809,24 +859,38 @@ export default function ProductDetailClient({
                     <span className="text-gray-500 line-through text-lg">
                       {formatCurrency(displayPrice)}
                     </span>
-                    <span className="bg-red-100 text-red-600 text-sm px-2 py-1 rounded">
+                    <span className="bg-red-50 text-red-600 text-sm px-2 py-1 rounded font-medium border border-red-100">
                       Tiết kiệm {formatCurrency(displayPrice - salePrice)}
                     </span>
                   </div>
                 ) : (
-                  <span className="text-gray-900">{formatCurrency(displayPrice)}</span>
+                  <span className="text-gray-900 dark:text-white">
+                    {formatCurrency(displayPrice)}
+                  </span>
                 )}
               </div>
 
               <div className="border-t pt-6">
                 <div className="flex justify-between items-center mb-4">
                   <h3 className="text-lg font-semibold">{t.product.select_size}</h3>
-                  <button
-                    onClick={() => setShowSizeGuide(true)}
-                    className="text-sm font-medium underline hover:text-gray-600 transition-colors"
-                  >
-                    Bảng size
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => {
+                        setShowAiSizeModal(true);
+                        setAiSizeResult(null);
+                      }}
+                      className="text-sm font-medium text-black dark:text-white bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1"
+                    >
+                      <Sparkles size={14} className="text-zinc-800 dark:text-zinc-200" />
+                      Tư vấn size AI 🤖
+                    </button>
+                    <button
+                      onClick={() => setShowSizeGuide(true)}
+                      className="text-sm font-medium underline hover:text-gray-600 transition-colors"
+                    >
+                      Bảng size
+                    </button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-5 gap-2">
                   {sizes.map((sizeObj, idx) => (
@@ -834,10 +898,10 @@ export default function ProductDetailClient({
                       key={`size-${sizeObj.size}-${idx}`}
                       className={`border-2 px-4 py-3 rounded-lg text-center font-medium transition-all ${
                         sizeObj.stock <= 0 && !sizeObj.allow_backorder
-                          ? 'opacity-30 cursor-not-allowed border-gray-200 text-gray-400'
+                          ? 'opacity-30 cursor-not-allowed border-gray-200 dark:border-zinc-800 text-gray-400'
                           : selectedSize === sizeObj.size
-                            ? 'border-black bg-black text-white'
-                            : 'border-gray-300 hover:border-gray-400'
+                            ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black'
+                            : 'border-gray-300 dark:border-zinc-700 hover:border-gray-400 dark:hover:border-zinc-500 text-gray-900 dark:text-gray-100'
                       }`}
                       disabled={sizeObj.stock <= 0 && !sizeObj.allow_backorder}
                       onClick={() => setSelectedSize(sizeObj.size)}
@@ -845,13 +909,13 @@ export default function ProductDetailClient({
                       <div className="text-base">{sizeObj.size}</div>
                       {sizeObj.stock <= 0 ? (
                         sizeObj.allow_backorder ? (
-                          <div className="text-xs mt-1 text-blue-500 font-bold">Đặt trước</div>
+                          <div className="text-xs mt-1 text-zinc-500 font-bold">Đặt trước</div>
                         ) : (
                           <div className="text-xs mt-1">{t.product.out_of_stock}</div>
                         )
                       ) : (
                         <div
-                          className={`text-xs mt-1 ${selectedSize === sizeObj.size ? 'text-white' : 'text-gray-500'}`}
+                          className={`text-xs mt-1 ${selectedSize === sizeObj.size ? 'text-white dark:text-black' : 'text-gray-500 dark:text-gray-400'}`}
                         >
                           {t.product.left_in_stock} {sizeObj.stock}
                         </div>
@@ -865,7 +929,10 @@ export default function ProductDetailClient({
                     return (
                       <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
                         <p>
-                          Selected: <span className="font-medium text-black">{selectedSize}</span>
+                          Selected:{' '}
+                          <span className="font-medium text-black dark:text-white">
+                            {selectedSize}
+                          </span>
                         </p>
                         {sizeObj?.sku && (
                           <p>
@@ -899,7 +966,7 @@ export default function ProductDetailClient({
                           className="flex justify-between py-2 border-b border-gray-50 text-sm"
                         >
                           <span className="text-gray-500 font-medium">{attr.name}</span>
-                          <span className="text-black font-semibold">
+                          <span className="text-black dark:text-white font-semibold">
                             {attr.option_label || attr.value_text || '—'}
                           </span>
                         </div>
@@ -929,11 +996,13 @@ export default function ProductDetailClient({
                     disabled={wishlistLoading}
                     className={`flex-1 py-4 px-6 rounded-full border-2 font-medium flex items-center justify-center gap-2 transition-all duration-300 ${
                       inWishlist
-                        ? 'border-black bg-black text-white hover:bg-gray-800'
-                        : 'border-gray-200 hover:border-black text-black'
-                    } hover:scale-[1.02]`}
+                        ? 'border-red-500 bg-red-50 dark:bg-red-950/20 text-red-500 hover:bg-red-100 dark:hover:bg-red-950/40'
+                        : 'border-gray-200 dark:border-zinc-700 hover:border-red-500 text-black dark:text-white hover:text-red-500'
+                    } hover:scale-[1.02] group`}
                   >
-                    <Heart className={`w-5 h-5 ${inWishlist ? 'fill-current' : ''}`} />
+                    <Heart
+                      className={`w-5 h-5 transition-colors duration-200 ${inWishlist ? 'fill-red-500 text-red-500' : 'text-gray-400 group-hover:text-red-500 group-hover:fill-red-500'}`}
+                    />
                     {inWishlist ? t.product.in_wishlist : t.product.add_to_wishlist}
                   </button>
 
@@ -941,8 +1010,8 @@ export default function ProductDetailClient({
                     onClick={handleCompare}
                     className={`flex-1 py-4 px-6 rounded-full border-2 font-medium flex items-center justify-center gap-2 transition-all duration-300 ${
                       inCompare
-                        ? 'border-black bg-black text-white hover:bg-gray-800'
-                        : 'border-gray-200 hover:border-black text-black'
+                        ? 'border-black dark:border-white bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200'
+                        : 'border-gray-200 dark:border-zinc-700 hover:border-black dark:hover:border-white text-black dark:text-white'
                     } hover:scale-[1.02]`}
                   >
                     <GitCompareArrows className="w-5 h-5" />
@@ -954,7 +1023,7 @@ export default function ProductDetailClient({
                   <SocialShare productName={activeProduct.name} />
                   <button
                     onClick={() => window.print()}
-                    className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-black transition-colors"
+                    className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-black dark:hover:text-white transition-colors"
                   >
                     <Printer className="w-4 h-4" />
                     <span>In chi tiết</span>
@@ -992,16 +1061,16 @@ export default function ProductDetailClient({
 
           {/* Purchase requirement message */}
           {user && !hasPurchased && !purchaseLoading && (
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-              <p className="text-sm text-yellow-800">
+            <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-4 mb-6">
+              <p className="text-sm text-zinc-800">
                 <strong>{t.common?.note || 'Note'}:</strong> {t.reviews.purchase_req}
               </p>
             </div>
           )}
 
           {!user && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-              <p className="text-sm text-blue-800">{t.reviews.login_req}</p>
+            <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-4 mb-6">
+              <p className="text-sm text-zinc-800">{t.reviews.login_req}</p>
             </div>
           )}
 
@@ -1020,7 +1089,7 @@ export default function ProductDetailClient({
                         size={24}
                         className={
                           star <= Math.round(reviewStats.average_rating)
-                            ? 'text-yellow-400 fill-current'
+                            ? 'text-amber-400 fill-amber-400'
                             : 'text-gray-300'
                         }
                       />
@@ -1043,7 +1112,7 @@ export default function ProductDetailClient({
                       <span className="text-sm w-8">{item.stars} ⭐</span>
                       <div className="flex-1 bg-gray-200 rounded-full h-2">
                         <div
-                          className="bg-yellow-400 h-2 rounded-full"
+                          className="bg-zinc-400 h-2 rounded-full"
                           style={{
                             width: `${reviewStats.total_reviews > 0 ? (item.count / reviewStats.total_reviews) * 100 : 0}%`,
                           }}
@@ -1216,13 +1285,13 @@ export default function ProductDetailClient({
                                 </div>
                               )}
                             </div>
-                            <span className="font-bold text-gray-900 leading-none">
+                            <span className="font-bold text-gray-900 dark:text-gray-100 leading-none">
                               {review.user_name && review.user_name !== '0'
                                 ? review.user_name
                                 : 'Người dùng ẩn danh'}
                             </span>
                             {review.is_verified_purchase && (
-                              <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">
+                              <span className="text-xs bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 px-2 py-1 rounded">
                                 ✓ {t.reviews.verified_purchase}
                               </span>
                             )}
@@ -1230,7 +1299,7 @@ export default function ProductDetailClient({
                           <div className="flex items-center gap-2">
                             <div className="flex">
                               {[1, 2, 3, 4, 5].map((star) => (
-                                <span key={star} className="text-yellow-400">
+                                <span key={star} className="text-zinc-400">
                                   {star <= review.rating ? '⭐' : '☆'}
                                 </span>
                               ))}
@@ -1245,13 +1314,13 @@ export default function ProductDetailClient({
                           <div className="flex gap-2">
                             <button
                               onClick={() => startEditReview(review)}
-                              className="text-sm text-blue-600 hover:text-blue-800"
+                              className="text-sm text-zinc-600 hover:text-zinc-800"
                             >
                               Sửa
                             </button>
                             <button
                               onClick={() => handleDeleteReview(review.id)}
-                              className="text-sm text-red-600 hover:text-red-800"
+                              className="text-sm text-red-600 hover:text-red-700 font-medium"
                             >
                               Xóa
                             </button>
@@ -1292,9 +1361,9 @@ export default function ProductDetailClient({
                       )}
 
                       {review.admin_reply && (
-                        <div className="mt-3 p-3 bg-blue-50 rounded border border-blue-200">
-                          <p className="text-sm font-medium text-blue-900">Trả lời từ cửa hàng:</p>
-                          <p className="text-sm text-blue-800 mt-1">{review.admin_reply}</p>
+                        <div className="mt-3 p-3 bg-zinc-50 rounded border border-zinc-200">
+                          <p className="text-sm font-medium text-zinc-900">Trả lời từ cửa hàng:</p>
+                          <p className="text-sm text-zinc-800 mt-1">{review.admin_reply}</p>
                         </div>
                       )}
 
@@ -1302,7 +1371,7 @@ export default function ProductDetailClient({
                         onClick={() => handleHelpful(review.id)}
                         className={`text-sm transition-colors flex items-center gap-1 ${
                           likedReviews.includes(review.id)
-                            ? 'text-blue-600 font-medium'
+                            ? 'text-zinc-600 font-medium'
                             : 'text-gray-600 hover:text-black'
                         }`}
                       >
@@ -1331,6 +1400,154 @@ export default function ProductDetailClient({
         )}
 
         <SizeGuide isOpen={showSizeGuide} onClose={() => setShowSizeGuide(false)} />
+
+        {/* AI Size Recommendation Modal */}
+        {showAiSizeModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-50 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+              {/* Header */}
+              <div className="p-6 border-b flex justify-between items-center bg-zinc-50">
+                <div>
+                  <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-1.5">
+                    <Sparkles className="w-5 h-5 text-zinc-800" />
+                    Tư vấn size bằng AI Gemini
+                  </h3>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Nhập thông số bàn chân của bạn để AI đề xuất size chuẩn nhất.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowAiSizeModal(false)}
+                  className="text-zinc-400 hover:text-zinc-600 transition-colors text-2xl"
+                >
+                  &times;
+                </button>
+              </div>
+
+              {/* Form Content */}
+              <form
+                onSubmit={handleAiSizeRecommend}
+                className="flex-1 overflow-y-auto p-6 space-y-4"
+              >
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-zinc-700 ml-1">
+                      Chiều dài bàn chân (cm) *
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      step="0.1"
+                      min="15"
+                      max="35"
+                      value={footLength}
+                      onChange={(e) => setFootLength(parseFloat(e.target.value))}
+                      className="w-full px-4 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm focus:ring-2 focus:ring-black outline-none transition-all font-semibold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-zinc-700 ml-1">
+                      Chiều rộng bàn chân (cm) *
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      step="0.1"
+                      min="5"
+                      max="20"
+                      value={footWidth}
+                      onChange={(e) => setFootWidth(parseFloat(e.target.value))}
+                      className="w-full px-4 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm focus:ring-2 focus:ring-black outline-none transition-all font-semibold"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={aiSizeLoading}
+                  className="w-full bg-black hover:bg-zinc-800 text-white py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:bg-zinc-300"
+                >
+                  {aiSizeLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Đang phân tích dữ liệu...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      Bắt đầu phân tích
+                    </>
+                  )}
+                </button>
+
+                {/* AI Result Card */}
+                {aiSizeResult && (
+                  <div className="mt-6 p-5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-3 animate-fade-in">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs font-bold text-zinc-500">Size đề xuất:</span>
+                      <span className="text-xl font-black text-black dark:text-white bg-white dark:bg-zinc-800 px-3 py-1 rounded-xl shadow-sm border dark:border-zinc-700">
+                        {aiSizeResult.recommendedSize}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="font-semibold text-zinc-500">Độ tin cậy:</span>
+                      <span
+                        className={`font-black uppercase tracking-wider px-2 py-0.5 rounded ${
+                          aiSizeResult.confidence === 'High'
+                            ? 'bg-green-100 text-green-800'
+                            : aiSizeResult.confidence === 'Medium'
+                              ? 'bg-yellow-100 text-yellow-800'
+                              : 'bg-red-100 text-red-800'
+                        }`}
+                      >
+                        {aiSizeResult.confidence}
+                      </span>
+                    </div>
+
+                    <div className="h-px bg-zinc-200 my-2" />
+
+                    <div className="space-y-1 text-xs">
+                      <span className="font-bold text-zinc-500 block">Lý do từ chuyên gia AI:</span>
+                      <p className="text-zinc-700 leading-relaxed">{aiSizeResult.reason}</p>
+                    </div>
+
+                    <div className="p-3 bg-zinc-900 text-white rounded-xl text-xs space-y-1">
+                      <span className="font-black text-zinc-400 uppercase text-[9px] tracking-wider block">
+                        Lời khuyên của hãng:
+                      </span>
+                      <p className="leading-relaxed italic">"{aiSizeResult.advice}"</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Footer buttons */}
+                <div className="pt-4 border-t flex justify-end gap-3 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setShowAiSizeModal(false)}
+                    className="px-6 py-2 border border-zinc-200 text-zinc-700 rounded-xl text-xs font-bold hover:bg-zinc-50 transition-colors uppercase"
+                  >
+                    Đóng
+                  </button>
+                  {aiSizeResult && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSize(aiSizeResult.recommendedSize);
+                        setShowAiSizeModal(false);
+                      }}
+                      className="px-6 py-2 bg-black text-white rounded-xl text-xs font-bold hover:bg-zinc-800 transition-colors uppercase"
+                    >
+                      Áp dụng Size
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Product Print Catalog (Visible only on print) */}
@@ -1366,6 +1583,25 @@ export default function ProductDetailClient({
           }
         }
       `}</style>
+
+      {/* AI Size & Back In Stock Modals */}
+      {activeProduct && (
+        <>
+          <AISizeRecommenderModal
+            isOpen={showAiSizeModal}
+            onClose={() => setShowAiSizeModal(false)}
+            productName={activeProduct.name}
+            category={activeProduct.category || 'Thời trang'}
+          />
+          <BackInStockModal
+            isOpen={showBackInStockModal}
+            onClose={() => setShowBackInStockModal(false)}
+            productId={Number(activeProduct.id)}
+            productName={activeProduct.name}
+            size={selectedSize || undefined}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -1395,52 +1631,46 @@ function ProductPrintSection({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-12">
-        {/* Left Column: Image */}
-        <div>
-          <div className="relative aspect-square rounded-xl overflow-hidden border border-gray-100 bg-gray-50 mb-4">
-            <img
-              src={product.image_url}
+      {/* Main product overview */}
+      <div className="grid grid-cols-12 gap-8 border-b pb-8 mb-8">
+        <div className="col-span-5">
+          <div className="aspect-square relative rounded-xl overflow-hidden border border-gray-200">
+            <Image
+              src={product.imageUrl || product.image_url || '/placeholder.png'}
               alt={product.name}
-              className="w-full h-full object-cover"
+              fill
+              className="object-cover"
+              unoptimized
             />
           </div>
-          {product.is_new_arrival && (
-            <div className="inline-block border-2 border-black px-4 py-1 text-sm font-bold uppercase mb-4">
-              Mới / New Arrival
-            </div>
-          )}
         </div>
-
-        {/* Right Column: Info */}
-        <div className="space-y-6">
+        <div className="col-span-7 flex flex-col justify-between">
           <div>
-            <p className="text-xs uppercase text-gray-400 font-bold mb-1 tracking-widest">
+            <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
               {product.category}
-            </p>
-            <h2 className="text-3xl font-bold leading-tight">{product.name}</h2>
-          </div>
-
-          <div className="text-2xl font-bold text-black border-y border-gray-100 py-4">
-            {product.msrp_price || product.price
-              ? formatCurrency(product.msrp_price || product.price)
-              : 'Liên hệ'}
-          </div>
-
-          {selectedSize && (
-            <div className="p-3 bg-gray-100 rounded text-sm font-bold flex justify-between">
-              <span>Kích thước đã chọn:</span>
-              <span>{selectedSize}</span>
             </div>
-          )}
+            <h2 className="text-2xl font-bold mb-3">{product.name}</h2>
+            <div className="text-xl font-bold mb-4">
+              {product.msrp_price || product.price
+                ? formatCurrency(product.msrp_price || product.price)
+                : 'Liên hệ'}
+            </div>
 
-          <div className="space-y-4 pt-2">
-            <h3 className="font-bold border-b pb-2 text-sm uppercase text-gray-500 tracking-wider">
-              Mô tả sản phẩm
-            </h3>
-            <p className="text-sm leading-relaxed text-gray-700 whitespace-pre-line">
-              {product.description || 'Không có mô tả sản phẩm.'}
-            </p>
+            {selectedSize && (
+              <div className="p-3 bg-gray-100 rounded text-sm font-bold flex justify-between">
+                <span>Kích thước đã chọn:</span>
+                <span>{selectedSize}</span>
+              </div>
+            )}
+
+            <div className="space-y-4 pt-2">
+              <h3 className="font-bold border-b pb-2 text-sm uppercase text-gray-500 tracking-wider">
+                Mô tả sản phẩm
+              </h3>
+              <p className="text-sm leading-relaxed text-gray-700 whitespace-pre-line">
+                {product.description || 'Không có mô tả sản phẩm.'}
+              </p>
+            </div>
           </div>
         </div>
       </div>

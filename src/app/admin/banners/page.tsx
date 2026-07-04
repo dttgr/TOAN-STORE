@@ -332,8 +332,8 @@ export default function AdminBannersPage() {
                         <span
                           className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                             banner.is_active === 1
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-rose-100 text-rose-800'
+                              ? 'bg-zinc-100 text-zinc-800'
+                              : 'bg-zinc-100 text-zinc-800'
                           }`}
                         >
                           {banner.is_active === 1 ? 'Active' : 'Inactive'}
@@ -341,22 +341,21 @@ export default function AdminBannersPage() {
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-2">
-                      {/* Row 1: Status, Log, Add */}
                       <div className="flex items-center justify-end gap-2">
                         <HasPermission do="write:banners">
                           <button
                             onClick={() => toggleBannerStatus(banner.id, banner.is_active)}
-                            className={`p-2 rounded-lg transition-colors ${
+                            className={`p-2 border rounded-xl transition-all ${
                               banner.is_active === 1
-                                ? 'hover:bg-amber-50 text-amber-600'
-                                : 'hover:bg-emerald-50 text-emerald-600'
+                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                             }`}
                             title={banner.is_active === 1 ? 'Ngừng hoạt động' : 'Kích hoạt'}
                           >
                             {banner.is_active === 1 ? (
-                              <ToggleLeft className="w-4 h-4" />
-                            ) : (
                               <ToggleRight className="w-4 h-4" />
+                            ) : (
+                              <ToggleLeft className="w-4 h-4" />
                             )}
                           </button>
                         </HasPermission>
@@ -364,7 +363,7 @@ export default function AdminBannersPage() {
                         <HasPermission do="view:audit_logs">
                           <button
                             onClick={() => openLogs(banner.id, banner.title)}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                             title="Xem lịch sử thay đổi"
                           >
                             <History className="w-4 h-4" />
@@ -378,7 +377,7 @@ export default function AdminBannersPage() {
                               resetForm();
                               setShowForm(true);
                             }}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
                             title="Thêm mới banner"
                           >
                             <Plus className="w-4 h-4" />
@@ -386,12 +385,11 @@ export default function AdminBannersPage() {
                         </HasPermission>
                       </div>
 
-                      {/* Row 2: View, Edit, Delete */}
                       <div className="flex items-center justify-end gap-2">
                         <a
                           href={banner.image_url}
                           target="_blank"
-                          className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                          className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                           title="Xem ảnh banner"
                         >
                           <Eye className="w-4 h-4" />
@@ -400,7 +398,7 @@ export default function AdminBannersPage() {
                         <HasPermission do="write:banners">
                           <button
                             onClick={() => editBanner(banner)}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                            className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
                             title="Chỉnh sửa"
                           >
                             <Edit className="w-4 h-4" />
@@ -410,7 +408,7 @@ export default function AdminBannersPage() {
                         <HasPermission do="delete:banners">
                           <button
                             onClick={() => deleteBanner(banner.id)}
-                            className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                            className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                             title="Xóa"
                           >
                             <Trash2 className="w-4 h-4" />

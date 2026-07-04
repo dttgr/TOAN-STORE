@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import {
   orders as ordersTable,
@@ -12,15 +11,15 @@ import {
 } from '@/lib/db/schema';
 import { eq, and, inArray, gte, sql, desc, asc, count, sum, avg } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 
 /**
  * API Lấy dữ liệu phân tích (Analytics) cho Dashboard.
  */
 export async function GET(request: Request) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:reports');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem phân tích');
     const { searchParams } = new URL(request.url);
     const period = parseInt(searchParams.get('period') || '30'); // days
     const interval = sql`INTERVAL ${period} DAY`;

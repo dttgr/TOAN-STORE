@@ -1,6 +1,6 @@
 import { db } from '../lib/db/drizzle';
 import { giftCards } from '../lib/db/schema';
-import { eq, sql, and, like } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import { createHash } from 'crypto';
 import dotenv from 'dotenv';
 import path from 'path';

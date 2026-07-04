@@ -42,6 +42,7 @@ export default function NewGiftCardPage() {
         setError('Failed to create gift card');
       }
     } catch (err) {
+      console.error('Error creating gift card:', err);
       setError('Error creating gift card');
     } finally {
       setLoading(false);
@@ -60,7 +61,7 @@ export default function NewGiftCardPage() {
 
         <div className="bg-white rounded-lg shadow p-6">
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded mb-4">
+            <div className="bg-rose-50 border border-rose-100 text-rose-700 px-4 py-3 rounded mb-4 font-medium text-sm">
               {error}
             </div>
           )}

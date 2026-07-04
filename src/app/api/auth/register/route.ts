@@ -1,14 +1,21 @@
-import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcrypt';
 import { db } from '@/lib/db/drizzle';
 import { users as usersTable } from '@/lib/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
-import { RegisterRequest, User } from '@/types/auth';
 import { sendWelcomeEmail } from '@/lib/mail/mail';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { encrypt, hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { stripHtmlTags, normalizeEmail } from '@/lib/security/sanitize';
+
+const REGISTER_NAME_MAX_LENGTH = 100;
+const ALLOWED_GENDERS = new Set(['male', 'female', 'other']);
+
+function isValidDateOnly(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date <= new Date();
+}
 
 /**
  * API Đăng ký tài khoản người mới.
@@ -21,7 +28,14 @@ import { stripHtmlTags, normalizeEmail } from '@/lib/security/sanitize';
  */
 async function registerHandler(req: Request) {
   try {
-    const { email, password, firstName, lastName, dateOfBirth, gender, phone } = await req.json();
+    const body = await req.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return ResponseWrapper.error('Dữ liệu đăng ký không hợp lệ', 400);
+    }
+
+    const { email, password, firstName, lastName, dateOfBirth, gender, phone } = body;
+    const cleanFirstName = stripHtmlTags(firstName || '');
+    const cleanLastName = stripHtmlTags(lastName || '');
 
     // FIX H1: Validate input
     if (!email || !password) {
@@ -33,8 +47,23 @@ async function registerHandler(req: Request) {
       return ResponseWrapper.error('Email không hợp lệ', 400);
     }
 
-    if (password.length < 6) {
-      return ResponseWrapper.error('Mật khẩu phải có ít nhất 6 ký tự', 400);
+    if (password.length < 8) {
+      return ResponseWrapper.error('Mật khẩu phải có ít nhất 8 ký tự', 400);
+    }
+    if (
+      cleanFirstName.length > REGISTER_NAME_MAX_LENGTH ||
+      cleanLastName.length > REGISTER_NAME_MAX_LENGTH
+    ) {
+      return ResponseWrapper.error('Họ tên không được vượt quá 100 ký tự', 400);
+    }
+    if (phone && (typeof phone !== 'string' || !/^[0-9+()-\s]{10,15}$/.test(phone))) {
+      return ResponseWrapper.error('Số điện thoại không hợp lệ', 400);
+    }
+    if (dateOfBirth && (typeof dateOfBirth !== 'string' || !isValidDateOnly(dateOfBirth))) {
+      return ResponseWrapper.error('Ngày sinh không hợp lệ', 400);
+    }
+    if (gender && !ALLOWED_GENDERS.has(String(gender))) {
+      return ResponseWrapper.error('Giới tính không hợp lệ', 400);
     }
 
     // Normalize and Check if email hash already exists
@@ -50,7 +79,7 @@ async function registerHandler(req: Request) {
     }
 
     // Mã hóa mật khẩu
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 12);
 
     // Save user with email_hash and email_encrypted
     await db.insert(usersTable).values({
@@ -58,8 +87,8 @@ async function registerHandler(req: Request) {
       emailHash,
       emailEncrypted: encrypt(cleanEmail),
       password: hashedPassword,
-      firstName: stripHtmlTags(firstName),
-      lastName: stripHtmlTags(lastName),
+      firstName: cleanFirstName,
+      lastName: cleanLastName,
       phone: '***',
       phoneEncrypted: encrypt(phone || null),
       dateOfBirth: dateOfBirth || null,
@@ -69,7 +98,7 @@ async function registerHandler(req: Request) {
     });
 
     // Gửi email chào mừng
-    const fullName = [firstName, lastName].filter(Boolean).join(' ') || 'Member';
+    const fullName = [cleanFirstName, cleanLastName].filter(Boolean).join(' ') || 'Member';
     sendWelcomeEmail(email, fullName).catch(console.error);
 
     return ResponseWrapper.success(null, 'Đăng ký thành công', 201);
@@ -79,8 +108,8 @@ async function registerHandler(req: Request) {
   }
 }
 
-export const POST = withRateLimit(registerHandler as any, {
-  tag: 'auth',
+export const POST = withRateLimit(registerHandler, {
+  tag: 'auth-register',
   limit: 5,
   windowMs: 60 * 1000,
 });

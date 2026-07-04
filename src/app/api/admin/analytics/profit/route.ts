@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { orders as ordersTable, orderItems } from '@/lib/db/schema';
 import { eq, ne, sql, and, gte, asc } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 
 /**
  * API Phân tích Lợi nhuận (Profit Analytics).
@@ -13,9 +13,9 @@ import { checkAdminAuth } from '@/lib/auth/auth';
  * Hỗ trợ các mốc thời gian: 24h, 7 ngày, 30 ngày.
  */
 export async function GET(request: Request) {
-  const admin = await checkAdminAuth();
+  const admin = await requirePermission('read:reports');
   if (!admin) {
-    return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);

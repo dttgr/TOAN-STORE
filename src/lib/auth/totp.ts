@@ -41,7 +41,7 @@ export function generateTOTPURI(
  */
 export async function generateQRCodeDataURL(uri: string) {
   try {
-    console.log('[TOTP] Generating QR Code for URI:', uri);
+    console.log('[TOTP] Generating QR Code');
     const dataUrl = await QRCode.toDataURL(uri);
     console.log('[TOTP] Generated QR Code Data URL successfully');
     return dataUrl;

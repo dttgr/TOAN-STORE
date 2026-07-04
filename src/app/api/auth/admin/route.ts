@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { executeQuery } from '@/lib/db/mysql';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
@@ -9,8 +9,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 1. Xác thực phiên đăng nhập của Admin (kiểm tra JWT cookie).
  * 2. Truy vấn thông tin từ bảng `admin_users` dựa trên ID trong session.
  */
-export async function GET(request: NextRequest) {
-  console.log('[API] GET /api/auth/admin - Checking session');
+export async function GET() {
   try {
     const session = await checkAdminAuth();
 

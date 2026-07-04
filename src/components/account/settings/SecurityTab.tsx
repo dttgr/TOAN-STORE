@@ -98,7 +98,7 @@ export default function SecurityTab({
           </p>
           <div className="mt-4 flex items-center gap-2">
             <span
-              className={`w-2 h-2 rounded-full ${user?.two_factor_enabled ? 'bg-green-500' : 'bg-gray-300'}`}
+              className={`w-2 h-2 rounded-full ${user?.two_factor_enabled ? 'bg-zinc-500' : 'bg-gray-300'}`}
             />
             <span className="text-sm font-medium text-gray-600">
               {user?.two_factor_enabled ? 'Đang kích hoạt' : 'Chưa kích hoạt'}
@@ -183,7 +183,7 @@ export default function SecurityTab({
                   <button
                     onClick={() => revokeSession(s.id)}
                     disabled={revokingSession === s.id}
-                    className="text-xs font-bold text-red-600 hover:bg-red-600 hover:text-white transition-all px-4 py-2 border border-red-100 rounded-full hover:shadow-md disabled:bg-gray-100 disabled:text-gray-400"
+                    className="text-xs font-bold text-zinc-600 hover:bg-zinc-600 hover:text-white transition-all px-4 py-2 border border-zinc-100 rounded-full hover:shadow-md disabled:bg-gray-100 disabled:text-gray-400"
                   >
                     {revokingSession === s.id ? '...' : 'Thu hồi'}
                   </button>
@@ -196,15 +196,15 @@ export default function SecurityTab({
         {/* Force Logout All */}
         <motion.div
           variants={itemVariants}
-          className="group overflow-hidden bg-red-50 border border-red-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow"
+          className="group overflow-hidden bg-zinc-50 border border-zinc-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow"
         >
-          <div className="flex items-center gap-3 mb-4 text-red-600">
-            <div className="p-2.5 bg-white rounded-xl group-hover:bg-red-600 group-hover:text-white transition-colors shadow-sm">
+          <div className="flex items-center gap-3 mb-4 text-zinc-600">
+            <div className="p-2.5 bg-white rounded-xl group-hover:bg-zinc-600 group-hover:text-white transition-colors shadow-sm">
               <Power size={20} />
             </div>
             <h3 className="text-lg font-bold">An toàn tối đa</h3>
           </div>
-          <p className="text-sm text-red-700 mb-6 font-medium">
+          <p className="text-sm text-zinc-700 mb-6 font-medium">
             Bạn bị mất máy hoặc nghi ngờ tài khoản bị lộ? Hãy dùng tính năng này để đăng xuất khỏi
             TẤT CẢ các thiết bị ngay lập tức.
           </p>
@@ -240,7 +240,7 @@ export default function SecurityTab({
               setIsConfirmModalOpen(true);
             }}
             disabled={loading}
-            className="w-full sm:w-auto px-6 py-4 bg-red-600 text-white rounded-full font-bold hover:bg-red-700 transition-all active:scale-95 shadow-lg shadow-red-200 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-6 py-4 bg-zinc-600 text-white rounded-full font-bold hover:bg-zinc-700 transition-all active:scale-95 shadow-lg shadow-zinc-200 flex items-center justify-center gap-2"
           >
             <span>Đăng xuất tất cả thiết bị</span>
           </button>

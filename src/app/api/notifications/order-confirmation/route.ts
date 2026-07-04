@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sendOrderConfirmationEmail } from '@/lib/mail/email-templates';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Gửi lại Email xác nhận đơn hàng (Manual Trigger).
@@ -9,8 +10,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 1. Khách hàng báo không nhận được email tự động.
  * 2. Admin muốn kiểm tra lại nội dung hiển thị của email đơn hàng.
  * Bảo mật: Yêu cầu quyền Admin để ngăn chặn việc spam email hàng loạt.
+ * Rate limit: Tối đa 10 lần/giờ/admin.
  */
-export async function POST(request: NextRequest) {
+async function sendOrderConfirmationHandler(request: NextRequest) {
   try {
     const admin = await checkAdminAuth();
     if (!admin) {
@@ -53,3 +55,9 @@ export async function POST(request: NextRequest) {
     return ResponseWrapper.serverError('Internal server error', error);
   }
 }
+
+export const POST = withRateLimit(sendOrderConfirmationHandler, {
+  tag: 'admin-order-confirmation-email',
+  limit: 10,
+  windowMs: 60 * 60 * 1000, // 10 lần/giờ
+});

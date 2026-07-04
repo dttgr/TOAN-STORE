@@ -98,13 +98,13 @@ function ResetPasswordContent() {
         </div>
 
         {message && (
-          <div className="bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded mb-4">
+          <div className="bg-emerald-50 border border-emerald-100 text-emerald-700 px-4 py-3 rounded-xl mb-4 font-medium text-sm">
             {message}
           </div>
         )}
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded mb-4">
+          <div className="bg-rose-50 border border-rose-100 text-rose-700 px-4 py-3 rounded-xl mb-4 font-medium text-sm">
             {error}
           </div>
         )}

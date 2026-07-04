@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { processInventoryAlerts } from '@/lib/cron/inventory-alerts';
 
@@ -10,15 +10,15 @@ import { processInventoryAlerts } from '@/lib/cron/inventory-alerts';
  */
 export async function GET(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission('read:inventory');
     if (!auth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem cảnh báo tồn kho');
     }
 
     const result = await processInventoryAlerts();
     return ResponseWrapper.success(result);
   } catch (error: any) {
     console.error('[API_INVENTORY_ALERTS] Error:', error);
-    return ResponseWrapper.serverError(error.message);
+    return ResponseWrapper.serverError('Không thể tải cảnh báo tồn kho', error);
   }
 }

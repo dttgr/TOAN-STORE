@@ -9,7 +9,19 @@ import { useCart } from '@/contexts/CartContext';
 import { Button } from '@/components/ui/Button';
 import { formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
 import { OrderTimeline } from '@/components/orders/OrderTimeline';
-import { Printer, Share2, Calendar, Package, Headphones } from 'lucide-react';
+import {
+  Printer,
+  Share2,
+  Calendar,
+  Package,
+  Headphones,
+  CreditCard,
+  Check,
+  Clock,
+  X,
+} from 'lucide-react';
+import PaymentQRCode from '@/components/checkout/PaymentQRCode';
+import PrintableInvoice, { InvoiceData } from '@/components/orders/PrintableInvoice';
 
 interface OrderItem {
   id: string;
@@ -48,6 +60,7 @@ interface OrderData {
   trackingNumber: string;
   carrier: string | null;
   paymentMethod: string;
+  paymentStatus: string;
   shippingAddress: {
     name: string;
     phone: string;
@@ -78,6 +91,7 @@ export default function OrderDetailPage() {
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [showEditAddressModal, setShowEditAddressModal] = useState(false);
   const [refundStatus, setRefundStatus] = useState<string | null>(null);
+  const [settings, setSettings] = useState<any>(null);
 
   useEffect(() => {
     const fetchOrderData = async () => {
@@ -89,6 +103,18 @@ export default function OrderDetailPage() {
         }
 
         setLoading(true);
+
+        try {
+          const siteRes = await fetch('/api/site-data');
+          if (siteRes.ok) {
+            const siteJson = await siteRes.json();
+            if (siteJson.success) {
+              setSettings(siteJson.data.settings);
+            }
+          }
+        } catch (e) {
+          console.error('Error fetching site data', e);
+        }
 
         let response = await fetch(`/api/orders/${orderNumber}`);
 
@@ -173,6 +199,7 @@ export default function OrderDetailPage() {
           trackingNumber: order.tracking_number || 'Chưa có',
           carrier: order.carrier || null,
           paymentMethod: order.payment_method || 'Thanh toán khi nhận hàng',
+          paymentStatus: order.payment_status || 'pending',
           shippingAddress: {
             name: order.delivery_name || '',
             phone: order.delivery_phone || '',
@@ -231,21 +258,20 @@ export default function OrderDetailPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'confirmed':
-        return 'bg-blue-100 text-blue-800';
-      case 'shipping':
-        return 'bg-purple-100 text-purple-800';
-      case 'delivered':
-        return 'bg-green-100 text-green-800';
-      case 'cancelled':
-        return 'bg-red-100 text-red-800';
       case 'pending_payment_confirmation':
-        return 'bg-orange-100 text-orange-800';
+        return 'bg-amber-50 text-amber-700 border border-amber-200/60';
+      case 'confirmed':
       case 'payment_received':
-        return 'bg-teal-100 text-teal-800';
+        return 'bg-emerald-50 text-emerald-700 border border-emerald-200/60';
+      case 'shipping':
+      case 'shipped':
+        return 'bg-sky-50 text-sky-700 border border-sky-200/60';
+      case 'delivered':
+        return 'bg-teal-50 text-teal-700 border border-teal-200/60';
+      case 'cancelled':
+        return 'bg-rose-50 text-rose-700 border border-rose-200/60';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-gray-50 text-gray-700 border border-gray-200/60';
     }
   };
 
@@ -372,20 +398,24 @@ export default function OrderDetailPage() {
       <div className="print:hidden">
         <div className="bg-white border-b">
           <div className="toan-container py-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <Link
                   href="/orders"
-                  className="text-blue-600 hover:text-blue-800 flex items-center mb-2"
+                  className="text-zinc-600 hover:text-zinc-800 inline-flex items-center mb-2 text-sm font-medium"
                 >
                   ← Quay lại danh sách đơn hàng
                 </Link>
-                <h1 className="text-3xl font-bold">Chi tiết đơn hàng #{orderData.orderNumber}</h1>
-                <p className="text-gray-600">Đặt hàng ngày {orderData.orderDate}</p>
+                <h1 className="text-2xl sm:text-3xl font-bold break-all text-left">
+                  Chi tiết đơn hàng #{orderData.orderNumber}
+                </h1>
+                <p className="text-sm text-gray-600 mt-1 text-left">
+                  Đặt hàng ngày {orderData.orderDate}
+                </p>
               </div>
-              <div className="text-right">
+              <div className="md:text-right text-left">
                 <span
-                  className={`inline-block px-4 py-2 rounded-full text-sm font-medium ${getStatusColor(orderData.status)}`}
+                  className={`inline-block px-4 py-2 rounded-full text-sm font-bold shadow-sm ${getStatusColor(orderData.status)}`}
                 >
                   {getStatusLabel(orderData.status, orderData.paymentMethod)}
                 </span>
@@ -411,13 +441,13 @@ export default function OrderDetailPage() {
                   confirmedLabel={getStatusLabel(orderData.status, orderData.paymentMethod)}
                 />
                 {orderData.trackingNumber && orderData.trackingNumber !== 'Chưa có' && (
-                  <div className="mt-4 p-4 bg-blue-50 rounded-lg flex items-center justify-between">
+                  <div className="mt-4 p-4 bg-zinc-50 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <p className="text-sm text-blue-800 font-medium">
+                      <p className="text-sm text-zinc-800 font-bold text-left">
                         Mã vận đơn: {orderData.trackingNumber}
                       </p>
                       {orderData.carrier && (
-                        <p className="text-xs text-blue-600">
+                        <p className="text-xs text-zinc-600 text-left mt-0.5">
                           Đơn vị vận chuyển: {orderData.carrier}
                         </p>
                       )}
@@ -426,7 +456,7 @@ export default function OrderDetailPage() {
                       href={getTrackingUrl(orderData.carrier, orderData.trackingNumber) || '#'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-full hover:bg-blue-700 transition"
+                      className="px-4 py-2 bg-zinc-600 text-white text-xs font-bold rounded-full hover:bg-zinc-700 transition text-center w-full sm:w-auto"
                     >
                       Theo dõi tại web vận chuyển
                     </a>
@@ -442,31 +472,39 @@ export default function OrderDetailPage() {
                   {orderData.items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center space-x-4 p-4 border rounded-lg"
+                      className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 border rounded-lg"
                     >
-                      <Image
-                        src={item.image}
-                        alt={item.name}
-                        width={80}
-                        height={80}
-                        className="w-20 h-20 object-cover rounded-lg"
-                      />
-                      <div className="flex-1">
-                        <h3 className="font-helvetica-medium text-lg">{item.name}</h3>
-                        <div className="text-sm text-gray-600 space-y-1">
-                          <p>Kích thước: {item.size}</p>
-                          <p>Màu sắc: {item.color}</p>
-                          <p>Số lượng: {item.quantity}</p>
-                          <p>Đơn giá: {formatCurrency(item.unit_price)}</p>
+                      <div className="flex items-center space-x-4 w-full sm:w-auto">
+                        <Image
+                          src={item.image}
+                          alt={item.name}
+                          width={80}
+                          height={80}
+                          className="w-20 h-20 object-cover rounded-lg flex-shrink-0"
+                        />
+                        <div className="flex-1 text-left">
+                          <h3 className="font-helvetica-medium text-base sm:text-lg text-left">
+                            {item.name}
+                          </h3>
+                          <div className="text-xs sm:text-sm text-gray-600 space-y-0.5 mt-1 text-left">
+                            <p>Kích thước: {item.size}</p>
+                            <p>Màu sắc: {item.color}</p>
+                            <p>Số lượng: {item.quantity}</p>
+                            <p className="sm:hidden">Đơn giá: {formatCurrency(item.unit_price)}</p>
+                          </div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <p className="font-helvetica-medium text-lg">
-                          {formatCurrency(item.total_price)}
-                        </p>
-                        <p className="text-sm text-gray-600">
-                          ({item.quantity} × {formatCurrency(item.unit_price)})
-                        </p>
+                      <div className="hidden sm:block flex-1" />
+                      <div className="w-full sm:w-auto sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 flex sm:flex-col justify-between sm:justify-center items-center sm:items-end">
+                        <p className="text-xs text-gray-500 sm:hidden">Thành tiền:</p>
+                        <div className="text-right">
+                          <p className="font-helvetica-medium text-base sm:text-lg">
+                            {formatCurrency(item.total_price)}
+                          </p>
+                          <p className="text-xs text-gray-400 hidden sm:block">
+                            ({item.quantity} × {formatCurrency(item.unit_price)})
+                          </p>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -482,7 +520,7 @@ export default function OrderDetailPage() {
                     orderData.status === 'confirmed') && (
                     <button
                       onClick={() => setShowEditAddressModal(true)}
-                      className="text-sm font-medium text-blue-600 hover:text-blue-800 underline disabled:opacity-50"
+                      className="text-sm font-medium text-zinc-600 hover:text-zinc-800 underline disabled:opacity-50"
                       disabled={loading}
                     >
                       Sửa địa chỉ
@@ -534,29 +572,21 @@ export default function OrderDetailPage() {
                     <span>{formatCurrency(orderData.tax)}</span>
                   </div>
                   {orderData.voucherDiscount > 0 && (
-                    <div className="flex justify-between text-green-600">
+                    <div className="flex justify-between text-zinc-600">
                       <span>Giảm giá Voucher ({orderData.voucherCode}):</span>
                       <span>-{formatCurrency(orderData.voucherDiscount)}</span>
                     </div>
                   )}
                   {orderData.giftcardDiscount > 0 && (
-                    <div className="flex justify-between text-green-600">
+                    <div className="flex justify-between text-zinc-600">
                       <span>Thẻ quà tặng (****{orderData.giftcardNumber?.slice(-4)}):</span>
                       <span>-{formatCurrency(orderData.giftcardDiscount)}</span>
                     </div>
                   )}
-                  {orderData.discount - orderData.voucherDiscount - orderData.giftcardDiscount >
-                    1 && (
-                    <div className="flex justify-between text-green-600">
+                  {orderData.discount - orderData.voucherDiscount > 1 && (
+                    <div className="flex justify-between text-zinc-600">
                       <span>Ưu đãi thành viên:</span>
-                      <span>
-                        -
-                        {formatCurrency(
-                          orderData.discount -
-                            orderData.voucherDiscount -
-                            orderData.giftcardDiscount
-                        )}
-                      </span>
+                      <span>-{formatCurrency(orderData.discount - orderData.voucherDiscount)}</span>
                     </div>
                   )}
                   {orderData.giftWrapCost > 0 && (
@@ -575,8 +605,88 @@ export default function OrderDetailPage() {
 
               <div className="bg-white rounded-lg shadow-sm border p-6">
                 <h2 className="text-xl font-helvetica-medium mb-4">Phương thức thanh toán</h2>
-                <p className="text-gray-700">{orderData.paymentMethod}</p>
+                <p className="text-gray-700">
+                  {orderData.paymentMethod === 'cod'
+                    ? t.checkout.cod
+                    : orderData.paymentMethod === 'bank_transfer' ||
+                        orderData.paymentMethod === 'bank'
+                      ? t.checkout.bank_transfer
+                      : orderData.paymentMethod === 'momo'
+                        ? t.checkout.momo
+                        : orderData.paymentMethod === 'vnpay'
+                          ? t.checkout.vnpay
+                          : orderData.paymentMethod}
+                </p>
+                {(orderData.paymentMethod === 'bank_transfer' ||
+                  orderData.paymentMethod.toLowerCase().includes('chuyển khoản') ||
+                  orderData.paymentMethod.toLowerCase().includes('bank')) && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full text-xs font-semibold ${
+                      orderData.status === 'cancelled'
+                        ? orderData.paymentStatus === 'paid' ||
+                          orderData.paymentStatus === 'confirmed'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
+                        : orderData.paymentStatus === 'paid' ||
+                            orderData.paymentStatus === 'confirmed'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                    }`}
+                  >
+                    {orderData.status === 'cancelled' ? (
+                      orderData.paymentStatus === 'paid' ||
+                      orderData.paymentStatus === 'confirmed' ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Đã thanh toán</span>
+                        </>
+                      ) : (
+                        <>
+                          <X className="w-3.5 h-3.5" />
+                          <span>Hủy thanh toán</span>
+                        </>
+                      )
+                    ) : orderData.paymentStatus === 'paid' ||
+                      orderData.paymentStatus === 'confirmed' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Đã thanh toán</span>
+                      </>
+                    ) : (
+                      <>
+                        <Clock className="w-3.5 h-3.5 animate-pulse" />
+                        <span>Chờ thanh toán</span>
+                      </>
+                    )}
+                  </span>
+                )}
               </div>
+
+              {/* Bank Transfer QR — only show when pending payment */}
+              {(orderData.paymentMethod === 'bank_transfer' ||
+                orderData.paymentMethod.toLowerCase().includes('chuyển khoản') ||
+                orderData.paymentMethod.toLowerCase().includes('bank')) &&
+                orderData.paymentStatus !== 'paid' &&
+                orderData.paymentStatus !== 'confirmed' &&
+                orderData.status !== 'cancelled' && (
+                  <div className="bg-white rounded-lg shadow-sm border p-6">
+                    <h2 className="text-xl font-helvetica-medium mb-2 flex items-center gap-2">
+                      <CreditCard className="w-5 h-5" />
+                      Thông tin chuyển khoản
+                    </h2>
+                    <p className="text-sm text-gray-500 mb-4">
+                      Quét mã QR hoặc chuyển khoản theo thông tin bên dưới. Hệ thống sẽ tự xác nhận
+                      sau khi nhận được tiền.
+                    </p>
+                    <PaymentQRCode
+                      amount={orderData.finalTotal}
+                      description={orderData.orderNumber}
+                    />
+                    <p className="text-xs text-center text-gray-400 mt-3">
+                      Nội dung chuyển khoản: <strong>{orderData.orderNumber}</strong>
+                    </p>
+                  </div>
+                )}
 
               <div className="bg-white rounded-lg shadow-sm border p-6">
                 <h2 className="text-xl font-helvetica-medium mb-4">Hành động</h2>
@@ -628,7 +738,7 @@ export default function OrderDetailPage() {
                       variant="outline"
                       onClick={handleCancelOrder}
                       disabled={cancelling}
-                      className="w-full rounded-full border-red-500 text-red-500 hover:bg-red-50 disabled:opacity-50"
+                      className="w-full rounded-full border-red-500 text-red-600 hover:bg-red-50 disabled:opacity-50"
                     >
                       {cancelling ? 'Đang hủy...' : 'Hủy đơn hàng'}
                     </Button>
@@ -660,10 +770,10 @@ export default function OrderDetailPage() {
                       <div
                         className={`text-center p-3 rounded-lg border ${
                           refundStatus === 'approved'
-                            ? 'bg-green-50 border-green-200 text-green-700'
+                            ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
                             : refundStatus === 'rejected'
-                              ? 'bg-red-50 border-red-200 text-red-700'
-                              : 'bg-yellow-50 border-yellow-200 text-yellow-700'
+                              ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
+                              : 'bg-zinc-50 border-zinc-200 text-zinc-700'
                         }`}
                       >
                         <p className="font-medium">
@@ -700,6 +810,7 @@ export default function OrderDetailPage() {
             orderId={(orderData as any).id}
             orderNumber={orderData.orderNumber}
             items={orderData.items}
+            orderTotal={orderData.finalTotal}
             onSuccess={() => {
               setRefundStatus('pending');
               // Could re-fetch data here if needed
@@ -721,13 +832,53 @@ export default function OrderDetailPage() {
       </div>
 
       {/* Invoice Print Layout (Hidden on screen, visible on print) */}
-      {orderData && (
-        <div className="hidden print:block bg-white p-0 print-layout-root">
-          <InvoiceSection orderData={orderData} copyLabel="LIÊN 1: CỬA HÀNG" />
-          <div className="page-break"></div>
-          <InvoiceSection orderData={orderData} copyLabel="LIÊN 2: KHÁCH HÀNG" />
-        </div>
-      )}
+      {orderData &&
+        (() => {
+          const invoiceData: InvoiceData = {
+            order_number: orderData.orderNumber,
+            placed_at: orderData.orderDateRaw || orderData.orderDate,
+            customer_name: orderData.shippingAddress.name,
+            customer_email: null,
+            delivery_phone: orderData.shippingAddress.phone,
+            delivery_address: orderData.shippingAddress.address,
+            delivery_city: orderData.shippingAddress.city,
+            delivery_district: orderData.shippingAddress.district,
+            delivery_ward: orderData.shippingAddress.ward || null,
+            subtotal: orderData.totalAmount,
+            shipping_fee: orderData.shippingFee,
+            gift_wrap_cost: orderData.giftWrapCost,
+            tax: orderData.tax,
+            voucher_discount: orderData.voucherDiscount,
+            voucher_code: orderData.voucherCode,
+            giftcard_discount: orderData.giftcardDiscount,
+            membership_discount: orderData.discount - orderData.voucherDiscount,
+            total: orderData.finalTotal,
+            items: orderData.items.map((item) => ({
+              id: item.id,
+              product_name: item.name,
+              size: item.size,
+              color: item.color,
+              quantity: item.quantity,
+              unit_price: item.unit_price,
+              total_price: item.total_price,
+            })),
+          };
+          return (
+            <div className="hidden print:block bg-white p-0 print-layout-root">
+              <PrintableInvoice
+                order={invoiceData}
+                copyLabel="LIÊN 1: CỬA HÀNG"
+                settings={settings}
+              />
+              <div className="page-break"></div>
+              <PrintableInvoice
+                order={invoiceData}
+                copyLabel="LIÊN 2: KHÁCH HÀNG"
+                settings={settings}
+              />
+            </div>
+          );
+        })()}
 
       <style jsx global>{`
         @media print {
@@ -769,175 +920,6 @@ export default function OrderDetailPage() {
           }
         }
       `}</style>
-    </div>
-  );
-}
-
-// Separated component for Invoice UI to avoid duplication in code
-function InvoiceSection({ orderData, copyLabel }: { orderData: OrderData; copyLabel: string }) {
-  return (
-    <div className="py-4 px-6 max-w-4xl mx-auto">
-      <div className="flex justify-between items-start mb-4">
-        <div>
-          <h1 className="text-2xl font-bold toan-heading">TOAN Store</h1>
-          <p className="text-xs text-gray-600">Website: toanstore.demo | Hotline: 1800-1234</p>
-        </div>
-        <div className="text-right">
-          <h2 className="text-lg font-bold uppercase">{copyLabel}</h2>
-          <p className="text-xs font-medium text-gray-700">Số: #{orderData.orderNumber}</p>
-          <p className="text-xs text-gray-600">Ngày: {orderData.orderDate}</p>
-        </div>
-      </div>
-
-      <div className="mb-4 p-3 bg-gray-50 rounded border border-gray-200">
-        <h3 className="font-bold border-b pb-1 mb-2 uppercase text-[10px] text-gray-500 tracking-wider">
-          Thông tin khách hàng
-        </h3>
-        <div className="grid grid-cols-2 gap-4 text-xs">
-          <div>
-            <p>
-              <span className="font-semibold">Người nhận:</span> {orderData.shippingAddress.name}
-            </p>
-            <p>
-              <span className="font-semibold">Điện thoại:</span> {orderData.shippingAddress.phone}
-            </p>
-          </div>
-          <div>
-            <p>
-              <span className="font-semibold">Địa chỉ:</span> {orderData.shippingAddress.address}
-            </p>
-            <p>
-              <span className="font-semibold text-gray-500">Khu vực:</span>{' '}
-              {orderData.shippingAddress.ward}, {orderData.shippingAddress.district},{' '}
-              {orderData.shippingAddress.city}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <table className="w-full mb-4 text-xs border-collapse">
-        <thead className="bg-gray-100 italic">
-          <tr>
-            <th className="py-1.5 px-3 text-left border">Sản phẩm</th>
-            <th className="py-1.5 px-3 text-center border">Size/Màu</th>
-            <th className="py-1.5 px-3 text-center border w-10">SL</th>
-            <th className="py-1.5 px-3 text-right border">Đơn giá</th>
-            <th className="py-1.5 px-3 text-right border">Thành tiền</th>
-          </tr>
-        </thead>
-        <tbody>
-          {orderData.items.map((item, idx) => (
-            <tr key={idx}>
-              <td className="py-1.5 px-3 border">{item.name}</td>
-              <td className="py-1.5 px-3 border text-center">
-                {item.size} / {item.color}
-              </td>
-              <td className="py-1.5 px-3 border text-center">{item.quantity}</td>
-              <td className="py-1.5 px-3 border text-right">{formatCurrency(item.unit_price)}</td>
-              <td className="py-1.5 px-3 border text-right font-medium">
-                {formatCurrency(item.total_price)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot className="font-bold">
-          <tr>
-            <td colSpan={4} className="py-1 px-3 text-right border">
-              Tạm tính:
-            </td>
-            <td className="py-1 px-3 text-right border">{formatCurrency(orderData.totalAmount)}</td>
-          </tr>
-          <tr>
-            <td colSpan={4} className="py-1 px-3 text-right border">
-              Phí vận chuyển:
-            </td>
-            <td className="py-1 px-3 text-right border">{formatCurrency(orderData.shippingFee)}</td>
-          </tr>
-          {orderData.giftWrapCost > 0 && (
-            <tr>
-              <td colSpan={4} className="py-1 px-3 text-right border">
-                Phí gói quà:
-              </td>
-              <td className="py-1 px-3 text-right border">
-                {formatCurrency(orderData.giftWrapCost)}
-              </td>
-            </tr>
-          )}
-          {orderData.tax > 0 && (
-            <tr>
-              <td colSpan={4} className="py-1 px-3 text-right border">
-                Thuế VAT:
-              </td>
-              <td className="py-1 px-3 text-right border">{formatCurrency(orderData.tax)}</td>
-            </tr>
-          )}
-          {orderData.voucherDiscount > 0 && (
-            <tr>
-              <td colSpan={4} className="py-1 px-3 text-right border text-green-600">
-                Giảm giá Voucher ({orderData.voucherCode || 'VOUCHER'}):
-              </td>
-              <td className="py-1 px-3 text-right border text-green-600">
-                -{formatCurrency(orderData.voucherDiscount)}
-              </td>
-            </tr>
-          )}
-          {orderData.giftcardDiscount > 0 && (
-            <tr>
-              <td colSpan={4} className="py-1 px-3 text-right border text-green-600">
-                Thẻ quà tặng (
-                {orderData.giftcardNumber
-                  ? `****${orderData.giftcardNumber.slice(-4)}`
-                  : 'GIFT CARD'}
-                ):
-              </td>
-              <td className="py-1 px-3 text-right border text-green-600">
-                -{formatCurrency(orderData.giftcardDiscount)}
-              </td>
-            </tr>
-          )}
-          {/* Discount general (if any membership discount remains after subtracting voucher/giftcard) */}
-          {orderData.discount - orderData.voucherDiscount - orderData.giftcardDiscount > 1 && (
-            <tr>
-              <td colSpan={4} className="py-1 px-3 text-right border text-green-600">
-                Ưu đãi thành viên:
-              </td>
-              <td className="py-1 px-3 text-right border text-green-600">
-                -
-                {formatCurrency(
-                  orderData.discount - orderData.voucherDiscount - orderData.giftcardDiscount
-                )}
-              </td>
-            </tr>
-          )}
-          <tr className="text-base bg-gray-50">
-            <td colSpan={4} className="py-2 px-3 text-right border">
-              TỔNG CỘNG:
-            </td>
-            <td className="py-2 px-3 text-right border">{formatCurrency(orderData.finalTotal)}</td>
-          </tr>
-        </tfoot>
-      </table>
-
-      <div className="grid grid-cols-2 gap-8 text-center mt-6">
-        <div>
-          <p className="font-bold text-sm">Người mua hàng</p>
-          <p className="text-[10px] italic text-gray-400">(Ký và ghi rõ họ tên)</p>
-          <div className="h-12"></div>
-        </div>
-        <div>
-          <p className="font-bold text-sm">Người bán hàng</p>
-          <p className="text-[10px] italic text-gray-400">(Ký và ghi rõ họ tên)</p>
-          <div className="h-12 flex items-center justify-center relative">
-            <div className="absolute border-2 border-red-500 text-red-500 font-bold px-3 py-0.5 rotate-12 opacity-60 uppercase text-[10px]">
-              Đã thanh toán
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <p className="text-center text-[10px] text-gray-400 mt-4">
-        Cảm ơn quý khách đã mua sắm tại TOAN Store!
-      </p>
     </div>
   );
 }

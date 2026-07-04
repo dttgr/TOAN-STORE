@@ -7,6 +7,8 @@ import {
   Line,
   BarChart,
   Bar,
+  AreaChart,
+  Area,
   PieChart,
   Pie,
   Cell,
@@ -21,7 +23,6 @@ import {
   DollarSign,
   Package,
   TrendingUp,
-  Gift,
   Users,
   RefreshCw,
   AlertTriangle,
@@ -29,8 +30,10 @@ import {
   ArrowUp,
   ArrowDown,
   Heart,
+  Eye,
 } from 'lucide-react';
-import { formatDateTime, formatDate, formatCurrency } from '@/lib/utils/date-utils';
+import { formatDate, formatCurrency } from '@/lib/utils/date-utils';
+import { LiveVisitorsCard } from '@/components/admin/LiveVisitorsCard';
 
 interface DashboardStats {
   totalRevenue: number;
@@ -46,7 +49,14 @@ interface DashboardStats {
   totalCost: number;
   totalProfit: number;
   profitMargin: number;
-  revenueTrend: Array<{ date: string; revenue: number; profit: number; orderCount: number }>;
+  revenueTrend: Array<{
+    date: string;
+    revenue: number;
+    profit: number;
+    orderCount: number;
+    pageviews?: number;
+    visitors?: number;
+  }>;
   revenueByStatus: Array<{ status: string; count: number; revenue: number }>;
   lowStockCount: number;
   outOfStockCount: number;
@@ -83,6 +93,7 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     fetchDashboardStats(selectedDays);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDays]);
 
   const calculateForecast = (trend: any[]) => {
@@ -185,21 +196,21 @@ export default function AdminDashboardPage() {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'delivered':
-        return 'bg-emerald-100 text-emerald-800';
-      case 'processing':
-        return 'bg-blue-100 text-blue-800';
-      case 'pending':
-        return 'bg-amber-100 text-amber-800';
-      case 'cancelled':
-        return 'bg-rose-100 text-rose-800';
-      case 'shipped':
-        return 'bg-purple-100 text-purple-800';
-      case 'pending_payment_confirmation':
-        return 'bg-orange-100 text-orange-800';
+        return 'bg-emerald-50 text-emerald-700 border border-emerald-100/60';
       case 'payment_received':
-        return 'bg-teal-100 text-teal-800';
+        return 'bg-emerald-50 text-emerald-700 border border-emerald-100/60';
+      case 'processing':
+        return 'bg-sky-50 text-sky-700 border border-sky-100/60';
+      case 'shipped':
+        return 'bg-sky-50 text-sky-700 border border-sky-100/60';
+      case 'pending':
+        return 'bg-amber-50 text-amber-700 border border-amber-100/60';
+      case 'pending_payment_confirmation':
+        return 'bg-amber-50 text-amber-700 border border-amber-100/60';
+      case 'cancelled':
+        return 'bg-rose-50 text-rose-700 border border-rose-100/60';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-zinc-100 text-zinc-600 border border-zinc-200/60';
     }
   };
 
@@ -214,14 +225,23 @@ export default function AdminDashboardPage() {
             </h1>
             <p className="mt-2 text-zinc-400 font-medium max-w-xl">
               Hệ thống đang hoạt động ổn định. Bạn có{' '}
-              <span className="text-indigo-400 font-bold">{stats?.totalOrders} đơn hàng</span> cần
+              <span className="text-white font-bold">{stats?.totalOrders} đơn hàng</span> đang chờ
               xử lý và{' '}
-              <span className="text-amber-400 font-bold">{stats?.lowStockCount} sản phẩm</span> sắp
-              hết hàng.
+              <span
+                className={`font-bold ${(stats?.lowStockCount ?? 0) > 0 ? 'text-amber-400' : 'text-white'}`}
+              >
+                {stats?.lowStockCount} sản phẩm
+              </span>{' '}
+              sắp hết hàng.
             </p>
           </div>
           <div className="absolute top-0 right-0 w-64 h-64 bg-zinc-1000/10 rounded-full blur-3xl -mr-32 -mt-32" />
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-purple-500/10 rounded-full blur-2xl -ml-24 -mb-24" />
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-zinc-500/10 rounded-full blur-2xl -ml-24 -mb-24" />
+        </div>
+
+        {/* Live Visitors */}
+        <div className="grid grid-cols-1 mb-6">
+          <LiveVisitorsCard />
         </div>
 
         {/* Stats Cards Row 1 */}
@@ -229,10 +249,10 @@ export default function AdminDashboardPage() {
           {/* Total Revenue */}
           <div className="group relative bg-white rounded-[2rem] p-6 shadow-sm border border-zinc-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white transition-colors duration-300">
+              <div className="p-3 bg-emerald-50 text-emerald-600 border border-emerald-100/50 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 transition-all duration-300">
                 <DollarSign className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full">
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full">
                 Doanh thu
               </span>
             </div>
@@ -248,10 +268,10 @@ export default function AdminDashboardPage() {
           {/* Total Orders */}
           <div className="group relative bg-white rounded-[2rem] p-6 shadow-sm border border-zinc-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300">
+              <div className="p-3 bg-sky-50 text-sky-600 border border-sky-100/50 rounded-2xl group-hover:bg-sky-600 group-hover:text-white group-hover:border-sky-600 transition-all duration-300">
                 <Package className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full">
+              <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-1 rounded-full">
                 Đơn hàng
               </span>
             </div>
@@ -266,10 +286,10 @@ export default function AdminDashboardPage() {
           {/* Average Order Value */}
           <div className="group relative bg-white rounded-[2rem] p-6 shadow-sm border border-zinc-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-3 bg-zinc-100 text-zinc-600 rounded-2xl group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300">
+              <div className="p-3 bg-amber-50 text-amber-600 border border-amber-100/50 rounded-2xl group-hover:bg-amber-600 group-hover:text-white group-hover:border-amber-600 transition-all duration-300">
                 <TrendingUp className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-bold text-zinc-600 bg-zinc-100 px-2 py-1 rounded-full">
+              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded-full">
                 Giá trị TB
               </span>
             </div>
@@ -283,10 +303,10 @@ export default function AdminDashboardPage() {
           {/* Net Profit */}
           <div className="group relative bg-white rounded-[2rem] p-6 shadow-sm border border-zinc-100 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-3 bg-purple-50 text-purple-600 rounded-2xl group-hover:bg-purple-600 group-hover:text-white transition-colors duration-300">
+              <div className="p-3 bg-indigo-50 text-indigo-600 border border-indigo-100/50 rounded-2xl group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600 transition-all duration-300">
                 <TrendingUp className="w-6 h-6" />
               </div>
-              <span className="text-[10px] font-bold text-purple-600 bg-purple-50 px-2 py-1 rounded-full">
+              <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded-full">
                 Lợi nhuận
               </span>
             </div>
@@ -297,7 +317,7 @@ export default function AdminDashboardPage() {
               <h3 className="text-3xl font-black text-zinc-900">
                 {formatCurrency(stats?.totalProfit).split(' ')[0]}
               </h3>
-              <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-lg">
+              <span className="text-xs font-bold text-zinc-600 bg-zinc-50 px-2 py-1 rounded-lg">
                 +{stats?.profitMargin?.toFixed(1)}%
               </span>
             </div>
@@ -337,8 +357,11 @@ export default function AdminDashboardPage() {
                 <XAxis dataKey="date" tickFormatter={(value) => formatDate(value)} />
                 <YAxis tickFormatter={(value) => `${(value / 1000).toFixed(0)}k`} />
                 <Tooltip
-                  formatter={(value: any, name: any) => [formatCurrency(value), name]}
-                  labelFormatter={(label) => formatDate(label)}
+                  formatter={(value: unknown, name: unknown) => [
+                    formatCurrency(Number(value) || 0),
+                    String(name),
+                  ]}
+                  labelFormatter={(label) => formatDate(String(label))}
                 />
                 <Legend />
                 <Line
@@ -362,6 +385,82 @@ export default function AdminDashboardPage() {
           )}
         </div>
 
+        {/* Daily Traffic Chart */}
+        <div className="bg-white rounded-[2.5rem] shadow-sm border border-zinc-100 p-8">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="text-xl font-black text-zinc-900 tracking-tight flex items-center gap-2">
+              <Eye className="w-6 h-6 text-zinc-800" />
+              Biểu đồ lượng truy cập hàng ngày
+            </h2>
+            <div className="text-xs font-bold text-zinc-400">
+              Chỉ số lượt truy cập độc lập & lượt xem trang
+            </div>
+          </div>
+          {stats?.revenueTrend && stats.revenueTrend.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <AreaChart data={stats.revenueTrend}>
+                <defs>
+                  <linearGradient id="colorPageviews" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                  </linearGradient>
+                  <linearGradient id="colorVisitors" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f4f4f5" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tickFormatter={(value) => formatDate(value)}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: '#71717a', fontSize: 12, fontWeight: 500 }}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: '#71717a', fontSize: 12, fontWeight: 500 }}
+                />
+                <Tooltip
+                  formatter={(value: unknown, name: unknown) => [
+                    `${Number(value).toLocaleString()} lượt`,
+                    String(name),
+                  ]}
+                  labelFormatter={(label) => formatDate(String(label))}
+                  contentStyle={{
+                    backgroundColor: '#fff',
+                    border: '1px solid #f4f4f5',
+                    borderRadius: '1rem',
+                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.05)',
+                  }}
+                />
+                <Legend />
+                <Area
+                  type="monotone"
+                  dataKey="pageviews"
+                  stroke="#3b82f6"
+                  strokeWidth={2}
+                  fillOpacity={1}
+                  fill="url(#colorPageviews)"
+                  name="Lượt xem trang (Page Views)"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="visitors"
+                  stroke="#8b5cf6"
+                  strokeWidth={2}
+                  fillOpacity={1}
+                  fill="url(#colorVisitors)"
+                  name="Lượt truy cập độc lập (Unique Visitors)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-zinc-500 text-center py-8">Không có dữ liệu truy cập</p>
+          )}
+        </div>
+
         {/* Revenue by Status, Today vs Yesterday & Forecast */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Revenue by Status */}
@@ -377,17 +476,20 @@ export default function AdminDashboardPage() {
                     cx="50%"
                     cy="50%"
                     outerRadius={100}
-                    label={(props: any) =>
-                      `${formatStatus(props.status)}: ${(props.revenue / 1000).toFixed(0)}k`
-                    }
+                    label={(props: unknown) => {
+                      const p = props as Record<string, unknown>;
+                      const status = String(p.status || '');
+                      const revenue = Number(p.revenue || 0);
+                      return `${formatStatus(status)}: ${(revenue / 1000).toFixed(0)}k`;
+                    }}
                   >
                     {stats.revenueByStatus.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value: number | undefined) =>
-                      value ? formatCurrency(value) : '0 ₫'
+                    formatter={(value: unknown) =>
+                      typeof value === 'number' ? formatCurrency(value) : '0 ₫'
                     }
                   />
                   <Legend formatter={(value) => formatStatus(value)} />
@@ -402,14 +504,14 @@ export default function AdminDashboardPage() {
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold text-zinc-900 mb-4">Today vs Yesterday</h2>
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
+              <div className="flex items-center justify-between p-4 bg-zinc-50 rounded-lg">
                 <div>
                   <p className="text-sm text-gray-600">Today's Revenue</p>
-                  <p className="text-2xl font-bold text-blue-600">
+                  <p className="text-2xl font-bold text-zinc-600">
                     {formatCurrency(stats?.todayRevenue)}
                   </p>
                 </div>
-                <TrendingUp className="h-8 w-8 text-blue-600" />
+                <TrendingUp className="h-8 w-8 text-zinc-600" />
               </div>
               <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                 <div>
@@ -421,31 +523,31 @@ export default function AdminDashboardPage() {
                 <Package className="h-8 w-8 text-gray-600" />
               </div>
               <div
-                className={`p-4 rounded-lg flex items-center justify-between ${revenueChange >= 0 ? 'bg-green-50' : 'bg-red-50'}`}
+                className={`p-4 rounded-lg flex items-center justify-between ${revenueChange >= 0 ? 'bg-zinc-50' : 'bg-zinc-50'}`}
               >
                 <div>
                   <p className="text-sm text-gray-600">Change</p>
                   <p
-                    className={`text-xl font-bold ${revenueChange >= 0 ? 'text-green-600' : 'text-red-600'}`}
+                    className={`text-xl font-bold ${revenueChange >= 0 ? 'text-zinc-600' : 'text-zinc-600'}`}
                   >
                     {revenueChange >= 0 ? '+' : ''}
                     {revenueChange.toFixed(1)}%
                   </p>
                 </div>
                 {revenueChange >= 0 ? (
-                  <ArrowUp className="h-8 w-8 text-green-600" />
+                  <ArrowUp className="h-8 w-8 text-zinc-600" />
                 ) : (
-                  <ArrowDown className="h-8 w-8 text-red-600" />
+                  <ArrowDown className="h-8 w-8 text-zinc-600" />
                 )}
               </div>
             </div>
           </div>
 
           {/* AI Sales Forecast */}
-          <div className="bg-white rounded-lg shadow p-6 border-t-4 border-indigo-500">
+          <div className="bg-white rounded-lg shadow p-6 border-t-4 border-zinc-500">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-zinc-900">Sales Forecast (Beta)</h2>
-              <span className="px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-bold rounded uppercase">
+              <span className="px-2 py-0.5 bg-zinc-100 text-zinc-700 text-[10px] font-bold rounded uppercase">
                 AI Driven
               </span>
             </div>
@@ -456,10 +558,10 @@ export default function AdminDashboardPage() {
                     <div
                       className={`p-2 rounded-full ${
                         stats.forecast.trend === 'up'
-                          ? 'bg-green-100 text-green-600'
+                          ? 'bg-zinc-100 text-zinc-600'
                           : stats.forecast.trend === 'down'
-                            ? 'bg-red-100 text-red-600'
-                            : 'bg-blue-100 text-blue-600'
+                            ? 'bg-zinc-100 text-zinc-600'
+                            : 'bg-zinc-100 text-zinc-600'
                       }`}
                     >
                       {stats.forecast.trend === 'up' ? (
@@ -484,10 +586,10 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="bg-zinc-100 p-4 rounded-lg">
-                  <p className="text-xs text-indigo-700 font-bold uppercase mb-1">
+                  <p className="text-xs text-zinc-700 font-bold uppercase mb-1">
                     Next 7 Days Projection
                   </p>
-                  <p className="text-2xl font-black text-indigo-900">
+                  <p className="text-2xl font-black text-zinc-900">
                     {formatCurrency(stats.forecast.nextWeekRevenue)}
                   </p>
                   <p className="text-[10px] text-zinc-600 mt-1 italic">
@@ -509,34 +611,32 @@ export default function AdminDashboardPage() {
             Financial Summary (Delivered Orders)
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <div className="p-4 bg-blue-50 rounded-lg">
+            <div className="p-4 bg-zinc-50 rounded-lg">
               <p className="text-sm text-gray-600">Total VAT Collected</p>
-              <p className="text-xl font-bold text-blue-600">{formatCurrency(stats?.totalVAT)}</p>
+              <p className="text-xl font-bold text-zinc-600">{formatCurrency(stats?.totalVAT)}</p>
             </div>
-            <div className="p-4 bg-red-50 rounded-lg">
+            <div className="p-4 bg-zinc-50 rounded-lg">
               <p className="text-sm text-gray-600">Total Discounts</p>
-              <p className="text-xl font-bold text-red-600">
+              <p className="text-xl font-bold text-zinc-600">
                 {formatCurrency(stats?.totalDiscounts)}
               </p>
             </div>
-            <div className="p-4 bg-green-50 rounded-lg">
+            <div className="p-4 bg-zinc-50 rounded-lg">
               <p className="text-sm text-gray-600">Shipping Fees</p>
-              <p className="text-xl font-bold text-green-600">
+              <p className="text-xl font-bold text-zinc-600">
                 {formatCurrency(stats?.totalShipping)}
               </p>
             </div>
-            <div className="p-4 bg-orange-50 rounded-lg">
+            <div className="p-4 bg-zinc-50 rounded-lg">
               <p className="text-sm text-gray-600">Total Cost (COGS)</p>
-              <p className="text-xl font-bold text-orange-600">
-                {formatCurrency(stats?.totalCost)}
-              </p>
+              <p className="text-xl font-bold text-zinc-600">{formatCurrency(stats?.totalCost)}</p>
             </div>
-            <div className="p-4 bg-purple-50 rounded-lg">
+            <div className="p-4 bg-zinc-50 rounded-lg">
               <p className="text-sm text-gray-600">Net Profit</p>
-              <p className="text-xl font-bold text-purple-600">
+              <p className="text-xl font-bold text-zinc-600">
                 {formatCurrency(stats?.totalProfit)}
               </p>
-              <p className="text-xs text-purple-500 mt-1">
+              <p className="text-xs text-zinc-500 mt-1">
                 Margin: {stats?.profitMargin?.toFixed(1)}%
               </p>
             </div>
@@ -548,10 +648,10 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-zinc-900">Inventory Alerts</h2>
             <div className="flex gap-4">
-              <span className="px-3 py-1 bg-amber-100 text-amber-800 text-sm rounded-full flex items-center gap-1">
+              <span className="px-3 py-1 bg-zinc-100 text-zinc-800 text-sm rounded-full flex items-center gap-1">
                 <AlertTriangle className="h-4 w-4" /> Low Stock: {stats?.lowStockCount || 0}
               </span>
-              <span className="px-3 py-1 bg-rose-100 text-rose-800 text-sm rounded-full flex items-center gap-1">
+              <span className="px-3 py-1 bg-zinc-100 text-zinc-800 text-sm rounded-full flex items-center gap-1">
                 <XCircle className="h-4 w-4" /> Out of Stock: {stats?.outOfStockCount || 0}
               </span>
             </div>
@@ -561,7 +661,7 @@ export default function AdminDashboardPage() {
               {stats.lowStockProducts.map((product) => (
                 <div
                   key={product.id}
-                  className="flex items-center justify-between p-3 bg-yellow-50 rounded-lg"
+                  className="flex items-center justify-between p-3 bg-zinc-50 rounded-lg"
                 >
                   <div className="flex items-center">
                     <img
@@ -571,12 +671,14 @@ export default function AdminDashboardPage() {
                     />
                     <div className="ml-3">
                       <p className="font-medium text-zinc-900">{product.name}</p>
-                      <p className="text-sm text-red-600">Only {product.quantity} left in stock!</p>
+                      <p className="text-sm text-zinc-600">
+                        Only {product.quantity} left in stock!
+                      </p>
                     </div>
                   </div>
                   <a
                     href={`/admin/inventory?search=${encodeURIComponent(product.name)}`}
-                    className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700"
+                    className="px-3.5 py-1.5 bg-indigo-50 text-indigo-600 border border-indigo-100 text-xs font-bold rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                   >
                     Restock
                   </a>
@@ -593,23 +695,23 @@ export default function AdminDashboardPage() {
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold text-zinc-900 mb-4">Customer Insights</h2>
             <div className="space-y-3">
-              <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
+              <div className="flex items-center justify-between p-4 bg-zinc-50 rounded-lg">
                 <div>
                   <p className="text-sm text-gray-600">New Customers This Month</p>
-                  <p className="text-2xl font-bold text-blue-600">
+                  <p className="text-2xl font-bold text-zinc-600">
                     {stats?.newCustomersMonth || 0}
                   </p>
                 </div>
-                <Users className="h-8 w-8 text-blue-600" />
+                <Users className="h-8 w-8 text-zinc-600" />
               </div>
-              <div className="flex items-center justify-between p-4 bg-green-50 rounded-lg">
+              <div className="flex items-center justify-between p-4 bg-zinc-50 rounded-lg">
                 <div>
                   <p className="text-sm text-gray-600">Returning Customers</p>
-                  <p className="text-2xl font-bold text-green-600">
+                  <p className="text-2xl font-bold text-zinc-600">
                     {stats?.returningCustomers || 0}
                   </p>
                 </div>
-                <RefreshCw className="h-8 w-8 text-green-600" />
+                <RefreshCw className="h-8 w-8 text-zinc-600" />
               </div>
             </div>
           </div>
@@ -624,7 +726,17 @@ export default function AdminDashboardPage() {
                     className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
                   >
                     <div className="flex items-center">
-                      <span className="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold">
+                      <span
+                        className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
+                          index === 0
+                            ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                            : index === 1
+                              ? 'bg-slate-200 text-slate-800 border border-slate-300'
+                              : index === 2
+                                ? 'bg-orange-100 text-orange-800 border border-orange-200'
+                                : 'bg-zinc-100 text-zinc-700 border border-zinc-200'
+                        }`}
+                      >
                         {index + 1}
                       </span>
                       <div className="ml-3">
@@ -634,10 +746,10 @@ export default function AdminDashboardPage() {
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
                                 customer.membershipTier === 'gold'
-                                  ? 'bg-amber-100 text-amber-800 border border-yellow-200'
+                                  ? 'bg-zinc-100 text-zinc-800 border border-zinc-200'
                                   : customer.membershipTier === 'silver'
                                     ? 'bg-gray-100 text-zinc-700 border border-zinc-200'
-                                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    : 'bg-zinc-50 text-zinc-800 border border-zinc-200'
                               }`}
                             >
                               {customer.membershipTier}
@@ -647,7 +759,7 @@ export default function AdminDashboardPage() {
                         <p className="text-xs text-zinc-500">{customer.orderCount} orders</p>
                       </div>
                     </div>
-                    <p className="font-semibold text-green-600">
+                    <p className="font-semibold text-zinc-600">
                       {formatCurrency(customer.totalSpent)}
                     </p>
                   </div>
@@ -768,7 +880,7 @@ export default function AdminDashboardPage() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold text-pink-600 flex items-center gap-1">
+                        <p className="font-semibold text-zinc-600 flex items-center gap-1">
                           <Heart className="h-4 w-4 fill-current" /> {product.wishlist_count}
                         </p>
                         <p className="text-xs text-zinc-500">{product.unique_users} users</p>

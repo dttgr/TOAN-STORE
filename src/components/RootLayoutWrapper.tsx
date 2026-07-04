@@ -4,12 +4,9 @@ import { usePathname } from 'next/navigation';
 import Header from './layout/Header';
 import Footer from './layout/Footer';
 import MaintenanceCheck from './MaintenanceCheck';
+import { LiveTracker } from './analytics/LiveTracker';
 
-export default function RootLayoutWrapper({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayoutWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdminRoute = pathname && pathname.startsWith('/admin');
   const isMaintenancePage = pathname === '/maintenance';
@@ -19,6 +16,7 @@ export default function RootLayoutWrapper({
     return (
       <>
         {!isAdminRoute && <Header />}
+        <LiveTracker />
         <main>{children}</main>
         {!isAdminRoute && <Footer />}
       </>
@@ -29,6 +27,7 @@ export default function RootLayoutWrapper({
   return (
     <MaintenanceCheck>
       <Header />
+      <LiveTracker />
       <main>{children}</main>
       <Footer />
     </MaintenanceCheck>

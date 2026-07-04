@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
-import Image from 'next/image';
 import {
   Image as ImageIcon,
   Star,
@@ -16,6 +15,8 @@ import {
   X,
   Check,
   History,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 
@@ -276,8 +277,10 @@ export default function AdminPageContent() {
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={() => setActiveType(null)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              !activeType ? 'bg-black text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+              !activeType
+                ? 'bg-black text-white shadow-sm'
+                : 'bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-900 shadow-2xs'
             }`}
           >
             Tất cả
@@ -286,10 +289,10 @@ export default function AdminPageContent() {
             <button
               key={t.id}
               onClick={() => setActiveType(t.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 activeType === t.id
-                  ? 'bg-black text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  ? 'bg-black text-white shadow-sm'
+                  : 'bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-900 shadow-2xs'
               }`}
             >
               <t.icon className="w-3.5 h-3.5" />
@@ -501,12 +504,10 @@ export default function AdminPageContent() {
                     {/* Thumbnail */}
                     {s.imageUrl && (
                       <div className="w-20 h-14 relative rounded overflow-hidden flex-shrink-0 bg-gray-100">
-                        <Image
+                        <img
                           src={s.imageUrl}
                           alt={s.title}
-                          fill
-                          className="object-cover"
-                          sizes="80px"
+                          className="w-full h-full object-cover"
                         />
                       </div>
                     )}
@@ -527,7 +528,7 @@ export default function AdminPageContent() {
                         )}
                       </div>
                       {s.subtitle && <p className="text-sm text-zinc-500 truncate">{s.subtitle}</p>}
-                      {s.linkUrl && <p className="text-xs text-blue-500 truncate">{s.linkUrl}</p>}
+                      {s.linkUrl && <p className="text-xs text-zinc-500 truncate">{s.linkUrl}</p>}
                     </div>
 
                     {/* Order */}
@@ -535,38 +536,46 @@ export default function AdminPageContent() {
                       #{s.displayOrder}
                     </span>
 
-                    {/* Status */}
-                    <button
-                      onClick={() => handleToggleActive(s)}
-                      className={`px-2 py-1 rounded-full text-[10px] font-medium cursor-pointer transition-colors ${
-                        s.isActive === 1
-                          ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                          : 'bg-red-100 text-red-700 hover:bg-red-200'
-                      }`}
-                    >
-                      {s.isActive === 1 ? 'HIỂN THỊ' : 'ĐANG ẨN'}
-                    </button>
+                    {/* Status Toggle & Actions */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleToggleActive(s)}
+                        className={`p-2 border rounded-xl transition-all ${
+                          s.isActive === 1
+                            ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                            : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
+                        }`}
+                        title={s.isActive === 1 ? 'Ẩn nội dung' : 'Hiển thị nội dung'}
+                      >
+                        {s.isActive === 1 ? (
+                          <ToggleRight className="w-4 h-4" />
+                        ) : (
+                          <ToggleLeft className="w-4 h-4" />
+                        )}
+                      </button>
 
-                    {/* Actions */}
-                    <div className="flex gap-3 text-sm items-center">
                       <button
                         onClick={() => openLogs(s.id, s.title)}
-                        className="p-1 hover:bg-zinc-100 rounded text-zinc-400 hover:text-zinc-600 transition-colors"
+                        className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                         title="Lịch sử thay đổi"
                       >
                         <History className="w-4 h-4" />
                       </button>
+
                       <button
                         onClick={() => handleEdit(s)}
-                        className="text-blue-600 font-medium hover:underline"
+                        className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
+                        title="Chỉnh sửa"
                       >
-                        Sửa
+                        <Edit className="w-4 h-4" />
                       </button>
+
                       <button
                         onClick={() => handleDelete(s.id)}
-                        className="text-red-500 font-medium hover:underline"
+                        className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
+                        title="Xóa"
                       >
-                        Xóa
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>

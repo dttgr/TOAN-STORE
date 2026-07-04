@@ -1,19 +1,24 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getSupportChat, markMessagesAsRead } from '@/lib/db/supportChat';
-import { verifyAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
-export async function PATCH(
+async function markReadHandler(
   request: NextRequest,
   { params }: { params: Promise<{ chatId: string }> }
 ) {
   try {
     const { chatId: chatIdStr } = await params;
     const chatId = parseInt(chatIdStr);
+    if (!Number.isInteger(chatId) || chatId <= 0) {
+      return ResponseWrapper.badRequest('Invalid chatId');
+    }
+
     const session = await verifyAuth();
+    const admin = await checkAdminAuth();
     const userId = session?.userId ? Number(session.userId) : null;
-    const isAdmin =
-      session?.role === 'admin' || session?.role === 'super_admin' || session?.role === 'support';
+    const isAdmin = !!admin;
 
     // Verify chat exists
     const chat = await getSupportChat(chatId);
@@ -47,3 +52,9 @@ export async function PATCH(
     return ResponseWrapper.serverError('Internal server error', error);
   }
 }
+
+export const PATCH = withRateLimit(markReadHandler, {
+  tag: 'support_chat_read',
+  limit: 120,
+  windowMs: 60 * 1000,
+});

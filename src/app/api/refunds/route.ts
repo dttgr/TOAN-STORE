@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
-import { orders as ordersTable } from '@/lib/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { orders as ordersTable, refundRequests } from '@/lib/db/schema';
+import { eq, and, inArray } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import {
   createRefundRequest,
@@ -9,6 +9,11 @@ import {
   getUserRefunds,
 } from '@/lib/db/repositories/refund';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { isSafePublicUrl, stripHtmlTags } from '@/lib/security/sanitize';
+
+const REFUND_REASON_MAX_LENGTH = 1000;
+const REFUND_IMAGES_MAX_COUNT = 5;
 
 // GET: Get list of refunds for logged-in user
 export async function GET(request: NextRequest) {
@@ -22,12 +27,12 @@ export async function GET(request: NextRequest) {
     return ResponseWrapper.success({ refunds });
   } catch (error: any) {
     console.error('Get Refunds Error:', error);
-    return ResponseWrapper.serverError(error.message, error);
+    return ResponseWrapper.serverError('Không thể tải danh sách hoàn tiền', error);
   }
 }
 
 // POST: Create a new refund request
-export async function POST(request: NextRequest) {
+async function createRefundHandler(request: NextRequest) {
   try {
     const auth = await verifyAuth();
     if (!auth) {
@@ -36,45 +41,132 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { orderId, amount, reason, images } = body;
+    const numericOrderId = Number(orderId);
+    const numericAmount = Number(amount);
+    const cleanReason = stripHtmlTags(reason || '');
 
-    if (!orderId || !reason || !amount) {
+    if (!Number.isInteger(numericOrderId) || numericOrderId <= 0 || !cleanReason || !amount) {
       return ResponseWrapper.error('Missing required fields', 400);
     }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return ResponseWrapper.error('Số tiền hoàn không hợp lệ', 400);
+    }
+    if (cleanReason.length > REFUND_REASON_MAX_LENGTH) {
+      return ResponseWrapper.error(
+        `Lý do hoàn tiền không được vượt quá ${REFUND_REASON_MAX_LENGTH} ký tự`,
+        400
+      );
+    }
+    const parsedImages: string[] = [];
+    if (images !== undefined) {
+      if (!Array.isArray(images) || images.length > REFUND_IMAGES_MAX_COUNT) {
+        return ResponseWrapper.error('Danh sách ảnh hoàn tiền không hợp lệ', 400);
+      }
+      for (const img of images) {
+        const url = typeof img === 'string' ? img : img?.url || '';
+        if (!isSafePublicUrl(url)) {
+          return ResponseWrapper.error('Danh sách ảnh hoàn tiền chứa liên kết không hợp lệ', 400);
+        }
+        parsedImages.push(url);
+      }
+    }
 
-    // 1. Verify Order belongs to user AND is delivered
-    const [order] = await db
-      .select({ id: ordersTable.id, status: ordersTable.status, userId: ordersTable.userId })
-      .from(ordersTable)
-      .where(eq(ordersTable.id, orderId))
-      .limit(1);
+    // 1. & 2. & 3. Process within transaction to prevent race conditions and double refunds
+    const refundId = await db.transaction(async (tx) => {
+      // Find Order in DB with lock
+      const [order] = await tx
+        .select({
+          id: ordersTable.id,
+          status: ordersTable.status,
+          userId: ordersTable.userId,
+          paymentStatus: ordersTable.paymentStatus,
+          total: ordersTable.total,
+        })
+        .from(ordersTable)
+        .where(eq(ordersTable.id, numericOrderId))
+        .for('update');
 
-    if (!order) {
+      if (!order) {
+        throw new Error('ORDER_NOT_FOUND');
+      }
+
+      if (order.userId !== auth.userId) {
+        throw new Error('UNAUTHORIZED_ACCESS');
+      }
+
+      if (order.status !== 'delivered') {
+        throw new Error('ORDER_NOT_DELIVERED');
+      }
+      if (order.paymentStatus !== 'paid') {
+        throw new Error('ORDER_NOT_PAID');
+      }
+      if (numericAmount > Number(order.total)) {
+        throw new Error('AMOUNT_TOO_HIGH');
+      }
+
+      // Check if refund already exists
+      const [existingRefund] = await tx
+        .select()
+        .from(refundRequests)
+        .where(
+          and(
+            eq(refundRequests.orderId, numericOrderId),
+            inArray(refundRequests.status, ['pending', 'approved'])
+          )
+        )
+        .limit(1);
+
+      if (existingRefund) {
+        throw new Error('REFUND_ALREADY_EXISTS');
+      }
+
+      // Create Refund Request
+      const [result] = await tx.insert(refundRequests).values({
+        userId: auth.userId,
+        orderId: numericOrderId,
+        amount: String(numericAmount),
+        reason: cleanReason,
+        images: JSON.stringify(parsedImages),
+        status: 'pending',
+      });
+
+      return result.insertId;
+    });
+
+    return ResponseWrapper.success({ refundId }, 'Gửi yêu cầu hoàn tiền thành công!');
+  } catch (error: any) {
+    if (error.message === 'ORDER_NOT_FOUND') {
       return ResponseWrapper.error('Order not found', 404);
     }
-
-    if (order.userId !== auth.userId) {
+    if (error.message === 'UNAUTHORIZED_ACCESS') {
       return ResponseWrapper.forbidden('Unauthorized order access');
     }
-
-    if (order.status !== 'delivered') {
+    if (error.message === 'ORDER_NOT_DELIVERED') {
       return ResponseWrapper.error(
         'Chỉ đơn hàng đã giao thành công mới được yêu cầu hoàn tiền.',
         400
       );
     }
-
-    // 2. Check if refund already exists
-    const existingRefund = await getRefundByOrder(orderId);
-    if (existingRefund) {
-      return ResponseWrapper.error('Đơn hàng này đã có yêu cầu hoàn tiền đang xử lý.', 400);
+    if (error.message === 'ORDER_NOT_PAID') {
+      return ResponseWrapper.error('Chỉ đơn hàng đã thanh toán mới được yêu cầu hoàn tiền.', 400);
+    }
+    if (error.message === 'AMOUNT_TOO_HIGH') {
+      return ResponseWrapper.error('Số tiền hoàn không được vượt quá tổng tiền đơn hàng.', 400);
+    }
+    if (error.message === 'REFUND_ALREADY_EXISTS') {
+      return ResponseWrapper.error(
+        'Đơn hàng này đã có yêu cầu hoàn tiền đang xử lý hoặc đã hoàn thành.',
+        400
+      );
     }
 
-    // 3. Create Refund Request
-    const refundId = await createRefundRequest(auth.userId, orderId, amount, reason, images || []);
-
-    return ResponseWrapper.success({ refundId }, 'Gửi yêu cầu hoàn tiền thành công!');
-  } catch (error: any) {
     console.error('Create Refund Error:', error);
-    return ResponseWrapper.serverError(error.message, error);
+    return ResponseWrapper.serverError('Không thể tạo yêu cầu hoàn tiền', error);
   }
 }
+
+export const POST = withRateLimit(createRefundHandler, {
+  tag: 'refund_create',
+  limit: 5,
+  windowMs: 60 * 60 * 1000,
+});

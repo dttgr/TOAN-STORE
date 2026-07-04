@@ -1,22 +1,113 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useWishlist } from '@/contexts/WishlistContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useModal } from '@/contexts/ModalContext';
 import { Button } from '@/components/ui/Button';
-import { ShoppingCart, Truck, ShieldCheck, PartyPopper, Lightbulb } from 'lucide-react';
+import {
+  ShoppingCart,
+  Truck,
+  ShieldCheck,
+  PartyPopper,
+  Lightbulb,
+  Heart,
+  Bookmark,
+  Gift,
+  Tag,
+  Clock,
+} from 'lucide-react';
 import { formatCurrency } from '@/lib/utils/date-utils';
+import toast from 'react-hot-toast';
+
+type CartItemSnapshot = {
+  productId: number;
+  slug?: string;
+  name: string;
+  image: string;
+  price: number;
+  sale_price?: number;
+  size?: string;
+  color?: string;
+  quantity: number;
+  stock: number;
+  savedAt: string;
+};
+
+type AppliedPromo = {
+  code: string;
+  description?: string;
+  discountAmount: number;
+};
+
+type AppliedGiftCard = {
+  cardNumber: string;
+  balance: number;
+  expiresAt?: string | Date;
+};
 
 export default function CartPage() {
   const { t } = useLanguage();
-  const { cartItems, loading, updateQuantity, removeItem, clearCart } = useCart();
+  const { cartItems, loading, addToCart, updateQuantity, removeItem, clearCart } = useCart();
+  const { addToWishlist } = useWishlist();
   const { showAlert } = useModal();
-  const { user } = useAuth();
-  const [updating, setUpdating] = useState<number | null>(null);
+  const { user, loading: authLoading } = useAuth();
+  const [updating, setUpdating] = useState<number | string | null>(null);
+  const [savedForLater, setSavedForLater] = useState<CartItemSnapshot[]>([]);
+  const [promoCode, setPromoCode] = useState('');
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
+  const [giftCardNumber, setGiftCardNumber] = useState('');
+  const [giftCardPin, setGiftCardPin] = useState('');
+  const [giftCardLoading, setGiftCardLoading] = useState(false);
+  const [appliedGiftCard, setAppliedGiftCard] = useState<AppliedGiftCard | null>(null);
+
+  const savedForLaterKey = user ? `toan_store_save_for_later_${user.id}` : null;
+
+  useEffect(() => {
+    if (!savedForLaterKey) {
+      setSavedForLater([]);
+      return;
+    }
+
+    try {
+      const saved = localStorage.getItem(savedForLaterKey);
+      setSavedForLater(saved ? JSON.parse(saved) : []);
+    } catch {
+      setSavedForLater([]);
+    }
+  }, [savedForLaterKey]);
+
+  const persistSavedForLater = (items: CartItemSnapshot[]) => {
+    setSavedForLater(items);
+    if (savedForLaterKey) {
+      localStorage.setItem(savedForLaterKey, JSON.stringify(items));
+    }
+  };
+
+  const saveCheckoutDraft = (draft: {
+    promoCode?: string;
+    giftCardNumber?: string;
+    giftCardPin?: string;
+  }) => {
+    try {
+      const nextDraft = {
+        promoCode: draft.promoCode !== undefined ? draft.promoCode : appliedPromo?.code || '',
+        giftCardNumber:
+          draft.giftCardNumber !== undefined
+            ? draft.giftCardNumber
+            : appliedGiftCard?.cardNumber || '',
+        giftCardPin: draft.giftCardPin !== undefined ? draft.giftCardPin : giftCardPin || '',
+      };
+      sessionStorage.setItem('toan_store_checkout_discount_draft', JSON.stringify(nextDraft));
+    } catch {
+      // Session storage is only a convenience for prefilling checkout.
+    }
+  };
 
   const handleUpdateQuantity = async (itemId: number, newQuantity: number) => {
     if (newQuantity < 1) return;
@@ -37,6 +128,110 @@ export default function CartPage() {
     }
   };
 
+  const handleMoveToWishlist = async (itemId: number) => {
+    const item = cartItems.find((cartItem) => cartItem.id === itemId);
+    if (!item) return;
+
+    const updatingKey = `move-${itemId}`;
+    setUpdating(updatingKey);
+    const added = await addToWishlist({
+      id: item.productId,
+      slug: item.slug,
+      name: item.name,
+      category: '',
+      price: item.price,
+      image_url: item.image || '/placeholder.png',
+    });
+
+    if (added) {
+      await removeItem(item.id);
+    }
+    setUpdating(null);
+  };
+
+  const handleSavedToWishlist = async (item: CartItemSnapshot) => {
+    const added = await addToWishlist({
+      id: item.productId,
+      slug: item.slug || String(item.productId),
+      name: item.name,
+      category: '',
+      price: item.price,
+      image_url: item.image || '/placeholder.png',
+    });
+    if (added) {
+      handleRemoveSavedItem(item);
+      toast.success('Đã thêm vào danh sách yêu thích');
+    }
+  };
+
+  const handleSaveForLater = async (itemId: number) => {
+    const item = cartItems.find((cartItem) => cartItem.id === itemId);
+    if (!item) return;
+
+    const updatingKey = `save-${itemId}`;
+    setUpdating(updatingKey);
+    const removed = await removeItem(item.id);
+
+    if (removed) {
+      const snapshot: CartItemSnapshot = {
+        productId: item.productId,
+        slug: item.slug,
+        name: item.name,
+        image: item.image || '/placeholder.png',
+        price: item.price,
+        sale_price: item.sale_price,
+        size: item.size,
+        color: item.color,
+        quantity: item.quantity,
+        stock: item.stock,
+        savedAt: new Date().toISOString(),
+      };
+      const keyOf = (savedItem: CartItemSnapshot) =>
+        `${savedItem.productId}-${savedItem.size || ''}-${savedItem.color || ''}`;
+      const nextItems = [
+        snapshot,
+        ...savedForLater.filter((savedItem) => keyOf(savedItem) !== keyOf(snapshot)),
+      ];
+      persistSavedForLater(nextItems);
+      toast.success('Đã lưu sản phẩm để mua sau');
+    }
+
+    setUpdating(null);
+  };
+
+  const handleMoveSavedToCart = async (item: CartItemSnapshot) => {
+    const updatingKey = `restore-${item.productId}-${item.size || ''}-${item.color || ''}`;
+    setUpdating(updatingKey);
+    const added = await addToCart(item.productId, item.quantity, item.size, item.color);
+    if (added) {
+      persistSavedForLater(
+        savedForLater.filter(
+          (savedItem) =>
+            !(
+              savedItem.productId === item.productId &&
+              savedItem.size === item.size &&
+              savedItem.color === item.color
+            )
+        )
+      );
+      toast.success('Đã chuyển lại vào giỏ hàng');
+    }
+    setUpdating(null);
+  };
+
+  const handleRemoveSavedItem = (item: CartItemSnapshot) => {
+    persistSavedForLater(
+      savedForLater.filter(
+        (savedItem) =>
+          !(
+            savedItem.productId === item.productId &&
+            savedItem.size === item.size &&
+            savedItem.color === item.color
+          )
+      )
+    );
+  };
+
   const handleClearCart = async () => {
     showAlert({
       title: t.cart.clear_cart_confirm_title,
@@ -52,12 +247,117 @@ export default function CartPage() {
     });
   };
 
-  // local formatPrice removed, using import from @/lib/date-utils
-
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shippingFee = subtotal > 1000000 ? 0 : 30000; // Miễn phí ship cho đơn > 1 triệu
+  const freeShippingThreshold = 1000000;
+  const freeShippingRemaining = Math.max(freeShippingThreshold - subtotal, 0);
+  const freeShippingProgress = Math.min((subtotal / freeShippingThreshold) * 100, 100);
   const tax = Math.round(subtotal * 0.1); // VAT 10%
-  const total = subtotal + shippingFee + tax;
+  const promoDiscount = Math.min(appliedPromo?.discountAmount || 0, subtotal + shippingFee + tax);
+  const giftCardDiscount = Math.min(
+    appliedGiftCard?.balance || 0,
+    Math.max(subtotal + shippingFee + tax - promoDiscount, 0)
+  );
+  const total = Math.max(subtotal + shippingFee + tax - promoDiscount - giftCardDiscount, 0);
+
+  const handleApplyPromo = async () => {
+    const code = promoCode.trim().toUpperCase();
+    if (!code) {
+      toast.error('Vui lòng nhập mã giảm giá');
+      return;
+    }
+
+    try {
+      setPromoLoading(true);
+      const response = await fetch('/api/promo-codes/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code,
+          orderAmount: subtotal + shippingFee + tax,
+          items: cartItems.map((item) => ({ productId: item.productId })),
+        }),
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        const nextPromo: AppliedPromo = {
+          code: result.data.code || code,
+          description: result.data.description,
+          discountAmount: Number(result.data.discountAmount || 0),
+        };
+        setAppliedPromo(nextPromo);
+        setPromoCode(nextPromo.code);
+        saveCheckoutDraft({ promoCode: nextPromo.code });
+        toast.success(`Đã áp dụng mã giảm ${formatCurrency(nextPromo.discountAmount)}`);
+      } else {
+        toast.error(result.message || result.error || 'Mã giảm giá không hợp lệ');
+      }
+    } catch {
+      toast.error('Không thể kiểm tra mã giảm giá');
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    saveCheckoutDraft({ promoCode: '' });
+  };
+
+  const handleApplyGiftCard = async () => {
+    const cardNumber = giftCardNumber.trim();
+    const pin = giftCardPin.trim();
+    if (!cardNumber || !pin) {
+      toast.error('Vui lòng nhập số thẻ và mã PIN');
+      return;
+    }
+
+    try {
+      setGiftCardLoading(true);
+      const response = await fetch('/api/gift-cards/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardNumber, pin }),
+      });
+      const result = await response.json();
+
+      if (result.success) {
+        const nextGiftCard: AppliedGiftCard = {
+          cardNumber,
+          balance: Number(result.data.balance || 0),
+          expiresAt: result.data.expiresAt,
+        };
+        setAppliedGiftCard(nextGiftCard);
+        saveCheckoutDraft({ giftCardNumber: cardNumber, giftCardPin: pin });
+        toast.success('Đã áp dụng thẻ quà tặng trong giỏ hàng');
+      } else {
+        toast.error(result.message || result.error || 'Thẻ quà tặng không hợp lệ');
+      }
+    } catch {
+      toast.error('Không thể kiểm tra thẻ quà tặng');
+    } finally {
+      setGiftCardLoading(false);
+    }
+  };
+
+  const handleRemoveGiftCard = () => {
+    setAppliedGiftCard(null);
+    setGiftCardPin('');
+    saveCheckoutDraft({ giftCardNumber: '', giftCardPin: '' });
+  };
+
+  // ⚠️ QUAN TRỌNG: Kiểm tra authLoading TRƯỚC, tránh flash màn hình "Đăng nhập" khi refresh
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
+          <p className="text-gray-600">{t.common.loading}</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -68,17 +368,6 @@ export default function CartPage() {
           <Link href="/sign-in">
             <Button className="rounded-full px-6 py-6">{t.common.login}</Button>
           </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-gray-600">{t.common.loading}</p>
         </div>
       </div>
     );
@@ -96,7 +385,7 @@ export default function CartPage() {
                 {cartItems.length > 0 ? `${cartItems.length} ${t.orders.items}` : t.cart.empty}
               </p>
             </div>
-            <Link href="/" className="text-blue-600 hover:text-blue-800">
+            <Link href="/" className="text-zinc-600 hover:text-zinc-800">
               ← {t.common.product || 'Shop'}
             </Link>
           </div>
@@ -134,9 +423,9 @@ export default function CartPage() {
                       variant="ghost"
                       size="sm"
                       onClick={handleClearCart}
-                      className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50 rounded-full font-medium"
                     >
-                      {t.cart.remove}
+                      {t.filters.clear_all}
                     </Button>
                   </div>
                 </div>
@@ -158,7 +447,7 @@ export default function CartPage() {
                         {/* Product Info */}
                         <div className="flex-1">
                           <Link href={`/products/${item.slug || item.productId}`}>
-                            <h3 className="font-helvetica-medium text-lg hover:text-blue-600 cursor-pointer">
+                            <h3 className="font-helvetica-medium text-lg hover:text-zinc-600 cursor-pointer">
                               {item.name}
                             </h3>
                           </Link>
@@ -218,22 +507,219 @@ export default function CartPage() {
                             </div>
                           </div>
 
-                          {/* Remove Button */}
-                          <Button
-                            variant="link"
-                            size="sm"
-                            onClick={() => handleRemoveItem(item.id)}
-                            disabled={updating === item.id}
-                            className="mt-2 text-red-600 hover:text-red-800 p-0 h-auto font-normal"
-                          >
-                            {updating === item.id ? t.common.loading : t.cart.remove}
-                          </Button>
+                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <Button
+                              variant="link"
+                              size="sm"
+                              onClick={() => handleMoveToWishlist(item.id)}
+                              disabled={updating === item.id || updating === `move-${item.id}`}
+                              className="p-0 h-auto font-normal text-gray-700 hover:text-black inline-flex items-center gap-1.5"
+                            >
+                              <Heart className="h-4 w-4" />
+                              {updating === `move-${item.id}`
+                                ? t.common.loading
+                                : t.cart.move_to_wishlist}
+                            </Button>
+                            <Button
+                              variant="link"
+                              size="sm"
+                              onClick={() => handleSaveForLater(item.id)}
+                              disabled={
+                                updating === item.id ||
+                                updating === `move-${item.id}` ||
+                                updating === `save-${item.id}`
+                              }
+                              className="p-0 h-auto font-normal text-gray-700 hover:text-black inline-flex items-center gap-1.5"
+                            >
+                              <Bookmark className="h-4 w-4" />
+                              {updating === `save-${item.id}`
+                                ? t.common.loading
+                                : t.cart.save_for_later}
+                            </Button>
+                            <Button
+                              variant="link"
+                              size="sm"
+                              onClick={() => handleRemoveItem(item.id)}
+                              disabled={updating === item.id || updating === `move-${item.id}`}
+                              className="text-red-600 hover:text-red-700 p-0 h-auto font-normal"
+                            >
+                              {updating === item.id ? t.common.loading : t.cart.remove}
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
+
+              {savedForLater.length > 0 && (
+                <div className="mt-6 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                  {/* Header */}
+                  <div className="px-6 py-4 bg-gray-50 border-b flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Bookmark className="w-5 h-5 text-gray-700" />
+                      <h2 className="text-base font-bold text-gray-900">Lưu mua sau</h2>
+                      <span className="bg-gray-200 text-gray-700 text-xs font-bold px-2 py-0.5 rounded-full">
+                        {savedForLater.length}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-400 hidden sm:block">
+                      Lưu trên thiết bị này · Chuyển vào giỏ khi sẵn sàng
+                    </p>
+                  </div>
+
+                  <div className="divide-y divide-gray-100">
+                    {savedForLater.map((item) => {
+                      const updatingKey = `restore-${item.productId}-${item.size || ''}-${item.color || ''}`;
+                      const effectivePrice =
+                        item.sale_price && item.sale_price < item.price
+                          ? item.sale_price
+                          : item.price;
+                      const hasDiscount = item.sale_price && item.sale_price < item.price;
+                      const discountPct = hasDiscount
+                        ? Math.round(((item.price - item.sale_price!) / item.price) * 100)
+                        : 0;
+
+                      // Tính thời gian đã lưu
+                      const savedMs = Date.now() - new Date(item.savedAt).getTime();
+                      const savedMins = Math.floor(savedMs / 60000);
+                      const savedHours = Math.floor(savedMins / 60);
+                      const savedDays = Math.floor(savedHours / 24);
+                      const savedLabel =
+                        savedDays > 0
+                          ? `${savedDays} ngày trước`
+                          : savedHours > 0
+                            ? `${savedHours} giờ trước`
+                            : savedMins > 0
+                              ? `${savedMins} phút trước`
+                              : 'Vừa lưu';
+
+                      return (
+                        <div
+                          key={`${item.productId}-${item.size || ''}-${item.color || ''}`}
+                          className="p-4 sm:p-6 hover:bg-gray-50 transition-colors"
+                        >
+                          <div className="flex items-start gap-4">
+                            {/* Ảnh sản phẩm */}
+                            <Link
+                              href={`/products/${item.slug || item.productId}`}
+                              className="relative shrink-0"
+                            >
+                              <Image
+                                src={item.image || '/placeholder.png'}
+                                alt={item.name}
+                                width={88}
+                                height={88}
+                                className="h-20 w-20 sm:h-24 sm:w-24 rounded-xl object-cover border border-gray-100"
+                              />
+                              {/* Badge số lượng */}
+                              {item.quantity > 1 && (
+                                <span className="absolute -top-1.5 -right-1.5 bg-gray-800 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
+                                  {item.quantity}
+                                </span>
+                              )}
+                              {/* Badge giảm giá */}
+                              {hasDiscount && (
+                                <span className="absolute -bottom-1.5 -left-1.5 bg-red-600 text-white text-[10px] font-black rounded-full px-1.5 py-0.5">
+                                  -{discountPct}%
+                                </span>
+                              )}
+                            </Link>
+
+                            {/* Thông tin sản phẩm */}
+                            <div className="flex-1 min-w-0">
+                              <Link href={`/products/${item.slug || item.productId}`}>
+                                <h3 className="font-semibold text-gray-900 hover:text-gray-600 transition-colors line-clamp-2 text-sm sm:text-base">
+                                  {item.name}
+                                </h3>
+                              </Link>
+
+                              {/* Thuộc tính (size/color) */}
+                              {(item.size || item.color) && (
+                                <div className="mt-1 flex flex-wrap gap-2">
+                                  {item.size && (
+                                    <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
+                                      {t.cart.size}:{' '}
+                                      <span className="font-semibold text-gray-700">
+                                        {item.size}
+                                      </span>
+                                    </span>
+                                  )}
+                                  {item.color && (
+                                    <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
+                                      Màu:{' '}
+                                      <span className="font-semibold text-gray-700">
+                                        {item.color}
+                                      </span>
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+
+                              {/* Giá */}
+                              <div className="mt-2 flex items-baseline gap-2">
+                                <span className="font-bold text-gray-900">
+                                  {formatCurrency(effectivePrice)}
+                                </span>
+                                {hasDiscount && (
+                                  <span className="text-xs text-gray-400 line-through">
+                                    {formatCurrency(item.price)}
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Số lượng & thời gian */}
+                              <div className="mt-1 flex items-center gap-3 text-xs text-gray-400">
+                                <span className="flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  {savedLabel}
+                                </span>
+                                {item.quantity > 1 && <span>Số lượng: {item.quantity}</span>}
+                              </div>
+
+                              {/* Nút hành động */}
+                              <div className="mt-3 flex flex-wrap gap-3">
+                                <Button
+                                  variant="link"
+                                  size="sm"
+                                  onClick={() => handleMoveSavedToCart(item)}
+                                  disabled={updating === updatingKey}
+                                  className="p-0 h-auto text-sm font-semibold text-black hover:text-gray-600 flex items-center gap-1"
+                                >
+                                  <ShoppingCart className="w-3.5 h-3.5" />
+                                  {updating === updatingKey
+                                    ? t.common.loading
+                                    : t.common.add_to_bag || 'Thêm vào giỏ'}
+                                </Button>
+                                <span className="text-gray-200">|</span>
+                                <Button
+                                  variant="link"
+                                  size="sm"
+                                  onClick={() => handleSavedToWishlist(item)}
+                                  className="p-0 h-auto text-sm font-normal text-gray-500 hover:text-red-500 flex items-center gap-1"
+                                >
+                                  <Heart className="w-3.5 h-3.5" />
+                                  {t.cart.move_to_wishlist}
+                                </Button>
+                                <span className="text-gray-200">|</span>
+                                <Button
+                                  variant="link"
+                                  size="sm"
+                                  onClick={() => handleRemoveSavedItem(item)}
+                                  className="p-0 h-auto text-sm font-normal text-red-600 hover:text-red-700"
+                                >
+                                  {t.cart.remove}
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Order Summary */}
@@ -253,11 +739,19 @@ export default function CartPage() {
                     <span>{t.cart.shipping}:</span>
                     <span>
                       {shippingFee === 0 ? (
-                        <span className="text-green-600">{t.checkout.free}</span>
+                        <span className="text-zinc-600">{t.checkout.free}</span>
                       ) : (
                         formatCurrency(shippingFee)
                       )}
                     </span>
+                  </div>
+
+                  <div className="flex items-start justify-between gap-4 text-sm text-gray-600">
+                    <span className="inline-flex items-center gap-2">
+                      <Clock className="h-4 w-4" />
+                      {t.cart.delivery_estimate}
+                    </span>
+                    <span className="text-right text-gray-900">{t.cart.business_days}</span>
                   </div>
 
                   <div className="flex justify-between">
@@ -266,17 +760,134 @@ export default function CartPage() {
                   </div>
 
                   {shippingFee === 0 && subtotal < 1000000 && (
-                    <div className="text-sm text-green-600 bg-green-50 p-3 rounded flex items-center">
+                    <div className="text-sm text-zinc-600 bg-zinc-50 p-3 rounded flex items-center">
                       <PartyPopper className="w-4 h-4 mr-2" />
                       {t.cart.free_shipping_msg}
                     </div>
                   )}
 
                   {shippingFee > 0 && (
-                    <div className="text-sm text-blue-600 bg-blue-50 p-3 rounded flex items-center">
-                      <Lightbulb className="w-4 h-4 mr-2" />
-                      {t.cart.free_shipping_msg}{' '}
-                      {/* Simplify logic for now, or add specific key if needed */}
+                    <div className="space-y-3 text-sm text-zinc-700 bg-zinc-50 p-3 rounded">
+                      <div className="flex items-center">
+                        <Lightbulb className="w-4 h-4 mr-2" />
+                        <span>
+                          Mua thêm {formatCurrency(freeShippingRemaining)} để được miễn phí vận
+                          chuyển.
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all"
+                          style={{ width: `${freeShippingProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-lg border border-gray-200 p-4 space-y-4">
+                    <div>
+                      <label className="mb-2 flex items-center gap-2 text-sm font-medium text-gray-900">
+                        <Tag className="h-4 w-4" />
+                        {t.cart.voucher_code}
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          value={promoCode}
+                          onChange={(event) => setPromoCode(event.target.value)}
+                          placeholder={t.cart.enter_code}
+                          className="min-w-0 flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleApplyPromo}
+                          disabled={promoLoading || subtotal <= 0}
+                          className="shrink-0"
+                        >
+                          {promoLoading ? t.common.loading : t.cart.apply}
+                        </Button>
+                      </div>
+                      {appliedPromo && (
+                        <div className="mt-2 flex items-center justify-between gap-3 rounded bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">
+                          <span>
+                            {appliedPromo.code}:{' '}
+                            <span className="text-emerald-700 font-semibold">
+                              -{formatCurrency(appliedPromo.discountAmount)}
+                            </span>
+                          </span>
+                          <button
+                            onClick={handleRemovePromo}
+                            className="font-medium underline text-emerald-700 hover:text-emerald-800"
+                          >
+                            Gỡ
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="mb-2 flex items-center gap-2 text-sm font-medium text-gray-900">
+                        <Gift className="h-4 w-4" />
+                        {t.cart.gift_card}
+                      </label>
+                      <div className="space-y-2">
+                        <input
+                          value={giftCardNumber}
+                          onChange={(event) => setGiftCardNumber(event.target.value)}
+                          placeholder={t.cart.card_number_16}
+                          inputMode="numeric"
+                          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
+                        />
+                        <div className="flex gap-2">
+                          <input
+                            value={giftCardPin}
+                            onChange={(event) => setGiftCardPin(event.target.value)}
+                            placeholder={t.cart.pin}
+                            type="password"
+                            inputMode="numeric"
+                            className="min-w-0 flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-black"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={handleApplyGiftCard}
+                            disabled={giftCardLoading || subtotal <= 0}
+                            className="shrink-0"
+                          >
+                            {giftCardLoading ? t.common.loading : t.cart.apply}
+                          </Button>
+                        </div>
+                      </div>
+                      {appliedGiftCard && (
+                        <div className="mt-2 flex items-center justify-between gap-3 rounded bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">
+                          <span>
+                            Số dư:{' '}
+                            <span className="text-emerald-700 font-semibold">
+                              {formatCurrency(appliedGiftCard.balance)}
+                            </span>
+                          </span>
+                          <button
+                            onClick={handleRemoveGiftCard}
+                            className="font-medium underline text-emerald-700 hover:text-emerald-800"
+                          >
+                            Gỡ
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {promoDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-600 font-semibold">
+                      <span>Giảm giá:</span>
+                      <span>-{formatCurrency(promoDiscount)}</span>
+                    </div>
+                  )}
+
+                  {giftCardDiscount > 0 && (
+                    <div className="flex justify-between text-emerald-600 font-semibold">
+                      <span>Thẻ quà tặng:</span>
+                      <span>-{formatCurrency(giftCardDiscount)}</span>
                     </div>
                   )}
 
@@ -312,13 +923,13 @@ export default function CartPage() {
                       <div className="mb-2 flex justify-center">
                         <Truck className="w-6 h-6" />
                       </div>
-                      <p>{t.footer.shipping}</p>
+                      <p>{t.cart.shipping_delivery}</p>
                     </div>
                     <div>
                       <div className="mb-2 flex justify-center">
                         <ShieldCheck className="w-6 h-6" />
                       </div>
-                      <p>{t.common.security}</p>
+                      <p>{t.cart.security_cart}</p>
                     </div>
                     {/* ... other icons ... */}
                   </div>

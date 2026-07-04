@@ -6,6 +6,18 @@ import { verifyAuth, checkAdminAuth } from '@/lib/auth/auth';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { createNotification } from '@/lib/notifications/notifications';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { stripHtmlTags } from '@/lib/security/sanitize';
+
+const NEWS_COMMENT_MAX_LENGTH = 1000;
+
+function normalizeComment(value: unknown) {
+  return stripHtmlTags(typeof value === 'string' ? value : '').trim();
+}
+
+function normalizeCommentId(value: unknown) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 /**
  * GET - Lấy danh sách bình luận của bài viết news.
@@ -59,7 +71,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return ResponseWrapper.success(comments);
   } catch (error) {
     console.error('Error fetching news comments:', error);
-    return ResponseWrapper.serverError('Lỗi khi tải bình luận', error);
+    return ResponseWrapper.success(
+      [],
+      'Comments unavailable - returning empty list',
+      200,
+      undefined,
+      {
+        degraded: true,
+      }
+    );
   }
 }
 
@@ -83,10 +103,28 @@ async function postCommentHandler(
 
     const userId = Number(session.userId);
     const { slug } = await params;
-    const { comment, parent_id } = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
 
-    if (!comment || comment.trim().length < 2) {
+    const { comment, parent_id } = body;
+    const cleanComment = normalizeComment(comment);
+    const parentId = parent_id ? normalizeCommentId(parent_id) : null;
+
+    if (cleanComment.length < 2) {
       return ResponseWrapper.error('Bình luận quá ngắn', 400);
+    }
+    if (cleanComment.length > NEWS_COMMENT_MAX_LENGTH) {
+      return ResponseWrapper.error(
+        `Bình luận không được vượt quá ${NEWS_COMMENT_MAX_LENGTH} ký tự`,
+        400
+      );
+    }
+    if (parent_id && !parentId) {
+      return ResponseWrapper.error('Bình luận cha không hợp lệ', 400);
     }
 
     // Lấy news_id từ slug
@@ -102,25 +140,37 @@ async function postCommentHandler(
 
     const newsId = news.id;
 
+    if (parentId) {
+      const [parentComment] = await db
+        .select({ id: newsComments.id })
+        .from(newsComments)
+        .where(and(eq(newsComments.id, parentId), eq(newsComments.newsId, newsId)))
+        .limit(1);
+
+      if (!parentComment) {
+        return ResponseWrapper.error('Bình luận cha không tồn tại trong bài viết này', 400);
+      }
+    }
+
     // Lưu bình luận
     const [result] = await db.insert(newsComments).values({
       newsId,
       userId,
-      comment,
+      comment: cleanComment,
       status: 'approved',
-      parentId: parent_id ? Number(parent_id) : null,
+      parentId,
     });
 
     const insertId = result.insertId;
 
     // --- Trigger Notification if it's a reply ---
-    if (parent_id) {
+    if (parentId) {
       try {
         // Get the author of the parent comment
         const [parentComment] = await db
           .select({ userId: newsComments.userId })
           .from(newsComments)
-          .where(eq(newsComments.id, Number(parent_id)))
+          .where(eq(newsComments.id, parentId))
           .limit(1);
 
         if (parentComment && parentComment.userId !== userId) {
@@ -159,8 +209,8 @@ async function postCommentHandler(
     return ResponseWrapper.success(
       {
         id: insertId,
-        comment,
-        parent_id: parent_id || null,
+        comment: cleanComment,
+        parent_id: parentId,
         is_edited: 0,
         created_at: new Date().toISOString(),
         user_name: name,
@@ -189,13 +239,35 @@ export async function PATCH(
       return ResponseWrapper.unauthorized();
     }
 
-    const { commentId, comment } = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
+
+    const { commentId, comment } = body;
+    const numericCommentId = normalizeCommentId(commentId);
+    const cleanComment = normalizeComment(comment);
+
+    if (!numericCommentId) {
+      return ResponseWrapper.error('commentId không hợp lệ', 400);
+    }
+    if (cleanComment.length < 2) {
+      return ResponseWrapper.error('Bình luận quá ngắn', 400);
+    }
+    if (cleanComment.length > NEWS_COMMENT_MAX_LENGTH) {
+      return ResponseWrapper.error(
+        `Bình luận không được vượt quá ${NEWS_COMMENT_MAX_LENGTH} ký tự`,
+        400
+      );
+    }
 
     // Kiểm tra quyền sở hữu
     const [existing] = await db
       .select({ userId: newsComments.userId })
       .from(newsComments)
-      .where(eq(newsComments.id, Number(commentId)))
+      .where(eq(newsComments.id, numericCommentId))
       .limit(1);
 
     if (!existing) {
@@ -209,11 +281,11 @@ export async function PATCH(
     await db
       .update(newsComments)
       .set({
-        comment,
+        comment: cleanComment,
         isEdited: 1,
         updatedAt: new Date(),
       })
-      .where(eq(newsComments.id, Number(commentId)));
+      .where(eq(newsComments.id, numericCommentId));
 
     return ResponseWrapper.success(null, 'Cập nhật thành công');
   } catch (error) {
@@ -236,13 +308,24 @@ export async function DELETE(
       return ResponseWrapper.unauthorized();
     }
 
-    const { commentId } = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
+
+    const { commentId } = body;
+    const numericCommentId = normalizeCommentId(commentId);
+    if (!numericCommentId) {
+      return ResponseWrapper.error('commentId không hợp lệ', 400);
+    }
 
     // Kiểm tra quyền sở hữu (hoặc admin)
     const [existing] = await db
       .select({ userId: newsComments.userId })
       .from(newsComments)
-      .where(eq(newsComments.id, Number(commentId)))
+      .where(eq(newsComments.id, numericCommentId))
       .limit(1);
 
     if (!existing) {
@@ -258,7 +341,7 @@ export async function DELETE(
     await db
       .delete(newsComments)
       .where(
-        or(eq(newsComments.id, Number(commentId)), eq(newsComments.parentId, Number(commentId)))
+        or(eq(newsComments.id, numericCommentId), eq(newsComments.parentId, numericCommentId))
       );
 
     return ResponseWrapper.success(null, 'Xóa bình luận thành công');

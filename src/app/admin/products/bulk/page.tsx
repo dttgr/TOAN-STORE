@@ -114,7 +114,7 @@ export default function BulkImportPage() {
           {/* Import Section */}
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Upload className="w-5 h-5 text-green-600" />
+              <Upload className="w-5 h-5 text-zinc-600" />
               Import Sản phẩm
             </h2>
 
@@ -171,7 +171,7 @@ export default function BulkImportPage() {
           {/* Export Section */}
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Download className="w-5 h-5 text-blue-600" />
+              <Download className="w-5 h-5 text-zinc-600" />
               Export Sản phẩm
             </h2>
             <p className="text-sm text-gray-600 mb-6">
@@ -190,7 +190,7 @@ export default function BulkImportPage() {
 
         {/* Results */}
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 text-sm">
+          <div className="bg-rose-50 border border-rose-100 text-rose-700 rounded-lg p-4 font-medium text-sm">
             {error}
           </div>
         )}
@@ -199,13 +199,13 @@ export default function BulkImportPage() {
           <div className="bg-white rounded-lg shadow p-6">
             <h3 className="text-lg font-semibold mb-4">Kết quả Import</h3>
             <div className="grid grid-cols-3 gap-4 mb-4">
-              <div className="bg-green-50 rounded-lg p-4 text-center">
-                <p className="text-2xl font-bold text-green-600">{result.imported}</p>
-                <p className="text-sm text-green-700">Thành công</p>
+              <div className="bg-zinc-50 rounded-lg p-4 text-center">
+                <p className="text-2xl font-bold text-zinc-600">{result.imported}</p>
+                <p className="text-sm text-zinc-700">Thành công</p>
               </div>
-              <div className="bg-red-50 rounded-lg p-4 text-center">
-                <p className="text-2xl font-bold text-red-600">{result.skipped}</p>
-                <p className="text-sm text-red-700">Bỏ qua</p>
+              <div className="bg-zinc-50 rounded-lg p-4 text-center">
+                <p className="text-2xl font-bold text-zinc-600">{result.skipped}</p>
+                <p className="text-sm text-zinc-700">Bỏ qua</p>
               </div>
               <div className="bg-gray-50 rounded-lg p-4 text-center">
                 <p className="text-2xl font-bold text-gray-600">{result.total}</p>
@@ -214,8 +214,8 @@ export default function BulkImportPage() {
             </div>
             {result.errors.length > 0 && (
               <div>
-                <p className="text-sm font-medium text-red-600 mb-2">Chi tiết lỗi:</p>
-                <ul className="text-xs text-red-500 space-y-1 max-h-40 overflow-y-auto">
+                <p className="text-sm font-medium text-zinc-600 mb-2">Chi tiết lỗi:</p>
+                <ul className="text-xs text-zinc-500 space-y-1 max-h-40 overflow-y-auto">
                   {result.errors.map((err, i) => (
                     <li key={i}>• {err}</li>
                   ))}

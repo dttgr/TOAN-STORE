@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { verifyAuth } from '@/lib/auth/auth';
 import { db } from '@/lib/db/drizzle';
 import { users as usersTable, vouchers as vouchersTable, pointTransactions } from '@/lib/db/schema';
 import { eq, and, isNull, or, gt, sql, asc } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Đổi Điểm Thưởng Lấy Voucher
@@ -94,7 +95,7 @@ export async function GET() {
  * Bảo mật chống Race Condition:
  * - Transaction + Row Lock (forUpdate) đảm bảo tính toàn vẹn dữ liệu.
  */
-export async function POST(request: NextRequest) {
+async function redeemVoucherHandler(request: NextRequest) {
   try {
     const user = await verifyAuth();
     if (!user) {
@@ -204,3 +205,9 @@ export async function POST(request: NextRequest) {
     return ResponseWrapper.serverError('Lỗi hệ thống, vui lòng thử lại sau', error);
   }
 }
+
+export const POST = withRateLimit(redeemVoucherHandler, {
+  tag: 'user_redeem',
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+});

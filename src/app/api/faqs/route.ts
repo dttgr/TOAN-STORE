@@ -15,7 +15,11 @@ export async function GET(request: NextRequest) {
 
     const filters = [eq(faqsTable.isActive, 1), eq(faqCategories.isActive, 1)];
     if (categoryId) {
-      filters.push(eq(faqsTable.categoryId, Number(categoryId)));
+      const numericCategoryId = Number(categoryId);
+      if (!Number.isInteger(numericCategoryId) || numericCategoryId <= 0) {
+        return ResponseWrapper.badRequest('categoryId không hợp lệ');
+      }
+      filters.push(eq(faqsTable.categoryId, numericCategoryId));
     }
 
     const faqs = await db
@@ -53,6 +57,15 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error fetching FAQs:', error);
-    return ResponseWrapper.serverError('Không thể tải danh sách câu hỏi', error);
+    return ResponseWrapper.success(
+      {
+        faqs: [],
+        categories: [],
+      },
+      'FAQs unavailable - returning empty list',
+      200,
+      undefined,
+      { degraded: true }
+    );
   }
 }

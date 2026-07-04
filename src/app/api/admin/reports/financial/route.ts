@@ -1,10 +1,12 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { orders as ordersTable, orderItems, refunds, giftCardTransactions } from '@/lib/db/schema';
-import { eq, and, gte, lte, ne, sql, count, sum, desc, asc } from 'drizzle-orm';
+import { eq, and, gte, lte, sql, count, sum, desc, asc } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
+
+const REVENUE_STATUS_FILTER = sql`${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`;
 
 /**
  * API Báo cáo Tài chính Chi tiết (Financial Report).
@@ -19,11 +21,11 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
  * - Phân tích theo ngày/tuần/tháng
  * - So sánh với kỳ trước (Period-over-Period)
  *
- * Bảo mật: Yêu cầu quyền `read:settings` hoặc Super Admin.
+ * Bảo mật: Yêu cầu quyền `read:reports` hoặc Super Admin.
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await requirePermission(['read:settings', 'read:audit_logs']);
+    const admin = await requirePermission('read:reports');
     if (!admin) {
       return ResponseWrapper.forbidden('Bạn không có quyền xem báo cáo tài chính');
     }
@@ -39,6 +41,7 @@ export async function GET(request: NextRequest) {
     let dateFormat = '%Y-%m-%d';
     if (groupBy === 'week') dateFormat = '%Y-W%v';
     if (groupBy === 'month') dateFormat = '%Y-%m';
+    const topProductRevenueExpr = sql<number>`SUM(${orderItems.quantity} * ${orderItems.unitPrice})`;
 
     // Tính khoảng thời gian kỳ trước (để so sánh)
     const startMs = new Date(startDate).getTime();
@@ -62,7 +65,13 @@ export async function GET(request: NextRequest) {
         .select({
           period: sql<string>`DATE_FORMAT(${ordersTable.placedAt}, ${dateFormat})`.as('period'),
           totalRevenue: sum(ordersTable.total),
-          netRevenue: sql<number>`SUM(${ordersTable.subtotal} - ${ordersTable.discount} - ${ordersTable.voucherDiscount} - ${ordersTable.giftcardDiscount})`,
+          netRevenue: sql<number>`
+            SUM(
+              ${ordersTable.subtotal}
+              - ${ordersTable.discount}
+              - ${ordersTable.giftcardDiscount}
+            )
+          `,
           orderCount: count(ordersTable.id),
           avgOrderValue: sql<number>`AVG(${ordersTable.total})`,
           totalTax: sum(ordersTable.tax),
@@ -73,7 +82,7 @@ export async function GET(request: NextRequest) {
           and(
             gte(ordersTable.placedAt, sql`${startDate}`),
             lte(ordersTable.placedAt, sql`DATE_ADD(${endDate}, INTERVAL 1 DAY)`),
-            ne(ordersTable.status, 'cancelled')
+            REVENUE_STATUS_FILTER
           )
         )
         .groupBy(sql`period`)
@@ -88,8 +97,16 @@ export async function GET(request: NextRequest) {
           totalDiscount: sum(ordersTable.discount),
           totalVoucherDiscount: sum(ordersTable.voucherDiscount),
           totalGiftcardDiscount: sum(ordersTable.giftcardDiscount),
+          totalMembershipDiscount: sum(ordersTable.membershipDiscount),
           totalShipping: sum(ordersTable.shippingFee),
           orderCount: count(ordersTable.id),
+          netRevenue: sql<number>`
+            SUM(
+              ${ordersTable.subtotal}
+              - ${ordersTable.discount}
+              - ${ordersTable.giftcardDiscount}
+            )
+          `,
           avgOrderValue: sql<number>`AVG(${ordersTable.total})`,
           deliveredCount: sql<number>`SUM(CASE WHEN ${ordersTable.status} = 'delivered' THEN 1 ELSE 0 END)`,
           deliveredRevenue: sql<number>`SUM(CASE WHEN ${ordersTable.status} = 'delivered' THEN ${ordersTable.total} ELSE 0 END)`,
@@ -99,7 +116,7 @@ export async function GET(request: NextRequest) {
           and(
             gte(ordersTable.placedAt, sql`${startDate}`),
             lte(ordersTable.placedAt, sql`DATE_ADD(${endDate}, INTERVAL 1 DAY)`),
-            ne(ordersTable.status, 'cancelled')
+            REVENUE_STATUS_FILTER
           )
         ),
 
@@ -108,8 +125,8 @@ export async function GET(request: NextRequest) {
         .select({
           totalRefunds: sum(refunds.amount),
           refundCount: count(refunds.id),
-          approvedRefunds: sql<number>`SUM(CASE WHEN ${refunds.status} = 'approved' THEN ${refunds.amount} ELSE 0 END)`,
-          approvedCount: sql<number>`SUM(CASE WHEN ${refunds.status} = 'approved' THEN 1 ELSE 0 END)`,
+          approvedRefunds: sql<number>`SUM(CASE WHEN ${refunds.status} = 'completed' THEN ${refunds.amount} ELSE 0 END)`,
+          approvedCount: sql<number>`SUM(CASE WHEN ${refunds.status} = 'completed' THEN 1 ELSE 0 END)`,
           pendingRefunds: sql<number>`SUM(CASE WHEN ${refunds.status} = 'pending' THEN ${refunds.amount} ELSE 0 END)`,
           pendingCount: sql<number>`SUM(CASE WHEN ${refunds.status} = 'pending' THEN 1 ELSE 0 END)`,
         })
@@ -127,15 +144,28 @@ export async function GET(request: NextRequest) {
           totalPromotionDiscount: sum(ordersTable.discount),
           totalVoucherDiscount: sum(ordersTable.voucherDiscount),
           totalGiftcardDiscount: sum(ordersTable.giftcardDiscount),
-          totalAllDiscounts: sql<number>`SUM(${ordersTable.discount} + ${ordersTable.voucherDiscount} + ${ordersTable.giftcardDiscount})`,
-          ordersWithDiscount: sql<number>`SUM(CASE WHEN (${ordersTable.discount} + ${ordersTable.voucherDiscount} + ${ordersTable.giftcardDiscount}) > 0 THEN 1 ELSE 0 END)`,
+          totalMembershipDiscount: sum(ordersTable.membershipDiscount),
+          totalAllDiscounts: sql<number>`
+            SUM(
+              ${ordersTable.discount}
+              + ${ordersTable.giftcardDiscount}
+            )
+          `,
+          ordersWithDiscount: sql<number>`
+            SUM(
+              CASE WHEN (
+                ${ordersTable.discount}
+                + ${ordersTable.giftcardDiscount}
+              ) > 0 THEN 1 ELSE 0 END
+            )
+          `,
         })
         .from(ordersTable)
         .where(
           and(
             gte(ordersTable.placedAt, sql`${startDate}`),
             lte(ordersTable.placedAt, sql`DATE_ADD(${endDate}, INTERVAL 1 DAY)`),
-            ne(ordersTable.status, 'cancelled')
+            REVENUE_STATUS_FILTER
           )
         ),
 
@@ -151,7 +181,7 @@ export async function GET(request: NextRequest) {
           and(
             gte(ordersTable.placedAt, sql`${prevStart}`),
             lte(ordersTable.placedAt, sql`DATE_ADD(${prevEnd}, INTERVAL 1 DAY)`),
-            ne(ordersTable.status, 'cancelled')
+            REVENUE_STATUS_FILTER
           )
         ),
 
@@ -177,7 +207,7 @@ export async function GET(request: NextRequest) {
           productId: orderItems.productId,
           productName: sql<string>`MAX(${orderItems.productName})`,
           totalQuantity: sum(orderItems.quantity),
-          totalRevenue: sql<number>`SUM(${orderItems.quantity} * ${orderItems.unitPrice})`,
+          totalRevenue: topProductRevenueExpr,
           totalCost: sql<number>`SUM(${orderItems.quantity} * ${orderItems.costPrice})`,
           profit: sql<number>`SUM(${orderItems.quantity} * (${orderItems.unitPrice} - ${orderItems.costPrice}))`,
         })
@@ -191,7 +221,7 @@ export async function GET(request: NextRequest) {
           )
         )
         .groupBy(orderItems.productId)
-        .orderBy(desc(sql`totalRevenue`))
+        .orderBy(desc(topProductRevenueExpr))
         .limit(15),
 
       // 8. Phương thức thanh toán
@@ -206,7 +236,7 @@ export async function GET(request: NextRequest) {
           and(
             gte(ordersTable.placedAt, sql`${startDate}`),
             lte(ordersTable.placedAt, sql`DATE_ADD(${endDate}, INTERVAL 1 DAY)`),
-            ne(ordersTable.status, 'cancelled')
+            REVENUE_STATUS_FILTER
           )
         )
         .groupBy(ordersTable.paymentMethod),
@@ -246,17 +276,6 @@ export async function GET(request: NextRequest) {
     const grossProfit = deliveredRevenue - totalCogs;
     const grossMargin = deliveredRevenue > 0 ? (grossProfit / deliveredRevenue) * 100 : 0;
 
-    // Ghi audit log cho hành động xem báo cáo
-    await logAdminAction(
-      admin.userId,
-      'VIEW_FINANCIAL_REPORT',
-      'reports',
-      null,
-      null,
-      { startDate, endDate, groupBy },
-      request
-    );
-
     return ResponseWrapper.success({
       // Thông tin kỳ báo cáo
       reportPeriod: {
@@ -270,7 +289,7 @@ export async function GET(request: NextRequest) {
       summary: {
         grossRevenue: currentRevenue,
         subtotal: Number(fin?.subtotal) || 0,
-        netRevenue: deliveredRevenue - Number(disc?.totalAllDiscounts || 0),
+        netRevenue: Number(fin?.netRevenue) || 0,
         totalCogs,
         grossProfit,
         grossMargin: Math.round(grossMargin * 100) / 100,
@@ -307,6 +326,7 @@ export async function GET(request: NextRequest) {
         promotionDiscount: Number(disc?.totalPromotionDiscount) || 0,
         voucherDiscount: Number(disc?.totalVoucherDiscount) || 0,
         giftcardDiscount: Number(disc?.totalGiftcardDiscount) || 0,
+        membershipDiscount: Number(disc?.totalMembershipDiscount) || 0,
         totalDiscounts: Number(disc?.totalAllDiscounts) || 0,
         ordersWithDiscount: Number(disc?.ordersWithDiscount) || 0,
         discountRate:

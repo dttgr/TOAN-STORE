@@ -229,7 +229,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     await logAdminAction(
       admin.userId,
       'UPDATE_ORDER_STATUS',
-      'order',
+      'orders',
       id,
       { oldStatus: currentStatus },
       { status: status, orderNumber: order.orderNumber },
@@ -239,11 +239,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return ResponseWrapper.success(
       null,
       status === 'cancelled'
-        ? 'Order cancelled and stock restored'
-        : 'Order status updated successfully'
+        ? 'Đã hủy đơn hàng và hoàn lại tồn kho thành công'
+        : 'Cập nhật trạng thái đơn hàng thành công'
     );
   } catch (error) {
-    console.error('Error updating order status:', error);
+    console.error('Lỗi khi cập nhật trạng thái đơn hàng:', error);
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }
 }

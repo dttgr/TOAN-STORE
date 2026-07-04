@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { InventoryRepository } from '@/lib/db/repositories/inventory';
 
@@ -9,8 +10,8 @@ import { InventoryRepository } from '@/lib/db/repositories/inventory';
  */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await checkAdminAuth();
-    if (!auth) return ResponseWrapper.unauthorized();
+    const auth = await requirePermission('write:inventory');
+    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền xử lý điều chuyển kho');
 
     const { id: paramId } = await params;
     const transferId = parseInt(paramId);
@@ -26,6 +27,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return ResponseWrapper.success(null, `Transfer ${status} successfully`);
   } catch (error: any) {
     console.error('[API_INVENTORY_TRANSFER_PATCH] Error:', error);
-    return ResponseWrapper.serverError(error.message);
+    return ResponseWrapper.serverError('Không thể xử lý yêu cầu chuyển kho', error);
   }
 }

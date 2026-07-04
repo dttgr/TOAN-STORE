@@ -36,6 +36,7 @@ export default function AdminWishlistPage() {
 
   useEffect(() => {
     fetchWishlistStats();
+    // eslint-disable-line react-hooks/exhaustive-deps
   }, [page]);
 
   const fetchWishlistStats = async () => {
@@ -48,11 +49,11 @@ export default function AdminWishlistPage() {
       const response = await fetch(`/api/admin/wishlist?${params}`);
       const data = await response.json();
 
-      if (data.success) {
-        setItems(data.data || []);
-        setWishlists(data.wishlists || []);
-        setSummary(data.summary || null);
-        setTotalPages(data.pagination?.totalPages || 1);
+      if (data.success && data.data) {
+        setItems(data.data.items || []);
+        setWishlists(data.data.wishlists || []);
+        setSummary(data.data.summary || null);
+        setTotalPages(data.data.pagination?.totalPages || 1);
       }
     } catch (error) {
       console.error('Error fetching wishlist stats:', error);
@@ -121,7 +122,7 @@ export default function AdminWishlistPage() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-zinc-100">
-                  {items.map((item, index) => (
+                  {items.map((item) => (
                     <tr key={item.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
@@ -138,12 +139,12 @@ export default function AdminWishlistPage() {
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600">{item.sku}</td>
                       <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-zinc-100 text-zinc-800">
                           {item.wishlist_count}
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-emerald-100 text-emerald-800">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-zinc-100 text-zinc-800">
                           {item.unique_users}
                         </span>
                       </td>
@@ -157,7 +158,7 @@ export default function AdminWishlistPage() {
                   <button
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="px-4 py-2 border border-zinc-200 rounded-md disabled:opacity-50"
+                    className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
                     Trước
                   </button>
@@ -167,7 +168,7 @@ export default function AdminWishlistPage() {
                   <button
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    className="px-4 py-2 border border-zinc-200 rounded-md disabled:opacity-50"
+                    className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
                     Tiếp
                   </button>

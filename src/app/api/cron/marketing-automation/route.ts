@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     return ResponseWrapper.error('Invalid task. Use task=survey or task=digest', 400);
   } catch (error: any) {
     console.error('[MARKETING_CRON] Error:', error);
-    return ResponseWrapper.serverError(error.message || 'Cron execution failed', error);
+    return ResponseWrapper.serverError('Cron execution failed', error);
   }
 }
 

@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { NextRequest } from 'next/server';
+import { requirePermission } from '@/lib/auth/auth';
 import fs from 'fs';
 import path from 'path';
 import { ResponseWrapper } from '@/lib/api/api-response';
@@ -13,9 +13,9 @@ const PUBLIC_DIR = path.join(process.cwd(), 'public');
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission('read:seo');
     if (!auth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem file SEO');
     }
 
     const { searchParams } = new URL(req.url);
@@ -48,9 +48,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission('write:seo');
     if (!auth) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật file SEO');
     }
 
     const { type, content } = await req.json();

@@ -1,8 +1,13 @@
 import pino from 'pino';
 
-import * as Sentry from '@sentry/nextjs';
+const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+let sentryImport: Promise<typeof import('@sentry/nextjs')> | null = null;
 
-const isProd = process.env.NODE_ENV === 'production';
+function getSentry() {
+  if (!sentryDsn) return null;
+  sentryImport ??= import('@sentry/nextjs');
+  return sentryImport;
+}
 
 /**
  * Gửi lỗi về hệ thống giám sát Sentry.
@@ -19,16 +24,21 @@ export function captureSentryError(level: number, inputArgs: any[]) {
   const message =
     typeof firstArg === 'string' ? firstArg : typeof secondArg === 'string' ? secondArg : undefined;
 
-  if (error) {
-    Sentry.captureException(error, {
-      extra: { pinoMessage: message, pinoLevel: level },
-    });
-  } else if (message) {
-    Sentry.captureMessage(message, {
-      level: 'error',
-      extra: { pinoLevel: level },
-    });
-  }
+  const sentry = getSentry();
+  if (!sentry) return;
+
+  void sentry.then((Sentry) => {
+    if (error) {
+      Sentry.captureException(error, {
+        extra: { pinoMessage: message, pinoLevel: level },
+      });
+    } else if (message) {
+      Sentry.captureMessage(message, {
+        level: 'error',
+        extra: { pinoLevel: level },
+      });
+    }
+  });
 }
 
 /**
@@ -43,7 +53,7 @@ export const logger = pino({
     logMethod(inputArgs, method, level) {
       try {
         captureSentryError(level, inputArgs);
-      } catch (e) {
+      } catch {
         // Fail-safe: Tránh làm sập ứng dụng nếu Sentry gặp lỗi
       }
       method.apply(this, inputArgs);

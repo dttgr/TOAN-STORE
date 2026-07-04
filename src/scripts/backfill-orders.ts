@@ -29,7 +29,7 @@ async function backfillOrders() {
             typeof order.shipping_address_snapshot === 'string'
               ? JSON.parse(order.shipping_address_snapshot)
               : order.shipping_address_snapshot;
-        } catch (e) {
+        } catch {
           console.warn(`Failed to parse snapshot for order ${order.order_number}`);
         }
       }

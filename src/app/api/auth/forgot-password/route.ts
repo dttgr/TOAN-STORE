@@ -37,11 +37,12 @@ async function forgotPasswordHandler(req: Request) {
 
     // Generate token
     const token = crypto.randomBytes(32).toString('hex');
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
     // Save token to DB (Mask email, lưu hash, expires in 1 hour)
     await executeQuery(
       `INSERT INTO password_resets (email, email_hash, token, expires_at) VALUES ("***", ?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR))`,
-      [emailHash, token]
+      [emailHash, hashedToken]
     );
 
     // Send email
@@ -56,7 +57,7 @@ async function forgotPasswordHandler(req: Request) {
 }
 
 export const POST = withRateLimit(forgotPasswordHandler, {
-  tag: 'auth',
+  tag: 'auth-forgot-password',
   limit: 3,
   windowMs: 60 * 1000,
 });

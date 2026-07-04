@@ -1,27 +1,43 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import {
   getSupportChat,
   getSupportMessages,
   createSupportMessage,
   markMessagesAsRead,
 } from '@/lib/db/supportChat';
-import { verifyAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+import {
+  SUPPORT_MESSAGE_MAX_LENGTH,
+  cleanSupportText,
+  isValidSupportImageUrl,
+  normalizeSupportLimit,
+} from '@/lib/support/chat-validation';
 
 /**
  * API Lấy danh sách tin nhắn trong phiên chat.
  * Tính năng: Tự động đánh dấu các tin nhắn từ Admin là "Đã đọc" khi khách hàng truy xuất tin nhắn mới.
  */
-export async function GET(
+async function getMessagesHandler(
   request: NextRequest,
   { params }: { params: Promise<{ chatId: string }> }
 ) {
   try {
     const { chatId: chatIdStr } = await params;
     const chatId = parseInt(chatIdStr);
+    if (!Number.isInteger(chatId) || chatId <= 0) {
+      return ResponseWrapper.badRequest('Invalid chatId');
+    }
+
     const { searchParams } = new URL(request.url);
     const since = searchParams.get('since');
-    const limit = parseInt(searchParams.get('limit') || '50');
+    const limit = normalizeSupportLimit(searchParams.get('limit'));
+    const sinceDate = since ? new Date(since) : undefined;
+
+    if (since && (!sinceDate || Number.isNaN(sinceDate.getTime()))) {
+      return ResponseWrapper.badRequest('Invalid since');
+    }
 
     // Get chat to verify it exists
     const chat = await getSupportChat(chatId);
@@ -29,13 +45,15 @@ export async function GET(
       return ResponseWrapper.notFound('Chat not found');
     }
 
-    // Ownership check for registered users
-    if (chat.user_id) {
+    const admin = await checkAdminAuth();
+
+    // Ownership check for registered users. Admins may read chats from the admin console.
+    if (!admin && chat.user_id) {
       const session = await verifyAuth();
       if (!session || Number(session.userId) !== chat.user_id) {
         return ResponseWrapper.forbidden('Unauthorized access to chat');
       }
-    } else {
+    } else if (!admin) {
       // Guest check via Token
       const token = request.headers.get('x-chat-token');
       if (!token || token !== chat.access_token) {
@@ -45,12 +63,11 @@ export async function GET(
 
     // Get messages
     const messages = await getSupportMessages(chatId, {
-      since: since ? new Date(since) : undefined,
+      since: sinceDate,
       limit,
     });
 
-    // Mark admin messages as read
-    await markMessagesAsRead(chatId, 'admin');
+    await markMessagesAsRead(chatId, admin ? 'customer' : 'admin');
 
     return ResponseWrapper.success({
       messages,
@@ -66,20 +83,40 @@ export async function GET(
  * API Gửi tin nhắn mới từ phía khách hàng lên hệ thống hỗ trợ.
  * Hỗ trợ gửi văn bản kèm theo hình ảnh minh họa (imageUrl).
  */
-export async function POST(
+async function postMessageHandler(
   request: NextRequest,
   { params }: { params: Promise<{ chatId: string }> }
 ) {
   try {
     const { chatId: chatIdStr } = await params;
     const chatId = parseInt(chatIdStr);
+    if (!Number.isInteger(chatId) || chatId <= 0) {
+      return ResponseWrapper.badRequest('Invalid chatId');
+    }
+
     const session = await verifyAuth();
-    const body = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
+
     const { message, imageUrl } = body;
     const userId = session?.userId ? Number(session.userId) : null;
+    const cleanMessage = cleanSupportText(message);
 
-    if ((!message || !message.trim()) && !imageUrl) {
+    if ((!cleanMessage || !cleanMessage.trim()) && !imageUrl) {
       return ResponseWrapper.error('Message or image is required', 400);
+    }
+    if (cleanMessage.length > SUPPORT_MESSAGE_MAX_LENGTH) {
+      return ResponseWrapper.error(
+        `Tin nhắn không được vượt quá ${SUPPORT_MESSAGE_MAX_LENGTH} ký tự`,
+        400
+      );
+    }
+    if (!isValidSupportImageUrl(imageUrl)) {
+      return ResponseWrapper.error('Image URL không hợp lệ', 400);
     }
 
     // Verify chat exists
@@ -106,7 +143,7 @@ export async function POST(
       chatId,
       senderType: 'customer',
       senderId: userId || undefined,
-      message: message?.trim() || '',
+      message: cleanMessage,
       imageUrl,
     });
 
@@ -116,3 +153,15 @@ export async function POST(
     return ResponseWrapper.serverError('Failed to send message', error);
   }
 }
+
+export const GET = withRateLimit(getMessagesHandler, {
+  tag: 'support_chat_messages_get',
+  limit: 120,
+  windowMs: 60 * 1000,
+});
+
+export const POST = withRateLimit(postMessageHandler, {
+  tag: 'support_chat_messages_post',
+  limit: 30,
+  windowMs: 60 * 1000,
+});

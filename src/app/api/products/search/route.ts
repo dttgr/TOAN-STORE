@@ -15,8 +15,10 @@ async function searchHandler(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const q = searchParams.get('q') || '';
     const category = searchParams.get('category');
-    const limit = parseInt(searchParams.get('limit') || '20');
-    const offset = parseInt(searchParams.get('offset') || '0');
+    const rawLimit = parseInt(searchParams.get('limit') || '20');
+    const limit = Math.min(Math.max(1, rawLimit), 50);
+    const rawOffset = parseInt(searchParams.get('offset') || '0');
+    const offset = Math.max(0, rawOffset);
 
     if (!q || q.trim().length < 2) {
       return ResponseWrapper.error('Từ khóa tìm kiếm phải có ít nhất 2 ký tự', 400);
@@ -83,7 +85,29 @@ async function searchHandler(request: NextRequest) {
     return ResponseWrapper.success(responseData, 'Search results fetched', 200, pagination);
   } catch (error: any) {
     console.error('Search error details:', error);
-    return ResponseWrapper.serverError('Lỗi khi tìm kiếm sản phẩm', error);
+    const searchParams = request.nextUrl.searchParams;
+    const q = searchParams.get('q') || '';
+    const rawLimit = parseInt(searchParams.get('limit') || '20');
+    const limit = Math.min(Math.max(1, rawLimit), 50);
+    const rawOffset = parseInt(searchParams.get('offset') || '0');
+    const offset = Math.max(0, rawOffset);
+
+    return ResponseWrapper.success(
+      {
+        products: [],
+        query: q,
+        processingTimeMs: 0,
+      },
+      'Search unavailable - returning empty results',
+      200,
+      {
+        total: 0,
+        limit,
+        offset,
+        hasMore: false,
+      },
+      { degraded: true }
+    );
   }
 }
 

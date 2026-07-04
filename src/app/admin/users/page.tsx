@@ -21,6 +21,7 @@ import {
   ToggleRight,
   Plus,
   Edit,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -45,6 +46,12 @@ export default function AdminUsersPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+
+  // AI Customer Analysis State
+  const [showAnalysisModal, setShowAnalysisModal] = useState(false);
+  const [analysisData, setAnalysisData] = useState<any[]>([]);
+  const [loadingAnalysis, setLoadingAnalysis] = useState(false);
+  const [giftingIds, setGiftingIds] = useState<Record<number, boolean>>({});
 
   // Audit Log State
   const [logModal, setLogModal] = useState<{
@@ -89,21 +96,67 @@ export default function AdminUsersPage() {
     }
   };
 
-  const toggleUserStatus = async (userId: number, currentStatus: number) => {
-    if (!confirm('Are you sure you want to change this user status?')) return;
-
+  const fetchCustomerAnalysis = async () => {
+    setLoadingAnalysis(true);
     try {
-      const response = await fetch(`/api/admin/users/${userId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_active: currentStatus === 1 ? 0 : 1 }),
-      });
-
-      if (response.ok) {
-        fetchUsers();
+      const res = await fetch('/api/admin/ai/customer-analysis');
+      const data = await res.json();
+      if (data.success) {
+        setAnalysisData(data.data);
+      } else {
+        toast.error(data.message || 'Lỗi khi tải phân tích khách hàng.');
       }
     } catch (error) {
-      console.error('Error updating user:', error);
+      console.error('Customer analysis error:', error);
+      toast.error('Lỗi kết nối API phân tích.');
+    } finally {
+      setLoadingAnalysis(false);
+    }
+  };
+
+  const handleGiftCode = async (item: any) => {
+    if (giftingIds[item.id]) return;
+
+    const randomCode = `RETENTION_${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+    try {
+      setGiftingIds((prev) => ({ ...prev, [item.id]: true }));
+
+      const response = await fetch('/api/admin/vouchers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: randomCode,
+          value: 100000,
+          description: `Voucher tri ân giữ chân khách hàng (Phân khúc ${item.segment}) — ${item.fullName}`,
+          recipient_user_id: item.id, // Dùng ID trực tiếp, tránh lỗi email mã hóa
+          discount_type: 'fixed',
+          min_order_value: 0,
+          valid_until: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          applicable_tier: 'bronze',
+        }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        toast.success(`Đã tặng thành công mã ${randomCode} (100k) cho ${item.fullName}!`);
+        setAnalysisData((prev) =>
+          prev.map((i) => {
+            if (i.id === item.id) {
+              return { ...i, marketingAction: `Đã tặng code ${randomCode} (100k)` };
+            }
+            return i;
+          })
+        );
+      } else {
+        toast.error(data.message || 'Lỗi khi tặng voucher');
+      }
+    } catch (error) {
+      console.error('Error gifting code:', error);
+      toast.error('Lỗi hệ thống khi gửi tặng code');
+    } finally {
+      setGiftingIds((prev) => ({ ...prev, [item.id]: false }));
     }
   };
 
@@ -198,6 +251,7 @@ export default function AdminUsersPage() {
         fetchUsers();
       }
     } catch (error) {
+      console.error('Error in bulk action:', error);
       toast.error('Lỗi khi thực hiện hành động hàng loạt');
     }
   };
@@ -230,6 +284,18 @@ export default function AdminUsersPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <HasPermission do="read:users">
+              <button
+                onClick={() => {
+                  setShowAnalysisModal(true);
+                  fetchCustomerAnalysis();
+                }}
+                className="flex items-center gap-2 px-5 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-md shadow-zinc-200"
+              >
+                <Sparkles className="w-5 h-5 animate-pulse" />
+                <span>Phân tích AI</span>
+              </button>
+            </HasPermission>
             <button
               onClick={() => (window.location.href = '/api/admin/users/export')}
               className="flex items-center gap-2 px-5 py-3 bg-white border border-zinc-200 text-zinc-900 rounded-xl hover:bg-zinc-50 transition-all font-bold shadow-sm"
@@ -248,19 +314,19 @@ export default function AdminUsersPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} mục đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('ban', true)}
-                className="text-sm font-bold hover:text-amber-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <Ban className="w-4 h-4" /> Khóa tài khoản
               </button>
               <button
                 onClick={() => handleBulkAction('ban', false)}
-                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <UserCheck className="w-4 h-4" /> Mở khóa
               </button>
@@ -422,8 +488,8 @@ export default function AdminUsersPage() {
                         <span
                           className={`inline-flex px-3 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wider border ${
                             user.isBanned === 1
-                              ? 'bg-rose-50 text-rose-600 border-rose-200/50'
-                              : 'bg-emerald-50 text-emerald-600 border-emerald-200/50'
+                              ? 'bg-zinc-50 text-zinc-600 border-zinc-200/50'
+                              : 'bg-zinc-50 text-zinc-600 border-zinc-200/50'
                           }`}
                         >
                           {user.isBanned === 1 ? 'Bị khóa' : 'Hoạt động'}
@@ -441,10 +507,10 @@ export default function AdminUsersPage() {
                             <HasPermission do="write:users">
                               <button
                                 onClick={() => toggleBanStatus(user.id, user.isBanned)}
-                                className={`p-2 rounded-lg transition-colors ${
+                                className={`p-2 border rounded-lg transition-colors ${
                                   user.isBanned === 1
-                                    ? 'hover:bg-emerald-50 text-emerald-600'
-                                    : 'hover:bg-amber-50 text-amber-600'
+                                    ? 'bg-red-50 text-red-600 border-red-100 hover:bg-red-100 hover:text-red-700'
+                                    : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
                                 }`}
                                 title={user.isBanned === 1 ? 'Bỏ cấm người dùng' : 'Cấm người dùng'}
                               >
@@ -461,7 +527,7 @@ export default function AdminUsersPage() {
                                 onClick={() =>
                                   openLogs(user.id, `${user.firstName} ${user.lastName}`)
                                 }
-                                className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                                className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
                                 title="Nhật ký thay đổi"
                               >
                                 <History className="w-4 h-4" />
@@ -469,7 +535,7 @@ export default function AdminUsersPage() {
                             </HasPermission>
 
                             <button
-                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors cursor-not-allowed opacity-50"
+                              className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors cursor-not-allowed opacity-50"
                               title="Thêm người dùng (Khóa)"
                             >
                               <Plus className="w-4 h-4" />
@@ -480,7 +546,7 @@ export default function AdminUsersPage() {
                           <div className="flex items-center justify-end gap-2">
                             <Link href={`/admin/orders?search=${user.email}`}>
                               <button
-                                className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                                className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
                                 title="Xem đơn hàng"
                               >
                                 <Eye className="w-4 h-4" />
@@ -489,7 +555,7 @@ export default function AdminUsersPage() {
 
                             <HasPermission do="write:users">
                               <button
-                                className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                                className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
                                 title="Chỉnh sửa thông tin"
                               >
                                 <Edit className="w-4 h-4" />
@@ -499,7 +565,7 @@ export default function AdminUsersPage() {
                             <HasPermission do="delete:users">
                               <button
                                 onClick={() => handleDeleteUser(user.id)}
-                                className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                                className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
                                 title="Xóa vĩnh viễn"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -519,7 +585,7 @@ export default function AdminUsersPage() {
                   <button
                     onClick={() => setPage(page - 1)}
                     disabled={page === 1}
-                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-50 font-bold text-sm transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
                     Trước
                   </button>
@@ -529,7 +595,7 @@ export default function AdminUsersPage() {
                   <button
                     onClick={() => setPage(page + 1)}
                     disabled={page === totalPages}
-                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-50 font-bold text-sm transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
                     Tiếp
                   </button>
@@ -547,6 +613,226 @@ export default function AdminUsersPage() {
         entityId={logModal.userId || ''}
         title={logModal.userName}
       />
+
+      {/* AI Customer Analysis Modal */}
+      {showAnalysisModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-5xl max-h-[85vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 border-b border-zinc-200 flex justify-between items-center bg-zinc-50">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-6 h-6 text-black animate-pulse" />
+                <h3 className="text-xl font-bold text-zinc-900">Phân khúc & Cảnh báo Churn AI</h3>
+              </div>
+              <button
+                onClick={() => setShowAnalysisModal(false)}
+                className="text-zinc-900 hover:text-zinc-600 p-1.5 hover:bg-zinc-200 rounded-full transition-colors"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto flex-1 space-y-4">
+              {loadingAnalysis ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                  <span className="w-10 h-10 animate-spin text-black border-4 border-zinc-200 border-t-black rounded-full mb-4"></span>
+                  <p className="text-zinc-500 font-medium">
+                    AI đang xử lý thông tin mua hàng và phân khúc khách hàng...
+                  </p>
+                </div>
+              ) : analysisData.length === 0 ? (
+                <div className="text-center py-12 text-zinc-500">
+                  Không có đủ dữ liệu khách hàng để phân tích.
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Summary grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="p-4 bg-zinc-900 rounded-xl border border-zinc-800">
+                      <h4 className="font-bold text-zinc-400 text-xs uppercase tracking-wider">
+                        Champions
+                      </h4>
+                      <p className="text-2xl font-extrabold text-white mt-1">
+                        {
+                          analysisData.filter((i) => i.segment.toLowerCase().includes('champion'))
+                            .length
+                        }
+                      </p>
+                      <p className="text-[10px] text-zinc-500 mt-0.5">
+                        Khách hàng chi tiêu nhiều nhất
+                      </p>
+                    </div>
+                    <div className="p-4 bg-zinc-100 rounded-xl border border-zinc-200">
+                      <h4 className="font-bold text-zinc-800 text-xs uppercase tracking-wider">
+                        Loyal Customers
+                      </h4>
+                      <p className="text-2xl font-extrabold text-zinc-900 mt-1">
+                        {
+                          analysisData.filter(
+                            (i) =>
+                              i.segment.toLowerCase().includes('loyal') ||
+                              i.segment.toLowerCase().includes('regular')
+                          ).length
+                        }
+                      </p>
+                      <p className="text-[10px] text-zinc-500 mt-0.5">Khách mua hàng đều đặn</p>
+                    </div>
+                    <div className="p-4 bg-zinc-50 rounded-xl border border-zinc-200">
+                      <h4 className="font-bold text-zinc-700 text-xs uppercase tracking-wider">
+                        At-Risk (Rủi ro)
+                      </h4>
+                      <p className="text-2xl font-extrabold text-zinc-800 mt-1">
+                        {
+                          analysisData.filter(
+                            (i) =>
+                              i.segment.toLowerCase().includes('risk') ||
+                              (i.churnProbability >= 50 && i.churnProbability < 80)
+                          ).length
+                        }
+                      </p>
+                      <p className="text-[10px] text-zinc-500 mt-0.5">
+                        Nguy cơ rời bỏ trung bình-cao
+                      </p>
+                    </div>
+                    <div className="p-4 bg-white rounded-xl border border-zinc-300">
+                      <h4 className="font-bold text-zinc-500 text-xs uppercase tracking-wider">
+                        Lost / Churn
+                      </h4>
+                      <p className="text-2xl font-extrabold text-zinc-700 mt-1">
+                        {
+                          analysisData.filter(
+                            (i) =>
+                              i.segment.toLowerCase().includes('lost') || i.churnProbability >= 80
+                          ).length
+                        }
+                      </p>
+                      <p className="text-[10px] text-zinc-400 mt-0.5">
+                        Nguy cơ rời bỏ cực cao / Đã rời bỏ
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Table details */}
+                  <div className="border border-zinc-100 rounded-xl overflow-x-auto">
+                    <table className="min-w-full divide-y divide-zinc-100 table-fixed">
+                      <thead className="bg-zinc-50">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[180px]">
+                            Khách hàng
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[120px]">
+                            Tổng chi tiêu
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[120px]">
+                            Ngày từ đơn cuối
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[140px]">
+                            Phân khúc AI
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[140px]">
+                            Nguy cơ Churn
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[220px]">
+                            Khuyến nghị Marketing
+                          </th>
+                          <th className="px-6 py-3 text-right text-xs font-bold text-zinc-500 uppercase w-[120px]">
+                            Giữ chân
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100 bg-white">
+                        {analysisData.map((item) => (
+                          <tr key={item.id} className="hover:bg-zinc-50/50 transition-colors">
+                            <td className="px-6 py-4">
+                              <div
+                                className="text-sm font-bold text-zinc-950 truncate"
+                                title={item.fullName}
+                              >
+                                {item.fullName}
+                              </div>
+                              <div className="text-xs text-zinc-500 truncate" title={item.email}>
+                                {item.email}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 text-sm font-semibold text-zinc-900">
+                              {new Intl.NumberFormat('vi-VN', {
+                                style: 'currency',
+                                currency: 'VND',
+                              }).format(item.totalSpent)}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-zinc-500 font-mono">
+                              {item.daysSinceLastOrder === 999
+                                ? 'Chưa mua'
+                                : `${item.daysSinceLastOrder} ngày`}
+                            </td>
+                            <td className="px-6 py-4">
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                  item.segment.toLowerCase().includes('champion')
+                                    ? 'bg-zinc-900 text-zinc-50'
+                                    : item.segment.toLowerCase().includes('loyal') ||
+                                        item.segment.toLowerCase().includes('regular')
+                                      ? 'bg-zinc-700 text-zinc-50'
+                                      : item.segment.toLowerCase().includes('risk')
+                                        ? 'bg-zinc-200 text-zinc-800'
+                                        : 'bg-zinc-100 text-zinc-500'
+                                }`}
+                              >
+                                {item.segment}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4">
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 w-full bg-zinc-100 rounded-full h-2">
+                                  <div
+                                    className={`h-2 rounded-full ${
+                                      item.churnProbability >= 80
+                                        ? 'bg-black'
+                                        : item.churnProbability >= 50
+                                          ? 'bg-zinc-600'
+                                          : 'bg-zinc-300'
+                                    }`}
+                                    style={{ width: `${item.churnProbability}%` }}
+                                  ></div>
+                                </div>
+                                <span className="text-xs font-mono font-bold">
+                                  {item.churnProbability}%
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 text-xs text-zinc-600 italic bg-zinc-50/50">
+                              {item.marketingAction}
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              <button
+                                onClick={() => handleGiftCode(item)}
+                                disabled={giftingIds[item.id]}
+                                className="px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed min-w-[90px] flex items-center justify-center"
+                              >
+                                {giftingIds[item.id] ? (
+                                  <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                                ) : (
+                                  'Tặng Code'
+                                )}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="px-6 py-4 border-t border-zinc-200 flex justify-end bg-zinc-50">
+              <button
+                onClick={() => setShowAnalysisModal(false)}
+                className="px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 }

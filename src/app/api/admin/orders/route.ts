@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { decrypt } from '@/lib/security/encryption';
 import { db } from '@/lib/db/drizzle';
 import { orders as ordersSchema, users, orderItems } from '@/lib/db/schema';
@@ -17,8 +17,8 @@ import { logger } from '@/lib/utils/logger';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:orders');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem đơn hàng');
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');

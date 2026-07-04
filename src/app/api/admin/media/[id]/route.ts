@@ -19,13 +19,21 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     }
 
     const { id } = await params;
-    await deleteMedia(parseInt(id));
+    const mediaId = Number(id);
+    if (!Number.isInteger(mediaId) || mediaId <= 0) {
+      return NextResponse.json({ success: false, error: 'ID media không hợp lệ' }, { status: 400 });
+    }
 
-    await logAdminAction(auth.userId, 'DELETE_MEDIA', 'media', id, null, null, req);
+    await deleteMedia(mediaId);
+
+    await logAdminAction(auth.userId, 'DELETE_MEDIA', 'media', mediaId, null, null, req);
 
     return NextResponse.json({ success: true, message: 'Media deleted successfully' });
   } catch (error: any) {
     console.error('[API_MEDIA_DELETE] Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: 'Có lỗi xảy ra khi xóa tệp tin' },
+      { status: 500 }
+    );
   }
 }

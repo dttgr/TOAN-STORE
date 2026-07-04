@@ -1,11 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { coupons as couponsTable } from '@/lib/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { invalidateCache } from '@/lib/redis/cache';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { parseVietnamDateTime } from '@/lib/utils/date-utils';
 
 /**
  * PUT - Cập nhật mã giảm giá (Partial Update).
@@ -18,15 +19,20 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:vouchers');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật coupon');
     }
 
     const { id: paramId } = await params;
     const id = Number(paramId);
 
-    const body = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
     const updateData: any = {};
 
     const fieldMap: Record<string, string> = {
@@ -39,23 +45,52 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       ends_at: 'endsAt',
       usage_limit: 'usageLimit',
       usage_limit_per_user: 'usageLimitPerUser',
+      applicable_tier: 'applicableTier',
     };
 
     Object.keys(body).forEach((key) => {
       if (fieldMap[key]) {
-        updateData[fieldMap[key]] = body[key];
+        let value = body[key];
+        if ((key === 'starts_at' || key === 'ends_at') && value) {
+          value = parseVietnamDateTime(value);
+        }
+        updateData[fieldMap[key]] = value;
       }
     });
+
+    if (body.is_active !== undefined) {
+      const shouldEnable = Number(body.is_active) === 1;
+      updateData.startsAt = shouldEnable ? new Date() : null;
+      updateData.endsAt = shouldEnable ? null : new Date();
+    }
 
     if (Object.keys(updateData).length === 0) {
       return ResponseWrapper.error('Không có trường nào để cập nhật', 400);
     }
 
+    updateData.updatedAt = new Date();
+
+    const [oldCoupon] = await db
+      .select()
+      .from(couponsTable)
+      .where(eq(couponsTable.id, id))
+      .limit(1);
+
+    if (!oldCoupon) return ResponseWrapper.notFound('Coupon not found');
+
     await db.update(couponsTable).set(updateData).where(eq(couponsTable.id, id));
 
     await invalidateCache('promo-codes:available');
 
-    await logAdminAction(admin.userId, 'UPDATE_COUPON', 'coupons', id, null, updateData, request);
+    await logAdminAction(
+      admin.userId,
+      'UPDATE_COUPON',
+      'coupons',
+      id,
+      oldCoupon,
+      updateData,
+      request
+    );
 
     return ResponseWrapper.success(null, 'Cập nhật mã giảm giá thành công');
   } catch (error) {
@@ -76,15 +111,26 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('delete:vouchers');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa coupon');
     }
 
     const { id: paramId } = await params;
     const id = Number(paramId);
 
-    await db.update(couponsTable).set({ deletedAt: new Date() }).where(eq(couponsTable.id, id));
+    const [oldCoupon] = await db
+      .select()
+      .from(couponsTable)
+      .where(eq(couponsTable.id, id))
+      .limit(1);
+
+    if (!oldCoupon) return ResponseWrapper.notFound('Coupon not found');
+
+    await db
+      .update(couponsTable)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(eq(couponsTable.id, id));
 
     await invalidateCache('promo-codes:available');
 
@@ -93,7 +139,7 @@ export async function DELETE(
       'DELETE_COUPON',
       'coupons',
       id,
-      null,
+      oldCoupon,
       { deleted: true },
       request
     );

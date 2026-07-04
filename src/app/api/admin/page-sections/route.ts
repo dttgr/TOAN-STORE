@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { pageSections } from '@/lib/db/schema';
 import { eq, and, asc } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { invalidateCachePattern } from '@/lib/redis/cache';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -17,8 +17,8 @@ const PAGE_CACHE_PREFIX = 'page-sections:';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:page_content');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền quản lý nội dung trang');
 
     const { searchParams } = new URL(request.url);
     const pageSlug = searchParams.get('page');
@@ -50,8 +50,8 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:page_content');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền quản lý nội dung trang');
 
     const body = await request.json();
     const {
@@ -116,8 +116,8 @@ export async function POST(request: NextRequest) {
  */
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:page_content');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền quản lý nội dung trang');
 
     const body = await request.json();
     const { id, ...fields } = body;
@@ -166,8 +166,8 @@ export async function PUT(request: NextRequest) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('write:page_content');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền quản lý nội dung trang');
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

@@ -5,10 +5,29 @@ import { executeQuery } from '@/lib/db/mysql';
 import ProductDetailClient from './ProductDetailClient';
 import { notFound } from 'next/navigation';
 import { ProductReviews } from '@/components/reviews/ProductReviews';
+import { SimilarProducts } from '@/components/product/SimilarProducts';
+
+export const revalidate = 60; // ISR: Revalidate page every 60 seconds
 
 interface Props {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+export async function generateStaticParams() {
+  if (process.env.NEXT_PHASE === 'phase-production-build') {
+    return [];
+  }
+  try {
+    const products = (await executeQuery(
+      'SELECT slug FROM products WHERE is_active = 1 AND deleted_at IS NULL LIMIT 20'
+    )) as any[];
+    return products.map((product) => ({
+      slug: product.slug,
+    }));
+  } catch (e) {
+    return [];
+  }
 }
 
 export async function generateMetadata(
@@ -163,17 +182,16 @@ export default async function Page({ params }: Props) {
       },
     ],
   };
+  const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
 
   return (
     <div className="pb-20">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd }} />
       <ProductDetailClient slug={slug} initialProductId={product.id} />
 
-      {/* Product Reviews Section - Rendered inside ProductDetailClient */}
-      {/* <ProductReviews productId={product.id} /> */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <SimilarProducts slug={slug} />
+      </div>
     </div>
   );
 }

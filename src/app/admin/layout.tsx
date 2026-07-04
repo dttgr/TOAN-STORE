@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: 'TOAN Store Admin Dashboard',
 };
 
+export const dynamic = 'force-dynamic';
+
 export default function AdminRootLayout({
   children,
 }: Readonly<{

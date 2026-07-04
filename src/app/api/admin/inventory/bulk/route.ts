@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import { executeQuery } from '@/lib/db/mysql';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
 export async function POST(req: Request) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('delete:inventory');
     if (!admin) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ success: false, message: 'Forbidden' }, { status: 403 });
     }
 
     const { ids, action, value } = await req.json();
@@ -33,6 +33,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, message: 'Invalid action' }, { status: 400 });
   } catch (error: any) {
     console.error('Bulk inventory error:', error);
-    return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: 'Có lỗi xảy ra khi xóa hàng loạt kho' },
+      { status: 500 }
+    );
   }
 }

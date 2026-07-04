@@ -14,6 +14,7 @@ function AdminLoginContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [show2FA, setShow2FA] = useState(false);
   const [adminId, setAdminId] = useState<number | null>(null);
+  const [twoFactorType, setTwoFactorType] = useState<'totp' | 'email'>('email');
   const [otp, setOtp] = useState('');
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -46,10 +47,15 @@ function AdminLoginContent() {
         if (data.data?.requires2FA) {
           setShow2FA(true);
           setAdminId(data.data.adminId);
-          setSuccessMessage('Vui lòng nhập mã OTP đã được gửi đến email của bạn.');
+          setTwoFactorType(data.data.twoFactorType === 'totp' ? 'totp' : 'email');
+          setSuccessMessage(
+            data.data.twoFactorType === 'totp'
+              ? 'Vui lòng nhập mã OTP từ ứng dụng Authenticator.'
+              : 'Vui lòng nhập mã OTP đã được gửi đến email của bạn.'
+          );
         } else {
           setSuccessMessage('Đăng nhập thành công!');
-          router.push('/admin/dashboard');
+          window.location.assign('/admin/dashboard');
         }
       } else {
         setError(data.error || 'Email hoặc mật khẩu không chính xác');
@@ -80,9 +86,9 @@ function AdminLoginContent() {
 
       if (data.success) {
         setSuccessMessage('Xác thực thành công!');
-        router.push('/admin/dashboard');
+        window.location.assign('/admin/dashboard');
       } else {
-        setError(data.message || 'Mã xác thực không đúng');
+        setError(data.error || data.message || 'Mã xác thực không đúng');
       }
     } catch (err) {
       setError('Lỗi hệ thống khi xác thực');
@@ -100,13 +106,13 @@ function AdminLoginContent() {
         </div>
 
         {successMessage && (
-          <div className="bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded mb-4">
+          <div className="bg-emerald-50 border border-emerald-100 text-emerald-700 px-4 py-3 rounded-xl mb-4 font-medium text-sm">
             {successMessage}
           </div>
         )}
 
         {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded mb-4">
+          <div className="bg-rose-50 border border-rose-100 text-rose-700 px-4 py-3 rounded-xl mb-4 font-medium text-sm">
             {error}
           </div>
         )}
@@ -191,7 +197,9 @@ function AdminLoginContent() {
                 autoFocus
               />
               <p className="mt-4 text-xs text-center text-zinc-500 italic">
-                Hãy kiểm tra hòm thư {email}
+                {twoFactorType === 'totp'
+                  ? 'Mở ứng dụng Authenticator để lấy mã hiện tại'
+                  : `Hãy kiểm tra hòm thư ${email}`}
               </p>
             </div>
 

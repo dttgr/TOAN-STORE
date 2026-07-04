@@ -4,6 +4,18 @@ import { useEffect, useState } from 'react';
 
 export default function MaintenancePage() {
   const [countdown, setCountdown] = useState(5);
+  const [siteSettings, setSiteSettings] = useState<any>(null);
+
+  useEffect(() => {
+    fetch('/api/site-data')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.data?.settings) {
+          setSiteSettings(data.data.settings);
+        }
+      })
+      .catch(console.error);
+  }, []);
 
   useEffect(() => {
     // Check every 5 seconds if maintenance mode is off
@@ -46,7 +58,9 @@ export default function MaintenancePage() {
         </div>
 
         {/* Title */}
-        <h1 className="text-5xl md:text-6xl font-bold text-white mb-4">Đang Bảo Trì</h1>
+        <h1 className="text-4xl md:text-5xl font-extrabold text-white mb-4 tracking-tight">
+          System Maintenance
+        </h1>
 
         {/* Subtitle */}
         <p className="text-xl md:text-2xl text-gray-300 mb-8">We're Making Things Better</p>
@@ -70,12 +84,16 @@ export default function MaintenancePage() {
         {/* Contact Info */}
         <div className="mt-12 text-gray-400">
           <p className="mb-2">Cần hỗ trợ gấp?</p>
-          <a
-            href="mailto:admin@toanstore.com"
-            className="text-white hover:text-gray-300 transition-colors underline"
-          >
-            admin@toanstore.com
-          </a>
+          {siteSettings ? (
+            <a
+              href={`mailto:${siteSettings.store_email}`}
+              className="text-white hover:text-gray-300 transition-colors underline font-medium"
+            >
+              {siteSettings.store_email}
+            </a>
+          ) : (
+            <span className="inline-block h-3.5 bg-white/20 rounded w-44 animate-pulse" />
+          )}
         </div>
       </div>
     </div>

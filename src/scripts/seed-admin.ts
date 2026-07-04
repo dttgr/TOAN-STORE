@@ -5,14 +5,20 @@ import path from 'path';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
-const DEFAULT_ADMIN_PASSWORD = 'admin_password_123'; // User should change this immediately
+function getAdminSeedPassword() {
+  const password = process.env.ADMIN_SEED_PASSWORD;
+  if (!password || password.length < 16) {
+    throw new Error('ADMIN_SEED_PASSWORD must be set and at least 16 characters long');
+  }
+  return password;
+}
 
 async function seedAdmin() {
   const connection = await pool.getConnection();
   try {
     console.log('--- Seeding Admin Users (SEC-01) ---');
 
-    const hashedPassword = await bcrypt.hash(DEFAULT_ADMIN_PASSWORD, 10);
+    const hashedPassword = await bcrypt.hash(getAdminSeedPassword(), 12);
 
     // Update the system admin (ID 1)
     const [result]: any = await connection.execute(
@@ -33,8 +39,8 @@ async function seedAdmin() {
     }
 
     console.log('--- Admin Seeding Completed ---');
-    console.log(`IMPORTANT: Default admin password is set to: ${DEFAULT_ADMIN_PASSWORD}`);
-    console.log('Please change it immediately upon first login.');
+    console.log('Admin seed password was read from ADMIN_SEED_PASSWORD.');
+    console.log('Rotate it immediately after the first login.');
   } catch (error) {
     console.error('Error during admin seeding:', error);
   } finally {

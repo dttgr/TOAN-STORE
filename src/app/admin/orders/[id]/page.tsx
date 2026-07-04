@@ -21,8 +21,11 @@ import {
   CreditCard,
   History,
   ExternalLink,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
 import AuditLogModal from '@/components/admin/AuditLogModal';
+import PrintableInvoice, { InvoiceData } from '@/components/orders/PrintableInvoice';
 
 interface OrderItem {
   id: number;
@@ -30,6 +33,7 @@ interface OrderItem {
   product_name: string;
   sku: string;
   size: string;
+  color?: string;
   quantity: number;
   unit_price: number;
   total_price: number;
@@ -67,6 +71,7 @@ interface OrderDetail {
   giftcard_discount: string | number;
   membership_discount: string | number;
   gift_wrap_cost: string | number;
+  promotion_code?: string | null;
   placed_at: string;
   customer_name: string;
   customer_email: string;
@@ -75,6 +80,7 @@ interface OrderDetail {
   delivery_address: string;
   delivery_city: string;
   delivery_district: string;
+  delivery_ward?: string;
   payment_method: string;
   payment_status: string;
   tracking_number: string;
@@ -86,6 +92,7 @@ interface OrderDetail {
 export default function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [fulfilling, setFulfilling] = useState(false);
 
@@ -95,12 +102,34 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   const [carrier, setCarrier] = useState('GHTK');
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
 
+  // AI Risk Assessment States
+  const [riskAssessment, setRiskAssessment] = useState<{
+    riskLevel: 'Low' | 'Medium' | 'High';
+    score: number;
+    reasons: string[];
+    advice: string;
+  } | null>(null);
+  const [loadingRisk, setLoadingRisk] = useState(false);
+
   // Audit Log State
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
 
   useEffect(() => {
     fetchOrderDetails();
+    fetchSiteSettings();
   }, [id]);
+
+  const fetchSiteSettings = async () => {
+    try {
+      const response = await fetch('/api/site-data');
+      const data = await response.json();
+      if (data.success) {
+        setSettings(data.data.settings);
+      }
+    } catch (error) {
+      console.error('Error fetching site settings:', error);
+    }
+  };
 
   const fetchOrderDetails = async () => {
     try {
@@ -122,12 +151,34 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
           }
         });
         setSelectedItems(initialSelections);
+
+        // Gọi AI đánh giá rủi ro ngay sau khi tải đơn hàng thành công
+        fetchRiskAssessment(data.data.id);
       }
     } catch (error) {
       console.error('Error fetching order details:', error);
       toast.error('Failed to load order details');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchRiskAssessment = async (orderId: number) => {
+    try {
+      setLoadingRisk(true);
+      const response = await fetch('/api/admin/ai/assess-order-risk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        setRiskAssessment(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching risk assessment:', error);
+    } finally {
+      setLoadingRisk(false);
     }
   };
 
@@ -218,7 +269,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       <AdminLayout>
         <div className="p-8 text-center">
           <h2 className="text-2xl font-bold">Order Not Found</h2>
-          <Link href="/admin/orders" className="text-blue-600 hover:underline mt-4 inline-block">
+          <Link href="/admin/orders" className="text-zinc-600 hover:underline mt-4 inline-block">
             Back to Orders
           </Link>
         </div>
@@ -226,17 +277,26 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
     );
   }
 
+  const hasUnfulfilledItems = order.items.some((item) => {
+    const shippedQty =
+      order.shipments?.reduce((sum, s) => {
+        const si = s.items.find((i) => i.order_item_id === item.id);
+        return sum + (si?.quantity || 0);
+      }, 0) || 0;
+    return item.quantity - shippedQty > 0;
+  });
+
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
-      pending: 'bg-amber-50 text-amber-700 border-amber-200',
-      pending_payment_confirmation: 'bg-orange-50 text-orange-700 border-orange-200',
-      payment_received: 'bg-teal-50 text-teal-700 border-teal-200',
-      processing: 'bg-blue-50 text-blue-700 border-blue-200',
-      shipped: 'bg-purple-50 text-purple-700 border-purple-200',
-      delivered: 'bg-green-50 text-green-700 border-green-200',
-      cancelled: 'bg-red-50 text-red-700 border-red-200',
+      pending: 'bg-amber-50 text-amber-700 border border-amber-100',
+      pending_payment_confirmation: 'bg-amber-50 text-amber-700 border border-amber-100',
+      payment_received: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
+      processing: 'bg-sky-50 text-sky-700 border border-sky-100',
+      shipped: 'bg-sky-50 text-sky-700 border border-sky-100',
+      delivered: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
+      cancelled: 'bg-rose-50 text-rose-700 border border-rose-100',
     };
-    return colors[status] || 'bg-gray-50 text-zinc-700 border-zinc-200';
+    return colors[status] || 'bg-zinc-100 text-zinc-600 border border-zinc-200';
   };
 
   const getStatusIcon = (status: string) => {
@@ -292,7 +352,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               <button
                 onClick={() => updateStatus('confirmed')}
                 disabled={!!updatingStatus}
-                className="flex items-center gap-2 px-5 py-2.5 bg-zinc-900 text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200 disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all font-bold shadow-lg shadow-emerald-100 disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
                 Xác nhận đơn
@@ -303,7 +363,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               <button
                 onClick={() => updateStatus('payment_received')}
                 disabled={!!updatingStatus}
-                className="flex items-center gap-2 px-5 py-2.5 bg-teal-600 text-white rounded-xl hover:bg-teal-700 transition-all font-bold shadow-lg shadow-teal-100 disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all font-bold shadow-lg shadow-indigo-100 disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
                 Xác nhận thanh toán
@@ -314,7 +374,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               <button
                 onClick={() => updateStatus('processing')}
                 disabled={!!updatingStatus}
-                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all font-bold shadow-lg shadow-blue-100 disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-sky-600 text-white rounded-xl hover:bg-sky-700 transition-all font-bold shadow-lg shadow-sky-100 disabled:opacity-50"
               >
                 <Package className="w-4 h-4" />
                 Bắt đầu đóng gói
@@ -325,7 +385,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               <button
                 onClick={() => updateStatus('delivered')}
                 disabled={!!updatingStatus}
-                className="flex items-center gap-2 px-5 py-2.5 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-all font-bold shadow-lg shadow-green-100 disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-teal-600 text-white rounded-xl hover:bg-teal-700 transition-all font-bold shadow-lg shadow-teal-100 disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Xác nhận đã giao
@@ -353,7 +413,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
               <button
                 onClick={() => updateStatus('cancelled')}
                 disabled={!!updatingStatus}
-                className="flex items-center gap-2 px-5 py-2.5 bg-white border border-red-200 text-red-600 rounded-xl hover:bg-red-50 transition-all font-bold shadow-sm disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl hover:bg-rose-100 hover:text-rose-700 transition-all font-bold shadow-xs disabled:opacity-50"
               >
                 <XCircle className="w-4 h-4" />
                 Hủy đơn
@@ -408,12 +468,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                         <td className="px-6 py-4 text-center">
                           <div className="text-sm font-bold text-zinc-900">{item.quantity}</div>
                           {shippedQty > 0 && (
-                            <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-600 mt-1">
+                            <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 mt-1">
                               {shippedQty} shipped
                             </div>
                           )}
                           {remaining > 0 && shippedQty > 0 && (
-                            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-600 mt-1">
+                            <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 mt-1">
                               {remaining} remaining
                             </div>
                           )}
@@ -429,100 +489,104 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             </div>
 
             {/* Fulfilment Card */}
-            {order.status !== 'cancelled' && order.status !== 'delivered' && (
-              <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
-                <div className="px-8 py-6 border-b border-zinc-100">
-                  <h2 className="text-xl font-black text-zinc-900">Create Shipment</h2>
-                  <p className="mt-1 text-sm font-medium text-zinc-500">Select items to fulfill</p>
-                </div>
-                <div className="p-8 space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
-                        Carrier
-                      </label>
-                      <select
-                        value={carrier}
-                        onChange={(e) => setCarrier(e.target.value)}
-                        className="w-full px-5 py-3 text-sm border border-zinc-200 bg-zinc-50 rounded-2xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
-                      >
-                        <option value="GHTK">Giao Hàng Tiết Kiệm</option>
-                        <option value="GHN">Giao Hàng Nhanh</option>
-                        <option value="VietnamPost">Vietnam Post</option>
-                        <option value="Manual">Manual / Internal</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
-                        Tracking Code
-                      </label>
-                      <input
-                        type="text"
-                        value={trackingCode}
-                        onChange={(e) => setTrackingCode(e.target.value)}
-                        placeholder="TRK123456789"
-                        className="w-full px-5 py-3 text-sm border border-zinc-200 bg-zinc-50 rounded-2xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
-                      />
-                    </div>
+            {order.status !== 'cancelled' &&
+              order.status !== 'delivered' &&
+              hasUnfulfilledItems && (
+                <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
+                  <div className="px-8 py-6 border-b border-zinc-100">
+                    <h2 className="text-xl font-black text-zinc-900">Create Shipment</h2>
+                    <p className="mt-1 text-sm font-medium text-zinc-500">
+                      Select items to fulfill
+                    </p>
                   </div>
+                  <div className="p-8 space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
+                          Carrier
+                        </label>
+                        <select
+                          value={carrier}
+                          onChange={(e) => setCarrier(e.target.value)}
+                          className="w-full px-5 py-3 text-sm border border-zinc-200 bg-zinc-50 rounded-2xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
+                        >
+                          <option value="GHTK">Giao Hàng Tiết Kiệm</option>
+                          <option value="GHN">Giao Hàng Nhanh</option>
+                          <option value="VietnamPost">Vietnam Post</option>
+                          <option value="Manual">Manual / Internal</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
+                          Tracking Code
+                        </label>
+                        <input
+                          type="text"
+                          value={trackingCode}
+                          onChange={(e) => setTrackingCode(e.target.value)}
+                          placeholder="TRK123456789"
+                          className="w-full px-5 py-3 text-sm border border-zinc-200 bg-zinc-50 rounded-2xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
+                        />
+                      </div>
+                    </div>
 
-                  <div className="border border-zinc-100 rounded-2xl overflow-hidden">
-                    <table className="min-w-full divide-y divide-zinc-100">
-                      <thead className="bg-zinc-50/50 text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                        <tr>
-                          <th className="px-6 py-4 text-left">Item</th>
-                          <th className="px-6 py-4 text-center w-32">Ship Qty</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-zinc-100">
-                        {order.items.map((item) => {
-                          const shippedQty =
-                            order.shipments?.reduce((sum, s) => {
-                              const si = s.items.find((i) => i.order_item_id === item.id);
-                              return sum + (si?.quantity || 0);
-                            }, 0) || 0;
-                          const remaining = item.quantity - shippedQty;
+                    <div className="border border-zinc-100 rounded-2xl overflow-hidden">
+                      <table className="min-w-full divide-y divide-zinc-100">
+                        <thead className="bg-zinc-50/50 text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                          <tr>
+                            <th className="px-6 py-4 text-left">Item</th>
+                            <th className="px-6 py-4 text-center w-32">Ship Qty</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-100">
+                          {order.items.map((item) => {
+                            const shippedQty =
+                              order.shipments?.reduce((sum, s) => {
+                                const si = s.items.find((i) => i.order_item_id === item.id);
+                                return sum + (si?.quantity || 0);
+                              }, 0) || 0;
+                            const remaining = item.quantity - shippedQty;
 
-                          if (remaining <= 0) return null;
+                            if (remaining <= 0) return null;
 
-                          return (
-                            <tr key={`ship-${item.id}`}>
-                              <td className="px-6 py-4 text-sm font-bold text-zinc-900">
-                                {item.product_name}{' '}
-                                <span className="text-zinc-500 font-medium">({item.size})</span>
-                              </td>
-                              <td className="px-6 py-4">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max={remaining}
-                                  value={selectedItems[item.id] || 0}
-                                  onChange={(e) =>
-                                    setSelectedItems({
-                                      ...selectedItems,
-                                      [item.id]: parseInt(e.target.value) || 0,
-                                    })
-                                  }
-                                  className="w-full text-center px-4 py-2 text-sm border border-zinc-200 bg-zinc-50 rounded-xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-bold"
-                                />
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                            return (
+                              <tr key={`ship-${item.id}`}>
+                                <td className="px-6 py-4 text-sm font-bold text-zinc-900">
+                                  {item.product_name}{' '}
+                                  <span className="text-zinc-500 font-medium">({item.size})</span>
+                                </td>
+                                <td className="px-6 py-4">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max={remaining}
+                                    value={selectedItems[item.id] || 0}
+                                    onChange={(e) =>
+                                      setSelectedItems({
+                                        ...selectedItems,
+                                        [item.id]: parseInt(e.target.value) || 0,
+                                      })
+                                    }
+                                    className="w-full text-center px-4 py-2 text-sm border border-zinc-200 bg-zinc-50 rounded-xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-bold"
+                                  />
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <button
+                      onClick={handleFulfill}
+                      disabled={fulfilling}
+                      className="w-full bg-black text-white py-4 rounded-2xl font-bold hover:bg-zinc-800 shadow-md shadow-zinc-200 transition-all disabled:opacity-50 disabled:shadow-none"
+                    >
+                      {fulfilling ? 'Creating Shipment...' : 'Create Shipment & Notify Customer'}
+                    </button>
                   </div>
-
-                  <button
-                    onClick={handleFulfill}
-                    disabled={fulfilling}
-                    className="w-full bg-black text-white py-4 rounded-2xl font-bold hover:bg-zinc-800 shadow-md shadow-zinc-200 transition-all disabled:opacity-50 disabled:shadow-none"
-                  >
-                    {fulfilling ? 'Creating Shipment...' : 'Create Shipment & Notify Customer'}
-                  </button>
                 </div>
-              </div>
-            )}
+              )}
 
             {/* Shipments History */}
             {order.shipments && order.shipments.length > 0 && (
@@ -540,7 +604,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                           {shipment.carrier}
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-600">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-600">
                         {shipment.status}
                       </span>
                     </div>
@@ -599,6 +663,108 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                   </span>
                 </div>
               </div>
+              <div className="pt-4 border-t border-zinc-50 space-y-3">
+                <div className="flex items-center gap-3 text-sm text-zinc-600">
+                  <Phone className="w-4 h-4 text-zinc-400" />
+                  <span className="font-medium">{order.delivery_phone}</span>
+                </div>
+                <div className="flex items-start gap-3 text-sm text-zinc-600">
+                  <MapPin className="w-4 h-4 text-zinc-400 mt-1" />
+                  <span className="font-medium">
+                    {order.delivery_address}, {order.delivery_district}, {order.delivery_city}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* AI Order Risk Assessment Widget */}
+            <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-black text-zinc-900 uppercase tracking-widest text-xs flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-zinc-900 animate-pulse" />
+                  Đánh giá rủi ro bằng AI
+                </h2>
+                <span className="px-2 py-0.5 bg-zinc-100 text-zinc-700 text-[9px] font-bold uppercase rounded">
+                  Gemini
+                </span>
+              </div>
+
+              {loadingRisk ? (
+                <div className="py-6 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="w-6 h-6 animate-spin text-black" />
+                  <span className="text-xs text-zinc-500 font-medium">
+                    AI đang phân tích đơn hàng...
+                  </span>
+                </div>
+              ) : riskAssessment ? (
+                <div className="space-y-4">
+                  {/* Risk Level Badge */}
+                  <div className="flex items-center justify-between p-3 rounded-xl border border-zinc-100 bg-zinc-50">
+                    <span className="text-xs font-bold text-zinc-500">Mức độ rủi ro:</span>
+                    <span
+                      className={`text-xs font-black uppercase tracking-wider px-3 py-1 rounded-lg ${
+                        riskAssessment.riskLevel === 'High'
+                          ? 'bg-zinc-900 text-white'
+                          : riskAssessment.riskLevel === 'Medium'
+                            ? 'bg-zinc-800 text-white'
+                            : 'bg-zinc-100 text-zinc-800'
+                      }`}
+                    >
+                      {riskAssessment.riskLevel === 'High'
+                        ? 'Cao (High)'
+                        : riskAssessment.riskLevel === 'Medium'
+                          ? 'Trung bình'
+                          : 'Thấp (Low)'}
+                    </span>
+                  </div>
+
+                  {/* Risk Score Progress Bar */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs font-semibold text-zinc-500">
+                      <span>Điểm rủi ro:</span>
+                      <span>{riskAssessment.score} / 100</span>
+                    </div>
+                    <div className="w-full h-2 bg-zinc-100 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          riskAssessment.score > 60
+                            ? 'bg-black'
+                            : riskAssessment.score > 30
+                              ? 'bg-zinc-600'
+                              : 'bg-zinc-300'
+                        }`}
+                        style={{ width: `${riskAssessment.score}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Risk Reasons */}
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
+                      Lý do phát hiện:
+                    </span>
+                    <ul className="list-disc list-inside text-xs text-zinc-600 space-y-1 pl-1">
+                      {riskAssessment.reasons.map((reason, index) => (
+                        <li key={index} className="leading-relaxed">
+                          {reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* AI Advice */}
+                  <div className="p-3 bg-zinc-900 text-white rounded-xl text-xs space-y-1 border border-black shadow-sm">
+                    <span className="font-black text-zinc-400 uppercase text-[9px] tracking-wider block">
+                      Khuyến nghị xử lý:
+                    </span>
+                    <p className="leading-relaxed italic font-medium">"{riskAssessment.advice}"</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="py-4 text-center text-xs text-zinc-400 italic">
+                  Không thể lấy dữ liệu phân tích.
+                </div>
+              )}
             </div>
 
             {/* Payment Summary */}
@@ -608,7 +774,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                   <h2 className="font-black uppercase tracking-widest text-xs text-zinc-400">
                     Tóm tắt thanh toán
                   </h2>
-                  <CreditCard className="w-5 h-5 text-indigo-400" />
+                  <CreditCard className="w-5 h-5 text-zinc-400" />
                 </div>
 
                 <div className="space-y-3 text-sm font-medium">
@@ -626,7 +792,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                   </div>
 
                   {Number(order.discount) > 0 && (
-                    <div className="flex justify-between text-emerald-400">
+                    <div className="flex justify-between text-zinc-400">
                       <span>Tổng giảm giá</span>
                       <span>-{formatCurrency(order.discount)}</span>
                     </div>
@@ -643,7 +809,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
 
                   <div className="flex justify-between text-xl font-black">
                     <span>TỔNG CỘNG</span>
-                    <span className="text-indigo-400">{formatCurrency(order.total)}</span>
+                    <span className="text-zinc-400">{formatCurrency(order.total)}</span>
                   </div>
                 </div>
 
@@ -651,15 +817,55 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                   <p className="text-[10px] font-bold text-zinc-500 uppercase mb-1">
                     Phương thức thanh toán
                   </p>
-                  <p className="text-sm font-bold">{order.payment_method}</p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <span
-                      className={`w-2 h-2 rounded-full ${order.payment_status === 'paid' ? 'bg-emerald-500' : 'bg-amber-500'}`}
-                    />
-                    <span className="text-xs font-bold uppercase tracking-wider">
-                      {order.payment_status === 'paid' ? 'Đã thanh toán' : 'Chờ thanh toán'}
-                    </span>
-                  </div>
+                  <p className="text-sm font-bold">
+                    {order.payment_method === 'cod'
+                      ? 'Thanh toán khi nhận hàng (COD)'
+                      : order.payment_method === 'bank_transfer' || order.payment_method === 'bank'
+                        ? 'Chuyển khoản qua ngân hàng (Mã QR)'
+                        : order.payment_method === 'momo'
+                          ? 'Ví điện tử MoMo'
+                          : order.payment_method === 'vnpay'
+                            ? 'VNPAY / Thẻ ATM / QR Code'
+                            : order.payment_method}
+                  </p>
+                  {(() => {
+                    const isPaid = order.payment_status === 'paid' || order.status === 'delivered';
+                    const isCancelled = order.status === 'cancelled';
+                    return (
+                      <div className="mt-2 flex items-center gap-2">
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            isCancelled
+                              ? isPaid
+                                ? 'bg-emerald-500'
+                                : 'bg-zinc-500'
+                              : isPaid
+                                ? 'bg-emerald-500'
+                                : 'bg-amber-500'
+                          }`}
+                        />
+                        <span
+                          className={`text-xs font-bold uppercase tracking-wider ${
+                            isCancelled
+                              ? isPaid
+                                ? 'text-emerald-500'
+                                : 'text-zinc-500'
+                              : isPaid
+                                ? 'text-emerald-500'
+                                : 'text-amber-500'
+                          }`}
+                        >
+                          {isCancelled
+                            ? isPaid
+                              ? 'Đã thanh toán'
+                              : 'Hủy thanh toán'
+                            : isPaid
+                              ? 'Đã thanh toán'
+                              : 'Chờ thanh toán'}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
               <div className="absolute top-0 right-0 w-32 h-32 bg-zinc-1000/10 rounded-full blur-3xl -mr-16 -mt-16" />
@@ -678,11 +884,70 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       />
 
       {/* Invoice Print Layout */}
-      <div className="hidden print:block bg-white p-0">
-        <InvoiceSection order={order} copyLabel="LIÊN 1: LƯU KHO" />
-        <div className="h-px border-b-2 border-dashed border-zinc-300 my-8 print:my-4" />
-        <InvoiceSection order={order} copyLabel="LIÊN 2: KHÁCH HÀNG" />
-      </div>
+      {(() => {
+        const invoiceData: InvoiceData = {
+          order_number: order.order_number,
+          placed_at: order.placed_at,
+          customer_name: order.delivery_name || order.customer_name,
+          customer_email: order.customer_email || null,
+          delivery_phone: order.delivery_phone,
+          delivery_address: order.delivery_address,
+          delivery_city: order.delivery_city,
+          delivery_district: order.delivery_district,
+          delivery_ward: order.delivery_ward || null,
+          subtotal:
+            typeof order.subtotal === 'string' ? parseFloat(order.subtotal) : order.subtotal,
+          shipping_fee:
+            typeof order.shipping_fee === 'string'
+              ? parseFloat(order.shipping_fee)
+              : order.shipping_fee,
+          gift_wrap_cost:
+            typeof order.gift_wrap_cost === 'string'
+              ? parseFloat(order.gift_wrap_cost)
+              : order.gift_wrap_cost,
+          tax: typeof order.tax === 'string' ? parseFloat(order.tax) : order.tax,
+          voucher_discount:
+            typeof order.voucher_discount === 'string'
+              ? parseFloat(order.voucher_discount)
+              : order.voucher_discount,
+          voucher_code: order.promotion_code || null,
+          giftcard_discount:
+            typeof order.giftcard_discount === 'string'
+              ? parseFloat(order.giftcard_discount)
+              : order.giftcard_discount,
+          membership_discount:
+            typeof order.membership_discount === 'string'
+              ? parseFloat(order.membership_discount)
+              : order.membership_discount,
+          total: typeof order.total === 'string' ? parseFloat(order.total) : order.total,
+          items: order.items.map((item) => ({
+            id: item.id,
+            product_name: item.product_name,
+            sku: item.sku,
+            size: item.size,
+            color: item.color || null,
+            quantity: item.quantity,
+            unit_price:
+              typeof item.unit_price === 'string' ? parseFloat(item.unit_price) : item.unit_price,
+            total_price:
+              typeof item.total_price === 'string'
+                ? parseFloat(item.total_price)
+                : item.total_price,
+          })),
+        };
+        return (
+          <div className="hidden print:block bg-white p-0">
+            <PrintableInvoice order={invoiceData} copyLabel="LIÊN 1: LƯU KHO" settings={settings} />
+            <div className="h-px border-b-2 border-dashed border-zinc-300 my-8 print:hidden" />
+            <div className="hidden print:block print-page-break" />
+            <PrintableInvoice
+              order={invoiceData}
+              copyLabel="LIÊN 2: KHÁCH HÀNG"
+              settings={settings}
+            />
+          </div>
+        );
+      })()}
 
       <style jsx global>{`
         @media print {
@@ -702,144 +967,12 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
             size: A4;
             margin: 10mm;
           }
+          .print-page-break {
+            page-break-before: always;
+            break-before: page;
+          }
         }
       `}</style>
     </AdminLayout>
-  );
-}
-
-function InvoiceSection({ order, copyLabel }: { order: OrderDetail; copyLabel: string }) {
-  return (
-    <div className="p-8 border-2 border-zinc-900 rounded-3xl max-w-4xl mx-auto my-4 text-zinc-900 font-sans">
-      <div className="flex justify-between items-start mb-8">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-black uppercase tracking-tighter">TOAN STORE</h1>
-          <p className="text-xs font-bold text-zinc-500 italic">Premium Sneaker & Apparel</p>
-          <div className="text-[10px] text-zinc-400 font-medium">
-            <p>Add: 123 Luxury Street, HCM City</p>
-            <p>Hotline: 1800-TOAN-STORE | Web: toanstore.demo</p>
-          </div>
-        </div>
-        <div className="text-right space-y-1">
-          <div className="bg-zinc-900 text-white px-4 py-1 text-xs font-black rounded-lg inline-block uppercase mb-2">
-            {copyLabel}
-          </div>
-          <h2 className="text-xl font-black">HÓA ĐƠN BÁN HÀNG</h2>
-          <p className="text-sm font-bold text-zinc-500">Mã đơn: #{order.order_number}</p>
-          <p className="text-xs font-medium text-zinc-400">{formatDateTime(order.placed_at)}</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-8 mb-8 p-6 bg-zinc-50 rounded-2xl border border-zinc-100">
-        <div className="space-y-2">
-          <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-1">
-            Người mua hàng
-          </p>
-          <p className="text-base font-black">{order.customer_name}</p>
-          <p className="text-xs font-bold text-zinc-600">{order.delivery_phone}</p>
-          <p className="text-xs font-medium text-zinc-500">{order.customer_email}</p>
-        </div>
-        <div className="space-y-2">
-          <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-1">
-            Địa chỉ giao hàng
-          </p>
-          <p className="text-xs font-bold text-zinc-700 leading-relaxed">
-            {order.delivery_address}
-            <br />
-            {order.delivery_district}, {order.delivery_city}
-          </p>
-          <p className="text-[10px] font-bold text-zinc-400 mt-2 uppercase">
-            Ghi chú:{' '}
-            <span className="text-zinc-600 normal-case">
-              Vui lòng kiểm tra hàng trước khi nhận.
-            </span>
-          </p>
-        </div>
-      </div>
-
-      <table className="w-full mb-8">
-        <thead>
-          <tr className="border-b-2 border-zinc-900 text-left">
-            <th className="pb-4 text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              Sản phẩm
-            </th>
-            <th className="pb-4 text-center text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              Size
-            </th>
-            <th className="pb-4 text-center text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              SL
-            </th>
-            <th className="pb-4 text-right text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              Đơn giá
-            </th>
-            <th className="pb-4 text-right text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              Thành tiền
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-100">
-          {order.items.map((item) => (
-            <tr key={item.id} className="text-sm font-bold">
-              <td className="py-4">
-                <p className="font-black">{item.product_name}</p>
-                <p className="text-[10px] text-zinc-400 font-medium">SKU: {item.sku}</p>
-              </td>
-              <td className="py-4 text-center">{item.size}</td>
-              <td className="py-4 text-center">x{item.quantity}</td>
-              <td className="py-4 text-right">{formatCurrency(item.unit_price)}</td>
-              <td className="py-4 text-right font-black">{formatCurrency(item.total_price)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="flex justify-end pt-6 border-t-2 border-zinc-900">
-        <div className="w-64 space-y-3">
-          <div className="flex justify-between text-xs font-bold text-zinc-500">
-            <span>Tổng tiền hàng:</span>
-            <span>{formatCurrency(order.subtotal)}</span>
-          </div>
-          <div className="flex justify-between text-xs font-bold text-zinc-500">
-            <span>Phí vận chuyển:</span>
-            <span>{formatCurrency(order.shipping_fee)}</span>
-          </div>
-          <div className="flex justify-between text-xs font-bold text-zinc-500">
-            <span>Thuế (VAT 10%):</span>
-            <span>{formatCurrency(order.tax)}</span>
-          </div>
-          {Number(order.discount) > 0 && (
-            <div className="flex justify-between text-xs font-black text-zinc-900 italic">
-              <span>Tổng giảm giá:</span>
-              <span>-{formatCurrency(order.discount)}</span>
-            </div>
-          )}
-          <div className="flex justify-between text-lg font-black pt-3 border-t border-zinc-100">
-            <span>TỔNG CỘNG:</span>
-            <span className="text-zinc-600">{formatCurrency(order.total)}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-12 flex justify-between items-end">
-        <div className="text-center w-32 space-y-12">
-          <p className="text-[10px] font-black uppercase text-zinc-400">Người mua hàng</p>
-          <div className="h-0.5 w-full bg-zinc-100" />
-        </div>
-        <div className="text-center space-y-4 flex flex-col items-center">
-          <div className="w-24 h-24 bg-zinc-50 rounded-xl border border-dashed border-zinc-200 flex items-center justify-center">
-            <p className="text-[8px] text-zinc-400 text-center font-bold px-2">
-              QR Code
-              <br />
-              Truy xuất nhanh
-            </p>
-          </div>
-          <p className="text-[10px] font-black uppercase text-zinc-900">Cảm ơn bạn đã mua sắm!</p>
-        </div>
-        <div className="text-center w-32 space-y-12">
-          <p className="text-[10px] font-black uppercase text-zinc-400">Người bán hàng</p>
-          <div className="h-0.5 w-full bg-zinc-100" />
-        </div>
-      </div>
-    </div>
   );
 }

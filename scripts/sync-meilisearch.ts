@@ -1,7 +1,6 @@
 import 'dotenv/config';
-import path from 'path';
 import { executeQuery } from '../src/lib/db/mysql';
-import { getMeiliClient, PRODUCT_INDEX, ProductDocument } from '../src/lib/meilisearch';
+import { getMeiliClient, PRODUCT_INDEX, ProductDocument } from '../src/lib/search/meilisearch';
 
 // Env vars loaded via import 'dotenv/config' at top
 
@@ -67,10 +66,6 @@ async function syncProducts() {
     console.log('⚙️ Configuring index settings...');
     const meili = getMeiliClient();
     const index = meili.index(PRODUCT_INDEX);
-
-    // Introspection
-    console.log('Index methods:', Object.getOwnPropertyNames(Object.getPrototypeOf(index)));
-    console.log('Client methods:', Object.getOwnPropertyNames(Object.getPrototypeOf(meili)));
 
     await index.updateSettings({
       searchableAttributes: [
@@ -169,24 +164,18 @@ async function syncProducts() {
     // Dynamic choice of wait method
     console.log('⏳ Waiting for task completion...');
 
-    if (typeof (index as any).waitForTask === 'function') {
-      console.log('Using index.waitForTask');
-      await (index as any).waitForTask(taskUid);
-    } else if (typeof (meili as any).waitForTask === 'function') {
-      console.log('Using client.waitForTask');
-      await (meili as any).waitForTask(taskUid);
+    if (typeof (meili as any).tasks?.waitForTask === 'function') {
+      await (meili as any).tasks.waitForTask(taskUid);
     } else {
       console.log('Falling back to manual polling');
       let status = 'enqueued';
       while (status === 'enqueued' || status === 'processing') {
         await new Promise((resolve) => setTimeout(resolve, 500));
         let taskInfo;
-        if (typeof (index as any).getTask === 'function') {
-          taskInfo = await (index as any).getTask(taskUid);
-        } else if (typeof (meili as any).getTask === 'function') {
-          taskInfo = await (meili as any).getTask(taskUid);
+        if (typeof (meili as any).tasks?.getTask === 'function') {
+          taskInfo = await (meili as any).tasks.getTask(taskUid);
         } else {
-          console.log('❌ Neither getTask nor waitForTask found on Index or Client');
+          console.log('❌ Neither getTask nor waitForTask found on Meilisearch client');
           break;
         }
         status = taskInfo.status;

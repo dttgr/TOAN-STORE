@@ -161,7 +161,7 @@ export default function UserVouchersPage() {
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${
                             voucher.status === 'active'
-                              ? 'bg-green-100 text-green-700'
+                              ? 'bg-zinc-100 text-zinc-700'
                               : 'bg-gray-100 text-gray-500'
                           }`}
                         >
@@ -184,7 +184,7 @@ export default function UserVouchersPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-sm text-gray-400">
-                          <CheckCircle className="w-4 h-4 text-green-500" />
+                          <CheckCircle className="w-4 h-4 text-zinc-500" />
                           <span className="text-xs">Chỉ áp dụng cho tài khoản của bạn</span>
                         </div>
                       </div>
@@ -193,7 +193,7 @@ export default function UserVouchersPage() {
                         <div
                           className={`flex items-center gap-3 px-4 py-2 border-2 ${
                             copySuccess === voucher.code
-                              ? 'border-green-500 bg-green-50'
+                              ? 'border-zinc-500 bg-zinc-50'
                               : 'border-gray-200 bg-gray-50'
                           } rounded-xl group-hover:border-black transition-all cursor-pointer`}
                           onClick={() => handleCopy(voucher.code)}
@@ -202,7 +202,7 @@ export default function UserVouchersPage() {
                             {voucher.code}
                           </span>
                           <Copy
-                            className={`w-5 h-5 ${copySuccess === voucher.code ? 'text-green-600' : 'text-gray-400'}`}
+                            className={`w-5 h-5 ${copySuccess === voucher.code ? 'text-zinc-600' : 'text-gray-400'}`}
                           />
                         </div>
                       </div>
@@ -211,7 +211,7 @@ export default function UserVouchersPage() {
                 </div>
 
                 {copySuccess === voucher.code && (
-                  <div className="absolute bottom-0 left-0 right-0 bg-green-500 text-white text-xs py-1 text-center font-helvetica-medium animate-in slide-in-from-bottom duration-300">
+                  <div className="absolute bottom-0 left-0 right-0 bg-zinc-500 text-white text-xs py-1 text-center font-helvetica-medium animate-in slide-in-from-bottom duration-300">
                     Đã sao chép mã thành công!
                   </div>
                 )}
@@ -220,16 +220,16 @@ export default function UserVouchersPage() {
           </div>
         )}
 
-        <div className="mt-12 p-8 bg-blue-50/50 rounded-3xl border border-blue-100/50 text-center">
-          <AlertCircle className="w-8 h-8 text-blue-500 mx-auto mb-4" />
-          <h4 className="font-helvetica-bold text-blue-900 mb-1">Cần hỗ trợ?</h4>
-          <p className="text-blue-700 text-sm mb-4">
+        <div className="mt-12 p-8 bg-zinc-50/50 rounded-3xl border border-zinc-100/50 text-center">
+          <AlertCircle className="w-8 h-8 text-zinc-500 mx-auto mb-4" />
+          <h4 className="font-helvetica-bold text-zinc-900 mb-1">Cần hỗ trợ?</h4>
+          <p className="text-zinc-700 text-sm mb-4">
             Nếu bạn gặp khó khăn khi sử dụng mã, vui lòng liên hệ bộ phận hỗ trợ khách hàng của
             chúng tôi.
           </p>
           <Link
             href="/help"
-            className="text-blue-600 font-helvetica-medium border-b border-blue-600 pb-0.5 hover:text-blue-800 transition-colors"
+            className="text-zinc-600 font-helvetica-medium border-b border-zinc-600 pb-0.5 hover:text-zinc-800 transition-colors"
           >
             Xem Trung tâm trợ giúp
           </Link>

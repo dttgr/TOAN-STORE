@@ -38,10 +38,13 @@ export async function GET(request: NextRequest) {
       slug: item.slug,
       image: item.imageUrl || '/placeholder.png',
       price: parseFloat(item.price) || parseFloat(item.itemPrice) || 0,
+      salePrice: item.salePrice ? parseFloat(item.salePrice) : undefined,
+      sale_price: item.salePrice ? parseFloat(item.salePrice) : undefined,
       size: item.size,
       color: item.color,
       quantity: item.quantity,
       stock: item.available || 0,
+      categoryId: item.categoryId,
     }));
 
     // Set cache (5 minutes)

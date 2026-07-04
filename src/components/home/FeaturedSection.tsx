@@ -1,20 +1,19 @@
 'use client';
 
-import React, { useEffect, useState } from 'react'
-import Link from 'next/link'
-import Image from 'next/image'
-import { Button } from "@/components/ui/Button"
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Button } from '@/components/ui/Button';
 import { useBanners } from '@/hooks/queries/useBanners';
 
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface FeaturedItemProps {
-  imageUrl: string
-  title: string
-  subtitle: string
-  actionText: string
-  actionLink: string
-  size?: 'full' | 'half'
+  imageUrl: string;
+  title: string;
+  subtitle: string;
+  actionText: string;
+  actionLink: string;
+  size?: 'full' | 'half';
 }
 
 const FeaturedItem = ({
@@ -23,7 +22,7 @@ const FeaturedItem = ({
   subtitle,
   actionText,
   actionLink,
-  size = 'half'
+  size = 'half',
 }: FeaturedItemProps) => {
   const [isMounted, setIsMounted] = useState(false);
 
@@ -35,11 +34,10 @@ const FeaturedItem = ({
     <div className={`relative ${size === 'full' ? 'col-span-2' : ''}`}>
       <div className="relative h-[450px] w-full overflow-hidden">
         {isMounted && (
-          <Image
+          <img
             src={imageUrl}
             alt={title}
-            fill
-            className="object-cover hover:scale-105 transition-transform duration-700 ease-in-out"
+            className="absolute inset-0 w-full h-full object-cover hover:scale-105 transition-transform duration-700 ease-in-out"
           />
         )}
       </div>
@@ -48,16 +46,13 @@ const FeaturedItem = ({
         {subtitle && <p className="text-sm md:text-base mt-1">{subtitle}</p>}
         <div className="mt-4">
           <Link href={actionLink}>
-            <Button className="rounded-full px-6 py-6 text-base">
-              {actionText}
-            </Button>
+            <Button className="rounded-full px-6 py-6 text-base">{actionText}</Button>
           </Link>
         </div>
       </div>
     </div>
-  )
-}
-
+  );
+};
 
 //SẢN PHẨM NỔI BẬT
 //SẢN PHẨM NỔI BẬT
@@ -97,7 +92,7 @@ const FeaturedSection = () => {
         </div>
       )}
     </section>
-  )
-}
+  );
+};
 
-export default FeaturedSection
+export default FeaturedSection;

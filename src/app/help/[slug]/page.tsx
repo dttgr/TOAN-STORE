@@ -1,17 +1,87 @@
-'use client';
 import React from 'react';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { db } from '@/lib/db/drizzle';
+import { pages } from '@/lib/db/schema';
+import { eq, and } from 'drizzle-orm';
+import { cookies } from 'next/headers';
+import { dictionary } from '@/lib/utils/dictionary';
 
-export default function DynamicHelpPage() {
+interface PageProps {
+  params: Promise<{
+    slug: string;
+  }>;
+}
+
+export async function generateMetadata({ params }: PageProps) {
+  const { slug } = await params;
+  const cookieStore = await cookies();
+  const lang = (cookieStore.get('language')?.value || 'vi') as 'vi' | 'en';
+
+  try {
+    const [page] = await db
+      .select()
+      .from(pages)
+      .where(and(eq(pages.slug, slug), eq(pages.isActive, 1)))
+      .limit(1);
+
+    if (!page) {
+      return {
+        title: lang === 'en' ? 'Page not found | TOAN Store' : 'Không tìm thấy trang | TOAN Store',
+      };
+    }
+
+    return {
+      title: page.metaTitle || `${page.title} | TOAN Store`,
+      description: page.metaDescription || '',
+    };
+  } catch (error) {
+    console.error('Error generating metadata:', error);
+    return {
+      title: lang === 'en' ? 'Help Page | TOAN Store' : 'Trang Trợ Giúp | TOAN Store',
+    };
+  }
+}
+
+export default async function DynamicHelpPage({ params }: PageProps) {
+  const { slug } = await params;
+  const cookieStore = await cookies();
+  const lang = (cookieStore.get('language')?.value || 'vi') as 'vi' | 'en';
+  const t = dictionary[lang];
+
+  const [page] = await db
+    .select()
+    .from(pages)
+    .where(and(eq(pages.slug, slug), eq(pages.isActive, 1)))
+    .limit(1);
+
+  if (!page) {
+    notFound();
+  }
+
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold mb-4">Trang Trợ Giúp</h1>
-        <p className="text-gray-600 mb-6">Nội dung đang được cập nhật...</p>
-        <Link href="/help" className="text-indigo-600 hover:underline">
-          {' '}
-          Quay lại{' '}
-        </Link>
+    <div className="min-h-screen bg-gray-50 py-12">
+      <div className="toan-container max-w-4xl mx-auto px-4 sm:px-6">
+        <div className="bg-white rounded-lg p-8 shadow-sm border border-gray-100">
+          {/* Header */}
+          <h1 className="text-4xl font-bold mb-6 text-gray-900 border-b pb-4">{page.title}</h1>
+
+          {/* Content */}
+          <div
+            className="prose max-w-none text-gray-700 leading-relaxed space-y-6"
+            dangerouslySetInnerHTML={{ __html: page.content || '' }}
+          />
+
+          {/* Navigation Back */}
+          <div className="mt-12 border-t pt-6">
+            <Link
+              href="/help"
+              className="inline-flex items-center text-sm font-medium text-zinc-600 hover:text-black hover:underline gap-2 transition"
+            >
+              {t.help.back_to_help}
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );

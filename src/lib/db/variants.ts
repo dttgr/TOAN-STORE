@@ -5,6 +5,7 @@ import { eq, and, sql } from 'drizzle-orm';
 export interface ProductVariant {
   id: number;
   productId: number;
+  categoryId?: number | null;
   sku: string;
   barcode?: string;
   size?: string;
@@ -116,6 +117,7 @@ export async function findVariantBySize(productId: number, size: string): Promis
       width: productVariants.width,
       depth: productVariants.depth,
       productName: products.name,
+      categoryId: products.categoryId,
       inventoryId: inventory.id,
       warehouseId: inventory.warehouseId,
       quantity: sql<number>`COALESCE(${inventory.quantity}, 0)`,

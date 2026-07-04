@@ -1,5 +1,4 @@
 import fs from 'fs';
-import path from 'path';
 
 const filePath = 'd:\\TOAN STORE\\src\\lib\\db\\repositories\\order.ts';
 const content = fs.readFileSync(filePath, 'utf-8');
@@ -32,33 +31,36 @@ const replacement = `        await connection.commit();
 const cancelOrderIndex = content.indexOf('export async function cancelOrder');
 
 if (cancelOrderIndex === -1) {
-    console.error('Could not find cancelOrder function');
-    process.exit(1);
+  console.error('Could not find cancelOrder function');
+  process.exit(1);
 }
 
 const lastCommitIndex = content.lastIndexOf(target, cancelOrderIndex);
 
 if (lastCommitIndex === -1) {
-    console.error('Could not find target block before cancelOrder');
-    // Try to find just the commit line if indentation is different
-    const looserTarget = 'await connection.commit();';
-    const lastCommit = content.lastIndexOf(looserTarget, cancelOrderIndex);
-    if (lastCommit === -1) {
-        console.error('Could not find ANY commit before cancelOrder');
-        process.exit(1);
-    }
-    console.log('Found looser target, check manual verification');
-    // For now, abort to be safe
+  console.error('Could not find target block before cancelOrder');
+  // Try to find just the commit line if indentation is different
+  const looserTarget = 'await connection.commit();';
+  const lastCommit = content.lastIndexOf(looserTarget, cancelOrderIndex);
+  if (lastCommit === -1) {
+    console.error('Could not find ANY commit before cancelOrder');
     process.exit(1);
+  }
+  console.log('Found looser target, check manual verification');
+  // For now, abort to be safe
+  process.exit(1);
 }
 
 // Check if already patched
 if (content.includes('EMIT EVENT: Order Updated')) {
-    console.log('Already patched');
-    process.exit(0);
+  console.log('Already patched');
+  process.exit(0);
 }
 
-const newContent = content.substring(0, lastCommitIndex) + replacement + content.substring(lastCommitIndex + target.length);
+const newContent =
+  content.substring(0, lastCommitIndex) +
+  replacement +
+  content.substring(lastCommitIndex + target.length);
 
 fs.writeFileSync(filePath, newContent);
 console.log('Successfully patched order.ts');

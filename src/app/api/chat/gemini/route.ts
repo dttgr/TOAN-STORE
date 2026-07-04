@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { getGenAI } from '@/lib/ai/gemini';
+import { getSystemSetting } from '@/lib/config-helper';
 import {
   searchProductsForChat,
   getNewArrivalsForChat,
@@ -8,11 +9,32 @@ import {
   getOrderStatusForChat,
 } from '@/lib/db/mysql';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
-import { redis } from '@/lib/redis/redis';
+import { setCache } from '@/lib/redis/cache';
 import crypto from 'crypto';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { stripHtmlTags } from '@/lib/security/sanitize';
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+const MAX_CHAT_MESSAGE_LENGTH = 1000;
+const MAX_CHAT_HISTORY_ITEMS = 10;
+const MAX_CHAT_HISTORY_CONTENT_LENGTH = 500;
+
+function normalizeChatMessage(value: unknown) {
+  if (typeof value !== 'string') return '';
+  return stripHtmlTags(value).trim();
+}
+
+function normalizeChatHistory(value: unknown) {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .slice(-MAX_CHAT_HISTORY_ITEMS)
+    .map((item) => {
+      const role = item?.role === 'user' ? 'user' : 'model';
+      const content = normalizeChatMessage(item?.content).slice(0, MAX_CHAT_HISTORY_CONTENT_LENGTH);
+      return content ? { role, content } : null;
+    })
+    .filter(Boolean) as Array<{ role: 'user' | 'model'; content: string }>;
+}
 
 // Define tools (Function Calling)
 const tools = [
@@ -90,7 +112,8 @@ const tools = [
  * 3. AI Safety & Security: Chống Prompt Injection, lọc nội dung nhạy cảm và bảo vệ quyền riêng tư người dùng.
  */
 async function chatHandler(req: NextRequest) {
-  if (!process.env.GEMINI_API_KEY) {
+  const apiKey = await getSystemSetting('GEMINI_API_KEY');
+  if (!apiKey) {
     return ResponseWrapper.error('Gemini API key not configured', 500);
   }
 
@@ -106,10 +129,18 @@ async function chatHandler(req: NextRequest) {
     }
 
     const { message, history } = body;
-    if (!message) return ResponseWrapper.error('Message is required', 400);
+    const cleanMessage = normalizeChatMessage(message);
+    const cleanHistory = normalizeChatHistory(history);
+    if (!cleanMessage) return ResponseWrapper.error('Message is required', 400);
+    if (cleanMessage.length > MAX_CHAT_MESSAGE_LENGTH) {
+      return ResponseWrapper.error(
+        `Tin nhắn không được vượt quá ${MAX_CHAT_MESSAGE_LENGTH} ký tự`,
+        400
+      );
+    }
 
     // --- FAST PATH: Rule-based Intent Detection (Bypass AI for speed) ---
-    const lowerMsg = message.trim().toLowerCase();
+    const lowerMsg = cleanMessage.toLowerCase();
     // CACHE ONLY FOR FAST PATH PRODUCT SEARCHES
     const messageHash = crypto.createHash('sha256').update(lowerMsg).digest('hex');
     const cacheKey = `chat:fastpath:products:${messageHash}`;
@@ -127,7 +158,7 @@ async function chatHandler(req: NextRequest) {
 
       // Nếu sau khi lọc mà chuỗi quá ngắn hoặc không còn gì (người dùng chỉ gõ mỗi từ "giá?"), ta bỏ qua fast-path
       if (keyword.length > 2) {
-        console.log(`[Chatbot] Fast Path: Search for '${keyword}' extracted from '${message}'`);
+        console.log(`[Chatbot] Fast Path: Product search`);
         try {
           const products = await searchProductsForChat(keyword);
 
@@ -143,7 +174,7 @@ async function chatHandler(req: NextRequest) {
           };
 
           // Cache Fast Path result
-          await redis.set(cacheKey, JSON.stringify(response), 'EX', 3600);
+          await setCache(cacheKey, response, 3600);
           return ResponseWrapper.success(response);
         } catch (e) {
           console.error('Fast Path Search Error', e);
@@ -167,7 +198,7 @@ async function chatHandler(req: NextRequest) {
 
     if (orderId || phone || isOrderIntent) {
       // Lục lọi lại 4 câu nói gần nhất trong lịch sử chat để tìm mảnh ghép còn thiếu
-      const recentHist = (history || []).slice(-4).reverse();
+      const recentHist = cleanHistory.slice(-4).reverse();
       for (const msg of recentHist) {
         if (msg.role === 'user') {
           const contentLower = msg.content.toLowerCase();
@@ -200,9 +231,7 @@ async function chatHandler(req: NextRequest) {
           dataType: 'products',
         });
       } else if (orderId && phone) {
-        console.log(
-          `[Chatbot] Fast Path: Cả 2 thông tin đã đủ. Checking Order ${orderId}, Phone ${phone}`
-        );
+        console.log('[Chatbot] Fast Path: Checking order status');
         try {
           const order = await getOrderStatusForChat(orderId, phone);
           const response = {
@@ -221,10 +250,10 @@ async function chatHandler(req: NextRequest) {
     // -------------------------------------------------------------------
 
     const modelNames = [
-      'gemini-2.5-flash',
       'gemini-2.0-flash',
-      'gemini-2.0-flash-lite-preview-02-05',
       'gemini-1.5-flash-latest',
+      'gemini-1.5-flash',
+      'gemini-2.0-flash-lite-preview-02-05',
       'gemini-1.5-pro-latest',
       'gemini-pro',
     ];
@@ -244,7 +273,7 @@ async function chatHandler(req: NextRequest) {
       /forget everything/gi,
     ];
 
-    let sanitizedMessage = message;
+    let sanitizedMessage = cleanMessage;
     injectionPatterns.forEach((pattern) => {
       sanitizedMessage = sanitizedMessage.replace(pattern, '[REDACTED]');
     });
@@ -273,6 +302,8 @@ QUY TẮC BẢO MẬT & VẬN HÀNH:
 5. CỨU TRỢ ĐƠN HÀNG: Luôn yêu cầu mã đơn hàng và dùng tool get_order_status.
 6. DATA PRIVACY: Không bao giờ yêu cầu hoặc hiển thị Mật khẩu của người dùng.`;
 
+    const genAI = await getGenAI();
+
     // 1. Duyệt qua các model (Fallback mechanism)
     for (const modelName of modelNames) {
       try {
@@ -284,16 +315,36 @@ QUY TẮC BẢO MẬT & VẬN HÀNH:
           safetySettings: safetySettings as any,
         });
 
-        const limitedHistory = (history || []).slice(-10).map((msg: any) => ({
+        const limitedHistory = cleanHistory.map((msg: any) => ({
           role: msg.role === 'user' ? 'user' : 'model',
-          parts: [{ text: msg.content.substring(0, 500) }],
+          parts: [{ text: msg.content }],
         }));
 
         const chat = model.startChat({ history: limitedHistory });
         const result = await chat.sendMessage(sanitizedMessage);
         const response = await result.response;
 
-        const parts = response.candidates?.[0]?.content?.parts || [];
+        // Kiểm tra lý do model dừng trả lời
+        const candidate = response.candidates?.[0];
+        const finishReason = candidate?.finishReason;
+
+        // Nếu bị chặn bởi Safety Filter -> không cần thử model khác, trả về ngay
+        if (finishReason === 'SAFETY') {
+          console.warn(`[Chatbot] Model ${modelName} blocked by safety filter.`);
+          finalResponseText =
+            'Rất tiếc, mình không thể hỗ trợ yêu cầu này. Bạn thử hỏi về sản phẩm Nike hoặc đơn hàng của mình nhé! 😊';
+          break;
+        }
+
+        // Nếu model không trả về content (empty candidates) -> thử model tiếp theo
+        if (!candidate || !candidate.content) {
+          console.warn(
+            `[Chatbot] Model ${modelName} returned empty content (reason: ${finishReason}), trying next model...`
+          );
+          continue;
+        }
+
+        const parts = candidate.content?.parts || [];
         const calls = parts.filter((p: any) => p.functionCall);
 
         // 2. Nếu AI yêu cầu gọi Tool
@@ -358,24 +409,47 @@ QUY TẮC BẢO MẬT & VẬN HÀNH:
           const toolResultSend = await chat.sendMessage(
             results.map((r) => r.functionResponse) as any
           );
-          finalResponseText = (await toolResultSend.response).text();
+          const toolResponse = await toolResultSend.response;
+          // Kiểm tra an toàn trước khi gọi .text()
+          finalResponseText = toolResponse.candidates?.[0]?.content
+            ? toolResponse.text()
+            : 'Mình đã tìm thấy kết quả cho bạn, hãy xem thông tin bên dưới nhé!';
           toolData = results[0].rawData; // Lấy data của tool đầu tiên để hiển thị UI
         } else {
-          finalResponseText = response.text();
+          // Lấy text an toàn - tránh gọi .text() khi content rỗng
+          const textPart = parts.find((p: any) => p.text);
+          finalResponseText = textPart?.text || '';
+
+          // Nếu text rỗng hoàn toàn -> thử model tiếp theo
+          if (!finalResponseText) {
+            console.warn(`[Chatbot] Model ${modelName} returned empty text, trying next model...`);
+            continue;
+          }
         }
 
         // Nếu chạy đến đây thành công thì break khỏi vòng lặp model
         break;
       } catch (err: any) {
-        console.error(`Model ${modelName} error:`, err.status || err.message);
+        const errMsg = err?.message || String(err);
+        // Nếu lỗi là do output rỗng (safety block ở SDK level) -> không thử tiếp
+        if (errMsg.includes('model output must contain either output text or tool calls')) {
+          console.warn(
+            `[Chatbot] Model ${modelName} safety-blocked (SDK), returning friendly message.`
+          );
+          finalResponseText =
+            'Rất tiếc, mình không thể hỗ trợ yêu cầu này. Bạn thử hỏi về sản phẩm Nike hoặc đơn hàng của mình nhé! 😊';
+          break;
+        }
+        console.error(`Model ${modelName} error:`, err.status || errMsg);
         continue; // Thử model tiếp theo
       }
     }
 
-    // Bắt lỗi sập toàn bộ Model (Ví dụ hết quota, đứt cáp...) khiến AI không trả về được chữ nào.
+    // Bắt lỗi sập toàn bộ Model (hết quota, đứt mạng, tất cả model đều thất bại...)
     if (!finalResponseText) {
+      console.error('[Chatbot] All models failed to produce a response.');
       return ResponseWrapper.success({
-        text: 'Hệ thống AI của TOAN Store hiện tại đang quá tải do có quá nhiều yêu cầu cùng lúc. Bạn vui lòng đợi khoảng 1 phút rồi thử lại giúp mình nhé! 👟🙏',
+        text: 'Hệ thống AI của TOAN Store hiện tại đang tạm gián đoạn. Bạn vui lòng thử lại sau ít phút hoặc liên hệ hotline để được hỗ trợ nhé! 👟🙏',
       });
     }
 

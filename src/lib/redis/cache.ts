@@ -8,13 +8,20 @@ import { getRedisConnection } from './redis';
 const CACHE_PREFIX = 'toan:';
 const DEFAULT_TTL = 3600; // 1 hour in seconds
 
+function isCacheReady(): ReturnType<typeof getRedisConnection> | null {
+  const redis = getRedisConnection();
+  return redis.status === 'ready' ? redis : null;
+}
+
 /**
  * Lấy dữ liệu từ Cache.
  * Trả về `null` nếu không tìm thấy hoặc có lỗi parse JSON.
  */
 export async function getCache<T>(key: string): Promise<T | null> {
   try {
-    const redis = getRedisConnection();
+    const redis = isCacheReady();
+    if (!redis) return null;
+
     const data = await redis.get(CACHE_PREFIX + key);
     if (!data) return null;
     return JSON.parse(data) as T;
@@ -33,7 +40,9 @@ export async function setCache(
   ttlSeconds: number = DEFAULT_TTL
 ): Promise<void> {
   try {
-    const redis = getRedisConnection();
+    const redis = isCacheReady();
+    if (!redis) return;
+
     await redis.set(CACHE_PREFIX + key, JSON.stringify(data), 'EX', ttlSeconds);
   } catch (error) {
     console.error(`Cache Set Error [${key}]:`, error);
@@ -45,7 +54,9 @@ export async function setCache(
  */
 export async function invalidateCache(key: string): Promise<void> {
   try {
-    const redis = getRedisConnection();
+    const redis = isCacheReady();
+    if (!redis) return;
+
     await redis.del(CACHE_PREFIX + key);
   } catch (error) {
     console.error(`Cache Invalidate Error [${key}]:`, error);
@@ -58,7 +69,9 @@ export async function invalidateCache(key: string): Promise<void> {
  */
 export async function invalidateCachePattern(pattern: string): Promise<void> {
   try {
-    const redis = getRedisConnection();
+    const redis = isCacheReady();
+    if (!redis) return;
+
     const keys = await redis.keys(CACHE_PREFIX + pattern);
     if (keys.length > 0) {
       await redis.del(...keys);

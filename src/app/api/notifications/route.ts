@@ -4,11 +4,12 @@ import { notifications as notificationsTable } from '@/lib/db/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * GET: Fetch notifications for the current user
  */
-export async function GET(req: NextRequest) {
+async function getHandler(req: NextRequest) {
   try {
     const user = await verifyAuth();
     if (!user) {
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
 /**
  * PATCH: Mark notification(s) as read
  */
-export async function PATCH(req: NextRequest) {
+async function patchHandler(req: NextRequest) {
   try {
     const user = await verifyAuth();
     if (!user) {
@@ -78,7 +79,7 @@ export async function PATCH(req: NextRequest) {
 /**
  * DELETE: Remove notification(s)
  */
-export async function DELETE(req: NextRequest) {
+async function deleteHandler(req: NextRequest) {
   try {
     const user = await verifyAuth();
     if (!user) {
@@ -106,3 +107,21 @@ export async function DELETE(req: NextRequest) {
     return ResponseWrapper.serverError('Internal server error', error);
   }
 }
+
+export const GET = withRateLimit(getHandler, {
+  tag: 'public_notifications_get',
+  limit: 100,
+  windowMs: 15 * 60 * 1000,
+});
+
+export const PATCH = withRateLimit(patchHandler, {
+  tag: 'public_notifications_patch',
+  limit: 30,
+  windowMs: 15 * 60 * 1000,
+});
+
+export const DELETE = withRateLimit(deleteHandler, {
+  tag: 'public_notifications_delete',
+  limit: 30,
+  windowMs: 15 * 60 * 1000,
+});

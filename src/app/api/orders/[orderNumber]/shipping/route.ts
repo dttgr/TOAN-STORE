@@ -1,17 +1,21 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { executeQuery } from '@/lib/db/mysql';
 import { verifyAuth } from '@/lib/auth/auth';
 import { encrypt } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * PUT - Cập nhật địa chỉ giao hàng cho một đơn hàng cụ thể.
  * Chế độ bảo mật:
  * 1. Yêu cầu đăng nhập.
  * 2. Chỉ chủ sở hữu mới có quyền sửa đổi.
- * 3. Chỉ được thay đổi nếu đơn hàng chưa được giao (Trạng thái: pending, pending_payment, paid).
+ * 3. Chỉ được thay đổi nếu đơn hàng chưa bắt đầu xử lý (pending / pending_payment_confirmation).
+ * Ghi nhật ký:
+ * 4. Ghi system log (level=info) để admin có thể tra cứu lịch sử thay đổi địa chỉ.
+ * 5. Đẩy notification bell cho user xác nhận thay đổi thành công.
  */
-export async function PUT(
+async function putHandler(
   request: NextRequest,
   { params }: { params: Promise<{ orderNumber: string }> }
 ) {
@@ -33,8 +37,9 @@ export async function PUT(
     // Prepare address snapshot object
     const newAddressSnapshot = {
       name,
-      phone,
-      address,
+      recipientName: name,
+      phone: encrypt(phone),
+      address: encrypt(address),
       city,
       district,
       ward,
@@ -42,7 +47,7 @@ export async function PUT(
 
     // 1. Fetch order to verify ownership and status
     const orders = await executeQuery<any[]>(
-      `SELECT id, user_id, status FROM orders WHERE order_number = ? LIMIT 1`,
+      `SELECT id, user_id, status, shipping_address_snapshot FROM orders WHERE order_number = ? LIMIT 1`,
       [orderNumber]
     );
 
@@ -58,7 +63,7 @@ export async function PUT(
     }
 
     // Only allow updating if not shipped yet
-    const allowedStatuses = ['pending', 'pending_payment', 'paid'];
+    const allowedStatuses = ['pending', 'pending_payment_confirmation'];
     if (!allowedStatuses.includes(order.status)) {
       return ResponseWrapper.error(
         'Không thể cập nhật địa chỉ. Đơn hàng đã được xử lý hoặc đang giao.',
@@ -66,17 +71,43 @@ export async function PUT(
       );
     }
 
-    // 3. Encrypt the PII fields (phone) just like createOrder
-    const phoneEncrypted = encrypt(phone);
-
-    // 4. Update the order
+    // 3. Update the encrypted address snapshot.
     await executeQuery(
       `UPDATE orders 
        SET 
-          shipping_address_snapshot = ?, 
-          phone_encrypted = ? 
+          shipping_address_snapshot = ?,
+          updated_at = NOW()
        WHERE id = ?`,
-      [newAddressSnapshot, phoneEncrypted, order.id]
+      [JSON.stringify(newAddressSnapshot), order.id]
+    );
+
+    // 4. Ghi system log để admin có thể tra cứu thay đổi địa chỉ (level=info)
+    try {
+      const { db } = await import('@/lib/db/drizzle');
+      const { systemLogs } = await import('@/lib/db/schema');
+      await db.insert(systemLogs).values({
+        level: 'info',
+        module: 'orders',
+        message: `User ${session.userId} updated shipping address for order ${orderNumber}`,
+        details: {
+          orderId: order.id,
+          orderNumber,
+          userId: session.userId,
+          newAddress: { name, city, district, ward },
+        },
+      });
+    } catch (_) {
+      // Non-critical — không để lỗi log làm fail request chính
+    }
+
+    // 5. Gửi notification bell cho user xác nhận thay đổi thành công
+    const { createNotification } = await import('@/lib/notifications/notifications');
+    await createNotification(
+      session.userId,
+      'order',
+      'Địa chỉ giao hàng đã cập nhật',
+      `Địa chỉ giao hàng của đơn #${orderNumber} đã được cập nhật thành công. Nếu không phải bạn thực hiện, hãy liên hệ hỗ trợ ngay.`,
+      `/orders/${orderNumber}`
     );
 
     return ResponseWrapper.success(null, 'Cập nhật địa chỉ giao hàng thành công');
@@ -85,3 +116,9 @@ export async function PUT(
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }
 }
+
+export const PUT = withRateLimit(putHandler, {
+  tag: 'public_order_shipping_put',
+  limit: 15,
+  windowMs: 15 * 60 * 1000,
+});

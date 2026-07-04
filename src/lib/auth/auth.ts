@@ -54,12 +54,13 @@ export function isSecureCookie(): boolean {
 export const ACCESS_TOKEN_EXP = '15m'; // 15 minutes
 export const REFRESH_TOKEN_EXP = '7d'; // 7 days
 
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, inArray } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { db } from '../db/drizzle';
 import { adminUsers, roles, settings as settingsTable } from '../db/schema';
 
 import { getClientIp, isIpInWhitelist } from '../security/ip-utils';
+import { RateLimiter } from '../api/rate-limit';
 
 /**
  * Helper to check if IP is in whitelist
@@ -67,6 +68,12 @@ import { getClientIp, isIpInWhitelist } from '../security/ip-utils';
 let cachedWhitelist: string | null = null;
 let lastCacheTime = 0;
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+function normalizeWhitelistSetting(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (value == null) return '';
+  return String(value).trim();
+}
 
 async function isIPAllowed() {
   const now = Date.now();
@@ -82,21 +89,51 @@ async function isIPAllowed() {
         .where(eq(settingsTable.key, 'admin_ip_whitelist'))
         .limit(1);
 
-      whitelist = (s[0]?.value as string) || '';
+      whitelist = normalizeWhitelistSetting(s[0]?.value);
       cachedWhitelist = whitelist;
       lastCacheTime = now;
     } catch (error) {
       console.error('[Auth] Failed to fetch IP whitelist:', error);
-      return true; // Fallback to allow
+      return false; // Fail closed if whitelist cannot be verified
     }
   }
 
   try {
+    if (!whitelist) return true;
+
     const req = { headers: await headers() } as unknown as Request;
     const clientIP = await getClientIp(req);
     return isIpInWhitelist(clientIP, whitelist);
   } catch (error) {
-    return true; // Fallback to allow
+    console.error('[Auth] Failed to resolve request IP for admin whitelist:', error);
+    return false; // Fail closed if request IP cannot be determined
+  }
+}
+
+async function isAdminAuthWithinRateLimit(adminId: number): Promise<boolean> {
+  try {
+    const req = { headers: await headers() } as unknown as Request;
+    const clientIp = await getClientIp(req);
+    const result = await RateLimiter.getInstance('admin-auth').check(
+      `admin:${adminId}:${clientIp}`,
+      600,
+      60 * 1000
+    );
+
+    if (!result.success) {
+      console.warn(`[Auth] Admin rate limit exceeded for admin ${adminId} from ${clientIp}`);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    // Rate limiter không khả dụng (Redis đang khởi động, chưa kết nối...).
+    // Fail open: không chặn admin vì lỗi hạ tầng phụ.
+    console.warn(
+      '[Auth] Rate limiter unavailable, allowing request through:',
+      (error as Error)?.message
+    );
+    return true;
   }
 }
 
@@ -120,7 +157,19 @@ export async function checkAdminAuth() {
       return null;
     }
 
-    const decoded = jwt.verify(token, getJwtSecret()) as JWTPayload;
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      issuer: 'toan-store',
+      audience: 'admin',
+    }) as JWTPayload;
+
+    // Require token version to avoid accepting legacy admin tokens without revocation support.
+    if (typeof decoded.tv === 'undefined') {
+      return null;
+    }
+
+    if (!(await isAdminAuthWithinRateLimit(decoded.userId))) {
+      return null;
+    }
 
     // [PERF-02] Check Redis cache first
     const cacheKey = `admin_auth:${decoded.userId}`;
@@ -246,7 +295,7 @@ export async function hasPermission(
       .where(
         and(
           eq(rolePermissions.roleId, admin.roleId),
-          sql`${permissionsTable.name} IN (${permissionNames})`
+          inArray(permissionsTable.name, permissionNames)
         )
       )
       .limit(1);
@@ -277,6 +326,24 @@ export async function verifyAuth() {
     // Ensure decoded has token version
     if (typeof decoded.tv === 'undefined') return null;
 
+    // [P1 FIX] Check Redis cache first — giảm DB query cho user thường
+    const cacheKey = `user_auth:${decoded.userId}`;
+    try {
+      const { getRedisConnection } = await import('../redis/redis');
+      const redis = getRedisConnection();
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        const cachedData = JSON.parse(cached);
+        if (decoded.tv !== cachedData.tokenVersion) {
+          await redis.del(cacheKey);
+          return null;
+        }
+        return decoded;
+      }
+    } catch {
+      // Redis unavailable — fall through to DB query
+    }
+
     // DB Verification for active status AND token version
     const users = (await executeQuery(
       'SELECT id, is_active, token_version FROM users WHERE id = ? AND is_banned = 0 AND deleted_at IS NULL',
@@ -290,6 +357,15 @@ export async function verifyAuth() {
     // Security check: Verify token version matches database
     if (decoded.tv !== users[0].token_version) {
       return null;
+    }
+
+    // [P1 FIX] Store in Redis cache for 60 seconds
+    try {
+      const { getRedisConnection } = await import('../redis/redis');
+      const redis = getRedisConnection();
+      await redis.set(cacheKey, JSON.stringify({ tokenVersion: users[0].token_version }), 'EX', 60);
+    } catch {
+      // Redis unavailable — continue without cache
     }
 
     return decoded;

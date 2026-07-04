@@ -224,6 +224,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         const interestedUsers = await db
           .select({
             email: users.email,
+            emailEncrypted: users.emailEncrypted,
+            isEncrypted: users.isEncrypted,
             firstName: users.firstName,
           })
           .from(wishlistItems)
@@ -232,10 +234,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           .where(eq(wishlistItems.productId, id));
 
         if (interestedUsers.length > 0) {
+          const { decrypt } = await import('@/lib/security/encryption');
           console.log(`Sending SALE email to ${interestedUsers.length} users for product ${id}`);
           interestedUsers.forEach((user) => {
+            const userEmail =
+              user.isEncrypted && user.emailEncrypted ? decrypt(user.emailEncrypted) : user.email;
             sendWishlistSaleEmail(
-              user.email,
+              userEmail,
               user.firstName || 'Customer',
               currentProduct.name,
               oldPrice,

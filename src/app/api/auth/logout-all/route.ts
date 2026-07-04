@@ -1,9 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyAuth, AUTH_TOKEN, REFRESH_TOKEN } from '@/lib/auth/auth';
 import { executeQuery } from '@/lib/db/mysql';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Đăng xuất khỏi tất cả các thiết bị.
@@ -11,7 +12,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 1. Tăng `token_version` trong Database để vô hiệu hóa toàn bộ Access Token và Refresh Token cũ ngay lập tức.
  * 2. Xóa Refresh Token trong Redis.
  */
-export async function POST(req: NextRequest) {
+async function logoutAllHandler(req: NextRequest) {
   try {
     const session = await verifyAuth();
     if (!session) {
@@ -43,3 +44,9 @@ export async function POST(req: NextRequest) {
     return ResponseWrapper.serverError('Internal server error', error);
   }
 }
+
+export const POST = withRateLimit(logoutAllHandler, {
+  tag: 'auth_logout_all',
+  limit: 5,
+  windowMs: 15 * 60 * 1000,
+});

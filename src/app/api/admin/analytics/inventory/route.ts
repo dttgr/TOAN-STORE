@@ -2,15 +2,15 @@ import { db } from '@/lib/db/drizzle';
 import { inventory, productVariants, products } from '@/lib/db/schema';
 import { eq, lte, sql, and } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 
 /**
  * API Lấy báo cáo tồn kho: Sản phẩm sắp hết hàng.
  */
 export async function GET() {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:inventory');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem phân tích tồn kho');
 
     // Query các SKU sắp hết hàng (số lượng <= ngưỡng cảnh báo)
     const lowStockItems = await db

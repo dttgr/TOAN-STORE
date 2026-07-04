@@ -14,13 +14,14 @@ import { createNotification } from '@/lib/notifications/notifications';
 import { getOrderByNumber } from '@/lib/db/repositories/order';
 import { decrypt } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Lấy chi tiết đơn hàng cho trang Order Detail (User).
  */
 
 // GET - Lấy chi tiết đơn hàng theo orderNumber
-export async function GET(
+async function getHandler(
   request: NextRequest,
   { params }: { params: Promise<{ orderNumber: string }> }
 ) {
@@ -43,20 +44,44 @@ export async function GET(
 
     if (order.userId) {
       const session = await verifyAuth();
-      if (!session) {
+      if (session && Number(order.userId) === Number(session.userId)) {
+        // Authenticated: session matches order owner — proceed
+      } else if (!session && (verifyPhone || verifyEmail)) {
+        // Session expired/missing but caller provided phone or email as fallback.
+        // Verify against the shipping address snapshot (same logic as guest orders).
+        const snapshot =
+          typeof order.shippingAddressSnapshot === 'string'
+            ? JSON.parse(order.shippingAddressSnapshot)
+            : order.shippingAddressSnapshot;
+
+        const orderPhone = snapshot?.phone ? decrypt(snapshot.phone) : '';
+        const orderEmail = snapshot?.email ? decrypt(snapshot.email) : '';
+
+        const phoneMatches =
+          verifyPhone && (orderPhone.endsWith(verifyPhone) || orderPhone === verifyPhone);
+        const emailMatches = verifyEmail && orderEmail.toLowerCase() === verifyEmail.toLowerCase();
+
+        if (!phoneMatches && !emailMatches) {
+          console.warn(
+            `[API Orders] Session-less fallback failed for order: ${orderNumber}, userId: ${order.userId}`
+          );
+          return ResponseWrapper.forbidden('Thông tin xác minh không chính xác.');
+        }
+        // Phone/email matched — allow access (e.g. right after bank-transfer checkout)
+      } else if (!session) {
         console.warn(
           `[API Orders] No session found for order: ${orderNumber}, userId: ${order.userId}`
         );
         return ResponseWrapper.forbidden('Bạn không có quyền xem đơn hàng này hoặc cần đăng nhập');
-      }
-      if (Number(order.userId) !== Number(session.userId)) {
+      } else {
+        // session exists but userId mismatch
         console.warn(
           `[API Orders] User mismatch: Order owned by ${order.userId}, but session is user ${session.userId}`
         );
         return ResponseWrapper.forbidden('Bạn không có quyền xem đơn hàng này');
       }
     } else {
-      // 2.1 Guest Order Security: Require phone count/email verification if not logged in
+      // 2.1 Guest Order Security: Require phone/email verification if not logged in
       // This prevents strangers from guessing the order number alone.
       if (!verifyPhone && !verifyEmail) {
         return ResponseWrapper.forbidden(
@@ -70,8 +95,8 @@ export async function GET(
           ? JSON.parse(order.shippingAddressSnapshot)
           : order.shippingAddressSnapshot;
 
-      const orderPhone = snapshot.phone ? decrypt(snapshot.phone) : '';
-      const orderEmail = snapshot.email ? decrypt(snapshot.email) : '';
+      const orderPhone = snapshot?.phone ? decrypt(snapshot.phone) : '';
+      const orderEmail = snapshot?.email ? decrypt(snapshot.email) : '';
 
       const phoneMatches =
         verifyPhone && (orderPhone.endsWith(verifyPhone) || orderPhone === verifyPhone);
@@ -130,6 +155,7 @@ export async function GET(
       payment_confirmed_at: order.paymentConfirmedAt,
       cancelled_at: order.cancelledAt,
       voucher_discount: order.voucherDiscount,
+      voucher_code: order.promotionCode || null,
       giftcard_discount: order.giftcardDiscount,
       membership_discount: order.membershipDiscount,
       has_gift_wrapping: order.hasGiftWrapping,
@@ -151,113 +177,118 @@ export async function GET(
   }
 }
 
-// PUT - Cập nhật trạng thái đơn hàng (CHỈ HỦY)
-export async function PUT(
+/**
+ * Hàm dùng chung: Xử lý hủy đơn hàng từ phía người dùng.
+ * Đảm bảo hoàn kho, gửi email và đẩy notification bell.
+ */
+async function cancelUserOrder(orderNumber: string, session: any): Promise<NextResponse> {
+  const orders = await getOrderByNumber(orderNumber);
+  const order = orders[0];
+
+  if (!order) {
+    return ResponseWrapper.notFound('Không tìm thấy đơn hàng') as unknown as NextResponse;
+  }
+
+  if (order.userId !== session.userId) {
+    return ResponseWrapper.forbidden() as unknown as NextResponse;
+  }
+
+  if (order.status !== 'pending') {
+    return ResponseWrapper.error(
+      'Chỉ có thể hủy đơn hàng đang ở trạng thái chờ xử lý.',
+      400
+    ) as unknown as NextResponse;
+  }
+
+  // Hủy đơn & hoàn kho
+  const { cancelOrder } = await import('@/lib/db/repositories/order');
+  await cancelOrder(orderNumber);
+
+  // Gửi email thông báo hủy
+  const userSession = session as any;
+  if (userSession.email) {
+    sendOrderCancelledEmail(userSession.email, userSession.name || 'Bạn', orderNumber).catch(
+      console.error
+    );
+  }
+
+  // Đẩy notification bell
+  await createNotification(
+    session.userId,
+    'order',
+    'Đơn hàng đã hủy',
+    `Bạn đã hủy đơn hàng #${orderNumber}. Nếu bạn đã thanh toán, vui lòng chờ hoàn tiền.`,
+    `/orders/${orderNumber}`
+  );
+
+  return ResponseWrapper.success(null, 'Đã hủy đơn hàng thành công') as unknown as NextResponse;
+}
+
+/**
+ * PUT - Hủy đơn hàng (giữ để tương thích với frontend cũ).
+ * Delegate sang cancelUserOrder để tránh duplicate logic.
+ */
+async function putHandler(
   request: NextRequest,
   { params }: { params: Promise<{ orderNumber: string }> }
 ) {
   try {
     const session = await verifyAuth();
-    if (!session) {
-      return ResponseWrapper.unauthorized();
-    }
+    if (!session) return ResponseWrapper.unauthorized();
+
     const { orderNumber } = await params;
     const body = await request.json();
     const { status } = body;
 
-    // Security: Only allow user to cancel their own pending order
-    const orders = await getOrderByNumber(orderNumber);
-    const order = orders[0];
-
-    if (!order) {
-      return ResponseWrapper.notFound('Order not found');
+    if (status !== 'cancelled') {
+      return ResponseWrapper.error('Hành động không hợp lệ. Chỉ hỗ trợ hủy đơn.', 400);
     }
 
-    if (order.userId !== session.userId) {
-      return ResponseWrapper.forbidden();
-    }
-
-    if (status !== 'cancelled' || order.status !== 'pending') {
-      return ResponseWrapper.error('Invalid action', 400);
-    }
-
-    // Update order status in database
-    // Use cancelOrder to ensure stock is restored
-    const { cancelOrder } = await import('@/lib/db/repositories/order');
-    await cancelOrder(orderNumber);
-
-    // Send Cancelled Email
-    const userSession = session as any;
-    if (userSession.email) {
-      sendOrderCancelledEmail(userSession.email, userSession.name || 'Bạn', orderNumber).catch(
-        console.error
-      );
-    }
-
-    // Notification Bell
-    await createNotification(
-      session.userId,
-      'order',
-      'Đơn hàng đã hủy',
-      `Bạn đã hủy đơn hàng #${orderNumber}.`,
-      `/orders/${orderNumber}`
-    );
-
-    return ResponseWrapper.success(null, 'Đã cập nhật trạng thái đơn hàng');
+    return cancelUserOrder(orderNumber, session);
   } catch (error) {
-    console.error('Lỗi khi cập nhật đơn hàng:', error);
+    console.error('Lỗi khi hủy đơn hàng (PUT):', error);
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }
 }
 
-// DELETE - Hủy đơn hàng
-export async function DELETE(
+/**
+ * DELETE - Hủy đơn hàng.
+ * Delegate sang cancelUserOrder để tránh duplicate logic.
+ */
+async function deleteHandler(
   request: NextRequest,
   { params }: { params: Promise<{ orderNumber: string }> }
 ) {
   try {
     const session = await verifyAuth();
-    if (!session) {
-      return ResponseWrapper.unauthorized();
-    }
-    const { orderNumber } = await params;
+    if (!session) return ResponseWrapper.unauthorized();
 
+    const { orderNumber } = await params;
     if (!orderNumber) {
       return ResponseWrapper.error('Mã đơn hàng không hợp lệ', 400);
     }
 
-    // Get order to check status and ownership
-    const orders = await getOrderByNumber(orderNumber);
-    const order = orders[0];
-
-    if (!order) {
-      return ResponseWrapper.notFound('Không tìm thấy đơn hàng');
-    }
-
-    if (order.userId !== session.userId) {
-      return ResponseWrapper.forbidden();
-    }
-
-    // Only allow cancelling pending orders
-    if (order.status !== 'pending') {
-      return ResponseWrapper.error('Không thể hủy đơn hàng đã được xác nhận', 400);
-    }
-
-    // Cancel order in database (use cancelOrder to properly release stock)
-    const { cancelOrder: cancelOrderFn } = await import('@/lib/db/repositories/order');
-    await cancelOrderFn(orderNumber);
-
-    // Send Cancelled Email
-    const userSession = session as any;
-    if (userSession.email) {
-      sendOrderCancelledEmail(userSession.email, userSession.name || 'Bạn', orderNumber).catch(
-        console.error
-      );
-    }
-
-    return ResponseWrapper.success(null, 'Đã hủy đơn hàng thành công');
+    return cancelUserOrder(orderNumber, session);
   } catch (error) {
-    console.error('Lỗi khi hủy đơn hàng:', error);
+    console.error('Lỗi khi hủy đơn hàng (DELETE):', error);
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }
 }
+
+export const GET = withRateLimit(getHandler, {
+  tag: 'public_order_detail_get',
+  limit: 60,
+  windowMs: 15 * 60 * 1000,
+});
+
+export const PUT = withRateLimit(putHandler, {
+  tag: 'public_order_cancel_put',
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+});
+
+export const DELETE = withRateLimit(deleteHandler, {
+  tag: 'public_order_cancel_delete',
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+});

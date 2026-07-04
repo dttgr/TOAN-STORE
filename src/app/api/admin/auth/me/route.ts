@@ -1,4 +1,3 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import {
   adminUsers,
@@ -6,7 +5,7 @@ import {
   rolePermissions,
   permissions as permissionsTable,
 } from '@/lib/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 

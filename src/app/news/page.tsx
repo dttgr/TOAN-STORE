@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { formatDate } from '@/lib/utils/date-utils';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -11,9 +10,61 @@ interface NewsItem {
   title: string;
   slug: string;
   excerpt: string;
-  image_url: string;
+  imageUrl: string;
   category: string;
-  published_at: string;
+  publishedAt: string;
+}
+
+function normalizeNewsItem(item: any): NewsItem {
+  return {
+    id: Number(item.id),
+    title: item.title || '',
+    slug: item.slug || '',
+    excerpt: item.excerpt || '',
+    imageUrl: item.imageUrl || item.image_url || '',
+    category: item.category || '',
+    publishedAt: item.publishedAt || item.published_at || item.createdAt || item.created_at || '',
+  };
+}
+
+function SafeImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const [error, setError] = useState(false);
+
+  const isUrlValid =
+    src && (src.startsWith('/') || src.startsWith('http') || src.startsWith('blob:'));
+
+  if (error || !isUrlValid) {
+    return (
+      <div className="w-full h-full bg-gray-100 flex flex-col items-center justify-center text-zinc-400">
+        <svg
+          className="w-8 h-8 mb-1 opacity-40"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.5"
+            d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+          />
+        </svg>
+        <span className="text-[10px] font-bold uppercase tracking-wider">No Image</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setError(true)}
+      className={
+        className ||
+        'w-full h-full object-cover group-hover:scale-105 transition-transform duration-500'
+      }
+    />
+  );
 }
 
 export default function NewsPage() {
@@ -36,13 +87,16 @@ export default function NewsPage() {
         const data = await response.json();
 
         if (data.success) {
-          setNewsItems(data.data.news || []);
+          const rawNews = Array.isArray(data.data) ? data.data : data.data?.news || [];
+          const items = rawNews.map(normalizeNewsItem);
+          setNewsItems(items);
 
           // Extract unique categories on initial full load
           if (!category && categories.length === 0) {
-            const cats = [
-              ...new Set((data.data.news || []).map((n: NewsItem) => n.category).filter(Boolean)),
-            ] as string[];
+            const categoryNames: string[] = items
+              .map((n: NewsItem) => n.category)
+              .filter((name: string) => Boolean(name));
+            const cats: string[] = Array.from(new Set<string>(categoryNames));
             setCategories(cats);
           }
         }
@@ -98,8 +152,21 @@ export default function NewsPage() {
           )}
 
           {loading ? (
-            <div className="text-center py-12">
-              <p className="text-gray-500">Đang tải tin tức...</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div
+                  key={i}
+                  className="bg-white rounded-xl border border-gray-100 overflow-hidden shadow-sm animate-pulse"
+                >
+                  <div className="h-48 bg-gray-200" />
+                  <div className="p-6 space-y-3">
+                    <div className="h-4 bg-gray-200 rounded w-1/4" />
+                    <div className="h-6 bg-gray-200 rounded w-3/4" />
+                    <div className="h-4 bg-gray-200 rounded w-full" />
+                    <div className="h-4 bg-gray-200 rounded w-2/3" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : newsItems.length === 0 ? (
             <div className="text-center py-12">
@@ -108,38 +175,34 @@ export default function NewsPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {newsItems.map((item) => (
-                <article
+                <Link
                   key={item.id}
-                  className="bg-white rounded-lg shadow-sm overflow-hidden hover:shadow-md transition-shadow"
+                  href={`/news/${item.slug}`}
+                  className="group bg-white rounded-xl shadow-sm overflow-hidden hover:shadow-lg transition-all duration-300 flex flex-col cursor-pointer border border-gray-100 hover:border-gray-300"
                 >
-                  <div className="relative h-48">
-                    {item.image_url ? (
-                      <Image src={item.image_url} alt={item.title} fill className="object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gray-200 flex items-center justify-center">
-                        <span className="text-gray-400">No Image</span>
-                      </div>
-                    )}
+                  <div className="relative h-48 overflow-hidden">
+                    <SafeImage src={item.imageUrl} alt={item.title} />
                     {item.category && (
                       <div className="absolute top-4 left-4">
-                        <span className="bg-black text-white text-xs px-2 py-1 rounded">
+                        <span className="bg-black text-white text-xs px-2.5 py-1 rounded-full font-medium">
                           {item.category}
                         </span>
                       </div>
                     )}
                   </div>
-                  <div className="p-6">
-                    <p className="text-sm text-gray-500 mb-2">{formatDate(item.published_at)}</p>
-                    <h2 className="text-xl font-helvetica-medium mb-3">{item.title}</h2>
-                    <p className="text-gray-600 text-sm mb-4">{item.excerpt}</p>
-                    <Link
-                      href={`/news/${item.slug}`}
-                      className="text-black font-helvetica-medium hover:underline text-sm"
-                    >
-                      Đọc thêm →
-                    </Link>
+                  <div className="p-6 flex-1 flex flex-col">
+                    <p className="text-sm text-gray-400 mb-2 font-medium">
+                      {formatDate(item.publishedAt)}
+                    </p>
+                    <h2 className="text-xl font-helvetica-medium mb-3 text-gray-900 group-hover:text-black transition-colors line-clamp-2">
+                      {item.title}
+                    </h2>
+                    <p className="text-gray-600 text-sm mb-6 flex-1 line-clamp-3">{item.excerpt}</p>
+                    <span className="text-black font-helvetica-medium text-sm inline-flex items-center group-hover:translate-x-1 transition-transform">
+                      {isVi ? 'Đọc thêm' : 'Read more'} →
+                    </span>
                   </div>
-                </article>
+                </Link>
               ))}
             </div>
           )}

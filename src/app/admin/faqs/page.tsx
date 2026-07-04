@@ -7,7 +7,6 @@ import {
   Package,
   Download,
   History,
-  Eye,
   Edit,
   Trash2,
   Plus,
@@ -171,6 +170,7 @@ export default function AdminFAQsPage() {
         fetchFAQs();
       }
     } catch (error) {
+      console.error('Error toggling status:', error);
       toast.error('Lỗi khi cập nhật trạng thái');
     }
   };
@@ -215,6 +215,7 @@ export default function AdminFAQsPage() {
                     toast.error(data.error || 'Lỗi nhập dữ liệu', { id: toastId });
                   }
                 } catch (err) {
+                  console.error('Error importing FAQs:', err);
                   toast.error('Lỗi hệ thống', { id: toastId });
                 } finally {
                   e.target.value = ''; // Reset
@@ -373,7 +374,7 @@ export default function AdminFAQsPage() {
                             Vị trí: {faq.position}
                           </span>
                           <span
-                            className={`inline-block px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full ${faq.isActive === 1 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}
+                            className={`inline-block px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full ${faq.isActive === 1 ? 'bg-zinc-50 text-zinc-600' : 'bg-zinc-50 text-zinc-600'}`}
                           >
                             {faq.isActive === 1 ? 'Hoạt động' : 'Vô hiệu'}
                           </span>
@@ -384,23 +385,23 @@ export default function AdminFAQsPage() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleToggleStatus(faq.id, faq.isActive)}
-                            className={`p-2 border rounded-lg transition-colors ${
+                            className={`p-2 border rounded-xl transition-all ${
                               faq.isActive === 1
-                                ? 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100'
-                                : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100'
+                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                             }`}
                             title={faq.isActive === 1 ? 'Ẩn FAQ' : 'Hiện FAQ'}
                           >
                             {faq.isActive === 1 ? (
-                              <ToggleLeft className="w-4 h-4" />
-                            ) : (
                               <ToggleRight className="w-4 h-4" />
+                            ) : (
+                              <ToggleLeft className="w-4 h-4" />
                             )}
                           </button>
 
                           <button
                             onClick={() => openLogs(faq.id, faq.question)}
-                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                            className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                             title="Lịch sử"
                           >
                             <History className="w-4 h-4" />
@@ -408,7 +409,7 @@ export default function AdminFAQsPage() {
 
                           <button
                             onClick={() => setShowForm(true)}
-                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                            className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
                             title="Thêm mới"
                           >
                             <Plus className="w-4 h-4" />
@@ -420,7 +421,7 @@ export default function AdminFAQsPage() {
                           <a
                             href="/support/faqs"
                             target="_blank"
-                            className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                            className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                             title="Xem trên Web"
                           >
                             <Globe className="w-4 h-4" />
@@ -428,7 +429,7 @@ export default function AdminFAQsPage() {
 
                           <button
                             onClick={() => handleEdit(faq)}
-                            className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors"
+                            className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
                             title="Chỉnh sửa"
                           >
                             <Edit className="w-4 h-4" />
@@ -436,7 +437,7 @@ export default function AdminFAQsPage() {
 
                           <button
                             onClick={() => handleDelete(faq.id)}
-                            className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                            className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                             title="Xóa"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -453,7 +454,7 @@ export default function AdminFAQsPage() {
                   <button
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-gray-50 font-bold text-sm transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-100 font-bold text-sm transition-all disabled:opacity-50 disabled:hover:bg-zinc-50"
                   >
                     Trước
                   </button>
@@ -463,7 +464,7 @@ export default function AdminFAQsPage() {
                   <button
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-gray-50 font-bold text-sm transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 bg-zinc-50 border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-100 font-bold text-sm transition-all disabled:opacity-50 disabled:hover:bg-zinc-50"
                   >
                     Tiếp
                   </button>

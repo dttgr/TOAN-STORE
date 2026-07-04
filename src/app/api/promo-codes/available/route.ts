@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { coupons as couponsTable, couponUsage } from '@/lib/db/schema';
-import { and, sql, desc } from 'drizzle-orm';
+import { and, sql, desc, isNull } from 'drizzle-orm';
 import { getCache, setCache } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
@@ -35,6 +35,7 @@ export async function GET(req: NextRequest) {
       .from(couponsTable)
       .where(
         and(
+          isNull(couponsTable.deletedAt),
           sql`(${couponsTable.endsAt} IS NULL OR ${couponsTable.endsAt} > NOW())`,
           sql`(${couponsTable.startsAt} IS NULL OR ${couponsTable.startsAt} <= NOW())`,
           sql`(${couponsTable.usageLimit} IS NULL OR (SELECT COUNT(*) FROM ${couponUsage} WHERE coupon_id = ${couponsTable.id}) < ${couponsTable.usageLimit})`
@@ -48,6 +49,12 @@ export async function GET(req: NextRequest) {
     return ResponseWrapper.success(coupons, 'Lấy danh sách voucher thành công');
   } catch (error) {
     console.error('List coupons error:', error);
-    return ResponseWrapper.serverError('Lỗi server nội bộ', error);
+    return ResponseWrapper.success(
+      [],
+      'Voucher list unavailable - returning empty list',
+      200,
+      undefined,
+      { degraded: true }
+    );
   }
 }

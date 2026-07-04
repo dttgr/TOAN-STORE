@@ -16,6 +16,10 @@ const redisConfiguration: any = {
   port: REDIS_PORT,
   password: REDIS_PASSWORD,
   maxRetriesPerRequest: null, // Critical requirement for BullMQ (Hệ thống hàng đợi)
+  connectTimeout: 5000,
+  enableReadyCheck: true,
+  keepAlive: 10000,
+  connectionName: 'toan-store-redis',
   // Thuật toán Backoff: Nếu Redis sập, server sẽ tự động kết nối lại chậm dần đều để không làm nghẽn CPU
   retryStrategy(times: number) {
     const delay = Math.min(times * 50, 2000);

@@ -108,13 +108,31 @@ export async function addUserAddress(
   });
 }
 
+export interface ClientAddressInput {
+  label?: string;
+  recipient_name?: string;
+  name?: string;
+  fullName?: string;
+  phone?: string;
+  address_line?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  postal_code?: string;
+  country?: string;
+  is_default?: boolean;
+}
+
 // Alias for compatibility
-export async function addAddress(userId: number, data: any) {
+export async function addAddress(userId: number, data: ClientAddressInput) {
   return addUserAddress(userId, {
     ...data,
-    recipient_name: data.recipient_name || data.name || data.fullName,
-    address_line: data.address_line || data.address,
+    recipient_name: data.recipient_name || data.name || data.fullName || '',
+    phone: data.phone || '',
+    address_line: data.address_line || data.address || '',
+    city: data.city || '',
     state: data.state || data.city,
+    is_default: typeof data.is_default === 'boolean' ? data.is_default : undefined,
   });
 }
 
@@ -138,7 +156,7 @@ export async function updateUserAddress(
     await db.update(userAddresses).set({ isDefault: 0 }).where(eq(userAddresses.userId, userId));
   }
 
-  const updateData: any = {};
+  const updateData: Partial<typeof userAddresses.$inferInsert> = {};
 
   if (address.label !== undefined) updateData.label = address.label;
   if (address.recipient_name !== undefined) updateData.recipientName = address.recipient_name;
@@ -169,12 +187,13 @@ export async function updateUserAddress(
 }
 
 // Alias for compatibility
-export async function updateAddress(userId: number, addressId: number, data: any) {
+export async function updateAddress(userId: number, addressId: number, data: ClientAddressInput) {
   return updateUserAddress(addressId, userId, {
     ...data,
     recipient_name: data.recipient_name || data.name || data.fullName,
     address_line: data.address_line || data.address,
     state: data.state || data.city,
+    is_default: typeof data.is_default === 'boolean' ? data.is_default : undefined,
   });
 }
 

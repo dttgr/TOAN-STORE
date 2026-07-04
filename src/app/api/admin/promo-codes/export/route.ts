@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { coupons as couponsTable } from '@/lib/db/schema';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { isNull, desc } from 'drizzle-orm';
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    const admin = await requirePermission('read:vouchers');
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xuất coupon');
 
     const coupons = await db
       .select()

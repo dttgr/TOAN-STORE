@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { NextRequest } from 'next/server';
+import { requirePermission } from '@/lib/auth/auth';
 import { updateRefundStatus, getRefundById } from '@/lib/db/repositories/refund';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -10,9 +10,9 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:refunds');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem hoàn tiền');
     }
 
     const id = parseInt(params.id);
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     return ResponseWrapper.success(refund);
   } catch (error: any) {
     console.error('Admin Get Refund Error:', error);
-    return ResponseWrapper.serverError(error.message || 'Lỗi khi tải chi tiết hoàn tiền', error);
+    return ResponseWrapper.serverError('Lỗi khi tải chi tiết hoàn tiền', error);
   }
 }
 
@@ -36,9 +36,9 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
 export async function PUT(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:refunds');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xử lý hoàn tiền');
     }
 
     const id = parseInt(params.id);
@@ -72,6 +72,6 @@ export async function PUT(request: NextRequest, props: { params: Promise<{ id: s
     return ResponseWrapper.success(null, 'Cập nhật trạng thái hoàn tiền thành công');
   } catch (error: any) {
     console.error('Admin Update Refund Error:', error);
-    return ResponseWrapper.serverError(error.message || 'Lỗi khi cập nhật hoàn tiền', error);
+    return ResponseWrapper.serverError('Lỗi khi cập nhật hoàn tiền', error);
   }
 }

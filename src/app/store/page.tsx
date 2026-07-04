@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { MapPin, Phone, Clock, Navigation } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Store {
   id: number;
@@ -18,6 +19,7 @@ interface Store {
 }
 
 export default function StorePage() {
+  const { t, language } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,10 +40,10 @@ export default function StorePage() {
       if (data.success) {
         setStores(data.data);
       } else {
-        setError('Không thể tải danh sách cửa hàng');
+        setError(t.store?.not_found || 'Không thể tải danh sách cửa hàng');
       }
     } catch (err) {
-      setError('Đã xảy ra lỗi khi tải dữ liệu');
+      setError(t.common?.error || 'Đã xảy ra lỗi khi tải dữ liệu');
       console.error(err);
     } finally {
       setLoading(false);
@@ -67,9 +69,10 @@ export default function StorePage() {
     <div className="min-h-screen bg-gray-50">
       <div className="toan-container py-12">
         <div className="max-w-6xl mx-auto">
-          <h1 className="text-4xl font-bold mb-4">Tìm Cửa Hàng</h1>
+          <h1 className="text-4xl font-bold mb-4">{t.store?.title || 'Tìm Cửa Hàng'}</h1>
           <p className="text-gray-600 mb-8">
-            Tìm cửa hàng TOAN Store gần nhất để trải nghiệm sản phẩm trực tiếp
+            {t.store?.subtitle ||
+              'Tìm cửa hàng TOAN Store gần nhất để trải nghiệm sản phẩm trực tiếp'}
           </p>
 
           <div className="bg-white rounded-lg p-6 shadow-sm mb-8">
@@ -77,7 +80,9 @@ export default function StorePage() {
               <div className="flex-1">
                 <input
                   type="text"
-                  placeholder="Tìm kiếm theo tên cửa hàng, địa chỉ hoặc thành phố..."
+                  placeholder={
+                    t.store?.placeholder || 'Tìm kiếm theo tên cửa hàng, địa chỉ hoặc thành phố...'
+                  }
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -86,20 +91,22 @@ export default function StorePage() {
               </div>
               <button
                 onClick={handleSearch}
-                className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition"
+                className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition font-medium"
               >
-                Tìm Kiếm
+                {t.store?.search_btn || 'Tìm Kiếm'}
               </button>
             </div>
           </div>
 
           {loading ? (
             <div className="text-center py-12">
-              <p className="text-gray-500">Đang tải danh sách cửa hàng...</p>
+              <p className="text-gray-500">
+                {t.store?.loading || 'Đang tải danh sách cửa hàng...'}
+              </p>
             </div>
           ) : error ? (
             <div className="text-center py-12">
-              <p className="text-red-500">{error}</p>
+              <p className="text-zinc-500">{error}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -126,7 +133,7 @@ export default function StorePage() {
                         <div className="flex items-start">
                           <Clock className="w-5 h-5 mr-2 mt-0.5 flex-shrink-0 text-gray-400" />
                           <div className="text-sm">
-                            <p className="font-medium mb-1">Giờ mở cửa:</p>
+                            <p className="font-medium mb-1">{t.store?.hours || 'Giờ mở cửa:'}</p>
                             <p className="text-gray-600 whitespace-pre-line">
                               {store.hours.replace(/ \| /g, '\n')}
                             </p>
@@ -139,16 +146,18 @@ export default function StorePage() {
                     </div>
                     {store.latitude && store.longitude && (
                       <div className="mt-4 flex flex-col gap-3">
-                        <div className="w-full h-48 rounded-xl overflow-hidden border border-gray-200">
+                        <div className="w-full h-64 rounded-2xl overflow-hidden border border-zinc-200 shadow-xs relative group">
                           <iframe
                             width="100%"
                             height="100%"
                             frameBorder="0"
-                            style={{ border: 0 }}
-                            src={`https://maps.google.com/maps?q=${store.latitude},${store.longitude}&z=15&output=embed`}
+                            style={{ border: 0, pointerEvents: 'auto' }}
+                            src={`https://maps.google.com/maps?q=${store.latitude},${store.longitude}&hl=${language === 'en' ? 'en' : 'vi'}&z=16&output=embed`}
                             allowFullScreen
                             loading="lazy"
                             referrerPolicy="no-referrer-when-downgrade"
+                            title={`Bản đồ ${store.name}`}
+                            className="w-full h-full"
                           ></iframe>
                         </div>
                         <a
@@ -157,8 +166,8 @@ export default function StorePage() {
                           rel="noopener noreferrer"
                           className="w-full px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-2"
                         >
-                          <Navigation className="w-4 h-4 text-blue-500" />
-                          Mở ứng dụng Google Maps
+                          <Navigation className="w-4 h-4 text-zinc-500" />
+                          {t.store?.open_app || 'Mở ứng dụng Google Maps'}
                         </a>
                       </div>
                     )}
@@ -166,7 +175,9 @@ export default function StorePage() {
                 ))
               ) : (
                 <div className="col-span-2 text-center py-12">
-                  <p className="text-gray-500">Không tìm thấy cửa hàng nào.</p>
+                  <p className="text-gray-500">
+                    {t.store?.not_found || 'Không tìm thấy cửa hàng nào.'}
+                  </p>
                 </div>
               )}
             </div>

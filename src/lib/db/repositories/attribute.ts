@@ -17,7 +17,7 @@ export interface AttributeValue {
   valueId?: number;
 }
 
-export async function getAllAttributes(): Promise<any[]> {
+export async function getAllAttributes(): Promise<unknown[]> {
   return await db.select().from(attributes).orderBy(asc(attributes.name));
 }
 

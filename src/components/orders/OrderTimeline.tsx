@@ -18,12 +18,12 @@ interface OrderTimelineProps {
 export function OrderTimeline({ status, dates, confirmedLabel }: OrderTimelineProps) {
   if (status === 'cancelled') {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-6 mb-8 text-center">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-red-100 mb-4">
-          <XCircle className="w-6 h-6 text-red-600" />
+      <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6 mb-8 text-center">
+        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-zinc-100 mb-4">
+          <XCircle className="w-6 h-6 text-zinc-600" />
         </div>
-        <h3 className="text-lg font-bold text-red-800 mb-2">Đơn hàng đã bị hủy</h3>
-        <p className="text-red-600">
+        <h3 className="text-lg font-bold text-zinc-800 mb-2">Đơn hàng đã bị hủy</h3>
+        <p className="text-zinc-600">
           Đơn hàng này đã bị hủy vào lúc{' '}
           {dates.cancelled_at
             ? format(new Date(dates.cancelled_at), 'HH:mm dd/MM/yyyy', { locale: vi })

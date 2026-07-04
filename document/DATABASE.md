@@ -255,3 +255,76 @@ Ghi nhận các sự kiện bảo mật (failed logins, rate limit hits).
 
 > [!NOTE]
 > **Rate Limiting**: Bảng `rate_limit_attempts` đã bị xóa khỏi schema. Toàn bộ rate limiting hiện chạy trên **Redis sliding window**.
+
+---
+
+## Footwear & ERP Extensions
+
+### `size_charts`
+
+| Column     | Type                                | Description                                                          |
+| ---------- | ----------------------------------- | -------------------------------------------------------------------- |
+| id         | INT PK                              | Auto-increment                                                       |
+| brand      | VARCHAR(100)                        | Thương hiệu giày (ví dụ: Nike, Jordan)                               |
+| category   | VARCHAR(100)                        | Phân loại (mặc định: shoes)                                          |
+| gender     | ENUM('men','women','unisex','kids') | Giới tính/Nhóm đối tượng áp dụng                                     |
+| chart_data | JSON                                | Ma trận quy đổi size (ví dụ: [{eu:'40', us:'7', uk:'6.5', cm:'25'}]) |
+| created_at | TIMESTAMP                           | —                                                                    |
+| updated_at | TIMESTAMP                           | —                                                                    |
+
+### `suppliers`
+
+| Column       | Type                      | Description                           |
+| ------------ | ------------------------- | ------------------------------------- |
+| id           | INT PK                    | Auto-increment                        |
+| name         | VARCHAR(255)              | Tên nhà cung cấp                      |
+| code         | VARCHAR(50) UNIQUE        | Mã nhà cung cấp                       |
+| contact_name | VARCHAR(255) NULL         | Người đại diện liên hệ                |
+| email        | VARCHAR(255) NULL         | Email liên hệ                         |
+| phone        | VARCHAR(50) NULL          | Số điện thoại                         |
+| address      | TEXT NULL                 | Địa chỉ văn phòng/kho                 |
+| status       | ENUM('active','inactive') | Trạng thái hợp tác (active, inactive) |
+| notes        | TEXT NULL                 | Ghi chú bổ sung                       |
+| created_at   | TIMESTAMP                 | —                                     |
+| updated_at   | TIMESTAMP                 | —                                     |
+
+### `purchase_orders`
+
+| Column              | Type                                                   | Description                                            |
+| ------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| id                  | INT PK                                                 | Auto-increment                                         |
+| po_number           | VARCHAR(100) UNIQUE                                    | Mã đơn nhập hàng (PO #)                                |
+| supplier_id         | BIGINT FK→suppliers                                    | ID nhà cung cấp                                        |
+| status              | ENUM('draft','sent','shipping','received','cancelled') | Trạng thái đơn nhập (nhập kho khi status = 'received') |
+| total_amount        | DECIMAL(15,2)                                          | Tổng tiền nhập hàng                                    |
+| expected_delivery   | TIMESTAMP NULL                                         | Ngày dự kiến nhận hàng                                 |
+| received_at         | TIMESTAMP NULL                                         | Ngày thực tế nhận hàng                                 |
+| notes               | TEXT NULL                                              | Ghi chú                                                |
+| created_by_admin_id | BIGINT FK→admin_users                                  | ID quản trị viên tạo đơn                               |
+| created_at          | TIMESTAMP                                              | —                                                      |
+| updated_at          | TIMESTAMP                                              | —                                                      |
+
+### `purchase_order_items`
+
+| Column             | Type                       | Description                             |
+| ------------------ | -------------------------- | --------------------------------------- |
+| id                 | INT PK                     | Auto-increment                          |
+| purchase_order_id  | BIGINT FK→purchase_orders  | ID đơn nhập hàng                        |
+| product_variant_id | BIGINT FK→product_variants | ID biến thể sản phẩm nhập               |
+| quantity           | INT                        | Số lượng đặt nhập                       |
+| unit_cost          | DECIMAL(12,2)              | Giá vốn nhập của một đơn vị             |
+| received_quantity  | INT                        | Số lượng thực tế nhận được khi nhập kho |
+
+### `shipping_carriers`
+
+| Column                  | Type               | Description                                   |
+| ----------------------- | ------------------ | --------------------------------------------- |
+| id                      | INT PK             | Auto-increment                                |
+| name                    | VARCHAR(100)       | Tên đơn vị vận chuyển                         |
+| code                    | VARCHAR(50) UNIQUE | Mã đơn vị (ví dụ: GHN, GHTK)                  |
+| base_fee                | DECIMAL(12,2)      | Phí vận chuyển cơ bản                         |
+| free_shipping_threshold | DECIMAL(12,2) NULL | Ngưỡng giá trị đơn hàng được miễn phí ship    |
+| estimated_days          | VARCHAR(50)        | Thời gian giao hàng dự kiến (ví dụ: 2-4 ngày) |
+| is_active               | TINYINT(1)         | Trạng thái hoạt động (1: Active, 0: Inactive) |
+| created_at              | TIMESTAMP          | —                                             |
+| updated_at              | TIMESTAMP          | —                                             |

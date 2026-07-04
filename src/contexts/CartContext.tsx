@@ -16,10 +16,12 @@ interface CartItem {
   name: string;
   image: string;
   price: number;
+  sale_price?: number; // Giá sale (nếu có khuyến mãi)
   size?: string;
   color?: string;
   quantity: number; // Số lượng người dùng đã chọn
   stock: number; // Tồn kho tối đa cho phép
+  categoryId?: number | null;
 }
 
 /**

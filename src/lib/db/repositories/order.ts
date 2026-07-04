@@ -15,6 +15,7 @@ import {
   users,
   flashSaleItems,
   pointTransactions,
+  productColors,
 } from '../schema';
 import { eq, and, sql, desc, lt, count, isNull } from 'drizzle-orm';
 import { eventBus } from '@/lib/events/eventBus';
@@ -477,6 +478,7 @@ export async function getOrderById(id: number) {
         delivery_address: snapshot.address ? decrypt(snapshot.address) : snapshot.street || '',
         delivery_city: snapshot.city || '',
         delivery_district: snapshot.district || '',
+        delivery_ward: snapshot.ward || '',
       };
     } catch (e) {
       console.error('Error parsing shipping snapshot:', e);
@@ -492,6 +494,7 @@ export async function getOrderById(id: number) {
       product_name: orderItems.productName,
       sku: orderItems.sku,
       size: orderItems.size,
+      color: sql<string>`(SELECT ${productColors.colorName} FROM ${productColors} AS pc JOIN ${productVariants} AS pv ON pc.${productColors.id} = pv.${productVariants.colorId} WHERE pv.${productVariants.id} = ${orderItems.productVariantId} LIMIT 1)`,
       quantity: orderItems.quantity,
       unit_price: orderItems.unitPrice,
       total_price: orderItems.totalPrice,
@@ -544,7 +547,10 @@ export async function updateOrderStatus(orderNumber: string, status: string, exi
             .update(inventory)
             .set({ reserved: sql`GREATEST(0, ${inventory.reserved} - ${item.quantity})` })
             .where(eq(inventory.id, item.inventoryId!));
-        } else if (item.inventoryId && stockAction === 'release') {
+        } else if (
+          item.inventoryId &&
+          (stockAction === 'release_reservation' || stockAction === 'restore_stock')
+        ) {
           // Restore quantity and clear reserved
           await tx
             .update(inventory)

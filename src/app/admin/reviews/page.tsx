@@ -9,14 +9,14 @@ import AuditLogModal from '@/components/admin/AuditLogModal';
 import {
   History,
   Star,
-  CheckCircle,
   XCircle,
   Trash2,
   Eye,
-  Plus,
   MessageSquare,
   Package,
   Check,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -50,6 +50,13 @@ export default function AdminReviewsPage() {
   const [replyingTo, setReplyingTo] = useState<number | null>(null);
   const [replyText, setReplyText] = useState('');
 
+  // AI States
+  const [generatingReplyId, setGeneratingReplyId] = useState<number | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(false);
+  const [summaryText, setSummaryText] = useState('');
+  const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false);
+  const [summaryProductName, setSummaryProductName] = useState('');
+
   // Audit Log State
   const [logModal, setLogModal] = useState<{
     isOpen: boolean;
@@ -67,7 +74,7 @@ export default function AdminReviewsPage() {
 
   useEffect(() => {
     fetchReviews();
-  }, [page, statusFilter]);
+  }, [page, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchReviews = async () => {
     setLoading(true);
@@ -107,6 +114,7 @@ export default function AdminReviewsPage() {
         fetchReviews();
       }
     } catch (error) {
+      console.error('Error updating review:', error);
       toast.error('Lỗi khi cập nhật trạng thái');
     }
   };
@@ -124,6 +132,7 @@ export default function AdminReviewsPage() {
         fetchReviews();
       }
     } catch (error) {
+      console.error('Error deleting review:', error);
       toast.error('Lỗi khi xóa đánh giá');
     }
   };
@@ -145,13 +154,59 @@ export default function AdminReviewsPage() {
         fetchReviews();
       }
     } catch (error) {
+      console.error('Error submitting reply:', error);
       toast.error('Lỗi khi gửi phản hồi');
+    }
+  };
+
+  const handleAiSuggestReply = async (reviewId: number, rating: number, comment: string) => {
+    try {
+      setGeneratingReplyId(reviewId);
+      const response = await fetch('/api/admin/ai/suggest-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating, comment }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        setReplyText(data.data.suggestedReply);
+        toast.success('Đã gợi ý phản hồi bằng AI');
+      } else {
+        toast.error('Không thể lấy gợi ý từ AI');
+      }
+    } catch (error) {
+      console.error('Error suggesting reply:', error);
+      toast.error('Lỗi kết nối AI');
+    } finally {
+      setGeneratingReplyId(null);
+    }
+  };
+
+  const handleFetchSummary = async (productId: number, productName: string) => {
+    try {
+      setLoadingSummary(true);
+      setSummaryProductName(productName);
+      setIsSummaryModalOpen(true);
+      setSummaryText('');
+
+      const response = await fetch(`/api/admin/ai/summarize-reviews?productId=${productId}`);
+      const data = await response.json();
+      if (data.success) {
+        setSummaryText(data.data.summary);
+      } else {
+        setSummaryText('Không thể tải tóm tắt đánh giá từ AI.');
+      }
+    } catch (error) {
+      console.error('Error fetching summary:', error);
+      setSummaryText('Lỗi kết nối với máy chủ AI.');
+    } finally {
+      setLoadingSummary(false);
     }
   };
 
   const renderStars = (rating: number) => {
     return (
-      <div className="flex text-yellow-400">
+      <div className="flex text-zinc-400">
         {[1, 2, 3, 4, 5].map((star) => (
           <Star
             key={star}
@@ -253,10 +308,10 @@ export default function AdminReviewsPage() {
                               <span
                                 className={`text-[10px] font-bold px-2 py-0.5 border rounded-md uppercase tracking-widest ${
                                   review.status === 'approved'
-                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                    ? 'bg-zinc-50 text-zinc-700 border-zinc-100'
                                     : review.status === 'rejected'
-                                      ? 'bg-red-50 text-red-700 border-red-100'
-                                      : 'bg-amber-50 text-amber-700 border-amber-100'
+                                      ? 'bg-zinc-50 text-zinc-700 border-zinc-100'
+                                      : 'bg-zinc-50 text-zinc-700 border-zinc-100'
                                 }`}
                               >
                                 {review.status}
@@ -265,7 +320,7 @@ export default function AdminReviewsPage() {
                               <HasPermission do="view:audit_logs">
                                 <button
                                   onClick={() => openLogs(review.id, review.user_name)}
-                                  className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                  className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
                                   title="Lịch sử"
                                 >
                                   <History className="w-4 h-4" />
@@ -274,11 +329,21 @@ export default function AdminReviewsPage() {
 
                               <Link
                                 href={`/admin/products`}
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-purple-50 text-purple-600 border border-purple-100 rounded-lg hover:bg-purple-100 hover:text-purple-700 transition-colors"
                                 title="Sản phẩm"
                               >
                                 <Package className="w-4 h-4" />
                               </Link>
+
+                              <button
+                                onClick={() =>
+                                  handleFetchSummary(review.product_id, review.product_name)
+                                }
+                                className="p-2 bg-amber-50 text-amber-600 border border-amber-100 rounded-lg hover:bg-amber-100 hover:text-amber-700 transition-colors"
+                                title="Tóm tắt đánh giá bằng AI"
+                              >
+                                <Sparkles className="w-4 h-4 text-amber-500" />
+                              </button>
                             </div>
 
                             {/* Row 2: Approve, Reject, Delete */}
@@ -286,18 +351,15 @@ export default function AdminReviewsPage() {
                               <HasPermission do="write:reviews">
                                 <button
                                   onClick={() => updateReviewStatus(review.id, 'approved')}
-                                  className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 transition-colors disabled:opacity-50"
+                                  className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
                                   disabled={review.status === 'approved'}
                                   title="Duyệt"
                                 >
                                   <Check className="w-4 h-4" />
                                 </button>
-                              </HasPermission>
-
-                              <HasPermission do="write:reviews">
                                 <button
                                   onClick={() => updateReviewStatus(review.id, 'rejected')}
-                                  className="p-2 bg-amber-50 text-amber-600 border-amber-100 rounded-lg hover:bg-amber-100 transition-colors disabled:opacity-50"
+                                  className="p-2 bg-rose-50 text-rose-600 border border-rose-100 rounded-lg hover:bg-rose-100 hover:text-rose-700 transition-colors"
                                   disabled={review.status === 'rejected'}
                                   title="Từ chối"
                                 >
@@ -308,7 +370,7 @@ export default function AdminReviewsPage() {
                               <HasPermission do="delete:reviews">
                                 <button
                                   onClick={() => deleteReview(review.id)}
-                                  className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                                  className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
                                   title="Xóa"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -324,7 +386,7 @@ export default function AdminReviewsPage() {
                                     setReplyingTo(replyingTo === review.id ? null : review.id);
                                     setReplyText(review.admin_reply || '');
                                   }}
-                                  className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors shadow-sm"
+                                  className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors shadow-sm"
                                   title={review.admin_reply ? 'Sửa phản hồi' : 'Phản hồi'}
                                 >
                                   <MessageSquare className="w-4 h-4" />
@@ -401,6 +463,21 @@ export default function AdminReviewsPage() {
                                 Send Response
                               </button>
                               <button
+                                type="button"
+                                disabled={generatingReplyId === review.id}
+                                onClick={() =>
+                                  handleAiSuggestReply(review.id, review.rating, review.comment)
+                                }
+                                className="px-6 py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl transition-all uppercase border border-zinc-700 flex items-center gap-1.5"
+                              >
+                                {generatingReplyId === review.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Sparkles className="w-3.5 h-3.5 text-white" />
+                                )}
+                                Gợi ý bằng AI 🤖
+                              </button>
+                              <button
                                 onClick={() => {
                                   setReplyingTo(null);
                                   setReplyText('');
@@ -452,6 +529,58 @@ export default function AdminReviewsPage() {
         entityId={logModal.reviewId || ''}
         title={`Review by: ${logModal.reviewerName}`}
       />
+
+      {/* AI Reviews Summary Modal */}
+      {isSummaryModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+            {/* Header */}
+            <div className="p-6 border-b flex justify-between items-center bg-zinc-50">
+              <div>
+                <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-zinc-900" />
+                  Tóm tắt Đánh giá bằng AI Gemini
+                </h3>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Sản phẩm: <span className="font-bold text-black">{summaryProductName}</span>
+                </p>
+              </div>
+              <button
+                onClick={() => setIsSummaryModalOpen(false)}
+                className="text-zinc-400 hover:text-zinc-600 transition-colors text-2xl"
+              >
+                &times;
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 overflow-y-auto p-6 bg-zinc-50/50">
+              {loadingSummary ? (
+                <div className="flex flex-col justify-center items-center h-48 gap-3">
+                  <Loader2 className="animate-spin text-black w-8 h-8" />
+                  <span className="text-sm text-zinc-500 font-medium">
+                    AI đang đọc và tổng hợp đánh giá...
+                  </span>
+                </div>
+              ) : (
+                <div className="bg-white p-6 rounded-2xl border border-zinc-200 shadow-sm leading-relaxed text-sm text-zinc-700 whitespace-pre-wrap">
+                  {summaryText}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t bg-zinc-50 text-right">
+              <button
+                onClick={() => setIsSummaryModalOpen(false)}
+                className="px-6 py-2 bg-black text-white rounded-xl hover:bg-zinc-800 transition-colors font-bold text-xs uppercase"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 }

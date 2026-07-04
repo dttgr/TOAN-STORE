@@ -5,7 +5,10 @@ WORKDIR /app
 
 # Install dependencies based on the preferred package manager
 COPY package.json package-lock.json* ./
-RUN npm ci
+RUN npm config set fetch-retries 5 \
+  && npm config set fetch-retry-mintimeout 20000 \
+  && npm config set fetch-retry-maxtimeout 120000 \
+  && npm ci
 
 # 2. Build application
 FROM node:20-alpine AS builder
@@ -18,31 +21,35 @@ COPY . .
 # Uncomment the following line in case you want to disable telemetry during the build.
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Tăng giới hạn bộ nhớ cho Node.js khi build (khắc phục lỗi Out of Memory)
-ENV NODE_OPTIONS="--max-old-space-size=3072"
+# [I2 FIX] Tăng giới hạn bộ nhớ cho Node.js khi build (khắc phục lỗi Out of Memory)
+ENV NODE_OPTIONS="--max-old-space-size=2048"
 ENV DISABLE_PWA=true
 
-# Disable Sentry source map upload during Docker build (prevents build hang)
-# Sentry plugin will skip upload when SENTRY_AUTH_TOKEN is empty
-ENV SENTRY_AUTH_TOKEN=""
-ENV NEXT_PUBLIC_SENTRY_DSN=""
+# Runtime secrets are supplied by docker-compose or the deployment platform.
+# Build-time code must tolerate missing secrets during static generation.
+ARG NEXT_PUBLIC_BANK_ID=MB
+ARG NEXT_PUBLIC_BANK_ACCOUNT_NUMBER
+ARG NEXT_PUBLIC_BANK_ACCOUNT_NAME="TOAN Store"
 
-# Dummy env vars for build phase to satisfy validator and pre-rendering
-ENV DB_HOST=localhost
-ENV DB_PORT=3306
-ENV DB_USER=root
-ENV DB_NAME=toan_store
-ENV JWT_SECRET=dummy_secret_dummy_secret_dummy_secret_32
-ENV REFRESH_TOKEN_SECRET=dummy_secret_dummy_secret_dummy_secret_32
-ENV ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-ENV REDIS_HOST=localhost
-ENV REDIS_PORT=6379
-ENV GEMINI_API_KEY=dummy
 ENV NEXT_PUBLIC_APP_URL=http://localhost:3000
-ENV CRON_SECRET=dummy_secret_dummy_secret_16
+ENV NEXT_PUBLIC_BANK_ID=$NEXT_PUBLIC_BANK_ID
+ENV NEXT_PUBLIC_BANK_ACCOUNT_NUMBER=$NEXT_PUBLIC_BANK_ACCOUNT_NUMBER
+ENV NEXT_PUBLIC_BANK_ACCOUNT_NAME=$NEXT_PUBLIC_BANK_ACCOUNT_NAME
+ENV MEILISEARCH_HOST=http://localhost:7700
 ENV NEXT_PHASE=phase-production-build
 
-RUN npm run build
+# Dummy values for build phase validation (actual runtime values will be injected by docker-compose)
+ENV DB_HOST=localhost
+ENV DB_USER=dummy
+ENV DB_PASSWORD=dummy
+ENV DB_NAME=dummy
+ENV JWT_SECRET=dummy_jwt_secret_key_minimum_32_characters_long
+ENV REFRESH_TOKEN_SECRET=dummy_refresh_token_secret_key_minimum_32_characters_long
+ENV ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000
+ENV REDIS_HOST=localhost
+ENV REDIS_PASSWORD=dummy
+
+RUN npm run build:docker
 
 # 3. Production image
 FROM node:20-alpine AS runner

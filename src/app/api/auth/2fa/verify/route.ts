@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { executeQuery } from '@/lib/db/mysql';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { cookies } from 'next/headers';
@@ -7,12 +7,30 @@ import {
   REFRESH_TOKEN,
   generateAccessToken,
   generateRefreshToken,
+  isSecureCookie,
 } from '@/lib/auth/auth';
 import { logSecurityEvent } from '@/lib/db/repositories/audit';
 import { decrypt, hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { getClientIp } from '@/lib/security/ip-utils';
 
 export const dynamic = 'force-dynamic';
+
+interface User2FARow {
+  id: number;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  phone: string | null;
+  phone_encrypted: string | null;
+  date_of_birth: string | Date | null;
+  gender: string | null;
+  is_active: number;
+  is_verified: number;
+  is_encrypted: number;
+  token_version: number;
+}
 
 /**
  * API Xác thực mã OTP và hoàn tất đăng nhập.
@@ -22,7 +40,7 @@ export const dynamic = 'force-dynamic';
  * - Cấp phát bộ đôi JWT (Access & Refresh Token) tương tự luồng login thông thường.
  * - Ghi nhật ký sự kiện bảo mật (Security Event) để theo dõi lịch sử truy cập.
  */
-export async function POST(request: NextRequest) {
+async function verifyUser2FAHandler(request: NextRequest) {
   try {
     const { email, otp } = await request.json();
 
@@ -32,7 +50,7 @@ export async function POST(request: NextRequest) {
 
     // Find user (Sử dụng Blind Index bằng email_hash)
     const emailHash = hashEmail(email);
-    const users = await executeQuery<any[]>(
+    const users = await executeQuery<User2FARow[]>(
       'SELECT * FROM users WHERE email_hash = ? AND is_active = 1 AND is_banned = 0 AND deleted_at IS NULL',
       [emailHash]
     );
@@ -42,7 +60,7 @@ export async function POST(request: NextRequest) {
     }
 
     const user = users[0];
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
+    const ip = await getClientIp(request);
 
     // Verify OTP from Redis
     const redis = getRedisConnection();
@@ -72,18 +90,17 @@ export async function POST(request: NextRequest) {
     // Store refresh token in Redis
     try {
       await redis.set(`refresh_token:${user.id}`, refreshToken, 'EX', 7 * 24 * 60 * 60);
-    } catch (e) {
+    } catch {
       /* continue */
     }
 
     // Set cookies
     const cookieStore = await cookies();
-    const isProd = process.env.NODE_ENV === 'production';
 
     cookieStore.set(AUTH_TOKEN, accessToken, {
       httpOnly: true,
       path: '/',
-      secure: isProd,
+      secure: isSecureCookie(),
       maxAge: 15 * 60,
       sameSite: 'strict',
     });
@@ -91,7 +108,7 @@ export async function POST(request: NextRequest) {
     cookieStore.set(REFRESH_TOKEN, refreshToken, {
       httpOnly: true,
       path: '/',
-      secure: isProd,
+      secure: isSecureCookie(),
       maxAge: 7 * 24 * 60 * 60,
       sameSite: 'strict',
     });
@@ -121,3 +138,9 @@ export async function POST(request: NextRequest) {
     return ResponseWrapper.serverError('OTP verification failed', error);
   }
 }
+
+export const POST = withRateLimit(verifyUser2FAHandler, {
+  tag: 'auth_2fa',
+  limit: 5,
+  windowMs: 5 * 60 * 1000,
+});

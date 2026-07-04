@@ -1,13 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import {
   FileText,
   Settings,
   Save,
   RefreshCw,
-  Search,
   Globe,
   ExternalLink,
   ShieldCheck,
@@ -15,6 +14,7 @@ import {
   Loader2,
   AlertTriangle,
   History,
+  CheckCircle,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import AuditLogModal from '@/components/admin/AuditLogModal';
@@ -24,13 +24,102 @@ export default function SEODashboardPage() {
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  // Refs for line numbers & textarea sync scrolling
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const lineNumbersRef = useRef<HTMLDivElement>(null);
 
   // Audit Log State
   const [isLogOpen, setIsLogOpen] = useState(false);
 
   useEffect(() => {
     fetchFile();
-  }, [activeTab]);
+  }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    validateContent(content);
+  }, [content, activeTab]);
+
+  const validateContent = (text: string) => {
+    if (!text) {
+      setValidationError(null);
+      return;
+    }
+
+    if (activeTab === 'sitemap') {
+      // Basic XML check
+      if (!text.trim().startsWith('<?xml')) {
+        setValidationError('Sitemap phải bắt đầu bằng khai báo <?xml version="1.0" ... ?>');
+        return;
+      }
+
+      // Check tag matching (simple check)
+      const tags = text.match(/<[^>]+>/g) || [];
+      const openTags: string[] = [];
+
+      for (const tag of tags) {
+        if (tag.startsWith('<?') || tag.startsWith('<!') || tag.endsWith('/>')) {
+          continue;
+        }
+
+        const tagNameMatch = tag.match(/<\/?([^\s>]+)/);
+        if (!tagNameMatch) continue;
+        const tagName = tagNameMatch[1];
+
+        if (tag.startsWith('</')) {
+          const lastOpen = openTags.pop();
+          if (lastOpen !== tagName) {
+            setValidationError(
+              `Thẻ XML không khớp hoặc sai thứ tự đóng: mong đợi </${lastOpen}> nhưng lại đóng </${tagName}>`
+            );
+            return;
+          }
+        } else {
+          openTags.push(tagName);
+        }
+      }
+
+      if (openTags.length > 0) {
+        setValidationError(`Thẻ XML chưa được đóng: </${openTags.join('>, </')}>`);
+        return;
+      }
+
+      setValidationError(null);
+    } else {
+      // Robots.txt checks
+      const lines = text.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line || line.startsWith('#')) continue;
+
+        const parts = line.split(':');
+        const directive = parts[0].trim().toLowerCase();
+
+        const validDirectives = [
+          'user-agent',
+          'disallow',
+          'allow',
+          'sitemap',
+          'crawl-delay',
+          'host',
+        ];
+        if (!validDirectives.includes(directive)) {
+          setValidationError(
+            `Dòng ${i + 1} chứa chỉ thị không xác định: "${parts[0]}". Chỉ cho phép: User-agent, Disallow, Allow, Sitemap, Crawl-delay`
+          );
+          return;
+        }
+      }
+      setValidationError(null);
+    }
+  };
+
+  const handleScroll = () => {
+    if (textareaRef.current && lineNumbersRef.current) {
+      lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
+    }
+  };
 
   const fetchFile = async () => {
     try {
@@ -41,6 +130,7 @@ export default function SEODashboardPage() {
         setContent(data.data.content || '');
       }
     } catch (error) {
+      console.error('Error fetching file:', error);
       toast.error('Lỗi khi tải cấu hình');
     } finally {
       setLoading(false);
@@ -59,6 +149,7 @@ export default function SEODashboardPage() {
         toast.success(`Đã cập nhật ${activeTab === 'robots' ? 'robots.txt' : 'sitemap.xml'}`);
       }
     } catch (error) {
+      console.error('Error saving file:', error);
       toast.error('Lỗi khi lưu cấu hình');
     } finally {
       setSaving(false);
@@ -70,7 +161,7 @@ export default function SEODashboardPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-2">
-            <Globe className="w-6 h-6 text-blue-500" />
+            <Globe className="w-6 h-6 text-zinc-500" />
             Cấu hình SEO & Website
           </h1>
           <p className="text-zinc-500 text-sm mt-1">
@@ -92,7 +183,7 @@ export default function SEODashboardPage() {
                   onClick={() => setActiveTab('robots')}
                   className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-colors ${
                     activeTab === 'robots'
-                      ? 'bg-blue-50 text-blue-600 font-bold'
+                      ? 'bg-zinc-50 text-zinc-600 font-bold'
                       : 'text-gray-600 hover:bg-gray-50'
                   }`}
                 >
@@ -106,7 +197,7 @@ export default function SEODashboardPage() {
                   onClick={() => setActiveTab('sitemap')}
                   className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-colors ${
                     activeTab === 'sitemap'
-                      ? 'bg-blue-50 text-blue-600 font-bold'
+                      ? 'bg-zinc-50 text-zinc-600 font-bold'
                       : 'text-gray-600 hover:bg-gray-50'
                   }`}
                 >
@@ -119,11 +210,11 @@ export default function SEODashboardPage() {
               </div>
             </div>
 
-            <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl p-5 text-white shadow-lg">
+            <div className="bg-gradient-to-br from-zinc-900 to-zinc-900 rounded-xl p-5 text-white shadow-lg">
               <h4 className="font-bold flex items-center gap-2 text-sm mb-2">
                 <FileText className="w-4 h-4" /> SEO Tips
               </h4>
-              <p className="text-xs text-blue-100 leading-relaxed mb-4">
+              <p className="text-xs text-zinc-100 leading-relaxed mb-4">
                 Việc cấu hình <strong>Sitemap</strong> chính xác giúp Google tìm thấy các sản phẩm
                 mới nhanh hơn gấp 2 lần.
               </p>
@@ -142,10 +233,19 @@ export default function SEODashboardPage() {
             <div className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden flex flex-col h-[600px]">
               <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-white">
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                  <div className="w-2 h-2 rounded-full bg-zinc-500 animate-pulse" />
                   <span className="text-sm font-bold text-zinc-900 uppercase tracking-wider">
                     Editor: {activeTab === 'robots' ? 'robots.txt' : 'sitemap.xml'}
                   </span>
+                  {validationError ? (
+                    <span className="text-[10px] text-rose-700 bg-rose-50 border border-rose-100 px-2 py-0.5 rounded font-black flex items-center gap-1">
+                      <AlertTriangle size={10} /> Cú pháp lỗi
+                    </span>
+                  ) : content ? (
+                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded font-black flex items-center gap-1">
+                      <CheckCircle size={10} /> Hợp lệ
+                    </span>
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -177,17 +277,32 @@ export default function SEODashboardPage() {
                 </div>
               </div>
 
-              <div className="flex-1 relative">
+              <div className="flex-1 relative flex overflow-hidden">
                 {loading ? (
                   <div className="absolute inset-0 bg-white/80 backdrop-blur-[1px] z-10 flex items-center justify-center">
-                    <Loader2 className="w-10 h-10 text-blue-500 animate-spin" />
+                    <Loader2 className="w-10 h-10 text-zinc-500 animate-spin" />
                   </div>
                 ) : null}
+
+                {/* Line Numbers Column */}
+                <div
+                  ref={lineNumbersRef}
+                  className="w-12 bg-zinc-50 text-zinc-400 font-mono text-xs text-right pr-3 select-none py-6 border-r border-zinc-100 overflow-hidden leading-relaxed h-full shrink-0"
+                >
+                  {Array.from({ length: content.split('\n').length || 1 }, (_, i) => i + 1).map(
+                    (num) => (
+                      <div key={num}>{num}</div>
+                    )
+                  )}
+                </div>
+
                 <textarea
+                  ref={textareaRef}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
+                  onScroll={handleScroll}
                   spellCheck={false}
-                  className="w-full h-full p-6 text-sm font-mono text-gray-800 bg-gray-50/50 outline-none resize-none leading-relaxed"
+                  className="flex-1 h-full p-6 text-sm font-mono text-gray-800 bg-transparent outline-none resize-none leading-relaxed overflow-y-auto"
                   placeholder={
                     activeTab === 'robots'
                       ? 'Enter robots.txt rules...'
@@ -206,11 +321,21 @@ export default function SEODashboardPage() {
               </div>
             </div>
 
-            <div className="p-4 bg-yellow-50 border border-yellow-100 rounded-lg flex gap-3">
-              <div className="text-yellow-600">
+            {validationError && (
+              <div className="p-4 bg-rose-50 border border-rose-100 rounded-lg flex gap-3 text-rose-800 text-xs font-semibold">
+                <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 animate-bounce" />
+                <div>
+                  <strong>Lỗi cú pháp phát hiện:</strong>
+                  <p className="mt-1 font-mono text-rose-700 font-bold">{validationError}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="p-4 bg-zinc-50 border border-zinc-100 rounded-lg flex gap-3">
+              <div className="text-zinc-600">
                 <AlertTriangle className="w-5 h-5" />
               </div>
-              <div className="text-xs text-yellow-800 leading-relaxed">
+              <div className="text-xs text-zinc-800 leading-relaxed">
                 <strong>Cẩn trọng:</strong> Sửa robots.txt sai có thể khiến toàn bộ website biến mất
                 khỏi kết quả tìm kiếm Google. Hãy chắc chắn bạn biết mình đang cấu hình điều gì.
               </div>

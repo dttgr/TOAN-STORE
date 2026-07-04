@@ -12,8 +12,9 @@ import {
   productImages,
 } from '@/lib/db/schema';
 import { eq, and, ne, gte, sql, desc, asc, isNull, count, sum, avg, gt, lt } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { getSettings } from '@/lib/db/settings';
 
 /**
  * API Tổng hợp Dữ liệu cho Dashboard Admin (Trang Quản Trị).
@@ -28,12 +29,19 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 export async function GET(request: NextRequest) {
   try {
     // Auth check
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission(['read:dashboard', 'read:orders']);
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem dashboard');
     }
     const searchParams = new URL(request.url).searchParams;
     const days = parseInt(searchParams.get('days') || '7');
+
+    // Lấy ngưỡng cảnh báo tồn kho từ settings (mặc định 5)
+    let lowStockThreshold = 5;
+    try {
+      const settings = await getSettings();
+      lowStockThreshold = Number(settings.automation_low_stock_threshold || 5);
+    } catch (_) {}
 
     const [
       basicCountStats,
@@ -54,9 +62,10 @@ export async function GET(request: NextRequest) {
       db
         .select({
           totalUsers: sql<number>`(SELECT COUNT(*) FROM ${users})`,
-          totalOrders: sql<number>`(SELECT COUNT(*) FROM ${ordersTable})`,
+          // Đơn hàng CẦN XỬ LÝ: pending, pending_payment_confirmation, confirmed, processing
+          totalOrders: sql<number>`(SELECT COUNT(*) FROM ${ordersTable} WHERE ${ordersTable.status} IN ('pending', 'pending_payment_confirmation', 'confirmed', 'processing'))`,
           totalProducts: sql<number>`(SELECT COUNT(*) FROM ${products} WHERE ${products.isActive} = 1)`,
-          totalRevenue: sql<number>`(SELECT COALESCE(SUM(${ordersTable.total}), 0) FROM ${ordersTable} WHERE ${ordersTable.status} != 'cancelled' AND ${ordersTable.status} != 'refunded')`,
+          totalRevenue: sql<number>`(SELECT COALESCE(SUM(${ordersTable.total}), 0) FROM ${ordersTable} WHERE ${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered'))`,
           averageOrderValue: sql<number>`(SELECT COALESCE(AVG(${ordersTable.total}), 0) FROM ${ordersTable} WHERE ${ordersTable.status} = 'delivered')`,
           activeGiftCards: sql<number>`(SELECT COUNT(*) FROM ${giftCards} WHERE ${giftCards.status} = 'active' AND ${giftCards.currentBalance} > 0)`,
         })
@@ -70,6 +79,9 @@ export async function GET(request: NextRequest) {
           revenue: sum(ordersTable.total),
         })
         .from(ordersTable)
+        .where(
+          sql`${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
+        )
         .groupBy(ordersTable.status),
 
       // 3. Revenue trend
@@ -79,6 +91,8 @@ export async function GET(request: NextRequest) {
           revenue: dailyMetrics.revenue,
           profit: dailyMetrics.netProfit,
           orderCount: dailyMetrics.ordersCount,
+          pageviewsCount: dailyMetrics.pageviewsCount,
+          visitorsCount: dailyMetrics.visitorsCount,
         })
         .from(dailyMetrics)
         .where(gte(dailyMetrics.date, sql`DATE_SUB(CURDATE(), INTERVAL ${days} DAY)`))
@@ -88,19 +102,26 @@ export async function GET(request: NextRequest) {
       db
         .select({
           totalVat: sum(ordersTable.tax),
-          totalDiscounts: sql<number>`SUM(${ordersTable.discount} + ${ordersTable.voucherDiscount} + ${ordersTable.giftcardDiscount})`,
+          totalDiscounts: sql<number>`
+            COALESCE(SUM(${ordersTable.discount}), 0)
+            + COALESCE(SUM(${ordersTable.giftcardDiscount}), 0)
+          `,
           totalShipping: sum(ordersTable.shippingFee),
-          netRevenue: sql<number>`SUM(${ordersTable.subtotal}) - SUM(${ordersTable.discount} + ${ordersTable.voucherDiscount} + ${ordersTable.giftcardDiscount})`,
+          netRevenue: sql<number>`
+            COALESCE(SUM(${ordersTable.subtotal}), 0)
+            - COALESCE(SUM(${ordersTable.discount}), 0)
+            - COALESCE(SUM(${ordersTable.giftcardDiscount}), 0)
+          `,
           totalCost: sql<number>`(SELECT COALESCE(SUM(oi.${orderItems.costPrice} * oi.${orderItems.quantity}), 0) FROM ${orderItems} oi JOIN ${ordersTable} o ON oi.${orderItems.orderId} = o.${ordersTable.id} WHERE o.${ordersTable.status} = 'delivered')`,
         })
         .from(ordersTable)
         .where(eq(ordersTable.status, 'delivered')),
 
-      // 5. Inventory alerts
+      // 5. Inventory alerts — dùng ngưỡng từ settings
       db
         .select({
-          lowStockCount: sql<number>`(SELECT COUNT(DISTINCT pv.${productVariants.productId}) FROM ${productVariants} pv JOIN ${inventory} i ON pv.${productVariants.id} = i.${inventory.productVariantId} WHERE (i.${inventory.quantity} - i.${inventory.reserved}) > 0 AND (i.${inventory.quantity} - i.${inventory.reserved}) < 10)`,
-          outOfStockCount: sql<number>`(SELECT COUNT(DISTINCT pv.${productVariants.productId}) FROM ${productVariants} pv JOIN ${inventory} i ON pv.${productVariants.id} = i.${inventory.productVariantId} WHERE (i.${inventory.quantity} - i.${inventory.reserved}) = 0)`,
+          lowStockCount: sql<number>`(SELECT COUNT(DISTINCT pv.${productVariants.productId}) FROM ${productVariants} pv JOIN ${inventory} i ON pv.${productVariants.id} = i.${inventory.productVariantId} WHERE (i.${inventory.quantity} - i.${inventory.reserved}) > 0 AND (i.${inventory.quantity} - i.${inventory.reserved}) <= ${lowStockThreshold})`,
+          outOfStockCount: sql<number>`(SELECT COUNT(DISTINCT pv.${productVariants.productId}) FROM ${productVariants} pv JOIN ${inventory} i ON pv.${productVariants.id} = i.${inventory.productVariantId} WHERE (i.${inventory.quantity} - i.${inventory.reserved}) <= 0)`,
         })
         .from(sql`dual`),
 
@@ -120,7 +141,7 @@ export async function GET(request: NextRequest) {
         .where(
           and(
             gt(sql`${inventory.quantity} - ${inventory.reserved}`, 0),
-            lt(sql`${inventory.quantity} - ${inventory.reserved}`, 10)
+            sql`(${inventory.quantity} - ${inventory.reserved}) <= ${lowStockThreshold}`
           )
         )
         .groupBy(products.id, products.name)
@@ -188,13 +209,17 @@ export async function GET(request: NextRequest) {
       db
         .select({ revenue: sum(ordersTable.total) })
         .from(ordersTable)
-        .where(sql`DATE(${ordersTable.placedAt}) = CURDATE()`),
+        .where(
+          sql`DATE(${ordersTable.placedAt}) = CURDATE() AND ${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
+        ),
 
       // 12. Yesterday Revenue
       db
         .select({ revenue: sum(ordersTable.total) })
         .from(ordersTable)
-        .where(sql`DATE(${ordersTable.placedAt}) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)`),
+        .where(
+          sql`DATE(${ordersTable.placedAt}) = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND ${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
+        ),
     ]);
 
     const stats = basicCountStats[0];
@@ -223,6 +248,8 @@ export async function GET(request: NextRequest) {
         revenue: Number(r.revenue) || 0,
         profit: Number(r.profit) || 0,
         orderCount: Number(r.orderCount),
+        pageviews: Number(r.pageviewsCount) || 0,
+        visitors: Number(r.visitorsCount) || 0,
       })),
 
       // Financial metrics

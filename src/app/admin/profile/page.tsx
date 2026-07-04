@@ -5,8 +5,10 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { Shield, User, Lock, Smartphone, Check, Copy, X } from 'lucide-react';
 import Image from 'next/image';
 import { toast } from 'react-hot-toast';
+import { useRouter } from 'next/navigation';
 
 export default function AdminProfilePage() {
+  const router = useRouter();
   const [admin, setAdmin] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [fullName, setFullName] = useState('');
@@ -53,7 +55,7 @@ export default function AdminProfilePage() {
         fetchProfile();
       } else {
         const error = await res.json();
-        toast.error(error.message || 'Lỗi cập nhật');
+        toast.error(error.error || error.message || 'Lỗi cập nhật');
       }
     } catch (error) {
       toast.error('Lỗi hệ thống');
@@ -81,7 +83,7 @@ export default function AdminProfilePage() {
         setPasswords({ current: '', new: '', confirm: '' });
       } else {
         const error = await res.json();
-        toast.error(error.message || 'Lỗi đổi mật khẩu');
+        toast.error(error.error || error.message || 'Lỗi đổi mật khẩu');
       }
     } catch (error) {
       toast.error('Lỗi hệ thống');
@@ -92,12 +94,15 @@ export default function AdminProfilePage() {
     try {
       const res = await fetch('/api/admin/auth/2fa/setup', {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'generate' }),
       });
       const data = await res.json();
       if (data.success) {
         setSetupData(data.data);
         setIs2FASettingUp(true);
+      } else {
+        toast.error(data.error || data.message || 'Không thể bắt đầu thiết lập 2FA');
       }
     } catch (error) {
       toast.error('Không thể bắt đầu thiết lập 2FA');
@@ -118,13 +123,13 @@ export default function AdminProfilePage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Kích hoạt 2FA thành công');
+        toast.success('Kích hoạt 2FA thành công. Vui lòng đăng nhập lại.');
         setIs2FASettingUp(false);
         setSetupData(null);
         setOtp('');
-        fetchProfile();
+        router.push('/admin/login');
       } else {
-        toast.error(data.message || 'Xác thực thất bại');
+        toast.error(data.error || data.message || 'Xác thực thất bại');
       }
     } catch (error) {
       toast.error('Lỗi xác thực');
@@ -134,16 +139,25 @@ export default function AdminProfilePage() {
   const handleDisable2FA = async () => {
     if (!confirm('Bạn có chắc chắn muốn tắt bảo mật 2 lớp? Bảo mật tài khoản sẽ giảm xuống.'))
       return;
+    const disableOtp = prompt('Nhập mã OTP 6 chữ số từ ứng dụng Authenticator để tắt 2FA');
+    const normalizedOtp = disableOtp?.trim() || '';
+    if (!/^\d{6}$/.test(normalizedOtp)) {
+      toast.error('Vui lòng nhập đúng mã OTP 6 chữ số');
+      return;
+    }
 
     try {
       const res = await fetch('/api/admin/auth/2fa/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'disable' }),
+        body: JSON.stringify({ action: 'disable', otp: normalizedOtp }),
       });
-      if (res.ok) {
-        toast.success('Đã tắt 2FA');
-        fetchProfile();
+      const data = await res.json();
+      if (data.success) {
+        toast.success('Đã tắt 2FA. Vui lòng đăng nhập lại.');
+        router.push('/admin/login');
+      } else {
+        toast.error(data.error || data.message || 'Không thể tắt 2FA');
       }
     } catch (error) {
       toast.error('Lỗi khi tắt 2FA');
@@ -304,13 +318,13 @@ export default function AdminProfilePage() {
 
               {admin?.twoFactorEnabled ? (
                 <div className="space-y-6">
-                  <div className="bg-green-50 border border-green-100 p-4 rounded-2xl flex items-start gap-3">
-                    <div className="p-1 bg-green-500 rounded-full mt-0.5">
+                  <div className="bg-zinc-50 border border-zinc-200 p-4 rounded-2xl flex items-start gap-3">
+                    <div className="p-1 bg-zinc-900 rounded-full mt-0.5">
                       <Check className="w-4 h-4 text-white" />
                     </div>
                     <div>
-                      <p className="text-green-800 font-bold text-sm">Đang bảo vệ</p>
-                      <p className="text-green-600 text-xs mt-0.5">
+                      <p className="text-zinc-900 font-bold text-sm">Đang bảo vệ</p>
+                      <p className="text-zinc-600 text-xs mt-0.5">
                         Tài khoản của bạn đã được bật xác thực 2 bước.
                       </p>
                     </div>
@@ -323,7 +337,7 @@ export default function AdminProfilePage() {
 
                   <button
                     onClick={handleDisable2FA}
-                    className="w-full py-3 border border-red-200 text-red-600 rounded-xl hover:bg-red-50 transition-colors font-bold text-sm"
+                    className="w-full py-3 border border-zinc-300 text-zinc-900 rounded-xl hover:bg-zinc-100 transition-colors font-bold text-sm"
                   >
                     Tắt bảo mật 2 lớp
                   </button>

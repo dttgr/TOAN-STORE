@@ -1,6 +1,7 @@
 import { db } from '@/lib/db/drizzle';
 import { dailyMetrics, orders, orderItems, users } from '@/lib/db/schema';
 import { eq, and, sql, gte, lte, count, sum } from 'drizzle-orm';
+import { redis } from '@/lib/redis/redis';
 
 /**
  * Aggregates financial metrics for a specific date range
@@ -26,7 +27,7 @@ export async function aggregateDailyMetrics(startDate: Date, endDate: Date = sta
 
     console.log(`Aggregating metrics for ${dayStart.toISOString().split('T')[0]}...`);
 
-    // 1. Calculate Revenue from successful orders
+    // 1. Calculate revenue from orders that have entered a payable/fulfilled state.
     const [revenueData] = await db
       .select({
         totalRevenue: sum(orders.total),
@@ -37,7 +38,7 @@ export async function aggregateDailyMetrics(startDate: Date, endDate: Date = sta
         and(
           gte(orders.placedAt, dayStart),
           lte(orders.placedAt, dayEnd),
-          sql`${orders.status} NOT IN ('cancelled', 'refunded')`
+          sql`${orders.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
         )
       );
 
@@ -52,7 +53,7 @@ export async function aggregateDailyMetrics(startDate: Date, endDate: Date = sta
         and(
           gte(orders.placedAt, dayStart),
           lte(orders.placedAt, dayEnd),
-          sql`${orders.status} NOT IN ('cancelled', 'refunded')`
+          sql`${orders.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
         )
       );
 
@@ -78,6 +79,15 @@ export async function aggregateDailyMetrics(startDate: Date, endDate: Date = sta
         )
       );
 
+    const dateStr = dayStart.toISOString().split('T')[0];
+
+    // Read traffic data from Redis
+    const redisPageviews = await redis.get(`analytics:daily_pageviews:${dateStr}`);
+    const redisVisits = await redis.scard(`analytics:daily_visits:${dateStr}`);
+
+    const pageviews = parseInt(redisPageviews || '0', 10);
+    const visits = Number(redisVisits) || 0;
+
     const revenue = parseFloat(revenueData?.totalRevenue || '0');
     const cost = parseFloat(costData?.totalCost || '0');
     const profit = revenue - cost;
@@ -90,6 +100,8 @@ export async function aggregateDailyMetrics(startDate: Date, endDate: Date = sta
       cancelledCount: Number(cancelledData?.count) || 0,
       totalCost: cost.toFixed(0),
       netProfit: profit.toFixed(0),
+      pageviewsCount: pageviews,
+      visitorsCount: visits,
     };
 
     // 5. Update or Insert into daily_metrics

@@ -11,15 +11,15 @@ export default function VouchersPortalPage() {
       title: 'Promo Codes',
       description: 'Quản lý mã giảm giá chung cho tất cả khách hàng (VD: SUMMER50, WELCOME).',
       href: '/admin/vouchers/promo-codes',
-      icon: <Tag className="w-12 h-12 text-blue-500" />,
-      color: 'bg-blue-50',
+      icon: <Tag className="w-12 h-12 text-zinc-500" />,
+      color: 'bg-zinc-50',
     },
     {
       title: 'Personal Vouchers',
       description: 'Quản lý voucher cá nhân, mã quà tặng và mã referral dành cho từng user cụ thể.',
       href: '/admin/vouchers/personal-codes',
-      icon: <UserCheck className="w-12 h-12 text-green-500" />,
-      color: 'bg-green-50',
+      icon: <UserCheck className="w-12 h-12 text-zinc-500" />,
+      color: 'bg-zinc-50',
     },
   ];
 
@@ -51,10 +51,10 @@ export default function VouchersPortalPage() {
           ))}
         </div>
 
-        <div className="bg-amber-50 border-l-4 border-amber-400 p-4 mt-8">
+        <div className="bg-zinc-50 border-l-4 border-zinc-400 p-4 mt-8">
           <div className="flex">
             <div className="ml-3">
-              <p className="text-sm text-amber-700">
+              <p className="text-sm text-zinc-700">
                 <strong>Lưu ý:</strong> Promo Codes áp dụng dựa trên mã nhập tại trang thanh toán.
                 Vouchers thường là số dư credit được cộng trực tiếp vào tài khoản người dùng hoặc mã
                 quà tặng đặc biệt.

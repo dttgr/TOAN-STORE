@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { productReviews } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { stripHtmlTags } from '@/lib/security/sanitize';
 
 /**
  * API Phản hồi (Admin Reply) cho các đánh giá sản phẩm từ khách hàng.
@@ -15,9 +16,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:reviews');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền phản hồi đánh giá');
     }
 
     const { id: idStr } = await params;
@@ -25,14 +26,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json();
     const { admin_reply } = body;
 
-    if (!admin_reply) {
+    const sanitizedReply = stripHtmlTags(admin_reply || '');
+
+    if (!sanitizedReply) {
       return ResponseWrapper.error('Thiếu nội dung trả lời (admin_reply)', 400);
     }
 
     const [result] = await db
       .update(productReviews)
       .set({
-        adminReply: admin_reply,
+        adminReply: sanitizedReply,
         updatedAt: new Date(),
       })
       .where(eq(productReviews.id, reviewId));

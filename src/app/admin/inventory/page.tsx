@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import {
   History,
-  Eye,
   Package,
   Warehouse,
   Search,
@@ -14,10 +13,11 @@ import {
   X,
   CheckSquare,
   Square,
-  ArrowLeftRight,
   Trash2,
   Truck,
   Globe,
+  Sparkles,
+  AlertTriangle,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
@@ -55,6 +55,11 @@ export default function InventoryPage() {
   const [editNotes, setEditNotes] = useState('');
   const [updating, setUpdating] = useState(false);
 
+  // AI Forecast State
+  const [showForecastModal, setShowForecastModal] = useState(false);
+  const [forecastData, setForecastData] = useState<any[]>([]);
+  const [loadingForecast, setLoadingForecast] = useState(false);
+
   // Audit Log State
   const [logModal, setLogModal] = useState<{
     isOpen: boolean;
@@ -85,14 +90,14 @@ export default function InventoryPage() {
 
   useEffect(() => {
     fetchInventory();
-  }, [page, search]);
+  }, [page, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (showAddModal) {
       fetchProducts();
       fetchWarehouses();
     }
-  }, [showAddModal]);
+  }, [showAddModal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchWarehouses = async () => {
     try {
@@ -141,6 +146,24 @@ export default function InventoryPage() {
       }
     } catch (error) {
       console.error('Error fetching products:', error);
+    }
+  };
+
+  const fetchInventoryForecast = async () => {
+    setLoadingForecast(true);
+    try {
+      const res = await fetch('/api/admin/ai/inventory-forecast');
+      const data = await res.json();
+      if (data.success) {
+        setForecastData(data.data);
+      } else {
+        toast.error(data.message || 'Lỗi khi tải dự báo tồn kho.');
+      }
+    } catch (error) {
+      console.error('Forecast error:', error);
+      toast.error('Lỗi kết nối API dự báo.');
+    } finally {
+      setLoadingForecast(false);
     }
   };
 
@@ -246,19 +269,19 @@ export default function InventoryPage() {
   const getStockStatus = (quantity: number) => {
     if (quantity <= 0) {
       return (
-        <span className="px-3 py-1 text-[10px] font-bold bg-red-50 text-red-700 border border-red-200 rounded-lg uppercase tracking-wider">
+        <span className="px-3 py-1 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-100/60 rounded-lg uppercase tracking-wider">
           Hết hàng
         </span>
       );
     } else if (quantity <= 10) {
       return (
-        <span className="px-3 py-1 text-[10px] font-bold bg-yellow-50 text-yellow-700 border border-yellow-200 rounded-lg uppercase tracking-wider">
+        <span className="px-3 py-1 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-100/60 rounded-lg uppercase tracking-wider">
           Cần nhập
         </span>
       );
     } else {
       return (
-        <span className="px-3 py-1 text-[10px] font-bold bg-green-50 text-green-700 border border-green-200 rounded-lg uppercase tracking-wider">
+        <span className="px-3 py-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100/60 rounded-lg uppercase tracking-wider">
           Có sẵn
         </span>
       );
@@ -282,6 +305,18 @@ export default function InventoryPage() {
               <History className="w-5 h-5" />
               <span>Xem nhật ký</span>
             </Link>
+            <HasPermission do="read:inventory">
+              <button
+                onClick={() => {
+                  setShowForecastModal(true);
+                  fetchInventoryForecast();
+                }}
+                className="flex items-center gap-2 px-5 py-3 bg-black hover:bg-zinc-800 text-white rounded-xl transition-all font-bold shadow-md shadow-zinc-200"
+              >
+                <Sparkles className="w-5 h-5 animate-pulse text-white" />
+                <span>Dự báo AI</span>
+              </button>
+            </HasPermission>
             <HasPermission do="write:inventory">
               <button
                 onClick={() => setShowAddModal(true)}
@@ -314,13 +349,13 @@ export default function InventoryPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} mục đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('delete')}
-                className="text-sm font-bold hover:text-red-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
               >
                 <X className="w-4 h-4" /> Xóa hàng loạt
               </button>
@@ -400,7 +435,7 @@ export default function InventoryPage() {
                         </button>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg">
+                        <span className="text-sm font-bold text-zinc-600 bg-zinc-50 px-2 py-1 rounded-lg">
                           {item.warehouse_name || 'Hà Nội'}
                         </span>
                       </td>
@@ -473,7 +508,7 @@ export default function InventoryPage() {
                               <button
                                 onClick={() => handleUpdateQuantity(item.id)}
                                 disabled={updating}
-                                className="p-2 hover:bg-emerald-50 rounded-lg text-emerald-600 transition-colors disabled:opacity-50"
+                                className="p-2 hover:bg-zinc-50 rounded-lg text-zinc-600 transition-colors disabled:opacity-50"
                                 title="Lưu thay đổi"
                               >
                                 {updating ? (
@@ -503,7 +538,7 @@ export default function InventoryPage() {
                                       `${item.product_name} (${item.variant_size || 'N/A'})`
                                     )
                                   }
-                                  className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                  className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
                                   title="Lịch sử"
                                 >
                                   <History className="w-4 h-4" />
@@ -515,14 +550,14 @@ export default function InventoryPage() {
                                   setEditingId(item.id);
                                   setEditQuantity(item.quantity);
                                 }}
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
                                 title="Chỉnh sửa nhanh"
                               >
                                 <Edit className="w-4 h-4" />
                               </button>
 
                               <button
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-purple-50 text-purple-600 border border-purple-100 rounded-lg hover:bg-purple-100 hover:text-purple-700 transition-colors"
                                 title="Chuyển kho"
                               >
                                 <Truck className="w-4 h-4" />
@@ -534,21 +569,21 @@ export default function InventoryPage() {
                               <a
                                 href={`/product/${item.product_slug}`}
                                 target="_blank"
-                                className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                                className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
                                 title="Xem trên Web"
                               >
                                 <Globe className="w-4 h-4" />
                               </a>
 
                               <button
-                                className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                                className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
                                 title="Xóa"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
 
                               <button
-                                className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 transition-colors"
+                                className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
                                 title="Nhập hàng"
                               >
                                 <Package className="w-4 h-4" />
@@ -579,17 +614,17 @@ export default function InventoryPage() {
             <button
               onClick={() => setPage(Math.max(1, page - 1))}
               disabled={page === 1}
-              className="px-4 py-2 border border-zinc-200 rounded-lg disabled:opacity-50"
+              className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
               Trước
             </button>
-            <span className="px-4 py-2">
+            <span className="px-4 py-2 text-sm text-zinc-600">
               Trang {page} / {totalPages}
             </span>
             <button
               onClick={() => setPage(Math.min(totalPages, page + 1))}
               disabled={page === totalPages}
-              className="px-4 py-2 border border-zinc-200 rounded-lg disabled:opacity-50"
+              className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
               Sau
             </button>
@@ -715,6 +750,146 @@ export default function InventoryPage() {
         entityId={logModal.inventoryId || ''}
         title={`Kho hàng: ${logModal.itemName}`}
       />
+
+      {/* AI Forecast Modal */}
+      {showForecastModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 border-b border-zinc-200 flex justify-between items-center bg-zinc-50">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-6 h-6 text-black animate-pulse" />
+                <h3 className="text-xl font-bold text-zinc-950">Dự báo Tồn kho & Lời khuyên AI</h3>
+              </div>
+              <button
+                onClick={() => setShowForecastModal(false)}
+                className="text-zinc-500 hover:text-zinc-900 p-1.5 hover:bg-zinc-200 rounded-full transition-colors"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto flex-1 space-y-4">
+              {loadingForecast ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center">
+                  <span className="w-10 h-10 animate-spin text-black border-4 border-zinc-200 border-t-black rounded-full mb-4"></span>
+                  <p className="text-zinc-500 font-medium">
+                    AI đang tải và phân tích dữ liệu bán lẻ trong 30 ngày qua...
+                  </p>
+                </div>
+              ) : forecastData.length === 0 ? (
+                <div className="text-center py-12 text-zinc-500">
+                  <Package className="w-12 h-12 mx-auto text-zinc-200 mb-4" />
+                  Không có đủ dữ liệu bán hàng hoặc tồn kho để đưa ra dự báo.
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="p-4 bg-zinc-900 text-white rounded-xl border border-zinc-950 flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-lg bg-white text-zinc-900 flex items-center justify-center font-bold text-lg">
+                        {forecastData.filter((i) => i.riskStatus === 'Critical').length}
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-white text-sm">Critical (Khẩn cấp)</h4>
+                        <p className="text-xs text-zinc-300">Sắp hết hàng trong 7 ngày tới</p>
+                      </div>
+                    </div>
+                    <div className="p-4 bg-zinc-100 text-zinc-800 rounded-xl border border-zinc-200 flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-lg bg-zinc-850 text-white flex items-center justify-center font-bold text-lg">
+                        {forecastData.filter((i) => i.riskStatus === 'Warning').length}
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-zinc-900 text-sm">Warning (Cảnh báo)</h4>
+                        <p className="text-xs text-zinc-500">Hết hàng trong 8-20 ngày tới</p>
+                      </div>
+                    </div>
+                    <div className="p-4 bg-zinc-50 text-zinc-500 rounded-xl border border-zinc-200 flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-lg bg-zinc-200 text-zinc-700 flex items-center justify-center font-bold text-lg">
+                        {forecastData.filter((i) => i.riskStatus === 'Healthy').length}
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-zinc-700 text-sm">Healthy (An toàn)</h4>
+                        <p className="text-xs text-zinc-400">Đảm bảo bán trên 20 ngày</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border border-zinc-100 rounded-xl overflow-x-auto">
+                    <table className="min-w-full divide-y divide-zinc-100">
+                      <thead className="bg-zinc-50">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
+                            Sản phẩm
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
+                            Size
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
+                            Tồn hiện tại
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
+                            Ngày còn lại
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
+                            Rủi ro
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
+                            Lời khuyên AI
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100 bg-white">
+                        {forecastData.map((item, index) => (
+                          <tr key={index} className="hover:bg-zinc-50/50 transition-colors">
+                            <td className="px-6 py-4 text-sm font-bold text-zinc-950">
+                              {item.productName}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-zinc-500 font-mono">
+                              {item.size}
+                            </td>
+                            <td className="px-6 py-4 text-sm font-medium text-zinc-900">
+                              {item.currentStock}
+                            </td>
+                            <td className="px-6 py-4 text-sm font-bold text-zinc-900">
+                              {item.daysRemaining === 999
+                                ? 'Không xác định'
+                                : `${item.daysRemaining} ngày`}
+                            </td>
+                            <td className="px-6 py-4">
+                              {item.riskStatus === 'Critical' ? (
+                                <span className="px-2.5 py-1 text-[10px] font-bold bg-black text-white rounded-full uppercase border border-black">
+                                  Khẩn cấp
+                                </span>
+                              ) : item.riskStatus === 'Warning' ? (
+                                <span className="px-2.5 py-1 text-[10px] font-bold bg-zinc-200 text-zinc-800 rounded-full uppercase border border-zinc-300">
+                                  Cảnh báo
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-1 text-[10px] font-bold bg-zinc-50 text-zinc-500 rounded-full uppercase border border-zinc-200">
+                                  An toàn
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-xs text-zinc-600 italic bg-zinc-50 max-w-[280px]">
+                              {item.advice}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="px-6 py-4 border-t border-zinc-200 flex justify-end bg-zinc-50">
+              <button
+                onClick={() => setShowForecastModal(false)}
+                className="px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AdminLayout>
   );
 }

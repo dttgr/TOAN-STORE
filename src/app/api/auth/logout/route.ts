@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { AUTH_TOKEN, REFRESH_TOKEN, verifyAuth, verifyRefreshToken } from '@/lib/auth/auth';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Đăng xuất người dùng.
@@ -10,7 +11,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 1. Thu hồi (revoke) Refresh Token trong Redis để ngăn chặn việc tái sử dụng.
  * 2. Xóa các Cookie định danh (Access Token, Refresh Token, Admin Session).
  */
-export async function POST(req: NextRequest) {
+async function logoutHandler(req: NextRequest) {
   try {
     const cookieStore = await cookies();
     const refreshToken = cookieStore.get(REFRESH_TOKEN)?.value;
@@ -47,3 +48,9 @@ export async function POST(req: NextRequest) {
     return ResponseWrapper.serverError('Internal server error', error);
   }
 }
+
+export const POST = withRateLimit(logoutHandler, {
+  tag: 'auth_logout',
+  limit: 30,
+  windowMs: 15 * 60 * 1000,
+});

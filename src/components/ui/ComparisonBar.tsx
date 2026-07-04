@@ -64,7 +64,7 @@ export default function ComparisonBar() {
             <div className="flex items-center gap-2 flex-shrink-0">
               <button
                 onClick={clearAll}
-                className="p-2 text-gray-400 hover:text-red-500 transition-colors"
+                className="p-2 text-gray-400 hover:text-zinc-500 transition-colors"
                 title={isVi ? 'Xóa tất cả' : 'Clear all'}
               >
                 <Trash2 className="w-4 h-4" />

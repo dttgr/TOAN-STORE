@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { executeQuery, transaction } from '@/lib/db/mysql';
 import { verifyAuth } from '@/lib/auth/auth';
 import { createNotification } from '@/lib/notifications/notifications';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
  * API Bật/Tắt Lượt thích (Like/Unlike) cho bình luận tin tức.
@@ -11,7 +12,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  * 2. Sử dụng Database Transaction để đảm bảo tính nhất quán giữa bảng `news_comment_likes` và `news_comments`.
  * 3. Nếu Like, tạo thông báo (Notification) cho chủ sở hữu bình luận.
  */
-export async function POST(
+async function toggleCommentLikeHandler(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
@@ -21,18 +22,40 @@ export async function POST(
       return ResponseWrapper.unauthorized();
     }
 
-    const { commentId } = await request.json();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
+
+    const { commentId } = body;
+    const { slug } = await params;
+    const numericCommentId = Number(commentId);
     const userId = Number(session.userId);
 
-    if (!commentId) {
+    if (!Number.isInteger(numericCommentId) || numericCommentId <= 0) {
       return ResponseWrapper.error('Missing commentId', 400);
     }
 
     const result = await transaction(async (connection) => {
+      const [comments]: any = await connection.query(
+        `SELECT c.id, c.user_id, c.comment
+         FROM news_comments c
+         INNER JOIN news n ON n.id = c.news_id
+         WHERE c.id = ? AND n.slug = ? AND c.status = 'approved'
+         FOR UPDATE`,
+        [numericCommentId, slug]
+      );
+
+      if (!comments.length) {
+        return null;
+      }
+
       // Check if already liked
       const [likes]: any = await connection.query(
         'SELECT id FROM news_comment_likes WHERE comment_id = ? AND user_id = ?',
-        [commentId, userId]
+        [numericCommentId, userId]
       );
 
       let liked = false;
@@ -40,22 +63,22 @@ export async function POST(
         // Unlike
         await connection.query(
           'DELETE FROM news_comment_likes WHERE comment_id = ? AND user_id = ?',
-          [commentId, userId]
+          [numericCommentId, userId]
         );
         await connection.query(
           'UPDATE news_comments SET likes_count = GREATEST(0, likes_count - 1) WHERE id = ?',
-          [commentId]
+          [numericCommentId]
         );
         liked = false;
       } else {
         // Like
         await connection.query(
           'INSERT INTO news_comment_likes (comment_id, user_id) VALUES (?, ?)',
-          [commentId, userId]
+          [numericCommentId, userId]
         );
         await connection.query(
           'UPDATE news_comments SET likes_count = likes_count + 1 WHERE id = ?',
-          [commentId]
+          [numericCommentId]
         );
         liked = true;
       }
@@ -63,20 +86,23 @@ export async function POST(
       // Get updated likes count
       const [updated]: any = await connection.query(
         'SELECT likes_count FROM news_comments WHERE id = ?',
-        [commentId]
+        [numericCommentId]
       );
 
       return { liked, likesCount: updated[0]?.likes_count || 0 };
     });
 
+    if (!result) {
+      return ResponseWrapper.notFound('Bình luận không tồn tại');
+    }
+
     // --- NEW: Trigger Notification if it's a LIKE ---
     if (result.liked) {
       try {
-        const { slug } = await params;
         // Get the author of the comment
         const commentData = await executeQuery<any[]>(
           'SELECT user_id, comment FROM news_comments WHERE id = ?',
-          [commentId]
+          [numericCommentId]
         );
 
         if (commentData.length > 0 && Number(commentData[0].user_id) !== userId) {
@@ -111,3 +137,9 @@ export async function POST(
     return ResponseWrapper.serverError('Internal Server Error', error);
   }
 }
+
+export const POST = withRateLimit(toggleCommentLikeHandler, {
+  tag: 'news_comment_like',
+  limit: 120,
+  windowMs: 15 * 60 * 1000,
+});

@@ -2,18 +2,27 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { coupons as couponsTable } from '@/lib/db/schema';
 import { inArray, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { invalidateCache } from '@/lib/redis/cache';
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
+    let body: any;
+    try {
+      body = await request.json();
+    } catch {
+      return ResponseWrapper.badRequest('JSON body không hợp lệ');
+    }
 
-    const body = await request.json();
     const { ids, action, value } = body;
+    const admin = await requirePermission(
+      action === 'delete' ? 'delete:vouchers' : 'write:vouchers'
+    );
+    if (!admin) {
+      return ResponseWrapper.forbidden('Bạn không có quyền thực hiện thao tác coupon hàng loạt');
+    }
 
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return ResponseWrapper.badRequest('No IDs provided');
@@ -34,6 +43,14 @@ export async function POST(request: NextRequest) {
         .update(couponsTable)
         .set({
           endsAt: sql`DATE_ADD(${couponsTable.endsAt}, INTERVAL ${days} DAY)`,
+          updatedAt: new Date(),
+        })
+        .where(inArray(couponsTable.id, ids));
+    } else if (action === 'restore') {
+      await db
+        .update(couponsTable)
+        .set({
+          deletedAt: null,
           updatedAt: new Date(),
         })
         .where(inArray(couponsTable.id, ids));

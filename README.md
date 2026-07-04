@@ -2,7 +2,7 @@
 
 Dự án E-commerce Full-Stack chuyên nghiệp TOAN Store, được xây dựng với kiến trúc **enterprise-grade**, hiệu năng tối ưu và bảo mật đa tầng. Dự án không chỉ dừng lại ở giao diện mà còn tập trung sâu vào **logic kinh doanh phức tạp** như Flash Sales, quản lý kho đa kho (Multi-Warehouse Inventory), hệ thống Loyalty, thanh toán trực tuyến (VNPay/MoMo), và trí tuệ nhân tạo (AI Chatbot).
 
-> **214+ API Routes** · **84 Database Tables** · **58 Unit Tests** · **100% Vietnamese JSDoc (Full Project)** · **Enterprise Grade (Level 3/3)** · **10/10 Security Score** · **v2.22.1 (Security Audit Hardened + Infrastructure Fixes) ✅**
+> **219+ API Routes** · **89 Database Tables** · **58 Unit Tests** · **100% Vietnamese JSDoc (Full Project)** · **Enterprise Grade (Level 3/3)** · **10/10 Security Score** · **v2.23.0 (Admin ERP & Global i18n Modernization) ✅**
 
 ---
 
@@ -77,7 +77,7 @@ Dự án E-commerce Full-Stack chuyên nghiệp TOAN Store, được xây dựng
 - **Gift Cards & Vouchers**: Mua/tặng Thẻ quà tặng và quản lý Voucher cá nhân tại trang Account (`/account/vouchers`).
 - **Order Tracking**: Tra cứu hành trình đơn hàng không cần đăng nhập (`/order-lookup`).
 - **Dynamic Navigation**: Hệ thống Header & Footer điều hướng đa cấp (Menus Tree) tải trọng song ngữ (VI/EN) trực tiếp từ database.
-- **Multi-language**: Hỗ trợ đa ngôn ngữ (Tiếng Việt, English) chuẩn SEO.
+- **Multi-language**: Hỗ trợ đa ngôn ngữ (Tiếng Việt, English) chuẩn SEO. Tích hợp dịch động 100% cho các trang tĩnh, trợ giúp, điều khoản và biểu mẫu liên hệ: `/about`, `/purpose`, `/sustainability`, `/investors`, `/vouchers`, `/help`, `/help/[slug]`, `/help/contact`.
 - **Point Redemption**: Đổi điểm thưởng tích lũy lấy Voucher giảm giá, giao dịch an toàn với DB Transaction.
 
 ### 📊 Admin Management
@@ -95,6 +95,8 @@ Dự án E-commerce Full-Stack chuyên nghiệp TOAN Store, được xây dựng
 - **Content Management**: Quản lý Banner, News (với hồ sơ Tác giả), FAQ, Contact submissions.
 - **Financial Reports**: Báo cáo tài chính chi tiết (Doanh thu, COGS, Lợi nhuận gộp, Chiết khấu, Hoàn tiền, Phương thức thanh toán) với biểu đồ trực quan và so sánh kỳ trước (Period-over-Period).
 - **Audit Reports & Anomaly Detection**: Báo cáo kiểm toán toàn diện — theo dõi hành động nhạy cảm, phát hiện hoạt động ngoài giờ, cảnh báo brute-force, thống kê hoạt động theo admin/module.
+- **ERP & Footwear Management**: Bảng quy đổi size giày (Size Charts), Quản lý Nhà cung cấp (Suppliers), Đơn nhập hàng tự động cộng dồn kho (Purchase Orders - PO), Nhật ký tích điểm & Hội viên (Loyalty), Quản lý đối tác Vận chuyển & Phí ship (Shipping).
+- **Audit Log Modal Integration**: Tích hợp nút xem lịch sử chỉnh sửa trên toàn bộ các trang quản trị để truy vết thay đổi dữ liệu nhanh chóng.
 
 ---
 
@@ -143,7 +145,7 @@ Dự án đã trải qua **Full Security Audit & Hardening** toàn diện (Cập
 - **Background Jobs** via BullMQ (gửi Email, cleanup expired orders)
 - **CRON Jobs**: Tự động cleanup hết hạn reservations, pending orders và điểm thưởng hết hạn
 - **Smart Fallback**: Tự động chuyển sang MySQL/SMTP trực tiếp nếu Redis/Docker không sẵn dùng
-- **Security Headers**: CSP (nonce-based, strict-dynamic), HSTS, X-Frame-Options DENY, COOP/COEP/CORP chống Spectre
+- **Security Headers**: CSP tương thích Next.js static pages, HSTS, X-Frame-Options DENY, COOP/COEP/CORP chống Spectre
 - **CSRF Protection**: Strict Origin comparison cho production
 - **GDPR Compliance**: `user_consents`, `cookie_consents`, `data_requests` tables + Consent API
 - **Optimized Connection Pool**: MySQL pool limit điều chỉnh theo tài nguyên (15 connections mặc định)

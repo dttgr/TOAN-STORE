@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getCustomerNotes, addCustomerNote } from '@/lib/db/repositories/user';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
@@ -16,9 +17,9 @@ export async function GET(
   { params }: { params: Promise<{ userId: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:users');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem ghi chú khách hàng');
     }
 
     const { userId: userIdStr } = await params;
@@ -28,6 +29,8 @@ export async function GET(
     }
 
     const notesData = await getCustomerNotes(userId);
+
+    await logAdminAction(admin.userId, 'VIEW_CUSTOMER_NOTES', 'users', userId, null, null, request);
 
     return ResponseWrapper.success(notesData);
   } catch (error) {
@@ -41,9 +44,9 @@ export async function POST(
   { params }: { params: Promise<{ userId: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:users');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền thêm ghi chú khách hàng');
     }
 
     const { userId: userIdStr } = await params;
@@ -64,6 +67,16 @@ export async function POST(
       adminId: admin.userId,
       note,
     });
+
+    await logAdminAction(
+      admin.userId,
+      'CREATE_CUSTOMER_NOTE',
+      'users',
+      userId,
+      null,
+      { note },
+      request
+    );
 
     return ResponseWrapper.success(null, 'Đã lưu ghi chú khách hàng thành công');
   } catch (error) {

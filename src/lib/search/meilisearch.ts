@@ -7,10 +7,19 @@ import { MeiliSearch } from 'meilisearch';
  * để phản hồi Suggestion Search ở Navbar chỉ trong < 50ms.
  */
 
-// Initialize the MeiliSearch client lazily to avoid connection errors during build
-const host = process.env.NEXT_PUBLIC_MEILISEARCH_HOST || 'http://127.0.0.1:7700';
+// Initialize the MeiliSearch client lazily to avoid connection errors during build.
+// Server-side code must not depend on NEXT_PUBLIC_* because Docker builds can
+// inline public env values. MEILISEARCH_HOST is resolved at runtime instead.
+const host =
+  process.env.MEILISEARCH_HOST ||
+  process.env.NEXT_PUBLIC_MEILISEARCH_HOST ||
+  'http://127.0.0.1:7700';
 const apiKey = process.env.MEILISEARCH_MASTER_KEY;
-if (!apiKey && process.env.NODE_ENV === 'production') {
+const isBuildPhase =
+  process.env.NEXT_PHASE === 'phase-production-build' ||
+  process.env.npm_lifecycle_event?.startsWith('build');
+
+if (!apiKey && process.env.NODE_ENV === 'production' && !isBuildPhase) {
   throw new Error('CRITICAL: MEILISEARCH_MASTER_KEY is required in production');
 }
 

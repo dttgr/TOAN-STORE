@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { getMedia, addMedia, deleteMedia, getMediaStats } from '@/lib/db/repositories/media';
 import { uploadImage } from '@/lib/images/cloudinary';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
+
+const SAFE_FOLDER_REGEX = /^[a-z0-9_-]{1,50}$/i;
+
+function normalizeMediaFolder(value: FormDataEntryValue | null) {
+  const folder = typeof value === 'string' ? value.trim() : '';
+  return SAFE_FOLDER_REGEX.test(folder) ? folder : 'general';
+}
 
 /**
  * API Quản lý Media tập trung (Admin).
@@ -15,16 +22,18 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 
 export async function GET(req: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:media');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem thư viện media');
     }
 
     const { searchParams } = new URL(req.url);
     const folder = searchParams.get('folder') || undefined;
     const search = searchParams.get('search') || undefined;
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '30');
+    const rawPage = parseInt(searchParams.get('page') || '1');
+    const page = Math.max(1, rawPage);
+    const rawLimit = parseInt(searchParams.get('limit') || '30');
+    const limit = Math.min(Math.max(1, rawLimit), 100);
 
     const [result, stats] = await Promise.all([
       getMedia({ folder, search, page, limit }),
@@ -54,7 +63,7 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get('file') as File;
-    const folderName = (formData.get('folder') as string) || 'general';
+    const folderName = normalizeMediaFolder(formData.get('folder'));
 
     if (!file) {
       return ResponseWrapper.error('Chưa chọn tệp tin để tải lên', 400);
@@ -67,7 +76,6 @@ export async function POST(req: NextRequest) {
       'image/png',
       'image/webp',
       'image/gif',
-      'image/svg+xml',
       'video/mp4',
       'video/webm',
       'video/quicktime',

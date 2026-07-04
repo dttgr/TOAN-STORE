@@ -7,7 +7,7 @@
 
 // 1. Connection & Core
 export * from './connection';
-import { executeQuery, pool } from './connection';
+import { pool } from './connection';
 
 // 2. Repositories
 export * from './repositories/product';

@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
         and(
           eq(vouchersTable.recipientUserId, Number(auth.userId)),
           eq(vouchersTable.status, 'active'),
+          sql`(${vouchersTable.validFrom} IS NULL OR ${vouchersTable.validFrom} <= NOW())`,
           sql`(${vouchersTable.validUntil} IS NULL OR ${vouchersTable.validUntil} > NOW())`,
           isNull(vouchersTable.deletedAt)
         )

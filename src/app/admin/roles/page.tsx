@@ -67,6 +67,7 @@ export default function RolesManagementPage() {
       if (rolesData.success) setRoles(rolesData.data);
       if (permData.success) setPermissions(permData.data);
     } catch (error) {
+      console.error('Error fetching data:', error);
       toast.error('Không thể tải dữ liệu phân quyền');
     } finally {
       setLoading(false);
@@ -119,6 +120,7 @@ export default function RolesManagementPage() {
         toast.error(data.message || data.error || 'Thao tác thất bại');
       }
     } catch (error) {
+      console.error('Error saving role:', error);
       toast.error('Lỗi hệ thống');
     }
   };
@@ -141,6 +143,7 @@ export default function RolesManagementPage() {
         toast.error(data.message || data.error || 'Lỗi khi xóa');
       }
     } catch (error) {
+      console.error('Error deleting role:', error);
       toast.error('Lỗi hệ thống');
     }
   };
@@ -187,7 +190,7 @@ export default function RolesManagementPage() {
                       <HasPermission do="view:audit_logs">
                         <button
                           onClick={() => openLogs(role.id, role.name)}
-                          className="p-2 bg-zinc-50 text-zinc-500 border border-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+                          className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
                           title="Nhật ký thay đổi"
                         >
                           <History className="w-4 h-4" />
@@ -196,7 +199,7 @@ export default function RolesManagementPage() {
                       <HasPermission do="write:roles">
                         <button
                           onClick={() => handleOpenModal(role)}
-                          className="p-2 bg-zinc-900 text-white border border-black rounded-lg hover:bg-zinc-800 transition-colors"
+                          className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
                           title="Chỉnh sửa"
                         >
                           <Edit className="w-4 h-4" />
@@ -206,7 +209,7 @@ export default function RolesManagementPage() {
                         <HasPermission do="delete:roles">
                           <button
                             onClick={() => handleDeleteRole(role.id)}
-                            className="p-2 bg-red-50 text-red-500 border border-red-100 rounded-lg hover:bg-red-100 transition-colors"
+                            className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
                             title="Xóa"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -256,15 +259,15 @@ export default function RolesManagementPage() {
 
         {/* Permissions Master List Check (If empty) */}
         {!loading && permissions.length === 0 && (
-          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-8 text-center max-w-2xl mx-auto">
-            <Key className="w-12 h-12 text-amber-500 mx-auto mb-4" />
-            <h2 className="text-xl font-bold text-amber-900">Chưa có danh sách Quyền hạn</h2>
-            <p className="text-amber-700 mt-2">
+          <div className="bg-zinc-50 border border-zinc-100 rounded-2xl p-8 text-center max-w-2xl mx-auto">
+            <Key className="w-12 h-12 text-zinc-500 mx-auto mb-4" />
+            <h2 className="text-xl font-bold text-zinc-900">Chưa có danh sách Quyền hạn</h2>
+            <p className="text-zinc-700 mt-2">
               Hệ thống cần khởi tạo danh sách các quyền cơ bản (ví dụ: read:products, write:orders)
               trước khi bạn có thể tạo Role.
             </p>
             <button
-              className="mt-6 px-6 py-3 bg-amber-600 text-white rounded-xl font-bold hover:bg-amber-700 transition-colors"
+              className="mt-6 px-6 py-3 bg-zinc-900 text-white rounded-xl font-bold hover:bg-zinc-800 transition-all shadow-md shadow-zinc-900/10"
               onClick={async () => {
                 const res = await fetch('/api/admin/permissions/seed', { method: 'POST' });
                 if (res.ok) {

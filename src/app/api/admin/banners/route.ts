@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { banners as bannersTable } from '@/lib/db/schema';
-import { eq, and, desc, asc } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { eq, desc, asc } from 'drizzle-orm';
+import { requirePermission } from '@/lib/auth/auth';
 import { invalidateCachePattern } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -16,9 +16,9 @@ const BANNERS_CACHE_PATTERN = 'global:banners:*';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:banners');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem banner');
     }
 
     const { searchParams } = new URL(request.url);
@@ -60,9 +60,9 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:banners');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền tạo banner');
     }
 
     const body = await request.json();
@@ -146,9 +146,9 @@ export async function POST(request: NextRequest) {
  */
 export async function PUT(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:banners');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật banner');
     }
 
     const body = await request.json();
@@ -165,7 +165,7 @@ export async function PUT(request: NextRequest) {
       .limit(1);
     if (!current) return ResponseWrapper.notFound('Banner not found');
 
-    const updateData: any = {};
+    const updateData: Record<string, unknown> = {};
     if (updates.title !== undefined) updateData.title = updates.title;
     if (updates.description !== undefined) updateData.description = updates.description;
     if (updates.image_url !== undefined) updateData.imageUrl = updates.image_url;
@@ -217,9 +217,9 @@ export async function PUT(request: NextRequest) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('delete:banners');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa banner');
     }
 
     const { searchParams } = new URL(request.url);

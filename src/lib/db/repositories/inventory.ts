@@ -49,10 +49,7 @@ export interface InventoryTransfer {
 /**
  * Lấy danh sách yêu cầu luân chuyển kho.
  */
-export async function getTransfers(): Promise<any[]> {
-  const fw = sql`fw`;
-  const tw = sql`tw`;
-
+export async function getTransfers(): Promise<unknown[]> {
   return await db
     .select({
       id: inventoryTransfers.id,
@@ -189,7 +186,7 @@ export async function processTransfer(
       await tx
         .update(inventoryTransfers)
         .set({
-          status: status as any,
+          status: status as 'pending' | 'approved' | 'in_transit' | 'completed' | 'cancelled',
           completedAt: new Date(),
           approvedBy: adminId,
         })
@@ -198,7 +195,10 @@ export async function processTransfer(
       // Chỉ cập nhật trạng thái (Duyệt, Đang vận chuyển hoặc Hủy)
       await tx
         .update(inventoryTransfers)
-        .set({ status: status as any, approvedBy: adminId })
+        .set({
+          status: status as 'pending' | 'approved' | 'in_transit' | 'completed' | 'cancelled',
+          approvedBy: adminId,
+        })
         .where(eq(inventoryTransfers.id, transferId));
     }
   });
@@ -207,7 +207,7 @@ export async function processTransfer(
 /**
  * Báo cáo kho hàng tổng hợp.
  */
-export async function getAllInventory(): Promise<any[]> {
+export async function getAllInventory(): Promise<unknown[]> {
   return await db
     .select({
       id: inventory.id,
@@ -238,7 +238,7 @@ export async function getInventoryLogs(
     limit?: number;
     page?: number;
   } = {}
-): Promise<any[]> {
+): Promise<unknown[]> {
   const limit = options.limit || 50;
   const page = options.page || 1;
   const offset = (page - 1) * limit;

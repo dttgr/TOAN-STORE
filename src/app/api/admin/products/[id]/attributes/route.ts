@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { NextRequest } from 'next/server';
+import { requirePermission } from '@/lib/auth/auth';
 import {
   getProductAttributes,
   upsertProductAttribute,
   deleteProductAttribute,
 } from '@/lib/db/repositories/attribute';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 /**
@@ -17,9 +18,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('read:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền xem thuộc tính sản phẩm');
     }
 
     const { id } = await params;
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const attributes = await getProductAttributes(productId);
+
     return ResponseWrapper.success(attributes);
   } catch (error) {
     console.error('Product Attributes Get Error:', error);
@@ -39,9 +41,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật thuộc tính sản phẩm');
     }
 
     const { id } = await params;
@@ -80,9 +82,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền cập nhật thuộc tính sản phẩm');
     }
 
     const { id } = await params;

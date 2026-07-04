@@ -47,6 +47,7 @@ export default function AddressesTab({
   addresses,
 }: AddressesTabProps) {
   const router = useRouter();
+  const reachedAddressLimit = addresses.length >= 10;
 
   const containerVariants = {
     hidden: { opacity: 0, y: 10 },
@@ -78,7 +79,7 @@ export default function AddressesTab({
           {returnUrl && (
             <button
               onClick={() => router.push(returnUrl)}
-              className="px-4 py-2 text-xs border border-blue-200 text-blue-600 rounded-full font-bold hover:bg-blue-50 transition-all active:scale-95"
+              className="px-4 py-2 text-xs border border-zinc-200 text-zinc-600 rounded-full font-bold hover:bg-zinc-50 transition-all active:scale-95"
             >
               ← Quay lại Checkout
             </button>
@@ -87,6 +88,7 @@ export default function AddressesTab({
         {!showAddressForm && (
           <button
             onClick={() => {
+              if (reachedAddressLimit) return;
               setShowAddressForm(true);
               setEditingAddress(null);
               setAddressForm({
@@ -100,13 +102,20 @@ export default function AddressesTab({
                 is_default: false,
               });
             }}
-            className="flex items-center justify-center gap-2 px-6 py-3 bg-black text-white rounded-full font-bold hover:bg-gray-800 transition-all active:scale-95 shadow-lg shadow-gray-200"
+            disabled={reachedAddressLimit}
+            className="flex items-center justify-center gap-2 px-6 py-3 bg-black text-white rounded-full font-bold hover:bg-gray-800 transition-all active:scale-95 shadow-lg shadow-gray-200 disabled:bg-gray-300 disabled:text-gray-600 disabled:shadow-none disabled:cursor-not-allowed"
           >
             <Plus size={20} />
-            <span>{t.common.add_address}</span>
+            <span>{reachedAddressLimit ? 'Đã đủ 10 địa chỉ' : t.common.add_address}</span>
           </button>
         )}
       </div>
+
+      {reachedAddressLimit && !showAddressForm && (
+        <div className="mb-6 rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-sm font-medium text-zinc-800">
+          Bạn đã lưu tối đa 10 địa chỉ. Hãy xóa địa chỉ cũ trước khi thêm địa chỉ mới.
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {showAddressForm && (
@@ -328,7 +337,7 @@ export default function AddressesTab({
                     </button>
                     <button
                       onClick={() => handleDeleteAddress(address.id)}
-                      className="flex-1 sm:flex-none p-2 rounded-xl bg-red-50 text-red-400 hover:bg-red-600 hover:text-white transition-all active:scale-95"
+                      className="flex-1 sm:flex-none p-2 rounded-xl bg-red-50 text-red-500 hover:bg-red-600 hover:text-white transition-all active:scale-95"
                       title="Xóa"
                     >
                       <Trash2 size={16} />

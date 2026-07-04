@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
 import ProductCard from './ProductCard';
 import Pagination from './Pagination';
-import { LayoutList, ArrowDown } from 'lucide-react';
+import { ArrowDown, Grid2X2, LayoutList, List } from 'lucide-react';
 
 interface ProductType {
   id: number;
@@ -21,6 +21,13 @@ interface ProductType {
   priceCache?: number;
   msrp_price?: number;
   msrpPrice?: number;
+  sale_count?: number;
+  saleCount?: number;
+  stock?: number;
+  average_rating?: number;
+  averageRating?: number;
+  review_count?: number;
+  reviewCount?: number;
 }
 
 interface PaginationData {
@@ -70,12 +77,12 @@ const ErrorState = memo(({ error, onRetry }: ErrorStateProps) => {
   const { t } = useLanguage();
   return (
     <div className="text-center py-12">
-      <div className="bg-red-50 border border-red-200 rounded-lg p-6 max-w-md mx-auto">
-        <h3 className="text-lg font-semibold text-red-800 mb-2">{t.plp.error_title}</h3>
-        <p className="text-red-600">{error}</p>
+      <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6 max-w-md mx-auto">
+        <h3 className="text-lg font-semibold text-zinc-800 mb-2">{t.plp.error_title}</h3>
+        <p className="text-zinc-600">{error}</p>
         <button
           onClick={onRetry}
-          className="mt-4 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors"
+          className="mt-4 px-4 py-2 bg-zinc-600 text-white rounded hover:bg-zinc-700 transition-colors"
         >
           {t.plp.try_again}
         </button>
@@ -119,6 +126,7 @@ const ProductsGrid = ({
   });
   const [sortOrder, setSortOrder] = useState('newest');
   const [infiniteScroll, setInfiniteScroll] = useState(enableInfiniteScrollProp);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   // Memoize filter params string to avoid unnecessary re-fetches
@@ -228,10 +236,20 @@ const ProductsGrid = ({
     });
   }, [fetchProducts, sortOrder]);
 
+  const handleViewModeChange = useCallback((mode: 'grid' | 'list') => {
+    setViewMode(mode);
+    localStorage.setItem('toan_product_view_mode', mode);
+  }, []);
+
   // Load preference from localStorage
   useEffect(() => {
     const saved = localStorage.getItem('toan_scroll_mode');
     if (saved === 'infinite') setInfiniteScroll(true);
+
+    const savedViewMode = localStorage.getItem('toan_product_view_mode');
+    if (savedViewMode === 'grid' || savedViewMode === 'list') {
+      setViewMode(savedViewMode);
+    }
   }, []);
 
   if (loading) {
@@ -248,10 +266,41 @@ const ProductsGrid = ({
         <h2 className="text-2xl font-bold">{title || t.plp.all_products}</h2>
 
         <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1">
+            <button
+              type="button"
+              onClick={() => handleViewModeChange('grid')}
+              aria-pressed={viewMode === 'grid'}
+              aria-label="Hiển thị dạng lưới"
+              title="Dạng lưới"
+              className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                viewMode === 'grid'
+                  ? 'bg-black dark:bg-white text-white dark:text-black'
+                  : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-zinc-800'
+              }`}
+            >
+              <Grid2X2 size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleViewModeChange('list')}
+              aria-pressed={viewMode === 'list'}
+              aria-label="Hiển thị dạng danh sách"
+              title="Dạng danh sách"
+              className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                viewMode === 'list'
+                  ? 'bg-black dark:bg-white text-white dark:text-black'
+                  : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-zinc-800'
+              }`}
+            >
+              <List size={16} />
+            </button>
+          </div>
+
           {/* Scroll mode toggle */}
           <button
             onClick={toggleScrollMode}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-gray-200 rounded-lg hover:border-gray-400 transition-all"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-gray-200 dark:border-zinc-700 rounded-lg hover:border-gray-400 dark:hover:border-zinc-500 transition-all"
             title={infiniteScroll ? 'Switch to Pagination' : 'Switch to Infinite Scroll'}
           >
             {infiniteScroll ? (
@@ -277,6 +326,8 @@ const ProductsGrid = ({
               <option value="price-asc">{t.plp.sort_price_asc}</option>
               <option value="price-desc">{t.plp.sort_price_desc}</option>
               <option value="discount">{t.plp.sort_discount}</option>
+              <option value="name-asc">{t.plp.sort_name_asc || 'Tên: A-Z'}</option>
+              <option value="name-desc">{t.plp.sort_name_desc || 'Tên: Z-A'}</option>
             </select>
           )}
         </div>
@@ -286,7 +337,13 @@ const ProductsGrid = ({
         <EmptyState />
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          <div
+            className={
+              viewMode === 'list'
+                ? 'grid grid-cols-1 gap-4'
+                : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6'
+            }
+          >
             {products.map((product, index) => {
               // Ensure msrpPrice/priceCache parsing and correct display mapping
               const originalPrice =
@@ -315,6 +372,11 @@ const ProductsGrid = ({
                   sale_price={salePriceValue}
                   image_url={product.imageUrl || product.image_url || '/placeholder.png'}
                   is_new_arrival={Boolean(product.isNewArrival || product.is_new_arrival)}
+                  sold_count={Number(product.saleCount || product.sale_count || 0)}
+                  stock={product.stock !== undefined ? Number(product.stock) : undefined}
+                  average_rating={Number(product.averageRating || product.average_rating || 0)}
+                  review_count={Number(product.reviewCount || product.review_count || 0)}
+                  layout={viewMode}
                 />
               );
             })}
@@ -326,8 +388,8 @@ const ProductsGrid = ({
               <div ref={sentinelRef} className="h-4 w-full" />
               {loadingMore && (
                 <div className="flex justify-center py-6">
-                  <div className="flex items-center gap-3 text-gray-500 bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100">
-                    <div className="w-5 h-5 border-2 border-gray-300 border-t-black rounded-full animate-spin" />
+                  <div className="flex items-center gap-3 text-gray-500 bg-white dark:bg-zinc-900 px-4 py-2 rounded-full shadow-sm border border-gray-100 dark:border-zinc-800">
+                    <div className="w-5 h-5 border-2 border-gray-300 dark:border-zinc-700 border-t-black dark:border-t-white rounded-full animate-spin" />
                     <span className="text-sm font-medium">Đang tải thêm...</span>
                   </div>
                 </div>

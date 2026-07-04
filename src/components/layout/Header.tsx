@@ -44,6 +44,7 @@ const Header = () => {
 
   const [dynamicMenus, setDynamicMenus] = useState<any>(null);
   const [siteSettings, setSiteSettings] = useState<any>(null);
+  const wishlistHref = isAuthenticated ? '/wishlist' : '/sign-in?returnUrl=/wishlist';
 
   useEffect(() => {
     fetchSiteData();
@@ -145,11 +146,11 @@ const Header = () => {
                       <div
                         className={`p-0.5 rounded-sm ${
                           user.membershipTier === 'platinum'
-                            ? 'text-indigo-600'
+                            ? 'text-violet-500'
                             : user.membershipTier === 'gold'
-                              ? 'text-yellow-600'
+                              ? 'text-yellow-500'
                               : user.membershipTier === 'silver'
-                                ? 'text-gray-500'
+                                ? 'text-slate-400'
                                 : 'text-amber-700'
                         }`}
                       >
@@ -177,7 +178,10 @@ const Header = () => {
                         {t.common.settings}
                       </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={logout} className="cursor-pointer text-red-600">
+                    <DropdownMenuItem
+                      onClick={logout}
+                      className="cursor-pointer text-red-600 hover:text-red-700 font-medium"
+                    >
                       {t.common.logout}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -278,13 +282,20 @@ const Header = () => {
             <div className="hidden md:flex items-center space-x-2">
               {/* Nút Yêu thích (Wishlist) kèm số lượng (Badge) */}
               <Link
-                href="/wishlist"
+                href={wishlistHref}
+                prefetch={isAuthenticated}
                 className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors group text-black"
                 aria-label={t.common.wishlist}
               >
-                <Heart className="w-6 h-6" />
+                <Heart
+                  className={`w-6 h-6 transition-colors duration-200 ${
+                    wishlist.length > 0
+                      ? 'text-red-500 fill-red-500'
+                      : 'text-gray-700 group-hover:text-red-500 group-hover:fill-red-500'
+                  }`}
+                />
                 {wishlist.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center border-2 border-white z-20 min-w-[18px] px-1">
+                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center border-2 border-white z-20 min-w-[18px] px-1">
                     {wishlist.length}
                   </span>
                 )}

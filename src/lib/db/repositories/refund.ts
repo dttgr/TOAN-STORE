@@ -162,18 +162,22 @@ export async function updateRefundStatus(
   status: string,
   response: string
 ): Promise<boolean> {
-  const [result] = await db
-    .update(refundRequests)
-    .set({
-      status: status as any,
-      adminResponse: response,
-      updatedAt: new Date(),
-    })
-    .where(eq(refundRequests.id, id));
+  return await db.transaction(async (tx) => {
+    const [result] = await tx
+      .update(refundRequests)
+      .set({
+        status: status as any,
+        adminResponse: response,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(refundRequests.id, id), eq(refundRequests.status, 'pending')));
 
-  if (result.affectedRows > 0 && status === 'approved') {
-    try {
-      const [request] = await db
+    if (result.affectedRows === 0) {
+      return false;
+    }
+
+    if (status === 'approved') {
+      const [request] = await tx
         .select({
           orderId: refundRequests.orderId,
           reason: refundRequests.reason,
@@ -185,14 +189,15 @@ export async function updateRefundStatus(
 
       if (request) {
         // Log to refunds table
-        await db.insert(refunds).values({
+        await tx.insert(refunds).values({
           orderId: request.orderId,
+          requestId: id,
           amount: request.amount || '0',
           reason: request.reason,
           status: 'completed',
         });
 
-        const [order] = await db
+        const [order] = await tx
           .select({ orderNumber: orders.orderNumber })
           .from(orders)
           .where(eq(orders.id, request.orderId))
@@ -200,13 +205,11 @@ export async function updateRefundStatus(
 
         if (order) {
           const { updateOrderStatus } = await import('./order');
-          await updateOrderStatus(order.orderNumber, 'refunded');
+          await updateOrderStatus(order.orderNumber, 'refunded', tx);
         }
       }
-    } catch (error) {
-      console.error('[Refund] Error processing approval logic:', error);
     }
-  }
 
-  return result.affectedRows > 0;
+    return true;
+  });
 }

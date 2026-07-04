@@ -87,6 +87,7 @@ export default function WarehousesPage() {
         toast.error(data.message || 'Có lỗi xảy ra');
       }
     } catch (error) {
+      console.error('Error in bulk action:', error);
       toast.error('Lỗi hệ thống');
     }
   };
@@ -141,6 +142,7 @@ export default function WarehousesPage() {
         }
       }
     } catch (error) {
+      console.error('Error saving warehouse:', error);
       toast.error('Có lỗi xảy ra');
     }
   };
@@ -159,6 +161,7 @@ export default function WarehousesPage() {
         toast.error(data.message);
       }
     } catch (error) {
+      console.error('Error deleting warehouse:', error);
       toast.error('Có lỗi xảy ra');
     }
   };
@@ -198,13 +201,13 @@ export default function WarehousesPage() {
         {selectedIds.length > 0 && (
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300 mb-6">
             <div className="flex items-center gap-4">
-              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-indigo-400">
+              <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {selectedIds.length} kho đã chọn
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('status', true)}
-                className="text-sm font-bold hover:text-indigo-400 transition-colors flex items-center gap-2"
+                className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
                 <CheckSquare className="w-4 h-4" /> Kích hoạt
               </button>
@@ -216,7 +219,7 @@ export default function WarehousesPage() {
               </button>
               <button
                 onClick={() => handleBulkAction('delete')}
-                className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
+                className="text-sm font-bold text-zinc-400 hover:text-zinc-300 transition-colors flex items-center gap-2"
               >
                 <Trash2 className="w-4 h-4" /> Xóa tất cả
               </button>
@@ -293,7 +296,7 @@ export default function WarehousesPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm">
                       <span
-                        className={`inline-flex px-3 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wider border ${w.is_active ? 'bg-green-50 text-green-700 border-green-200' : 'bg-zinc-100 text-zinc-500 border-zinc-200'}`}
+                        className={`inline-flex px-3 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wider border ${w.is_active ? 'bg-zinc-50 text-zinc-700 border-zinc-200' : 'bg-zinc-100 text-zinc-500 border-zinc-200'}`}
                       >
                         {w.is_active ? 'Hoạt động' : 'Tạm ẩn'}
                       </span>
@@ -316,16 +319,21 @@ export default function WarehousesPage() {
                                   });
                                   fetchWarehouses();
                                 } catch (e) {
+                                  console.error('Error updating status:', e);
                                   toast.error('Lỗi cập nhật');
                                 }
                               }}
-                              className={`p-2 rounded-lg transition-colors ${w.is_active ? 'hover:bg-amber-50 text-amber-600' : 'hover:bg-emerald-50 text-emerald-600'}`}
+                              className={`p-2 border rounded-xl transition-all ${
+                                w.is_active
+                                  ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                  : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
+                              }`}
                               title={w.is_active ? 'Tạm ẩn kho' : 'Kích hoạt kho'}
                             >
                               {w.is_active ? (
-                                <ToggleLeft className="w-4 h-4" />
-                              ) : (
                                 <ToggleRight className="w-4 h-4" />
+                              ) : (
+                                <ToggleLeft className="w-4 h-4" />
                               )}
                             </button>
                           </HasPermission>
@@ -333,7 +341,7 @@ export default function WarehousesPage() {
                           <HasPermission do="view:audit_logs">
                             <button
                               onClick={() => openLogs(w.id, w.name)}
-                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                              className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                               title="Nhật ký thay đổi"
                             >
                               <History className="w-4 h-4" />
@@ -343,7 +351,7 @@ export default function WarehousesPage() {
                           <HasPermission do="write:warehouses">
                             <button
                               onClick={() => setShowModal(true)}
-                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                              className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
                               title="Thêm kho mới"
                             >
                               <Plus className="w-4 h-4" />
@@ -355,7 +363,7 @@ export default function WarehousesPage() {
                         <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/admin/inventory?warehouse=${w.id}`}
-                            className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
+                            className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                             title="Xem tồn kho tại đây"
                           >
                             <Eye className="w-4 h-4" />
@@ -364,7 +372,7 @@ export default function WarehousesPage() {
                           <HasPermission do="write:warehouses">
                             <button
                               onClick={() => openEdit(w)}
-                              className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
+                              className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
                               title="Chỉnh sửa"
                             >
                               <Edit className="w-4 h-4" />
@@ -374,7 +382,7 @@ export default function WarehousesPage() {
                           <HasPermission do="delete:warehouses">
                             <button
                               onClick={() => handleDelete(w.id)}
-                              className="p-2 hover:bg-red-50 rounded-lg text-red-500 transition-colors"
+                              className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                               title="Xóa"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -420,17 +428,17 @@ export default function WarehousesPage() {
                     onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                   />
                 </div>
-                <div className="flex justify-end gap-2">
+                <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="px-4 py-2 border rounded hover:bg-gray-100"
+                    className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 font-bold rounded-xl hover:bg-zinc-50 hover:border-zinc-900 transition-all shadow-2xs text-sm"
                   >
                     Hủy
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-black text-white rounded hover:bg-gray-800"
+                    className="px-5 py-2.5 bg-black text-white font-bold rounded-xl hover:bg-zinc-800 transition-all shadow-sm text-sm"
                   >
                     Lưu
                   </button>

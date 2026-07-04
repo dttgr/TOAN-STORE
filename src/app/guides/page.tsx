@@ -7,38 +7,38 @@ export default function GuidesPage() {
       title: 'Hướng Dẫn Chọn Size Giày',
       description: 'Tìm hiểu cách chọn size giày phù hợp với chân của bạn',
       href: '/help/size-guide',
-      icon: <Ruler className="w-8 h-8 text-black" />
+      icon: <Ruler className="w-8 h-8 text-black" />,
     },
     {
       title: 'Hướng Dẫn Chăm Sóc Sản Phẩm',
       description: 'Cách giặt và bảo quản sản phẩm Nike của bạn',
       href: '/help/care',
-      icon: <Sparkles className="w-8 h-8 text-black" />
+      icon: <Sparkles className="w-8 h-8 text-black" />,
     },
     {
       title: 'Hướng Dẫn Đặt Hàng',
       description: 'Các bước đặt hàng và thanh toán trên website',
       href: '/help/ordering',
-      icon: <ShoppingCart className="w-8 h-8 text-black" />
+      icon: <ShoppingCart className="w-8 h-8 text-black" />,
     },
     {
       title: 'Hướng Dẫn Trả Hàng',
       description: 'Quy trình trả hàng và hoàn tiền',
       href: '/help/returns',
-      icon: <RotateCcw className="w-8 h-8 text-black" />
+      icon: <RotateCcw className="w-8 h-8 text-black" />,
     },
     {
       title: 'Hướng Dẫn Thanh Toán',
       description: 'Các phương thức thanh toán được chấp nhận',
       href: '/help/payment-options',
-      icon: <CreditCard className="w-8 h-8 text-black" />
+      icon: <CreditCard className="w-8 h-8 text-black" />,
     },
     {
       title: 'Câu Hỏi Thường Gặp',
       description: 'Tìm câu trả lời cho các câu hỏi phổ biến',
       href: '/help',
-      icon: <HelpCircle className="w-8 h-8 text-black" />
-    }
+      icon: <HelpCircle className="w-8 h-8 text-black" />,
+    },
   ];
 
   return (
@@ -68,7 +68,10 @@ export default function GuidesPage() {
             <h2 className="text-2xl font-helvetica-medium mb-4">Cần Hỗ Trợ Thêm?</h2>
             <p className="text-gray-700 mb-4">
               Nếu bạn không tìm thấy câu trả lời trong các hướng dẫn trên, vui lòng{' '}
-              <Link href="/help/contact" className="text-black underline">liên hệ với chúng tôi</Link>.
+              <Link href="/help/contact" className="text-black underline">
+                liên hệ với chúng tôi
+              </Link>
+              .
             </p>
           </div>
         </div>
@@ -76,4 +79,3 @@ export default function GuidesPage() {
     </div>
   );
 }
-

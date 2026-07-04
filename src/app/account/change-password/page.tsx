@@ -15,7 +15,7 @@ export default function ChangePassword() {
   const [formData, setFormData] = useState({
     currentPassword: '',
     newPassword: '',
-    confirmPassword: ''
+    confirmPassword: '',
   });
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export default function ChangePassword() {
       setFormData({
         currentPassword: '',
         newPassword: '',
-        confirmPassword: ''
+        confirmPassword: '',
       });
       setMessage('');
     }
@@ -39,7 +39,7 @@ export default function ChangePassword() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
@@ -69,8 +69,8 @@ export default function ChangePassword() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           currentPassword: formData.currentPassword,
-          newPassword: formData.newPassword
-        })
+          newPassword: formData.newPassword,
+        }),
       });
 
       const data = await response.json();
@@ -103,7 +103,10 @@ export default function ChangePassword() {
       <div className="max-w-2xl mx-auto px-4">
         <div className="bg-white rounded-lg shadow-sm border p-8">
           <div className="mb-6">
-            <Link href="/account/settings" className="text-sm text-blue-600 hover:underline mb-4 inline-block">
+            <Link
+              href="/account/settings"
+              className="text-sm text-zinc-600 hover:underline mb-4 inline-block"
+            >
               ← Quay lại cài đặt
             </Link>
             <h1 className="text-3xl font-bold mb-2">Đổi mật khẩu</h1>
@@ -111,7 +114,9 @@ export default function ChangePassword() {
           </div>
 
           {message && (
-            <div className={`mb-6 p-4 rounded-lg ${messageType === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+            <div
+              className={`mb-6 p-4 rounded-lg ${messageType === 'success' ? 'bg-zinc-50 text-zinc-800 border border-zinc-200' : 'bg-zinc-50 text-zinc-800 border border-zinc-200'}`}
+            >
               {message}
             </div>
           )}
@@ -162,12 +167,12 @@ export default function ChangePassword() {
             </div>
 
             <div className="pt-4 border-t">
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-                <div className="flex items-center gap-2 mb-2 text-blue-900">
+              <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-4 mb-6">
+                <div className="flex items-center gap-2 mb-2 text-zinc-900">
                   <Info className="w-5 h-5" />
                   <h3 className="font-medium">Lưu ý bảo mật</h3>
                 </div>
-                <ul className="text-sm text-blue-800 space-y-2 list-disc list-inside ml-1">
+                <ul className="text-sm text-zinc-800 space-y-2 list-disc list-inside ml-1">
                   <li>Mật khẩu nên có ít nhất 6 ký tự</li>
                   <li>Kết hợp chữ hoa, chữ thường và số</li>
                   <li>Không sử dụng mật khẩu dễ đoán</li>

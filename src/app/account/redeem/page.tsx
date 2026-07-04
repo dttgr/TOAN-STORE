@@ -146,8 +146,8 @@ export default function RedeemPage() {
           <div
             className={`mb-6 p-4 rounded-lg text-sm font-medium ${
               message.type === 'success'
-                ? 'bg-green-50 text-green-700 border border-green-200'
-                : 'bg-red-50 text-red-700 border border-red-200'
+                ? 'bg-zinc-50 text-zinc-700 border border-zinc-200'
+                : 'bg-zinc-50 text-zinc-700 border border-zinc-200'
             }`}
           >
             {message.text}
@@ -180,8 +180,8 @@ export default function RedeemPage() {
                   <div
                     className={`px-6 py-4 ${
                       voucher.discount_type === 'percent'
-                        ? 'bg-gradient-to-r from-orange-500 to-amber-500'
-                        : 'bg-gradient-to-r from-emerald-600 to-teal-500'
+                        ? 'bg-gradient-to-r from-zinc-500 to-zinc-500'
+                        : 'bg-gradient-to-r from-zinc-900 to-zinc-500'
                     } text-white`}
                   >
                     <p className="text-2xl font-bold">{formatValue(voucher)}</p>
@@ -244,15 +244,15 @@ export default function RedeemPage() {
           <h3 className="text-lg font-semibold text-gray-900 mb-3">Thông tin về đổi điểm</h3>
           <ul className="space-y-2 text-sm text-gray-600">
             <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-zinc-500 mt-0.5 flex-shrink-0" />
               Voucher sau khi đổi sẽ xuất hiện trong mục &quot;Voucher của tôi&quot;
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-zinc-500 mt-0.5 flex-shrink-0" />
               Điểm sẽ được trừ ngay khi đổi thành công
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-zinc-500 mt-0.5 flex-shrink-0" />
               Mỗi voucher chỉ được đổi một lần. Không hoàn lại điểm
             </li>
           </ul>

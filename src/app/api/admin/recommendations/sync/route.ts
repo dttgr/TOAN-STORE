@@ -1,12 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { NextRequest } from 'next/server';
+import { requirePermission } from '@/lib/auth/auth';
 import { db } from '@/lib/db/drizzle';
 import { products as productsTable, categories, productEmbeddings } from '@/lib/db/schema';
 import { eq, and, isNull } from 'drizzle-orm';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { getGenAI } from '@/lib/ai/gemini';
+import { getSystemSetting } from '@/lib/config-helper';
+import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 /**
  * API Đồng bộ dữ liệu Recommendation (Gợi ý sản phẩm).
@@ -18,14 +18,17 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
  */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission('write:products');
     if (!admin) {
-      return ResponseWrapper.unauthorized();
+      return ResponseWrapper.forbidden('Bạn không có quyền đồng bộ gợi ý sản phẩm');
     }
 
-    if (!process.env.GEMINI_API_KEY) {
+    const apiKey = await getSystemSetting('GEMINI_API_KEY');
+    if (!apiKey) {
       return ResponseWrapper.serverError('Gemini API key not configured');
     }
+
+    const genAI = await getGenAI();
 
     // 1. Fetch all active products
     const products = await db
