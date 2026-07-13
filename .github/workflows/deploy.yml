@@ -41,24 +41,66 @@ jobs:
           else
             SEPARATOR="?"
           fi
-          RESPONSE=$(curl -sS -L -w "\n%{http_code}" --request POST --header "Accept: application/json" --post301 --post302 --post303 "${URL}${SEPARATOR}repo=$REPO&tag=latest&slot=1&container_port=$CONTAINER_PORT&strict_container_port=0")
-          BODY=$(echo "$RESPONSE" | sed '$d')
-          CODE=$(echo "$RESPONSE" | tail -n1)
-          echo "Webhook HTTP: $CODE"
+
+          configs=(
+            "POST 1 0"
+            "GET 1 0"
+            "POST 7 0"
+            "GET 7 0"
+            "POST 1 1"
+            "POST 7 1"
+          )
+
+          success=false
+          for config in "${configs[@]}"; do
+            read -r method slot use_body <<< "$config"
+            echo "Attempting deploy: Method=$method, Slot=$slot, UseBody=$use_body"
+
+            if [ "$use_body" -eq 1 ]; then
+              RESPONSE=$(curl -sS -L -w "\n%{http_code}" \
+                --request "$method" \
+                --header "Accept: application/json" \
+                --header "Content-Type: application/x-www-form-urlencoded" \
+                --post301 --post302 --post303 \
+                -d "repo=$REPO" \
+                -d "tag=latest" \
+                -d "slot=$slot" \
+                -d "container_port=$CONTAINER_PORT" \
+                -d "strict_container_port=0" \
+                "$URL")
+            else
+              PARAMS="${SEPARATOR}repo=$REPO&tag=latest&slot=$slot&container_port=$CONTAINER_PORT&strict_container_port=0"
+              RESPONSE=$(curl -sS -L -w "\n%{http_code}" \
+                --request "$method" \
+                --header "Accept: application/json" \
+                --post301 --post302 --post303 \
+                "${URL}${PARAMS}")
+            fi
+
+            BODY=$(echo "$RESPONSE" | sed '$d')
+            CODE=$(echo "$RESPONSE" | tail -n1)
+            echo "Response HTTP Code: $CODE"
+
+            if [ "$CODE" -eq 200 ] || [ "$CODE" -eq 201 ] || [ "$CODE" -eq 204 ] || [ "$CODE" -eq 524 ]; then
+              success=true
+              break
+            fi
+          done
+
+          if [ "$success" = false ]; then
+            echo "Deploy thất bại. Tất cả cấu hình thử nghiệm đều trả về lỗi."
+            echo "::group::Chi tiết phản hồi cuối cùng"
+            echo "$BODY"
+            echo "::endgroup::"
+            exit 1
+          fi
 
           if [ "$CODE" -eq 524 ]; then
             echo "::warning::Nhận lỗi 524 (Timeout). Điều này thường có nghĩa là server đang tải image (PULLING) và sẽ sớm hoàn tất. Vui lòng kiểm tra Dashboard sau vài phút."
             exit 0 # Bỏ qua lỗi 524 để hiện tích xanh
           fi
 
-          if [ "$CODE" -lt 200 ] || [ "$CODE" -ge 300 ]; then
-            echo "Deploy thất bại. Xem chi tiết trong nhóm log bên dưới."
-            echo "::group::Chi tiết webhook JSON"
-            echo "$BODY" | python3 -m json.tool 2>/dev/null || echo "$BODY"
-            echo "::endgroup::"
-            exit 1
-          fi
           echo "Deploy thành công."
-          echo "::group::Chi tiết webhook JSON"
+          echo "::group::Chi tiết phản hồi JSON"
           echo "$BODY" | python3 -m json.tool 2>/dev/null || echo "$BODY"
           echo "::endgroup::"
