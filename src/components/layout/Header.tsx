@@ -31,7 +31,7 @@ const Header = () => {
   const { t, language } = useLanguage();
 
   // Lấy thông tin xác thực của người dùng (user profile, trạng thái login) từ AuthContext
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, loading } = useAuth();
 
   // Lấy danh sách sản phẩm yêu thích (wishlist) để hiển thị số lượng badge trên icon Heart
   const { wishlist } = useWishlist();
@@ -121,7 +121,9 @@ const Header = () => {
             <span className="text-[#757575]">|</span>
 
             {/* Hiển thị Menu thả xuống (Dropdown) nếu người dùng ĐÃ đăng nhập */}
-            {isAuthenticated ? (
+            {loading ? (
+              <div className="w-16 h-3 bg-zinc-200 animate-pulse rounded my-auto" />
+            ) : isAuthenticated ? (
               <>
                 <DropdownMenu>
                   <DropdownMenuTrigger className="hover:text-black text-[#757575] flex items-center gap-2 group">
@@ -204,108 +206,110 @@ const Header = () => {
       </div>
 
       {/* Main navigation: Khu vực menu chính (Logo, Links, Icons) */}
-      <div className="toan-container py-4">
-        <div className="flex items-center justify-between">
-          {/* Logo chính của ứng dụng */}
-          <div>
-            <Link href="/">
-              {siteSettings?.logo_url ? (
-                <img
-                  src={siteSettings.logo_url}
-                  alt={siteSettings?.store_name || 'Logo'}
-                  className="h-12 w-auto object-contain"
-                />
-              ) : (
-                <Image
-                  src="/icons/icon-512x512.png"
-                  alt="TOAN Store Logo"
-                  width={48}
-                  height={48}
-                  className="h-10 w-auto object-contain"
-                />
-              )}
-            </Link>
-          </div>
-
-          {/* Nav Links: Danh sách các trang chính (Ẩn trên màn hình nhỏ) */}
-          <nav className="hidden md:flex space-x-4 font-helvetica-medium">
-            {(dynamicMenus?.header?.length > 0 ? dynamicMenus.header : mainNavigationLinks).map(
-              (link: any, idx: number) => {
-                const hasChildren = link.children && link.children.length > 0;
-
-                if (hasChildren) {
-                  return (
-                    <DropdownMenu key={link.id || idx}>
-                      <DropdownMenuTrigger className="px-2 py-1 text-sm font-medium transition-colors hover:text-black text-zinc-800 flex items-center gap-1">
-                        {language === 'en' ? link.titleEn || link.title : link.title || link.name}
-                        <ChevronDown className="w-3 h-3" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent className="p-2 min-w-[160px]">
-                        {link.children.map((child: any) => (
-                          <DropdownMenuItem key={child.id} asChild>
-                            <Link href={child.href} className="w-full cursor-pointer">
-                              {language === 'en'
-                                ? child.titleEn || child.title
-                                : child.title || child.name}
-                            </Link>
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  );
-                }
-
-                return (
-                  <Link
-                    key={link.id || idx}
-                    href={link.href}
-                    className="px-2 py-1 text-sm font-medium transition-colors hover:text-black text-zinc-800"
-                  >
-                    {language === 'en' ? link.titleEn || link.title : link.title || link.name}
-                  </Link>
-                );
-              }
-            )}
-          </nav>
-
-          {/* Khu vực Tìm kiếm & Các Icon (Yêu thích, Giỏ hàng) */}
-          <div className="flex items-center space-x-4">
-            {/* Thanh tìm kiếm (Mở SearchOverlay khi click) */}
-            <div className="hidden md:block w-64" onClick={() => setIsSearchOpen(true)}>
-              <div className="pointer-events-none">
-                <SearchBar />
-              </div>
-            </div>
-            <SearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
-
-            {/* Các icon bên phải (Giấu trên mobile vì đã có Bottom Nav) */}
-            <div className="hidden md:flex items-center space-x-2">
-              {/* Nút Yêu thích (Wishlist) kèm số lượng (Badge) */}
-              <Link
-                href={wishlistHref}
-                prefetch={isAuthenticated}
-                className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors group text-black"
-                aria-label={t.common.wishlist}
-              >
-                <Heart
-                  className={`w-6 h-6 transition-colors duration-200 ${
-                    wishlist.length > 0
-                      ? 'text-red-500 fill-red-500'
-                      : 'text-gray-700 group-hover:text-red-500 group-hover:fill-red-500'
-                  }`}
-                />
-                {wishlist.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center border-2 border-white z-20 min-w-[18px] px-1">
-                    {wishlist.length}
-                  </span>
+      <div className="sticky top-0 z-50 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-gray-100 dark:border-zinc-800/80 transition-all">
+        <div className="toan-container py-4">
+          <div className="flex items-center justify-between">
+            {/* Logo chính của ứng dụng */}
+            <div>
+              <Link href="/">
+                {siteSettings?.logo_url ? (
+                  <img
+                    src={siteSettings.logo_url}
+                    alt={siteSettings?.store_name || 'Logo'}
+                    className="h-12 w-auto object-contain"
+                  />
+                ) : (
+                  <Image
+                    src="/icons/icon-512x512.png"
+                    alt="TOAN Store Logo"
+                    width={48}
+                    height={48}
+                    className="h-10 w-auto object-contain"
+                  />
                 )}
               </Link>
+            </div>
 
-              {/* Notification Bell */}
-              <NotificationBell />
+            {/* Nav Links: Danh sách các trang chính (Ẩn trên màn hình nhỏ) */}
+            <nav className="hidden md:flex space-x-4 font-helvetica-medium">
+              {(dynamicMenus?.header?.length > 0 ? dynamicMenus.header : mainNavigationLinks).map(
+                (link: any, idx: number) => {
+                  const hasChildren = link.children && link.children.length > 0;
 
-              {/* Nút Giỏ hàng (Tách thành Component riêng để quản lý state) */}
-              <CartIcon />
+                  if (hasChildren) {
+                    return (
+                      <DropdownMenu key={link.id || idx}>
+                        <DropdownMenuTrigger className="px-2 py-1 text-sm font-medium transition-colors hover:text-black text-zinc-800 flex items-center gap-1">
+                          {language === 'en' ? link.titleEn || link.title : link.title || link.name}
+                          <ChevronDown className="w-3 h-3" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent className="p-2 min-w-[160px]">
+                          {link.children.map((child: any) => (
+                            <DropdownMenuItem key={child.id} asChild>
+                              <Link href={child.href} className="w-full cursor-pointer">
+                                {language === 'en'
+                                  ? child.titleEn || child.title
+                                  : child.title || child.name}
+                              </Link>
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    );
+                  }
+
+                  return (
+                    <Link
+                      key={link.id || idx}
+                      href={link.href}
+                      className="px-2 py-1 text-sm font-medium transition-colors hover:text-black text-zinc-800"
+                    >
+                      {language === 'en' ? link.titleEn || link.title : link.title || link.name}
+                    </Link>
+                  );
+                }
+              )}
+            </nav>
+
+            {/* Khu vực Tìm kiếm & Các Icon (Yêu thích, Giỏ hàng) */}
+            <div className="flex items-center space-x-4">
+              {/* Thanh tìm kiếm (Mở SearchOverlay khi click) */}
+              <div className="hidden md:block w-64" onClick={() => setIsSearchOpen(true)}>
+                <div className="pointer-events-none">
+                  <SearchBar />
+                </div>
+              </div>
+              <SearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+
+              {/* Các icon bên phải (Giấu trên mobile vì đã có Bottom Nav) */}
+              <div className="hidden md:flex items-center space-x-2">
+                {/* Nút Yêu thích (Wishlist) kèm số lượng (Badge) */}
+                <Link
+                  href={wishlistHref}
+                  prefetch={isAuthenticated}
+                  className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors group text-black"
+                  aria-label={t.common.wishlist}
+                >
+                  <Heart
+                    className={`w-6 h-6 transition-colors duration-200 ${
+                      wishlist.length > 0
+                        ? 'text-red-500 fill-red-500'
+                        : 'text-gray-700 group-hover:text-red-500 group-hover:fill-red-500'
+                    }`}
+                  />
+                  {wishlist.length > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center border-2 border-white z-20 min-w-[18px] px-1">
+                      {wishlist.length}
+                    </span>
+                  )}
+                </Link>
+
+                {/* Notification Bell */}
+                <NotificationBell />
+
+                {/* Nút Giỏ hàng (Tách thành Component riêng để quản lý state) */}
+                <CartIcon />
+              </div>
             </div>
           </div>
         </div>

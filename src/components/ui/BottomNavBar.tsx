@@ -18,7 +18,7 @@ export default function BottomNavBar() {
   const pathname = usePathname() || '';
   const router = useRouter();
   const { cartItems } = useCart();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { wishlist } = useWishlist();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
@@ -43,7 +43,7 @@ export default function BottomNavBar() {
     },
     {
       label: 'Yêu thích',
-      href: user ? '/wishlist' : '/sign-in?returnUrl=/wishlist',
+      href: loading ? '#' : user ? '/wishlist' : '/sign-in?returnUrl=/wishlist',
       icon: Heart,
       isActive: pathname === '/wishlist',
       badge: wishlist.length > 0 ? wishlist.length : undefined,
@@ -57,7 +57,7 @@ export default function BottomNavBar() {
     },
     {
       label: 'Tài khoản',
-      href: user ? '/account/settings' : '/sign-in',
+      href: loading ? '#' : user ? '/account/settings' : '/sign-in',
       icon: User,
       isActive: pathname.startsWith('/account'),
     },
@@ -118,7 +118,7 @@ export default function BottomNavBar() {
               <button
                 key={item.label}
                 onClick={() => {
-                  if (item.href) {
+                  if (item.href && item.href !== '#') {
                     router.push(item.href);
                   }
                 }}

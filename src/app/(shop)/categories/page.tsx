@@ -26,7 +26,6 @@ function CategoriesContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [filterParams, setFilterParams] = useState<FilterParams>({});
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Initialize filters from URL on mount
@@ -63,12 +62,6 @@ function CategoriesContent() {
     setFilterParams(cleanedFilters);
   };
 
-  useEffect(() => {
-    setLoading(true);
-    const timer = setTimeout(() => setLoading(false), 300);
-    return () => clearTimeout(timer);
-  }, [filterParams]);
-
   if (error) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center">
@@ -104,31 +97,12 @@ function CategoriesContent() {
         </aside>
 
         <div className="flex-1">
-          {loading ? (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <div className="h-8 w-48 bg-gray-200 rounded animate-pulse"></div>
-                <div className="h-8 w-32 bg-gray-200 rounded animate-pulse"></div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {[...Array(8)].map((_, i) => (
-                  <div key={i} className="space-y-3">
-                    <div className="aspect-square bg-gray-200 rounded-lg animate-pulse"></div>
-                    <div className="h-4 w-3/4 bg-gray-200 rounded animate-pulse"></div>
-                    <div className="h-4 w-1/2 bg-gray-200 rounded animate-pulse"></div>
-                    <div className="h-6 w-2/3 bg-gray-200 rounded animate-pulse"></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <ProductsGrid
-              title={t.plp.all_products}
-              showSortOptions={true}
-              filterParams={filterParams}
-              onError={(err: Error) => setError(err.message)}
-            />
-          )}
+          <ProductsGrid
+            title={t.plp.all_products}
+            showSortOptions={true}
+            filterParams={filterParams}
+            onError={(err: Error) => setError(err.message)}
+          />
         </div>
       </div>
     </div>

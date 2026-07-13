@@ -16,6 +16,14 @@ import { decrypt } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 
+const normalizePhone = (phone: string) => {
+  let cleaned = phone.replace(/\D/g, '');
+  if (cleaned.startsWith('84')) {
+    cleaned = '0' + cleaned.substring(2);
+  }
+  return cleaned;
+};
+
 /**
  * API Lấy chi tiết đơn hàng cho trang Order Detail (User).
  */
@@ -58,7 +66,7 @@ async function getHandler(
         const orderEmail = snapshot?.email ? decrypt(snapshot.email) : '';
 
         const phoneMatches =
-          verifyPhone && (orderPhone.endsWith(verifyPhone) || orderPhone === verifyPhone);
+          verifyPhone && normalizePhone(orderPhone) === normalizePhone(verifyPhone);
         const emailMatches = verifyEmail && orderEmail.toLowerCase() === verifyEmail.toLowerCase();
 
         if (!phoneMatches && !emailMatches) {
@@ -99,7 +107,7 @@ async function getHandler(
       const orderEmail = snapshot?.email ? decrypt(snapshot.email) : '';
 
       const phoneMatches =
-        verifyPhone && (orderPhone.endsWith(verifyPhone) || orderPhone === verifyPhone);
+        verifyPhone && normalizePhone(orderPhone) === normalizePhone(verifyPhone);
       const emailMatches = verifyEmail && orderEmail.toLowerCase() === verifyEmail.toLowerCase();
 
       if (!phoneMatches && !emailMatches) {

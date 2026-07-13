@@ -4,8 +4,12 @@ import React from 'react';
 import Link from 'next/link';
 import { School, Gift, Truck, Heart, Percent } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function TeacherPromoPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -50,7 +54,7 @@ export default function TeacherPromoPage() {
             transition={{ delay: 0.4 }}
             className="text-3xl md:text-5xl lg:text-6xl font-bold mb-3 md:mb-4"
           >
-            ƯU ĐÃI GIÁO VIÊN
+            {isEn ? 'TEACHER DISCOUNT' : 'ƯU ĐÃI GIÁO VIÊN'}
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
@@ -58,7 +62,9 @@ export default function TeacherPromoPage() {
             transition={{ delay: 0.6 }}
             className="text-base md:text-lg lg:text-xl max-w-2xl"
           >
-            Tri ân thầy cô với ưu đãi 20% đặc biệt
+            {isEn
+              ? 'Showing our gratitude to teachers with a special 20% discount'
+              : 'Tri ân thầy cô với ưu đãi 20% đặc biệt'}
           </motion.p>
         </motion.div>
       </div>
@@ -72,7 +78,7 @@ export default function TeacherPromoPage() {
             viewport={{ once: true }}
             className="text-2xl md:text-3xl lg:text-4xl font-helvetica-medium mb-6 md:mb-8 text-center"
           >
-            Ưu Đãi Dành Riêng Cho Thầy Cô
+            {isEn ? 'Exclusive Teacher Benefits' : 'Ưu Đãi Dành Riêng Cho Thầy Cô'}
           </motion.h2>
           <motion.div
             variants={containerVariants}
@@ -92,8 +98,12 @@ export default function TeacherPromoPage() {
               <div className="text-4xl md:text-5xl mb-2 font-black text-zinc-950 tracking-tight">
                 20%
               </div>
-              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">Giảm Giá Đặc Biệt</h3>
-              <p className="text-sm text-zinc-500 font-medium">Cho tất cả sản phẩm nguyên giá</p>
+              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">
+                {isEn ? 'Special Discount' : 'Giảm Giá Đặc Biệt'}
+              </h3>
+              <p className="text-sm text-zinc-500 font-medium">
+                {isEn ? 'For all full-price items' : 'Cho tất cả sản phẩm nguyên giá'}
+              </p>
             </motion.div>
             <motion.div
               variants={itemVariants}
@@ -103,9 +113,13 @@ export default function TeacherPromoPage() {
               <div className="mb-4 text-rose-600 bg-rose-50 w-16 h-16 rounded-2xl flex justify-center items-center mx-auto border border-rose-100">
                 <Gift size={32} strokeWidth={2} />
               </div>
-              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">Tri Ân 20/11</h3>
+              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">
+                {isEn ? 'Teacher Day Gift' : 'Tri Ân 20/11'}
+              </h3>
               <p className="text-sm text-zinc-500 font-medium">
-                Voucher 500K vào ngày Nhà Giáo Việt Nam
+                {isEn
+                  ? "500K Voucher on Vietnamese Teachers' Day"
+                  : 'Voucher 500K vào ngày Nhà Giáo Việt Nam'}
               </p>
             </motion.div>
             <motion.div
@@ -117,10 +131,12 @@ export default function TeacherPromoPage() {
                 <Truck size={32} strokeWidth={2} />
               </div>
               <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">
-                Miễn Phí Giao Hàng
+                {isEn ? 'Free Shipping' : 'Miễn Phí Giao Hàng'}
               </h3>
               <p className="text-sm text-zinc-500 font-medium">
-                Áp dụng cho mọi đơn hàng không giới hạn
+                {isEn
+                  ? 'Applied to all orders with no limits'
+                  : 'Áp dụng cho mọi đơn hàng không giới hạn'}
               </p>
             </motion.div>
           </motion.div>
@@ -132,15 +148,23 @@ export default function TeacherPromoPage() {
             viewport={{ once: true }}
             className="bg-zinc-50 rounded-2xl p-6 md:p-10 mb-8 border border-zinc-200/80"
           >
-            <h2 className="text-2xl md:text-3xl font-bold mb-6 text-zinc-950">Cách Đăng Ký</h2>
+            <h2 className="text-2xl md:text-3xl font-bold mb-6 text-zinc-950">
+              {isEn ? 'How to Register' : 'Cách Đăng Ký'}
+            </h2>
             <ol className="space-y-4 text-sm md:text-base">
               <li className="flex gap-4">
                 <span className="flex-shrink-0 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center font-bold text-sm shadow-xs">
                   1
                 </span>
                 <div>
-                  <strong className="text-zinc-900">Đăng ký tài khoản TOAN Store</strong>
-                  <p className="text-zinc-600 mt-0.5">Tạo tài khoản miễn phí nếu chưa có</p>
+                  <strong className="text-zinc-900">
+                    {isEn ? 'Register a TOAN Store account' : 'Đăng ký tài khoản TOAN Store'}
+                  </strong>
+                  <p className="text-zinc-600 mt-0.5">
+                    {isEn
+                      ? 'Create a free account if you do not have one'
+                      : 'Tạo tài khoản miễn phí nếu chưa có'}
+                  </p>
                 </div>
               </li>
               <li className="flex gap-4">
@@ -148,9 +172,13 @@ export default function TeacherPromoPage() {
                   2
                 </span>
                 <div>
-                  <strong className="text-zinc-900">Xác minh tư cách giáo viên</strong>
+                  <strong className="text-zinc-900">
+                    {isEn ? 'Verify teacher status' : 'Xác minh tư cách giáo viên'}
+                  </strong>
                   <p className="text-zinc-600 mt-0.5">
-                    Upload thẻ giáo viên hoặc giấy xác nhận từ trường/sở giáo dục
+                    {isEn
+                      ? 'Upload teacher ID card or verification letter from your school/department'
+                      : 'Upload thẻ giáo viên hoặc giấy xác nhận từ trường/sở giáo dục'}
                   </p>
                 </div>
               </li>
@@ -159,9 +187,13 @@ export default function TeacherPromoPage() {
                   3
                 </span>
                 <div>
-                  <strong className="text-zinc-900">Nhận mã giảm giá</strong>
+                  <strong className="text-zinc-900">
+                    {isEn ? 'Receive promo code' : 'Nhận mã giảm giá'}
+                  </strong>
                   <p className="text-zinc-600 mt-0.5">
-                    Sau khi được phê duyệt (1-3 ngày), bạn sẽ nhận mã giảm giá 20% qua email
+                    {isEn
+                      ? 'Once approved (1-3 days), you will receive your 20% promo code via email'
+                      : 'Sau khi được phê duyệt (1-3 ngày), bạn sẽ nhận mã giảm giá 20% qua email'}
                   </p>
                 </div>
               </li>
@@ -170,9 +202,13 @@ export default function TeacherPromoPage() {
                   4
                 </span>
                 <div>
-                  <strong className="text-zinc-900">Tận hưởng ưu đãi</strong>
+                  <strong className="text-zinc-900">
+                    {isEn ? 'Enjoy the offer' : 'Tận hưởng ưu đãi'}
+                  </strong>
                   <p className="text-zinc-600 mt-0.5">
-                    Áp dụng mã khi thanh toán và nhận thêm nhiều ưu đãi độc quyền
+                    {isEn
+                      ? 'Apply promo code at checkout and receive more exclusive benefits'
+                      : 'Áp dụng mã khi thanh toán và nhận thêm nhiều ưu đãi độc quyền'}
                   </p>
                 </div>
               </li>
@@ -189,12 +225,14 @@ export default function TeacherPromoPage() {
           >
             <div className="flex items-center gap-3 mb-3">
               <Heart className="text-emerald-400 fill-emerald-400" size={26} />
-              <h3 className="text-lg md:text-xl font-bold text-emerald-100">Lời Cảm Ơn Thầy Cô</h3>
+              <h3 className="text-lg md:text-xl font-bold text-emerald-100">
+                {isEn ? 'Thank You, Teachers' : 'Lời Cảm Ơn Thầy Cô'}
+              </h3>
             </div>
             <p className="text-sm md:text-base text-emerald-100/90 leading-relaxed font-medium">
-              TOAN Store xin gửi lời tri ân sâu sắc đến quý thầy cô - những người thầy đã cống hiến
-              hết mình cho sự nghiệp giáo dục. Chương trình ưu đãi này là món quà nhỏ để tri ân công
-              lao to lớn của thầy cô trong việc đào tạo thế hệ trẻ Việt Nam.
+              {isEn
+                ? 'TOAN Store would like to send our deepest gratitude to all teachers who have dedicated themselves to education. This special offer is a small gift to appreciate your noble work in training the youth of Vietnam.'
+                : 'TOAN Store xin gửi lời tri ân sâu sắc đến quý thầy cô - những người thầy đã cống hiến hết mình cho sự nghiệp giáo dục. Chương trình ưu đãi này là món quà nhỏ để tri ân công lao to lớn của thầy cô trong việc đào tạo thế hệ trẻ Việt Nam.'}
             </p>
           </motion.div>
 
@@ -206,16 +244,34 @@ export default function TeacherPromoPage() {
             className="border-t border-zinc-200 pt-8"
           >
             <h3 className="text-lg md:text-xl font-bold mb-4 text-zinc-900">
-              Điều Kiện & Điều Khoản
+              {isEn ? 'Terms & Conditions' : 'Điều Kiện & Điều Khoản'}
             </h3>
             <ul className="space-y-2 text-sm md:text-base text-zinc-600 font-medium">
-              <li>• Áp dụng cho giáo viên đang giảng dạy tại các cơ sở giáo dục được công nhận</li>
-              <li>• Cần có thẻ giáo viên hoặc quyết định bổ nhiệm còn hiệu lực</li>
-              <li>• Giảm giá 20% cho sản phẩm giá gốc, không áp dụng cho sản phẩm đang sale</li>
-              <li>• Miễn phí vận chuyển cho tất cả đơn hàng</li>
-              <li>• Mã giảm giá có hiệu lực vĩnh viễn (chừng nào còn là giáo viên)</li>
-              <li>• Voucher đặc biệt 500K sẽ được gửi vào ngày 20/11 hàng năm</li>
-              <li>• Không kết hợp với các chương trình khuyến mãi khác</li>
+              {isEn ? (
+                <>
+                  <li>
+                    • Applicable for active teachers working at recognized educational institutions
+                  </li>
+                  <li>• Valid teacher card or appointment letter is required</li>
+                  <li>• 20% discount applies to original price items, excluding sales</li>
+                  <li>• Free shipping applies to all orders</li>
+                  <li>• Promo code remains valid permanently (as long as you are teaching)</li>
+                  <li>• Special 500K voucher will be sent on November 20th annually</li>
+                  <li>• Cannot be combined with other promotions</li>
+                </>
+              ) : (
+                <>
+                  <li>
+                    • Áp dụng cho giáo viên đang giảng dạy tại các cơ sở giáo dục được công nhận
+                  </li>
+                  <li>• Cần có thẻ giáo viên hoặc quyết định bổ nhiệm còn hiệu lực</li>
+                  <li>• Giảm giá 20% cho sản phẩm giá gốc, không áp dụng cho sản phẩm đang sale</li>
+                  <li>• Miễn phí vận chuyển cho tất cả đơn hàng</li>
+                  <li>• Mã giảm giá có hiệu lực vĩnh viễn (chừng nào còn là giáo viên)</li>
+                  <li>• Voucher đặc biệt 500K sẽ được gửi vào ngày 20/11 hàng năm</li>
+                  <li>• Không kết hợp với các chương trình khuyến mãi khác</li>
+                </>
+              )}
             </ul>
           </motion.div>
 
@@ -230,7 +286,7 @@ export default function TeacherPromoPage() {
               href="/sign-up"
               className="inline-block bg-black text-white hover:bg-zinc-800 px-10 md:px-14 py-4 rounded-full font-bold transition-all text-base shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98]"
             >
-              Đăng Ký Ngay
+              {isEn ? 'Register Now' : 'Đăng Ký Ngay'}
             </Link>
           </motion.div>
         </div>

@@ -15,6 +15,7 @@ interface PrivacyTabProps {
   setPublicProfile: (val: boolean) => void;
   showAlert: (config: any) => void;
   onSave: () => void;
+  currentLang?: string;
 }
 
 type DataRequestType = 'export' | 'delete' | 'modify';
@@ -31,19 +32,6 @@ interface DataRequest {
   createdAt?: string | null;
 }
 
-const requestTypeLabels: Record<DataRequestType, string> = {
-  export: 'Xuất dữ liệu',
-  delete: 'Xóa dữ liệu',
-  modify: 'Chỉnh sửa dữ liệu',
-};
-
-const statusLabels: Record<DataRequestStatus, string> = {
-  pending: 'Chờ xử lý',
-  processing: 'Đang xử lý',
-  completed: 'Hoàn tất',
-  rejected: 'Từ chối',
-};
-
 export default function PrivacyTab({
   handleExportData,
   handleDeleteAccount,
@@ -54,12 +42,28 @@ export default function PrivacyTab({
   setPublicProfile,
   showAlert,
   onSave,
+  currentLang = 'vi',
 }: PrivacyTabProps) {
   const [dataRequests, setDataRequests] = useState<DataRequest[]>([]);
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [requestType, setRequestType] = useState<SubmittableDataRequestType>('delete');
   const [requestReason, setRequestReason] = useState('');
   const [submittingRequest, setSubmittingRequest] = useState(false);
+
+  const isEn = currentLang === 'en';
+
+  const requestTypeLabels: Record<DataRequestType, string> = {
+    export: isEn ? 'Export data' : 'Xuất dữ liệu',
+    delete: isEn ? 'Delete data' : 'Xóa dữ liệu',
+    modify: isEn ? 'Modify data' : 'Chỉnh sửa dữ liệu',
+  };
+
+  const statusLabels: Record<DataRequestStatus, string> = {
+    pending: isEn ? 'Pending' : 'Chờ xử lý',
+    processing: isEn ? 'Processing' : 'Đang xử lý',
+    completed: isEn ? 'Completed' : 'Hoàn tất',
+    rejected: isEn ? 'Rejected' : 'Từ chối',
+  };
 
   const containerVariants = {
     hidden: { opacity: 0, y: 10 },
@@ -113,8 +117,11 @@ export default function PrivacyTab({
 
       if (!response.ok || !data?.success) {
         showAlert({
-          title: 'Không thể gửi yêu cầu',
-          message: data?.error || data?.message || 'Vui lòng thử lại sau.',
+          title: isEn ? 'Failed to submit request' : 'Không thể gửi yêu cầu',
+          message:
+            data?.error ||
+            data?.message ||
+            (isEn ? 'Please try again later.' : 'Vui lòng thử lại sau.'),
           type: 'error',
         });
         return;
@@ -123,15 +130,21 @@ export default function PrivacyTab({
       setRequestReason('');
       await fetchDataRequests();
       showAlert({
-        title: 'Đã gửi yêu cầu',
-        message: data.message || 'Admin sẽ xử lý yêu cầu của bạn trong thời gian sớm nhất.',
+        title: isEn ? 'Request submitted' : 'Đã gửi yêu cầu',
+        message:
+          data.message ||
+          (isEn
+            ? 'The admin will process your request as soon as possible.'
+            : 'Admin sẽ xử lý yêu cầu của bạn trong thời gian sớm nhất.'),
         type: 'success',
       });
     } catch (error) {
       console.error('Error submitting data request:', error);
       showAlert({
-        title: 'Lỗi kết nối',
-        message: 'Không thể gửi yêu cầu dữ liệu. Vui lòng thử lại sau.',
+        title: isEn ? 'Connection error' : 'Lỗi kết nối',
+        message: isEn
+          ? 'Failed to submit data request. Please try again later.'
+          : 'Không thể gửi yêu cầu dữ liệu. Vui lòng thử lại sau.',
         type: 'error',
       });
     } finally {
@@ -141,41 +154,47 @@ export default function PrivacyTab({
 
   const getStatusClass = (value: DataRequestStatus) =>
     value === 'pending'
-      ? 'bg-white text-gray-900 border-gray-300'
+      ? 'bg-white text-gray-900 border-gray-300 dark:bg-zinc-900 dark:text-white dark:border-zinc-700'
       : value === 'processing'
-        ? 'bg-gray-100 text-gray-900 border-gray-400'
+        ? 'bg-gray-100 text-gray-900 border-gray-400 dark:bg-zinc-800 dark:text-white dark:border-zinc-600'
         : value === 'completed'
-          ? 'bg-black text-white border-black'
-          : 'bg-gray-900 text-white border-gray-900';
+          ? 'bg-black text-white border-black dark:bg-white dark:text-black dark:border-white'
+          : 'bg-gray-900 text-white border-gray-900 dark:bg-zinc-950 dark:text-zinc-300 dark:border-zinc-950';
 
   return (
     <motion.div
       initial="hidden"
       animate="visible"
       variants={containerVariants}
-      className="max-w-2xl"
+      className="max-w-2xl text-black dark:text-white"
     >
-      <h2 className="text-2xl font-bold mb-8">Quyền riêng tư</h2>
+      <h2 className="text-2xl font-bold mb-8">{isEn ? 'Privacy' : 'Quyền riêng tư'}</h2>
 
       <div className="space-y-6">
         {/* Data Visibility & Persistence */}
         <motion.div
           variants={itemVariants}
-          className="group overflow-hidden bg-white border border-gray-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow"
+          className="group overflow-hidden bg-white border border-gray-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow dark:bg-black dark:border-zinc-800"
         >
           <div className="flex items-center gap-3 mb-6">
-            <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
+            <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors dark:bg-zinc-900 dark:text-white dark:group-hover:bg-white dark:group-hover:text-black">
               <Shield size={20} />
             </div>
-            <h3 className="text-lg font-bold">Tùy chọn hiển thị & Dữ liệu</h3>
+            <h3 className="text-lg font-bold">
+              {isEn ? 'Visibility & Data Preferences' : 'Tùy chọn hiển thị & Dữ liệu'}
+            </h3>
           </div>
 
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-semibold text-gray-900">Cá nhân hóa trải nghiệm</p>
-                <p className="text-sm text-gray-500">
-                  Cho phép sử dụng dữ liệu để gợi ý sản phẩm phù hợp
+                <p className="font-semibold text-gray-900 dark:text-white">
+                  {isEn ? 'Personalize experience' : 'Cá nhân hóa trải nghiệm'}
+                </p>
+                <p className="text-sm text-gray-500 dark:text-zinc-400">
+                  {isEn
+                    ? 'Allow using data to recommend suitable products'
+                    : 'Cho phép sử dụng dữ liệu để gợi ý sản phẩm phù hợp'}
                 </p>
               </div>
               <Switch checked={dataPersistence} onChange={setDataPersistence} />
@@ -183,20 +202,32 @@ export default function PrivacyTab({
 
             <div className="flex items-center justify-between">
               <div>
-                <p className="font-semibold text-gray-900">Tài khoản công khai</p>
-                <p className="text-sm text-gray-500">Cho phép người khác tìm thấy hồ sơ của bạn</p>
+                <p className="font-semibold text-gray-900 dark:text-white">
+                  {isEn ? 'Public account' : 'Tài khoản công khai'}
+                </p>
+                <p className="text-sm text-gray-500 dark:text-zinc-400">
+                  {isEn
+                    ? 'Allow others to find your profile'
+                    : 'Cho phép người khác tìm thấy hồ sơ của bạn'}
+                </p>
               </div>
               <Switch checked={publicProfile} onChange={setPublicProfile} />
             </div>
           </div>
 
-          <div className="pt-6 flex justify-end border-t border-gray-50 mt-6">
+          <div className="pt-6 flex justify-end border-t border-gray-50 dark:border-zinc-800 mt-6">
             <button
               onClick={onSave}
               disabled={loading}
-              className="px-8 py-3 bg-black text-white rounded-full font-bold hover:bg-gray-800 transition-all active:scale-95 disabled:bg-gray-400 shadow-md"
+              className="px-8 py-3 bg-black text-white rounded-full font-bold hover:bg-gray-800 transition-all active:scale-95 disabled:bg-gray-400 shadow-md dark:bg-white dark:text-black dark:hover:bg-zinc-200"
             >
-              {loading ? 'Đang lưu...' : 'Lưu thay đổi'}
+              {loading
+                ? isEn
+                  ? 'Saving...'
+                  : 'Đang lưu...'
+                : isEn
+                  ? 'Save changes'
+                  : 'Lưu thay đổi'}
             </button>
           </div>
         </motion.div>
@@ -204,53 +235,65 @@ export default function PrivacyTab({
         {/* Personal Data Export */}
         <motion.div
           variants={itemVariants}
-          className="group overflow-hidden bg-white border border-gray-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow"
+          className="group overflow-hidden bg-white border border-gray-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow dark:bg-black dark:border-zinc-800"
         >
           <div className="flex items-center gap-3 mb-4">
-            <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
+            <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors dark:bg-zinc-900 dark:text-white dark:group-hover:bg-white dark:group-hover:text-black">
               <Download size={20} />
             </div>
-            <h3 className="text-lg font-bold">Dữ liệu cá nhân</h3>
+            <h3 className="text-lg font-bold">{isEn ? 'Personal Data' : 'Dữ liệu cá nhân'}</h3>
           </div>
 
           <p className="text-sm text-gray-500 mb-6">
-            Tải xuống toàn bộ thông tin cá nhân của bạn theo tiêu chuẩn GDPR. Tệp sẽ ở định dạng
-            JSON.
+            {isEn
+              ? 'Download all your personal information in accordance with GDPR standard. The file will be in JSON format.'
+              : 'Tải xuống toàn bộ thông tin cá nhân của bạn theo tiêu chuẩn GDPR. Tệp sẽ ở định dạng JSON.'}
           </p>
 
           <button
             onClick={handleExportData}
             disabled={loading}
-            className="w-full sm:w-auto px-6 py-4 border-2 border-black rounded-full font-bold hover:bg-black hover:text-white transition-all disabled:border-gray-200 disabled:text-gray-400 active:scale-95"
+            className="w-full sm:w-auto px-6 py-4 border-2 border-black rounded-full font-bold hover:bg-black hover:text-white transition-all disabled:border-gray-200 disabled:text-gray-400 active:scale-95 dark:border-white dark:hover:bg-white dark:hover:text-black"
           >
-            {loading ? 'Đang chuẩn bị...' : 'Xuất dữ liệu cá nhân (JSON)'}
+            {loading
+              ? isEn
+                ? 'Preparing...'
+                : 'Đang chuẩn bị...'
+              : isEn
+                ? 'Export personal data (JSON)'
+                : 'Xuất dữ liệu cá nhân (JSON)'}
           </button>
         </motion.div>
 
         {/* Data Requests */}
         <motion.div
           variants={itemVariants}
-          className="group overflow-hidden bg-white border border-gray-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow"
+          className="group overflow-hidden bg-white border border-gray-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow dark:bg-black dark:border-zinc-800"
         >
           <div className="flex items-center gap-3 mb-4">
-            <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
+            <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors dark:bg-zinc-900 dark:text-white dark:group-hover:bg-white dark:group-hover:text-black">
               <ClipboardList size={20} />
             </div>
-            <h3 className="text-lg font-bold">Yêu cầu dữ liệu cần admin xử lý</h3>
+            <h3 className="text-lg font-bold">
+              {isEn
+                ? 'Data requests requiring admin processing'
+                : 'Yêu cầu dữ liệu cần admin xử lý'}
+            </h3>
           </div>
           <p className="text-sm text-gray-500 mb-4">
-            Xuất dữ liệu đã có nút tự tải ở phía trên. Khu vực này chỉ dùng cho yêu cầu cần admin
-            can thiệp như xóa hoặc chỉnh sửa dữ liệu.
+            {isEn
+              ? 'For data exporting, use the button above. This section is only for requests requiring admin intervention, such as deleting or modifying data.'
+              : 'Xuất dữ liệu đã có nút tự tải ở phía trên. Khu vực này chỉ dùng cho yêu cầu cần admin can thiệp như xóa hoặc chỉnh sửa dữ liệu.'}
           </p>
 
           <div className="space-y-4">
             <select
               value={requestType}
               onChange={(e) => setRequestType(e.target.value as SubmittableDataRequestType)}
-              className="w-full px-4 py-3 border border-gray-200 rounded-2xl bg-white font-semibold focus:ring-2 focus:ring-black focus:border-transparent"
+              className="w-full px-4 py-3 border border-gray-200 rounded-2xl bg-white font-semibold focus:ring-2 focus:ring-black focus:border-transparent dark:bg-zinc-900 dark:border-zinc-800 dark:focus:ring-white text-black dark:text-white"
             >
-              <option value="delete">Xóa dữ liệu</option>
-              <option value="modify">Chỉnh sửa dữ liệu</option>
+              <option value="delete">{isEn ? 'Delete data' : 'Xóa dữ liệu'}</option>
+              <option value="modify">{isEn ? 'Modify data' : 'Chỉnh sửa dữ liệu'}</option>
             </select>
 
             <textarea
@@ -258,32 +301,48 @@ export default function PrivacyTab({
               onChange={(e) => setRequestReason(e.target.value)}
               maxLength={1000}
               rows={4}
-              placeholder="Lý do hoặc nội dung cần admin xử lý..."
-              className="w-full px-4 py-3 border border-gray-200 rounded-2xl resize-none focus:ring-2 focus:ring-black focus:border-transparent"
+              placeholder={
+                isEn
+                  ? 'Reason or details for admin to process...'
+                  : 'Lý do hoặc nội dung cần admin xử lý...'
+              }
+              className="w-full px-4 py-3 border border-gray-200 rounded-2xl resize-none focus:ring-2 focus:ring-black focus:border-transparent dark:bg-zinc-900 dark:border-zinc-800 dark:focus:ring-white text-black dark:text-white"
             />
 
             <button
               onClick={submitDataRequest}
               disabled={submittingRequest}
-              className="w-full sm:w-auto px-6 py-4 bg-black text-white rounded-full font-bold hover:bg-gray-800 transition-all disabled:bg-gray-400 active:scale-95 inline-flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-6 py-4 bg-black text-white rounded-full font-bold hover:bg-gray-800 transition-all disabled:bg-gray-400 active:scale-95 inline-flex items-center justify-center gap-2 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
             >
               <Send className="w-4 h-4" />
-              {submittingRequest ? 'Đang gửi...' : 'Gửi yêu cầu'}
+              {submittingRequest
+                ? isEn
+                  ? 'Submitting...'
+                  : 'Đang gửi...'
+                : isEn
+                  ? 'Submit request'
+                  : 'Gửi yêu cầu'}
             </button>
           </div>
 
-          <div className="mt-6 border-t border-gray-50 pt-5">
-            <p className="text-sm font-bold text-gray-900 mb-3">Yêu cầu gần đây</p>
+          <div className="mt-6 border-t border-gray-50 dark:border-zinc-800 pt-5">
+            <p className="text-sm font-bold text-gray-900 dark:text-white">
+              {isEn ? 'Recent requests' : 'Yêu cầu gần đây'}
+            </p>
             {loadingRequests ? (
-              <div className="text-sm text-gray-500">Đang tải...</div>
+              <div className="text-sm text-gray-500 dark:text-zinc-400">
+                {isEn ? 'Loading...' : 'Đang tải...'}
+              </div>
             ) : dataRequests.length === 0 ? (
-              <div className="text-sm text-gray-500">Chưa có yêu cầu nào.</div>
+              <div className="text-sm text-gray-500 dark:text-zinc-400">
+                {isEn ? 'No requests yet.' : 'Chưa có yêu cầu nào.'}
+              </div>
             ) : (
               <div className="space-y-3">
                 {dataRequests.slice(0, 5).map((request) => (
                   <div
                     key={request.id}
-                    className="rounded-2xl border border-gray-100 bg-gray-50 p-4"
+                    className="rounded-2xl border border-gray-100 bg-gray-50 p-4 dark:border-zinc-800 dark:bg-zinc-900"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-sm">
@@ -296,11 +355,16 @@ export default function PrivacyTab({
                       </span>
                     </div>
                     {request.reason && (
-                      <p className="mt-2 text-sm text-gray-600 line-clamp-2">{request.reason}</p>
+                      <p className="mt-2 text-sm text-gray-600 dark:text-zinc-400 line-clamp-2">
+                        {request.reason}
+                      </p>
                     )}
                     {request.adminNotes && (
-                      <p className="mt-2 text-sm text-gray-700">
-                        <span className="font-semibold">Phản hồi admin:</span> {request.adminNotes}
+                      <p className="mt-2 text-sm text-gray-700 dark:text-zinc-300">
+                        <span className="font-semibold">
+                          {isEn ? 'Admin response:' : 'Phản hồi admin:'}
+                        </span>{' '}
+                        {request.adminNotes}
                       </p>
                     )}
                   </div>
@@ -313,35 +377,37 @@ export default function PrivacyTab({
         {/* Data Deletion */}
         <motion.div
           variants={itemVariants}
-          className="group overflow-hidden bg-white border border-gray-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow"
+          className="group overflow-hidden bg-white border border-gray-100 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow dark:bg-black dark:border-zinc-800"
         >
-          <div className="flex items-center gap-3 mb-4 text-black">
-            <div className="p-2.5 bg-gray-50 rounded-xl group-hover:bg-black group-hover:text-white transition-colors">
+          <div className="flex items-center gap-3 mb-4 text-black dark:text-white">
+            <div className="p-2.5 bg-gray-50 rounded-xl group-hover:bg-black group-hover:text-white transition-colors dark:bg-zinc-900 dark:group-hover:bg-white dark:group-hover:text-black">
               <Trash2 size={20} />
             </div>
-            <h3 className="text-lg font-bold">Xóa tài khoản</h3>
+            <h3 className="text-lg font-bold">{isEn ? 'Delete account' : 'Xóa tài khoản'}</h3>
           </div>
 
-          <p className="text-sm text-gray-500 mb-6 font-medium">
-            Lưu ý: Hành động này sẽ xóa vĩnh viễn tài khoản và toàn bộ lịch sử mua hàng của bạn.
-            Không thể hoàn tác.
+          <p className="text-sm text-gray-500 mb-6 font-medium dark:text-zinc-400">
+            {isEn
+              ? 'Note: This action will permanently delete your account and entire purchase history. This cannot be undone.'
+              : 'Lưu ý: Hành động này sẽ xóa vĩnh viễn tài khoản và toàn bộ lịch sử mua hàng của bạn. Không thể hoàn tác.'}
           </p>
 
           <button
             onClick={() => {
               showAlert({
-                title: 'Xác nhận xóa tài khoản',
-                message:
-                  'Bạn có chắc chắn muốn xóa tài khoản vĩnh viễn không? Toàn bộ dữ liệu của bạn sẽ bị gỡ bỏ khỏi hệ thống.',
-                confirmText: 'Xác nhận xóa',
-                cancelText: 'Hủy',
+                title: isEn ? 'Confirm account deletion' : 'Xác nhận xóa tài khoản',
+                message: isEn
+                  ? 'Are you sure you want to permanently delete your account? All your data will be removed from the system.'
+                  : 'Bạn có chắc chắn muốn xóa tài khoản vĩnh viễn không? Toàn bộ dữ liệu của bạn sẽ bị gỡ bỏ khỏi hệ thống.',
+                confirmText: isEn ? 'Confirm delete' : 'Xác nhận xóa',
+                cancelText: isEn ? 'Cancel' : 'Hủy',
                 danger: true,
                 onConfirm: () => handleDeleteAccount(),
               });
             }}
-            className="w-full sm:w-auto px-6 py-4 bg-red-600 text-white rounded-full font-bold hover:bg-red-700 transition-all active:scale-95 flex items-center justify-center gap-2 shadow-md shadow-red-100 hover:shadow-lg"
+            className="w-full sm:w-auto px-6 py-4 bg-red-600 text-white rounded-full font-bold hover:bg-red-700 transition-all active:scale-95 flex items-center justify-center gap-2 shadow-md shadow-red-100 hover:shadow-lg dark:shadow-none"
           >
-            <span>Xóa tài khoản vĩnh viễn</span>
+            <span>{isEn ? 'Permanently delete account' : 'Xóa tài khoản vĩnh viễn'}</span>
           </button>
         </motion.div>
       </div>

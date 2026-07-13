@@ -83,6 +83,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       .select({
         id: usersTable.id,
         email: usersTable.email,
+        emailEncrypted: usersTable.emailEncrypted,
         firstName: usersTable.firstName,
         lastName: usersTable.lastName,
         phone: usersTable.phone,
@@ -100,11 +101,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return ResponseWrapper.notFound('User not found');
     }
 
-    if (user.isEncrypted && user.phoneEncrypted) {
-      user.phone = decrypt(user.phoneEncrypted);
+    if (user.isEncrypted) {
+      if (user.phoneEncrypted) {
+        user.phone = decrypt(user.phoneEncrypted);
+      }
+      if (user.emailEncrypted) {
+        user.email = decrypt(user.emailEncrypted);
+      }
     }
 
-    return ResponseWrapper.success(user, 'User updated successfully');
+    // Clean sensitive encrypted fields from response
+    const { emailEncrypted: _, phoneEncrypted: __, isEncrypted: ___, ...cleanUser } = user as any;
+
+    return ResponseWrapper.success(cleanUser, 'User updated successfully');
   } catch (error) {
     console.error('Error updating user:', error);
     return ResponseWrapper.serverError('Failed to update user', error);

@@ -144,33 +144,39 @@ export default function StorePage() {
                         <p className="text-sm text-gray-600 mt-2">{store.description}</p>
                       )}
                     </div>
-                    {store.latitude && store.longitude && (
-                      <div className="mt-4 flex flex-col gap-3">
-                        <div className="w-full h-64 rounded-2xl overflow-hidden border border-zinc-200 shadow-xs relative group">
-                          <iframe
-                            width="100%"
-                            height="100%"
-                            frameBorder="0"
-                            style={{ border: 0, pointerEvents: 'auto' }}
-                            src={`https://maps.google.com/maps?q=${store.latitude},${store.longitude}&hl=${language === 'en' ? 'en' : 'vi'}&z=16&output=embed`}
-                            allowFullScreen
-                            loading="lazy"
-                            referrerPolicy="no-referrer-when-downgrade"
-                            title={`Bản đồ ${store.name}`}
-                            className="w-full h-full"
-                          ></iframe>
+                    {(() => {
+                      const mapQuery =
+                        store.latitude && store.longitude
+                          ? `${store.latitude},${store.longitude}`
+                          : `${store.address}, ${store.city}`;
+                      return (
+                        <div className="mt-4 flex flex-col gap-3">
+                          <div className="w-full h-64 rounded-2xl overflow-hidden border border-zinc-200 shadow-xs relative group">
+                            <iframe
+                              width="100%"
+                              height="100%"
+                              frameBorder="0"
+                              style={{ border: 0, pointerEvents: 'auto' }}
+                              src={`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&hl=${language === 'en' ? 'en' : 'vi'}&z=16&output=embed`}
+                              allowFullScreen
+                              loading="lazy"
+                              referrerPolicy="no-referrer-when-downgrade"
+                              title={`Bản đồ ${store.name}`}
+                              className="w-full h-full"
+                            ></iframe>
+                          </div>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-2"
+                          >
+                            <Navigation className="w-4 h-4 text-zinc-500" />
+                            {t.store?.open_app || 'Mở ứng dụng Google Maps'}
+                          </a>
                         </div>
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${store.latitude},${store.longitude}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold rounded-lg transition-colors inline-flex items-center justify-center gap-2"
-                        >
-                          <Navigation className="w-4 h-4 text-zinc-500" />
-                          {t.store?.open_app || 'Mở ứng dụng Google Maps'}
-                        </a>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 ))
               ) : (

@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Suspense } from 'react';
 import RootLayoutWrapper from '@/components/RootLayoutWrapper';
+import { cookies } from 'next/headers';
+import { Locale } from '@/lib/utils/dictionary';
 
 // Import toàn bộ các Context Providers để cung cấp State Global cho ứng dụng
 import { AuthProvider } from '@/contexts/AuthContext';
@@ -69,11 +71,14 @@ export const metadata: Metadata = {
  * Đây là khung sườn bao bọc toàn bộ component trong project Next.js.
  * Tất cả các trang sẽ được render lồng vào bên trong tham số {children}.
  */
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const defaultLanguage = (cookieStore.get('language')?.value || 'vi') as Locale;
+
   return (
     // suppressHydrationWarning giúp bỏ qua lỗi chênh lệch giao diện SSR và CSR ban đầu
     <html lang="vi" suppressHydrationWarning>
@@ -156,7 +161,7 @@ export default function RootLayout({
                 {/* Lớp bọc quản lý Yêu thích (Wishlist) */}
                 <WishlistProvider>
                   {/* Lớp bọc Đa Ngôn Ngữ (VI/EN) */}
-                  <LanguageProvider>
+                  <LanguageProvider defaultLanguage={defaultLanguage}>
                     {/* Lớp bọc tính năng So sánh sản phẩm (Tối đa 4 sản phẩm) */}
                     <ComparisonProvider>
                       {/* Shell Component chứa Header và Footer chung */}

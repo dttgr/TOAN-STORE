@@ -90,12 +90,7 @@ export async function uploadImage(fileUri: string, folder: string = 'toan-store'
       resource_type: 'auto',
       quality: 'auto',
       fetch_format: 'auto',
-      flags: 'inline',
     });
-    // Ensure URL has fl_inline so opening directly in a browser tab renders inline instead of triggering download
-    if (result && result.secure_url && result.secure_url.includes('/upload/')) {
-      result.secure_url = result.secure_url.replace('/upload/', '/upload/fl_inline/');
-    }
     return result;
   } catch (error) {
     console.error('Cloudinary Upload Error:', error);

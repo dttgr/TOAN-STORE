@@ -9,11 +9,11 @@ interface Voucher {
   id: number;
   code: string;
   value: number;
-  discount_type: 'fixed' | 'percent';
+  discountType: 'fixed' | 'percent';
   description: string;
-  valid_from: string;
-  valid_until: string | null;
-  points_required: number;
+  validFrom: string;
+  validUntil: string | null;
+  pointsRequired: number;
 }
 
 export default function RedeemPage() {
@@ -88,7 +88,7 @@ export default function RedeemPage() {
   };
 
   const formatValue = (voucher: Voucher) => {
-    if (voucher.discount_type === 'percent') {
+    if (voucher.discountType === 'percent') {
       return `Giảm ${voucher.value}%`;
     }
     return `Giảm ${Number(voucher.value || 0).toLocaleString('vi-VN')}₫`;
@@ -144,10 +144,10 @@ export default function RedeemPage() {
         {/* Message */}
         {message && (
           <div
-            className={`mb-6 p-4 rounded-lg text-sm font-medium ${
+            className={`mb-6 p-4 rounded-xl text-sm font-semibold transition-all border ${
               message.type === 'success'
-                ? 'bg-zinc-50 text-zinc-700 border border-zinc-200'
-                : 'bg-zinc-50 text-zinc-700 border border-zinc-200'
+                ? 'bg-emerald-50/80 text-emerald-800 border-emerald-200'
+                : 'bg-rose-50/80 text-rose-800 border-rose-200'
             }`}
           >
             {message.text}
@@ -164,42 +164,54 @@ export default function RedeemPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {vouchers.map((voucher) => {
-              const canAfford = currentPoints >= voucher.points_required;
+              const canAfford = currentPoints >= voucher.pointsRequired;
               const isRedeeming = redeeming === voucher.id;
 
               return (
                 <div
                   key={voucher.id}
-                  className={`bg-white rounded-xl shadow-sm border-2 transition-all overflow-hidden ${
+                  className={`bg-white rounded-2xl shadow-sm border transition-all overflow-hidden relative ${
                     canAfford
-                      ? 'border-transparent hover:border-black hover:shadow-md'
-                      : 'border-transparent opacity-60'
+                      ? 'border-amber-200/60 hover:border-amber-400 hover:shadow-xl hover:shadow-amber-500/5'
+                      : 'border-zinc-100 opacity-60'
                   }`}
                 >
                   {/* Voucher Value Header */}
                   <div
-                    className={`px-6 py-4 ${
-                      voucher.discount_type === 'percent'
-                        ? 'bg-gradient-to-r from-zinc-500 to-zinc-500'
-                        : 'bg-gradient-to-r from-zinc-900 to-zinc-500'
-                    } text-white`}
+                    className={`px-6 py-5 relative overflow-hidden ${
+                      voucher.discountType === 'percent'
+                        ? 'bg-zinc-950 text-amber-400'
+                        : 'bg-gradient-to-r from-amber-500 to-amber-600 text-black'
+                    }`}
                   >
-                    <p className="text-2xl font-bold">{formatValue(voucher)}</p>
-                    <p className="text-sm opacity-80 mt-1">Mã: {voucher.code}</p>
+                    <p className="text-2xl font-black tracking-tight">{formatValue(voucher)}</p>
+                    <span className="inline-block text-[10px] uppercase font-bold tracking-widest mt-1 opacity-70">
+                      {voucher.discountType === 'percent' ? 'Discount Coupon' : 'Shopping Voucher'}
+                    </span>
+
+                    {/* Ticket notches at the bottom of header */}
+                    <div className="absolute left-0 -bottom-2 w-4 h-4 bg-gray-50 rounded-full -translate-x-2 z-10" />
+                    <div className="absolute right-0 -bottom-2 w-4 h-4 bg-gray-50 rounded-full translate-x-2 z-10" />
                   </div>
 
                   <div className="p-6">
                     {/* Description */}
-                    {voucher.description && (
-                      <p className="text-gray-600 text-sm mb-4">{voucher.description}</p>
+                    {voucher.description ? (
+                      <p className="text-zinc-600 text-xs mb-4 leading-relaxed min-h-[32px]">
+                        {voucher.description}
+                      </p>
+                    ) : (
+                      <p className="text-zinc-400 text-xs mb-4 italic min-h-[32px]">
+                        Áp dụng khi thanh toán đơn hàng tại TOAN Store.
+                      </p>
                     )}
 
                     {/* Expiry */}
-                    <p className="text-xs text-gray-400 mb-4">
+                    <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-4">
                       HSD:{' '}
-                      {voucher.valid_until
-                        ? new Date(voucher.valid_until).toLocaleDateString('vi-VN')
-                        : 'N/A'}
+                      {voucher.validUntil
+                        ? new Date(voucher.validUntil).toLocaleDateString('vi-VN')
+                        : 'Vô thời hạn'}
                     </p>
 
                     {/* Points & Action */}
@@ -207,12 +219,12 @@ export default function RedeemPage() {
                       <div>
                         <p className="text-xs text-gray-400 uppercase">Cần</p>
                         <p className="text-lg font-bold text-gray-900">
-                          {(voucher.points_required || 0).toLocaleString('vi-VN')}{' '}
+                          {(voucher.pointsRequired || 0).toLocaleString('vi-VN')}{' '}
                           <span className="text-sm font-normal">điểm</span>
                         </p>
                       </div>
                       <button
-                        onClick={() => handleRedeemClick(voucher.id, voucher.points_required)}
+                        onClick={() => handleRedeemClick(voucher.id, voucher.pointsRequired)}
                         disabled={!canAfford || isRedeeming}
                         className={`px-5 py-2.5 rounded-lg text-sm font-semibold transition-all ${
                           canAfford

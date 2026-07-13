@@ -16,6 +16,37 @@ Tất cả thay đổi quan trọng được ghi nhận tại đây theo format 
 
 Ghi chú: các thay đổi trên đã được commit trong "update 53" — xem `git log` để biết danh sách file chi tiết.
 
+## [2.24.0] - 2026-07-11
+
+### 🛒 Cart Optimization & Quantity Constraint
+
+- **Giới hạn số lượng giỏ hàng:** Giới hạn tối đa 5 sản phẩm trên toàn bộ giỏ hàng (`MAX_CART_TOTAL_QUANTITY = 5`).
+- **Giao diện Giỏ hàng (Cart UI):**
+  - Disable nút tăng số lượng `+` khi giỏ hàng đã đủ 5 sản phẩm.
+  - Hiển thị đếm số lượng giỏ hàng trực quan dưới dạng badge `X/5 sản phẩm`.
+- **API & Repository Safety:** Ràng buộc bảo mật kiểm tra tối đa 5 sản phẩm tại tầng Repository (`cart.ts`) để chặn mọi hành vi bypass bằng POST request trực tiếp.
+
+### ⚙️ Inventory Hardening & Order Stock Flow Correctness
+
+- **Đơn nhập hàng (Purchase Orders - PO):**
+  - Tối ưu luồng nhập kho tự động (PO status `received`): Tự động tạo bản ghi tồn kho mới trong bảng `inventory` nếu chưa tồn tại (upsert) thay vì cập nhật thất bại âm thầm.
+  - Thêm log chi tiết vào bảng `inventory_logs` lý do `restock` ghi nhận mã PO để truy vết đầy đủ lịch sử nhập kho.
+- **Trừ & Hoàn kho Đơn hàng (Order Stock State Machine):**
+  - **Đơn hàng hoàn tất (`finalize`):** Trừ đồng thời cả tồn kho vật lý `quantity` và lượng giữ hàng `reserved` trong bảng `inventory`. Ghi log kho lý do `order_fulfilled` (Xuất kho đơn hàng).
+  - **Hủy đơn hàng chưa thanh toán (`release_reservation`):** Chỉ giải phóng lượng giữ hàng `reserved`. Không tự ý cộng tăng lượng tồn kho vật lý vô lý như trước.
+  - **Hủy đơn / Hoàn trả sau thanh toán (`restore_stock`):** Cộng trả lại số lượng vật lý vào kho `quantity`. Ghi log kho lý do `order_cancelled` (Hoàn kho từ đơn hủy).
+
+### 🎤 Voice Search permission & UI fixes
+
+- **Microphone Web Speech API:** Tạo instance `SpeechRecognition` mới tinh trên mỗi lần kích hoạt để cập nhật quyền truy cập micro thực tế từ trình duyệt, sửa lỗi thông báo "Please grant microphone access..." khi người dùng đã cấp quyền. Đồng bộ nâng cấp này lên cả ô tìm kiếm Header, ô tìm kiếm Search Overlay, và Live Chatbox hỗ trợ (`LiveSupportChat.tsx`).
+- **Nền ô tìm kiếm:** Sửa lỗi trong suốt ô tìm kiếm ở header, chuyển sang Tailwind class `bg-white dark:bg-black` trực tiếp giúp hiển thị nền đục rõ ràng trên mọi độ phân giải.
+
+### 🌐 Global i18n & Content Fixes
+
+- **Phân trang PLP:** Dịch nhãn "Đang tải thêm..." và hiển thị số lượng sản phẩm động chuẩn xác theo ngôn ngữ.
+- **Tin tức & Bình luận:** Đa ngôn ngữ hóa toàn bộ phần meta tin tức, chia sẻ bài viết, và giao diện đăng bình luận của khách hàng.
+- **Khắc phục ảnh vỡ trang Tin tin:** Cập nhật ảnh chất lượng cao cho bài viết tin tức bị vỡ ảnh đại diện.
+
 ## [2.23.0] - 2026-06-30
 
 ### 📊 Admin Modules & System Modernization

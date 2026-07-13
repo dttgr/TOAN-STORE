@@ -659,19 +659,9 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
                 <div className="flex items-start gap-3 text-sm text-zinc-600">
                   <MapPin className="w-4 h-4 text-zinc-400 mt-1" />
                   <span className="font-medium">
-                    {order.delivery_address}, {order.delivery_district}, {order.delivery_city}
-                  </span>
-                </div>
-              </div>
-              <div className="pt-4 border-t border-zinc-50 space-y-3">
-                <div className="flex items-center gap-3 text-sm text-zinc-600">
-                  <Phone className="w-4 h-4 text-zinc-400" />
-                  <span className="font-medium">{order.delivery_phone}</span>
-                </div>
-                <div className="flex items-start gap-3 text-sm text-zinc-600">
-                  <MapPin className="w-4 h-4 text-zinc-400 mt-1" />
-                  <span className="font-medium">
-                    {order.delivery_address}, {order.delivery_district}, {order.delivery_city}
+                    {order.delivery_address}
+                    {order.delivery_ward ? `, ${order.delivery_ward}` : ''},{' '}
+                    {order.delivery_district}, {order.delivery_city}
                   </span>
                 </div>
               </div>
@@ -936,10 +926,9 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
           })),
         };
         return (
-          <div className="hidden print:block bg-white p-0">
+          <div className="hidden print:block print-layout-root">
             <PrintableInvoice order={invoiceData} copyLabel="LIÊN 1: LƯU KHO" settings={settings} />
-            <div className="h-px border-b-2 border-dashed border-zinc-300 my-8 print:hidden" />
-            <div className="hidden print:block print-page-break" />
+            <div className="page-break" />
             <PrintableInvoice
               order={invoiceData}
               copyLabel="LIÊN 2: KHÁCH HÀNG"
@@ -955,21 +944,39 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
           footer,
           nav,
           aside,
+          .no-print,
           .print\:hidden {
             display: none !important;
           }
-          body {
-            background: white !important;
-            padding: 0 !important;
-            margin: 0 !important;
-          }
+
           @page {
             size: A4;
-            margin: 10mm;
+            margin: 0mm;
           }
-          .print-page-break {
-            page-break-before: always;
-            break-before: page;
+
+          body {
+            background-color: #fff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          .print-layout-root {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            z-index: 9999;
+          }
+
+          .page-break {
+            display: block;
+            page-break-after: always;
+            break-after: page;
+            height: 0;
+            overflow: hidden;
+            border: none;
           }
         }
       `}</style>

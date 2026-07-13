@@ -540,18 +540,18 @@ export default function AuditLogsPage() {
                 className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none appearance-none cursor-pointer"
               >
                 <option value="all">Tất cả module</option>
-                <option value="orders">📦 Đơn hàng</option>
-                <option value="products">👟 Sản phẩm</option>
-                <option value="categories">📂 Danh mục</option>
-                <option value="banners">🖼️ Banners</option>
-                <option value="flash_sales">⚡ Flash Sales</option>
-                <option value="vouchers">🎟️ Vouchers</option>
-                <option value="job_positions">💼 Tuyển dụng</option>
-                <option value="faqs">❓ FAQs</option>
-                <option value="users">👤 Khách hàng</option>
-                <option value="staff">🧑‍💼 Nhân viên</option>
-                <option value="settings">⚙️ Cài đặt</option>
-                <option value="auth">🔒 Xác thực</option>
+                <option value="orders">Đơn hàng</option>
+                <option value="products">Sản phẩm</option>
+                <option value="categories">Danh mục</option>
+                <option value="banners">Banners</option>
+                <option value="flash_sales">Flash Sales</option>
+                <option value="vouchers">Vouchers</option>
+                <option value="job_positions">Tuyển dụng</option>
+                <option value="faqs">FAQs</option>
+                <option value="users">Khách hàng</option>
+                <option value="staff">Nhân viên</option>
+                <option value="settings">Cài đặt</option>
+                <option value="auth">Xác thực</option>
               </select>
             </div>
             <button

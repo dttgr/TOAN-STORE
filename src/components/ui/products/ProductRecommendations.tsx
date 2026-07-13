@@ -62,19 +62,25 @@ export default function ProductRecommendations({ currentProductId }: ProductReco
     <section className="py-12 border-t">
       <h2 className={`text-2xl ${fontClass} mb-6 uppercase`}>{t.product.related_products}</h2>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {products.map((product) => (
-          <ProductCard
-            key={product.id}
-            id={String(product.id)}
-            slug={product.slug}
-            name={product.name}
-            category={product.category}
-            price={product.sale_price ? Number(product.sale_price) : Number(product.price)}
-            sale_price={undefined}
-            image_url={product.image_url}
-            is_new_arrival={Boolean(product.is_new_arrival)}
-          />
-        ))}
+        {products.map((product) => {
+          const originalPrice = Number(product.price || 0);
+          const activePrice = Number(product.sale_price || 0);
+          const hasDiscount = activePrice > 0 && activePrice < originalPrice;
+
+          return (
+            <ProductCard
+              key={product.id}
+              id={String(product.id)}
+              slug={product.slug}
+              name={product.name}
+              category={product.category}
+              price={hasDiscount ? originalPrice : activePrice || originalPrice}
+              sale_price={hasDiscount ? activePrice : undefined}
+              image_url={product.image_url}
+              is_new_arrival={Boolean(product.is_new_arrival)}
+            />
+          );
+        })}
       </div>
     </section>
   );

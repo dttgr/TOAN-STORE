@@ -79,12 +79,14 @@ async function updateAccountHandler(request: NextRequest) {
       if (phone !== null && typeof phone !== 'string') {
         return ResponseWrapper.error('Số điện thoại không hợp lệ', 400);
       }
-      if (phone && !/^[0-9+()-\s]{10,15}$/.test(phone)) {
-        return ResponseWrapper.error('Số điện thoại không hợp lệ', 400);
+      if (phone === null || phone === '' || !phone.startsWith('***')) {
+        if (phone && !/^[0-9+()-\s]{10,15}$/.test(phone)) {
+          return ResponseWrapper.error('Số điện thoại không hợp lệ', 400);
+        }
+        updateData.phone = '***';
+        updateData.phoneEncrypted = phone ? encrypt(phone) : null;
+        updateData.isEncrypted = 1;
       }
-      updateData.phone = '***';
-      updateData.phoneEncrypted = phone ? encrypt(phone) : null;
-      updateData.isEncrypted = 1;
     }
 
     if (dateOfBirth !== undefined) {

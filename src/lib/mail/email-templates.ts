@@ -140,15 +140,6 @@ export async function sendOrderConfirmationEmail(details: OrderDetails) {
           <div class="btn-container">
             <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/orders/${orderNumber}" class="btn">Xem đơn hàng</a>
           </div>
-
-          <!-- Help Section -->
-          <div class="note-box" style="margin-top: 30px;">
-            <p class="note-title">Cần hỗ trợ?</p>
-            <p style="margin: 0; color: #666; font-size: 14px;">
-              Liên hệ với chúng tôi qua email: support@toanstore.com<br>
-              Hoặc gọi: 1900-xxxx (8:01 - 22:00 hàng ngày)
-            </p>
-          </div>
   `;
 
   return sendEmail({

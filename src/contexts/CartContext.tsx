@@ -132,9 +132,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           await refreshCart(); // Gọi DB lấy cục data mới sau khi Add thành công
           return true;
         } else {
+          // API trả về field 'error' (khi dùng ResponseWrapper.error)
+          // hoặc 'message' (khi dùng ResponseWrapper.success với message)
           showAlert({
             title: 'Thông báo',
-            message: data.message || 'Lỗi khi thêm vào giỏ hàng. Vui lòng thử lại sau.',
+            message:
+              data.error || data.message || 'Lỗi khi thêm vào giỏ hàng. Vui lòng thử lại sau.',
             type: 'error',
           });
           return false;

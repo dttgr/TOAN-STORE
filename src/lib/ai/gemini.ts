@@ -1,16 +1,24 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getSystemSetting } from '@/lib/config-helper';
 
-let activeGenAI: GoogleGenerativeAI | null = null;
-let lastApiKey: string | null = null;
+let currentKeyIndex = 0;
 
 export async function getGenAI(): Promise<GoogleGenerativeAI> {
-  const apiKey = await getSystemSetting('GEMINI_API_KEY');
-  if (!activeGenAI || lastApiKey !== apiKey) {
-    activeGenAI = new GoogleGenerativeAI(apiKey || 'dev_fallback_empty_key');
-    lastApiKey = apiKey;
+  const dbApiKey = await getSystemSetting('GEMINI_API_KEY');
+  const keysString = dbApiKey || process.env.GEMINI_API_KEY || '';
+  const keys = keysString
+    .split(/[,\n]/)
+    .map((k) => k.trim())
+    .filter((k) => k.length > 10);
+
+  if (keys.length === 0) {
+    return new GoogleGenerativeAI('dev_fallback_empty_key');
   }
-  return activeGenAI;
+
+  const apiKey = keys[currentKeyIndex % keys.length];
+  currentKeyIndex = (currentKeyIndex + 1) % keys.length;
+
+  return new GoogleGenerativeAI(apiKey);
 }
 
 /**
@@ -38,7 +46,7 @@ export async function generateProductDescription(
   keywords?: string[]
 ) {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = `
       Bạn là một chuyên gia Copywriter chuyên nghiệp cho thương hiệu thời trang TOAN Store (Nike Authorized Dealer).
@@ -78,7 +86,7 @@ export async function generateProductDescription(
  */
 export async function summarizeReviews(reviews: string[]) {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = `
       Dưới đây là danh sách các đánh giá của khách hàng về một sản phẩm. 
@@ -119,7 +127,7 @@ export async function generateNewsletterContent(
   discountInfo?: string
 ): Promise<{ subject: string; title: string; message: string }> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = `
       Bạn là chuyên gia Email Marketing của thương hiệu TOAN Store (Nike Authorized Dealer).
@@ -183,7 +191,7 @@ export async function generateNewsletterContent(
  */
 export async function generateReviewReply(rating: number, comment: string): Promise<string> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = `
       Bạn là nhân viên hỗ trợ khách hàng của cửa hàng giày thể thao TOAN Store (Nike Authorized Dealer).
@@ -243,7 +251,7 @@ export async function assessOrderRisk(orderData: {
   const isHighValue = orderData.totalAmount > 3000000;
 
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = `
       Bạn là chuyên gia phân tích rủi ro và phòng chống gian lận trong thương mại điện tử.
@@ -323,7 +331,8 @@ export async function recommendShoeSize(
   footLength: number,
   footWidth: number,
   productName: string,
-  availableSizes: string[]
+  availableSizes: string[],
+  language: string = 'vi'
 ): Promise<{
   recommendedSize: string;
   confidence: 'High' | 'Medium' | 'Low';
@@ -331,9 +340,46 @@ export async function recommendShoeSize(
   advice: string;
 }> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
-    const prompt = `
+    const isEn = language === 'en';
+    const prompt = isEn
+      ? `
+      You are a professional Nike shoe size advisor.
+      Please recommend the best shoe size for a customer based on the following parameters:
+      - Foot length: ${footLength} cm
+      - Foot width: ${footWidth} cm
+      - Shoe model name: "${productName}"
+      - Available sizes at our shop: ${availableSizes.join(', ')}
+
+      Nike standard sizing guide (corresponding foot length to EU size):
+      - Foot 24.0 cm -> Size EU 38.5 (US Men 6 / US Women 7.5)
+      - Foot 24.5 cm -> Size EU 39 (US Men 6.5 / US Women 8)
+      - Foot 25.0 cm -> Size EU 40 (US Men 7 / US Women 8.5)
+      - Foot 25.5 cm -> Size EU 40.5 (US Men 7.5 / US Women 9)
+      - Foot 26.0 cm -> Size EU 41 (US Men 8 / US Women 9.5)
+      - Foot 26.5 cm -> Size EU 42 (US Men 8.5 / US Women 10)
+      - Foot 27.0 cm -> Size EU 42.5 (US Men 9 / US Women 10.5)
+      - Foot 27.5 cm -> Size EU 43 (US Men 9.5 / US Women 11)
+      - Foot 28.0 cm -> Size EU 44 (US Men 10 / US Women 11.5)
+      - Foot 28.5 cm -> Size EU 44.5 (US Men 10.5 / US Women 12)
+      - Foot 29.0 cm -> Size EU 45 (US Men 11 / US Women 12.5)
+
+      Form fit considerations:
+      - Nike Pegasus and Air Max models run narrow (go true-to-size, or half size up if wide footed).
+      - Nike Air Force 1 models run slightly large (recommend half size down from standard Nike sizing).
+      - If foot width is high (wide feet), recommend going half size up.
+
+      Return the result as a valid JSON structure, WITHOUT any markdown blocks or explanations.
+      JSON structure:
+      {
+        "recommendedSize": "Recommended shoe size (e.g. 42 or 40.5, must be in available list)",
+        "confidence": "High" or "Medium" or "Low",
+        "reason": "Detailed explanation of why this size is recommended based on dimensions, foot shape, and shoe form",
+        "advice": "Wear and fit tips for this model (e.g. wear thin socks, will stretch slightly, etc.)"
+      }
+      `.trim()
+      : `
       Bạn là chuyên gia tư vấn size giày của Nike.
       Hãy đề xuất size giày phù hợp nhất cho khách hàng dựa trên các thông số sau:
       - Chiều dài bàn chân: ${footLength} cm
@@ -367,7 +413,7 @@ export async function recommendShoeSize(
         "reason": "Giải thích chi tiết tại sao đề xuất size này (phân tích chiều dài chân, độ bè của chân và form dòng giày cụ thể)",
         "advice": "Lời khuyên khi mang đôi giày này (ví dụ: nên mang tất dày/mỏng, thời gian đầu giày sẽ hơi ôm, v.v.)"
       }
-    `.trim();
+      `.trim();
 
     const result = await model.generateContent(prompt);
     const response = await result.response;
@@ -429,7 +475,7 @@ export async function searchProductsByImage(
   productsList: Array<{ id: number; name: string; category: string; description: string }>
 ): Promise<Array<{ productId: number; matchScore: number; reason: string }>> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     // Định dạng ảnh base64 cho Gemini Multimodal Input
     const imagePart = {
@@ -507,7 +553,7 @@ export async function forecastInventory(
   }>
 > {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = `
       Bạn là chuyên gia Quản trị chuỗi cung ứng và kho hàng E-commerce.
@@ -594,7 +640,7 @@ export async function suggestDynamicPricing(
   campaignIdea: string;
 }> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = `
       Bạn là chuyên gia Định giá và Chiến lược Doanh thu (Revenue Management) cho thương hiệu Nike.
@@ -692,7 +738,7 @@ export async function analyzeCustomerSegments(
   }>
 > {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = `
       Bạn là chuyên gia phân tích dữ liệu khách hàng (CRM Data Analyst).
@@ -777,7 +823,8 @@ export async function recommendSizeAndStyle(
   bodyType: string,
   gender: string,
   productName: string,
-  category: string
+  category: string,
+  language: string = 'vi'
 ): Promise<{
   recommendedSize: string;
   confidence: string;
@@ -785,9 +832,37 @@ export async function recommendSizeAndStyle(
   outfitSuggestions: Array<{ item: string; reason: string }>;
 }> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
-    const prompt = `
+    const isEn = language === 'en';
+    const prompt = isEn
+      ? `
+      You are a professional Stylist and Size Advisor for Nike TOAN Store.
+      Please recommend the best size and outfit mix for a customer with the following parameters:
+      - Height: ${height} cm
+      - Weight: ${weight} kg
+      - Body shape: ${bodyType} (e.g. slim, average, athletic, heavy)
+      - Gender: ${gender}
+      - Product: "${productName}" (Category: ${category})
+
+      Requirements:
+      1. Recommend the best size (e.g., S, M, L, XL for apparel; 39, 40, 41, 42, 43 for shoes).
+      2. Explain the fit advice and size recommendation in detail (fitAdvice).
+      3. Recommend 2-3 matching items (outfitSuggestions) to create a premium Nike outfit.
+
+      Return the result as a valid JSON structure, WITHOUT any markdown blocks or explanations.
+      JSON structure:
+      {
+        "recommendedSize": "Recommended Size (e.g. L or 42)",
+        "confidence": "High" or "Medium",
+        "fitAdvice": "Detailed sizing fit advice...",
+        "outfitSuggestions": [
+          { "item": "Matching Item 1 (e.g. Nike Tech Fleece Jogger Pants)", "reason": "Why it matches" },
+          { "item": "Matching Item 2 (e.g. Nike Dri-FIT Bucket Hat)", "reason": "Why it matches" }
+        ]
+      }
+      `.trim()
+      : `
       Bạn là Stylist chuyên nghiệp và chuyên gia tư vấn chọn size của Nike TOAN Store.
       Hãy tư vấn size và phối đồ cho khách hàng với các thông số sau:
       - Chiều cao: ${height} cm
@@ -812,7 +887,7 @@ export async function recommendSizeAndStyle(
           { "item": "Tên món đồ phối kèm 2 (ví dụ: Mũ Bucket Nike Dri-FIT)", "reason": "Lý do hợp tông" }
         ]
       }
-    `.trim();
+      `.trim();
 
     const result = await model.generateContent(prompt);
     const response = await result.response;

@@ -59,7 +59,12 @@ export async function validateExternalApiKey(
     // Kiểm tra scopes
     const scopes = (row.scopes as string[]) || [];
 
-    if (requiredScope && !scopes.includes(requiredScope)) {
+    if (
+      requiredScope &&
+      !scopes.includes(requiredScope) &&
+      !scopes.includes('admin') &&
+      !scopes.includes('*')
+    ) {
       return { success: false, error: `Forbidden: missing scope ${requiredScope}` };
     }
 

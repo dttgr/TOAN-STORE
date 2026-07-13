@@ -6,7 +6,7 @@ import { withRateLimit } from '@/lib/api/with-rate-limit';
 async function sizeRecommendHandler(request: NextRequest) {
   try {
     const body = await request.json();
-    const { height, weight, bodyType, gender, productName, category } = body;
+    const { height, weight, bodyType, gender, productName, category, language } = body;
 
     if (!height || !weight || !productName) {
       return ResponseWrapper.error('Vui lòng cung cấp chiều cao, cân nặng và tên sản phẩm', 400);
@@ -18,7 +18,8 @@ async function sizeRecommendHandler(request: NextRequest) {
       bodyType || 'cân đối',
       gender || 'Nam',
       productName,
-      category || 'Thời trang'
+      category || 'Thời trang',
+      language || 'vi'
     );
 
     return ResponseWrapper.success(result);

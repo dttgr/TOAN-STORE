@@ -43,61 +43,75 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
   const [visualSearchImage, setVisualSearchImage] = useState<string | null>(null);
   const [visualResults, setVisualResults] = useState<any[]>([]);
   const [isVisualLoading, setIsVisualLoading] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
   const router = useRouter();
   const popularTerms = ['Air Force 1', 'Jordan', 'Air Max', 'Dunk', 'Running'];
 
-  // Voice Search — Web Speech API setup
+  // Voice Search — chỉ kiểm tra browser support, không tạo instance trước
   useEffect(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognition) {
       setSpeechSupported(true);
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'vi-VN'; // Hỗ trợ tiếng Việt
-      recognition.continuous = false;
-      recognition.interimResults = true;
-
-      recognition.onresult = (event: any) => {
-        const transcript = Array.from(event.results)
-          .map((result: any) => result[0].transcript)
-          .join('');
-        setQuery(transcript);
-      };
-
-      recognition.onend = () => setIsListening(false);
-      recognition.onerror = (e: any) => {
-        setIsListening(false);
-        console.error('Speech recognition error:', e.error);
-        if (e.error === 'not-allowed') {
-          toast.error(t.search.voice_err_mic);
-        } else if (e.error === 'service-not-allowed') {
-          toast.error(t.search.voice_err_service);
-        } else if (e.error === 'no-speech') {
-          // Thao tác kết thúc tự động nếu không nghe thấy gì, không cần báo lỗi to lớn
-        } else {
-          toast.error(`${t.common.error}: ${e.error}`);
-        }
-      };
-
-      recognitionRef.current = recognition;
     }
     return () => {
       recognitionRef.current?.abort();
     };
-  }, [t]);
+  }, []);
+
+  const startNewRecognition = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return null;
+    // Tạo instance MỚI mỗi lần click để browser đọc lại trạng thái quyền micro hiện tại
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'vi-VN';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onresult = (event: any) => {
+      const transcript = Array.from(event.results)
+        .map((result: any) => result[0].transcript)
+        .join('');
+      setQuery(transcript);
+    };
+
+    recognition.onend = () => setIsListening(false);
+    recognition.onerror = (e: any) => {
+      setIsListening(false);
+      console.error('Speech recognition error:', e.error);
+      if (e.error === 'not-allowed') {
+        toast.error(t.search.voice_err_mic);
+      } else if (e.error === 'service-not-allowed') {
+        toast.error(t.search.voice_err_service);
+      } else if (e.error === 'no-speech') {
+        // Không cần báo lỗi — kết thúc tự động
+      } else {
+        toast.error(`${t.common.error}: ${e.error}`);
+      }
+    };
+    return recognition;
+  };
 
   const toggleVoiceSearch = () => {
-    if (!recognitionRef.current) return;
     if (isListening) {
-      recognitionRef.current.stop();
+      recognitionRef.current?.stop();
       setIsListening(false);
     } else {
+      const recognition = startNewRecognition();
+      if (!recognition) return;
+      recognitionRef.current = recognition;
       setQuery('');
-      recognitionRef.current.start();
-      setIsListening(true);
+      try {
+        recognition.start();
+        setIsListening(true);
+      } catch (err) {
+        setIsListening(false);
+        console.error('Failed to start recognition:', err);
+      }
     }
   };
 
@@ -151,6 +165,9 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
       document.body.style.overflow = 'hidden';
       setRecentSearches(readRecentSearches());
       setTimeout(() => inputRef.current?.focus(), 100);
+      if (typeof window !== 'undefined') {
+        setIsDarkMode(document.documentElement.classList.contains('dark'));
+      }
     } else {
       document.body.style.overflow = 'auto';
       setQuery('');
@@ -213,17 +230,18 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
     <AnimatePresence>
       {isOpen && (
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[100] bg-white"
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-[100] bg-white dark:bg-black text-foreground overflow-y-auto"
         >
           <div className="max-w-[1440px] mx-auto px-4 md:px-12 py-6">
             {/* Header */}
             <div className="flex items-center justify-between mb-8">
               <Link href="/" onClick={onClose} className="hover:opacity-70 transition-opacity">
                 <svg
-                  className="h-10 w-20 text-black"
+                  className="h-10 w-20 text-black dark:text-white"
                   viewBox="0 0 24 24"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
@@ -240,13 +258,13 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
               <div className="flex-1 max-w-2xl mx-auto px-4">
                 <form onSubmit={handleSearch} className="relative group" suppressHydrationWarning>
                   <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-                    <Search className="w-5 h-5 text-gray-400 group-focus-within:text-black transition-colors" />
+                    <Search className="w-5 h-5 text-gray-400 group-focus-within:text-black dark:group-focus-within:text-white transition-colors" />
                   </div>
                   <input
                     ref={inputRef}
                     suppressHydrationWarning
                     type="text"
-                    className="w-full bg-gray-100 border-none rounded-full py-3.5 pl-12 pr-28 text-lg focus:ring-0 placeholder:text-gray-400 outline-none hover:bg-gray-200 transition-colors"
+                    className="w-full bg-gray-100 dark:bg-zinc-900 border-none text-black dark:text-white rounded-full py-3.5 pl-12 pr-28 text-lg focus:ring-0 placeholder:text-gray-400 dark:placeholder:text-zinc-500 outline-none hover:bg-gray-200 dark:hover:bg-zinc-800 transition-colors"
                     placeholder={t.search.placeholder}
                     value={query}
                     onChange={(e) => {
@@ -260,16 +278,16 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                       <button
                         type="button"
                         onClick={() => setQuery('')}
-                        className="p-1.5 hover:bg-gray-200 rounded-full transition-colors"
+                        className="p-1.5 hover:bg-gray-200 dark:hover:bg-zinc-800 rounded-full transition-colors"
                         title={t.search.clear_all}
                       >
-                        <X className="w-5 h-5 text-gray-500" />
+                        <X className="w-5 h-5 text-gray-500 dark:text-zinc-400" />
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="p-1.5 hover:bg-gray-200 text-gray-400 hover:text-black rounded-full transition-colors"
+                      className="p-1.5 hover:bg-gray-200 dark:hover:bg-zinc-800 text-gray-400 dark:text-zinc-500 hover:text-black dark:hover:text-white rounded-full transition-colors"
                       title={t.search.visual_search}
                     >
                       <Camera className="w-5 h-5" />
@@ -289,7 +307,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                         className={`p-1.5 rounded-full transition-all ${
                           isListening
                             ? 'bg-zinc-100 text-zinc-600 animate-pulse'
-                            : 'hover:bg-gray-200 text-gray-400 hover:text-black'
+                            : 'hover:bg-gray-200 dark:hover:bg-zinc-800 text-gray-400 dark:text-zinc-500 hover:text-black dark:hover:text-white'
                         }`}
                         title={isListening ? t.search.voice_listening : t.search.voice_search}
                       >
@@ -302,7 +320,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
 
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-gray-100 rounded-full transition-colors text-black"
+                className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-900 rounded-full transition-colors text-black dark:text-white"
               >
                 <span className="text-sm font-medium pr-2">{t.search.close}</span>
                 <X className="w-6 h-6 inline-block" />
@@ -316,7 +334,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                 {recentSearches.length > 0 && (
                   <div className="mb-8">
                     <div className="mb-4 flex items-center justify-between gap-3">
-                      <h3 className="text-gray-400 text-sm font-medium uppercase tracking-wider">
+                      <h3 className="text-gray-400 dark:text-zinc-500 text-sm font-medium uppercase tracking-wider">
                         {t.search.recent}
                       </h3>
                       <button
@@ -325,7 +343,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           clearRecentSearches();
                           setRecentSearches([]);
                         }}
-                        className="text-xs font-bold uppercase text-gray-400 hover:text-black"
+                        className="text-xs font-bold uppercase text-gray-400 dark:text-zinc-500 hover:text-black dark:hover:text-white"
                         title={t.search.clear_all}
                       >
                         {t.search.clear_all}
@@ -337,7 +355,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           <button
                             type="button"
                             onClick={() => setQuery(term)}
-                            className="flex min-w-0 flex-1 items-center gap-2 text-left text-lg font-medium text-black hover:text-gray-500 transition-colors"
+                            className="flex min-w-0 flex-1 items-center gap-2 text-left text-lg font-medium text-black dark:text-white hover:text-gray-500 dark:hover:text-zinc-400 transition-colors"
                           >
                             <Clock className="h-4 w-4 shrink-0 text-gray-400" />
                             <span className="truncate">{term}</span>
@@ -345,7 +363,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           <button
                             type="button"
                             onClick={() => setRecentSearches(removeRecentSearch(term))}
-                            className="rounded-full p-1 text-gray-300 hover:bg-gray-100 hover:text-black"
+                            className="rounded-full p-1 text-gray-300 dark:text-zinc-600 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-black dark:hover:text-white"
                             aria-label={t.search.clear_item_label.replace('{term}', term)}
                           >
                             <X className="h-4 w-4" />
@@ -355,7 +373,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                     </ul>
                   </div>
                 )}
-                <h3 className="text-gray-400 text-sm font-medium mb-4 uppercase tracking-wider">
+                <h3 className="text-gray-400 dark:text-zinc-500 text-sm font-medium mb-4 uppercase tracking-wider">
                   {t.search.popular}
                 </h3>
                 <ul className="space-y-4">
@@ -363,7 +381,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                     <li key={term}>
                       <button
                         onClick={() => setQuery(term)}
-                        className="text-xl font-medium hover:text-gray-500 transition-colors text-black"
+                        className="text-xl font-medium hover:text-gray-500 dark:hover:text-zinc-400 transition-colors text-black dark:text-white"
                       >
                         {term}
                       </button>
@@ -376,9 +394,9 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
               <div className="lg:col-span-9">
                 {visualSearchImage ? (
                   <>
-                    <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-zinc-50 rounded-xl border border-zinc-200/60">
+                    <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800 rounded-xl">
                       <div className="flex items-center gap-4">
-                        <div className="relative w-20 h-20 rounded-lg overflow-hidden border-2 border-white shadow-md bg-white flex-shrink-0">
+                        <div className="relative w-20 h-20 rounded-lg overflow-hidden border-2 border-white dark:border-zinc-800 shadow-md bg-white dark:bg-zinc-950 flex-shrink-0">
                           <Image
                             src={visualSearchImage}
                             alt="Uploaded preview"
@@ -387,8 +405,8 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           />
                         </div>
                         <div>
-                          <p className="font-semibold text-base text-zinc-900 flex items-center gap-2">
-                            <Sparkles className="w-5 h-5 text-black animate-pulse" />
+                          <p className="font-semibold text-base text-zinc-900 dark:text-white flex items-center gap-2">
+                            <Sparkles className="w-5 h-5 text-black dark:text-white animate-pulse" />
                             {t.search.visual_search}
                           </p>
                           <p className="text-sm text-zinc-500">
@@ -404,7 +422,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                       <button
                         type="button"
                         onClick={clearVisualSearch}
-                        className="self-start sm:self-center text-xs font-bold text-zinc-500 hover:text-black px-4 py-2 hover:bg-zinc-200/80 rounded-full transition-all border border-zinc-200"
+                        className="self-start sm:self-center text-xs font-bold text-zinc-500 dark:text-zinc-400 hover:text-black dark:hover:text-white px-4 py-2 hover:bg-zinc-200/80 dark:hover:bg-zinc-800 rounded-full transition-all border border-zinc-200 dark:border-zinc-800"
                       >
                         {t.search.visual_cancel}
                       </button>
@@ -412,8 +430,8 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
 
                     {isVisualLoading ? (
                       <div className="flex flex-col items-center justify-center py-20 text-center">
-                        <Loader2 className="w-10 h-10 animate-spin text-black mb-4" />
-                        <h3 className="text-lg font-semibold text-zinc-950 mb-1">
+                        <Loader2 className="w-10 h-10 animate-spin text-black dark:text-white mb-4" />
+                        <h3 className="text-lg font-semibold text-zinc-950 dark:text-white mb-1">
                           {t.search.visual_analyzing}
                         </h3>
                         <p className="text-sm text-zinc-500 max-w-sm">
@@ -431,7 +449,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                                 onClick={onClose}
                                 className="group block relative"
                               >
-                                <div className="relative aspect-square bg-gray-100 rounded-sm overflow-hidden mb-3">
+                                <div className="relative aspect-square bg-gray-100 dark:bg-zinc-900 rounded-sm overflow-hidden mb-3">
                                   <Image
                                     src={product.primaryImage || '/images/placeholder.png'}
                                     alt={product.name}
@@ -439,8 +457,8 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                                     className="object-cover group-hover:scale-105 transition-transform duration-500"
                                   />
                                   <div className="absolute top-2 right-2">
-                                    <span className="bg-black text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
-                                      <Sparkles className="w-3 h-3 text-white" />
+                                    <span className="bg-black dark:bg-white text-white dark:text-black text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm flex items-center gap-1">
+                                      <Sparkles className="w-3 h-3 text-white dark:text-black" />
                                       {t.search.match_pct.replace(
                                         '{score}',
                                         String(Math.round(product.matchScore))
@@ -448,15 +466,17 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                                     </span>
                                   </div>
                                 </div>
-                                <h4 className="font-medium text-sm text-black line-clamp-1 group-hover:underline decoration-1 underline-offset-4">
+                                <h4 className="font-medium text-sm text-black dark:text-white line-clamp-1 group-hover:underline decoration-1 underline-offset-4">
                                   {product.name}
                                 </h4>
-                                <p className="text-sm text-gray-500">{product.categoryName}</p>
-                                <p className="font-medium text-sm text-black mt-1">
+                                <p className="text-sm text-gray-500 dark:text-zinc-400">
+                                  {product.categoryName}
+                                </p>
+                                <p className="font-medium text-sm text-black dark:text-white mt-1">
                                   {formatPrice(product.priceCache || 0)}
                                 </p>
                                 {product.matchReason && (
-                                  <p className="mt-2 text-xs text-zinc-700 bg-zinc-50 p-2 rounded border border-zinc-200 line-clamp-2">
+                                  <p className="mt-2 text-xs text-zinc-700 dark:text-zinc-300 bg-zinc-50 dark:bg-zinc-900 p-2 rounded border border-zinc-200 dark:border-zinc-800 line-clamp-2">
                                     {product.matchReason}
                                   </p>
                                 )}
@@ -465,13 +485,13 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-20 text-center">
-                            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-                              <Sparkles className="w-8 h-8 text-gray-400" />
+                            <div className="w-16 h-16 bg-gray-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mb-4">
+                              <Sparkles className="w-8 h-8 text-gray-400 dark:text-zinc-500" />
                             </div>
-                            <h3 className="text-lg font-semibold text-black mb-2">
+                            <h3 className="text-lg font-semibold text-black dark:text-white mb-2">
                               {t.search.visual_no_results}
                             </h3>
-                            <p className="text-gray-500 max-w-sm">
+                            <p className="text-gray-500 dark:text-zinc-400 max-w-sm">
                               {t.search.visual_no_results_desc}
                             </p>
                           </div>
@@ -482,7 +502,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                 ) : query.length > 0 ? (
                   <>
                     <div className="flex items-center justify-between mb-6">
-                      <h3 className="text-gray-400 text-sm font-medium uppercase tracking-wider">
+                      <h3 className="text-gray-400 dark:text-zinc-500 text-sm font-medium uppercase tracking-wider">
                         {results.length > 0
                           ? `${t.search.results.replace('{count}', String(results.length)).replace(' for "{query}"', '').replace(' kết quả cho "{query}"', '')} "${query}"`
                           : `${t.search.no_results} "${query}"`}
@@ -500,7 +520,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           }}
                           className="group"
                         >
-                          <div className="relative aspect-square bg-gray-100 rounded-sm overflow-hidden mb-3">
+                          <div className="relative aspect-square bg-gray-100 dark:bg-zinc-900 rounded-sm overflow-hidden mb-3">
                             <Image
                               src={product.image_url}
                               alt={product.name}
@@ -510,7 +530,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                             {/* Badges */}
                             <div className="absolute top-2 left-2 flex flex-col gap-1">
                               {product.is_new_arrival && (
-                                <span className="bg-white text-black text-[10px] font-bold px-2 py-1 uppercase tracking-tighter">
+                                <span className="bg-white dark:bg-black text-black dark:text-white text-[10px] font-bold px-2 py-1 uppercase tracking-tighter">
                                   {t.search.is_new}
                                 </span>
                               )}
@@ -530,18 +550,20 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                                 )}
                             </div>
                           </div>
-                          <h4 className="font-medium text-sm text-black line-clamp-1 group-hover:underline decoration-1 underline-offset-4">
+                          <h4 className="font-medium text-sm text-black dark:text-white line-clamp-1 group-hover:underline decoration-1 underline-offset-4">
                             {product.name}
                           </h4>
-                          <p className="text-sm text-gray-500">{product.category_name}</p>
+                          <p className="text-sm text-gray-500 dark:text-zinc-400">
+                            {product.category_name}
+                          </p>
                           <div className="flex items-center gap-2 mt-1">
-                            <p className="font-medium text-sm text-black">
+                            <p className="font-medium text-sm text-black dark:text-white">
                               {formatPrice(product.current_price)}
                             </p>
                             {product.price_cache > 0 &&
                               product.msrp_price > 0 &&
                               product.price_cache < product.msrp_price && (
-                                <p className="text-sm text-gray-500 line-through">
+                                <p className="text-sm text-gray-500 dark:text-zinc-500 line-through">
                                   {formatPrice(product.msrp_price)}
                                 </p>
                               )}
@@ -557,7 +579,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                           setRecentSearches(addRecentSearch(query));
                           onClose();
                         }}
-                        className="inline-flex items-center gap-2 mt-8 py-3 px-6 bg-black text-white rounded-full hover:bg-gray-800 transition-colors font-medium text-sm"
+                        className="inline-flex items-center gap-2 mt-8 py-3 px-6 bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-zinc-100 transition-colors font-medium text-sm"
                       >
                         {t.search.all_results.replace('{query}', query)}
                         <ArrowRight className="w-4 h-4" />
@@ -566,20 +588,20 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                   </>
                 ) : (
                   <div className="flex flex-col items-center justify-center py-20 text-center">
-                    <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-                      <Search className="w-8 h-8 text-gray-400" />
+                    <div className="w-16 h-16 bg-gray-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mb-4">
+                      <Search className="w-8 h-8 text-gray-400 dark:text-zinc-500" />
                     </div>
-                    <h3 className="text-xl font-medium mb-2 text-black">
+                    <h3 className="text-xl font-medium mb-2 text-black dark:text-white">
                       {t.search.enter_keywords}
                     </h3>
-                    <p className="text-gray-500 mb-4">{t.search.start_typing}</p>
+                    <p className="text-gray-500 dark:text-zinc-400 mb-4">{t.search.start_typing}</p>
                     {speechSupported && (
                       <button
                         onClick={toggleVoiceSearch}
                         className={`inline-flex items-center gap-2 px-6 py-3 rounded-full font-bold text-sm transition-all shadow-sm ${
                           isListening
                             ? 'bg-zinc-500 text-white animate-pulse scale-105 shadow-zinc-200'
-                            : 'bg-black text-white hover:bg-gray-800'
+                            : 'bg-black dark:bg-white text-white dark:text-black hover:bg-gray-800 dark:hover:bg-zinc-100'
                         }`}
                       >
                         <Mic size={16} className={isListening ? 'animate-bounce' : ''} />

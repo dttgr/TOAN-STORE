@@ -22,6 +22,8 @@ export async function GET(request: NextRequest) {
         id: adminUsers.id,
         username: adminUsers.username,
         email: adminUsers.email,
+        emailEncrypted: adminUsers.emailEncrypted,
+        isEncrypted: adminUsers.isEncrypted,
         fullName: adminUsers.fullName,
         isActive: adminUsers.isActive,
         roleId: adminUsers.roleId,
@@ -32,7 +34,15 @@ export async function GET(request: NextRequest) {
       .leftJoin(roles, eq(adminUsers.roleId, roles.id))
       .where(isNull(adminUsers.deletedAt));
 
-    return ResponseWrapper.success(admins);
+    const { decrypt } = await import('@/lib/security/encryption');
+    const resolvedAdmins = admins.map((a) => ({
+      ...a,
+      email: a.isEncrypted && a.emailEncrypted ? decrypt(a.emailEncrypted) : a.email,
+      emailEncrypted: undefined,
+      isEncrypted: undefined,
+    }));
+
+    return ResponseWrapper.success(resolvedAdmins);
   } catch (error) {
     console.error('Error fetching admins:', error);
     return ResponseWrapper.serverError('Internal server error');
@@ -127,10 +137,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Check existing
+    const { hashEmail, encrypt } = await import('@/lib/security/encryption');
+    const hashedEmail = hashEmail(email);
+
     const existing = await db
       .select({ id: adminUsers.id })
       .from(adminUsers)
-      .where(sql`${adminUsers.username} = ${username} OR ${adminUsers.email} = ${email}`)
+      .where(sql`${adminUsers.username} = ${username} OR ${adminUsers.emailHash} = ${hashedEmail}`)
       .limit(1);
 
     if (existing.length > 0) {
@@ -144,7 +157,10 @@ export async function POST(request: NextRequest) {
     // Insert
     const [result] = await db.insert(adminUsers).values({
       username,
-      email,
+      email: '***',
+      emailHash: hashedEmail,
+      emailEncrypted: encrypt(email),
+      isEncrypted: 1,
       fullName,
       password: passwordHash,
       roleId: parseInt(roleId),

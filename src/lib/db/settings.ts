@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS: StoreSettings = {
   shipping_cost_international: 100000,
   gift_wrap_fee: 25000,
   maintenance_mode: false,
+  store_working_hours: 'Thứ 2 - Chủ Nhật: 8:00 - 22:00',
 };
 
 export async function getSettings(): Promise<StoreSettings> {
@@ -64,7 +65,8 @@ export async function getSettings(): Promise<StoreSettings> {
           val = Number(val);
           break;
         case 'boolean':
-          val = val === 'true' || val === '1';
+          // Drizzle parses JSON column as native JS boolean, handle both cases
+          val = val === true || val === 'true' || val === '1' || val === 1;
           break;
         case 'json':
           try {
@@ -85,7 +87,7 @@ export async function getSettings(): Promise<StoreSettings> {
           ) {
             val = Number(val);
           } else if (row.key === 'maintenance_mode') {
-            val = val === 'true' || val === '1';
+            val = val === true || val === 'true' || val === '1' || val === 1;
           }
       }
 

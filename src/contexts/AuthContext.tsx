@@ -94,6 +94,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Token hợp lệ
           const data = await response.json();
           setUser(data.data.user);
+        } else if (response.status === 503) {
+          // 503 = Hệ thống đang bảo trì → KHÔNG xóa session
+          // Giữ nguyên user state, chỉ kết thúc loading
+          // (finally sẽ setLoading(false))
         } else if (response.status === 401) {
           // Lỗi 401 Unauthorized -> Token hết hạn hoặc không tồn tại
           // Cố gắng tự động nối lại phiên qua route /api/auth/refresh
@@ -206,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const logout = useCallback(async (): Promise<void> => {
     try {
-      await fetch('/api/auth/logout', {
+      await fetch('/api/auth/logout?type=user', {
         method: 'POST',
       });
       setUser(null);

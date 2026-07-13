@@ -25,21 +25,28 @@ async function uploadHandler(request: NextRequest) {
     const chatIdValue = formData.get('chatId')?.toString();
 
     // 1. Authorization Check: admin uploads are allowed; customer uploads must belong to
-    // a support chat session. This prevents normal user accounts from using this endpoint
-    // as an unrestricted media bucket.
+    // a support chat session or be a user uploading their profile avatar (images only, <= 5MB).
+    // This prevents normal user accounts from using this endpoint as an unrestricted media bucket.
     const session = await verifyAuth();
     const admin = await checkAdminAuth();
     let isAuthorized = !!admin;
 
-    if (!isAuthorized && chatIdValue) {
-      const chatId = Number(chatIdValue);
-      const token = request.headers.get('x-chat-token');
-      if (Number.isInteger(chatId)) {
-        const chat = await getSupportChat(chatId);
-        if (chat?.user_id) {
-          isAuthorized = !!session?.userId && Number(chat.user_id) === Number(session.userId);
-        } else {
-          isAuthorized = !!token && !!chat && token === chat.access_token;
+    if (!isAuthorized) {
+      if (chatIdValue) {
+        const chatId = Number(chatIdValue);
+        const token = request.headers.get('x-chat-token');
+        if (Number.isInteger(chatId)) {
+          const chat = await getSupportChat(chatId);
+          if (chat?.user_id) {
+            isAuthorized = !!session?.userId && Number(chat.user_id) === Number(session.userId);
+          } else {
+            isAuthorized = !!token && !!chat && token === chat.access_token;
+          }
+        }
+      } else if (session?.userId && file) {
+        // Allow authenticated users to upload their own avatar images (max 5MB)
+        if (file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024) {
+          isAuthorized = true;
         }
       }
     }
@@ -87,13 +94,14 @@ async function uploadHandler(request: NextRequest) {
 
     // 4. Upload to Cloudinary with metadata
     const resourceType = file.type.startsWith('video/') ? 'video' : 'image';
-    const folder = admin
-      ? resourceType === 'video'
-        ? 'toan-store/videos'
-        : 'toan-store/products'
-      : resourceType === 'video'
-        ? 'toan-store/support/videos'
-        : 'toan-store/support/images';
+    let folder = 'toan-store/general';
+    if (admin) {
+      folder = resourceType === 'video' ? 'toan-store/videos' : 'toan-store/products';
+    } else if (chatIdValue) {
+      folder = resourceType === 'video' ? 'toan-store/support/videos' : 'toan-store/support/images';
+    } else if (session?.userId) {
+      folder = 'toan-store/avatars';
+    }
 
     const result = await uploadImage(base64Image, folder);
 

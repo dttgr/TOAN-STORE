@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { Upload, X, Image as ImageIcon, Video } from 'lucide-react';
 import Image from 'next/image';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface ReviewMediaUploadProps {
   onMediaChange: (files: File[]) => void;
@@ -15,6 +16,7 @@ export default function ReviewMediaUpload({
   maxImages = 5,
   maxVideos = 1,
 }: ReviewMediaUploadProps) {
+  const { t } = useLanguage();
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<{ [key: string]: string }>({});
   const previewUrlsRef = useRef(previewUrls);
@@ -40,15 +42,15 @@ export default function ReviewMediaUpload({
     const isVideo = allowedVideoTypes.includes(file.type);
 
     if (!isImage && !isVideo) {
-      return 'Định dạng file không hợp lệ. Chỉ chấp nhận: JPG, PNG, WEBP, MP4, WEBM';
+      return t.product.review_upload.invalid_format;
     }
 
     if (isImage && file.size > maxImageSize) {
-      return 'Kích thước ảnh phải nhỏ hơn 5MB';
+      return t.product.review_upload.img_too_large;
     }
 
     if (isVideo && file.size > maxVideoSize) {
-      return 'Kích thước video phải nhỏ hơn 50MB';
+      return t.product.review_upload.video_too_large;
     }
 
     // Check count limits
@@ -56,11 +58,11 @@ export default function ReviewMediaUpload({
     const currentVideos = selectedFiles.filter((f) => f.type.startsWith('video/')).length;
 
     if (isImage && currentImages >= maxImages) {
-      return `Chỉ được upload tối đa ${maxImages} ảnh`;
+      return t.product.review_upload.max_img_reached.replace('{max}', String(maxImages));
     }
 
     if (isVideo && currentVideos >= maxVideos) {
-      return `Chỉ được upload tối đa ${maxVideos} video`;
+      return t.product.review_upload.max_video_reached.replace('{max}', String(maxVideos));
     }
 
     return null;
@@ -141,11 +143,11 @@ export default function ReviewMediaUpload({
         />
         <label htmlFor="media-upload" className="cursor-pointer">
           <Upload className="mx-auto h-12 w-12 text-gray-400" />
-          <p className="mt-2 text-sm text-gray-600">Kéo thả file vào đây hoặc click để chọn</p>
+          <p className="mt-2 text-sm text-gray-600">{t.product.review_upload.drag_drop}</p>
           <p className="mt-1 text-xs text-gray-500">
-            Ảnh: JPG, PNG, WEBP (tối đa 5MB, {maxImages} ảnh)
+            {t.product.review_upload.img_limit.replace('{max}', String(maxImages))}
             <br />
-            Video: MP4, WEBM (tối đa 50MB, {maxVideos} video)
+            {t.product.review_upload.video_limit.replace('{max}', String(maxVideos))}
           </p>
         </label>
       </div>
@@ -153,7 +155,9 @@ export default function ReviewMediaUpload({
       {/* Error Messages */}
       {errors.length > 0 && (
         <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-3">
-          <p className="text-sm font-medium text-zinc-800">Lỗi upload:</p>
+          <p className="text-sm font-medium text-zinc-800">
+            {t.product.review_upload.upload_error}
+          </p>
           <ul className="mt-1 text-sm text-zinc-700 list-disc list-inside">
             {errors.map((error, index) => (
               <li key={index}>{error}</li>

@@ -16,6 +16,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface SupplierItem {
   id: number;
@@ -31,6 +32,9 @@ interface SupplierItem {
 }
 
 export default function SuppliersPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.suppliers;
+
   const [list, setList] = useState<SupplierItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -63,7 +67,7 @@ export default function SuppliersPage() {
         setList(data.data || []);
       }
     } catch (err) {
-      toast.error('Không thể tải danh sách nhà cung cấp');
+      toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
     }
@@ -97,7 +101,7 @@ export default function SuppliersPage() {
 
   const handleSave = async () => {
     if (!name.trim() || !code.trim()) {
-      toast.error('Vui lòng nhập Tên và Mã nhà cung cấp');
+      toast.error(t.toastRequireFields);
       return;
     }
     try {
@@ -118,32 +122,30 @@ export default function SuppliersPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success(
-          editingItem ? 'Cập nhật nhà cung cấp thành công!' : 'Thêm nhà cung cấp mới thành công!'
-        );
+        toast.success(editingItem ? t.toastUpdateSuccess : t.toastAddSuccess);
         setShowModal(false);
         fetchList();
       } else {
-        toast.error(data.message || 'Lỗi lưu dữ liệu');
+        toast.error(data.message || t.toastSaveFail);
       }
     } catch (err) {
-      toast.error('Lỗi máy chủ');
+      toast.error(t.toastServerErr);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bạn có chắc muốn xóa nhà cung cấp này?')) return;
+    if (!confirm(t.toastDeleteConfirm)) return;
     try {
       const res = await fetch(`/api/admin/suppliers?id=${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
-        toast.success('Đã xóa nhà cung cấp');
+        toast.success(t.toastDeleteSuccess);
         fetchList();
       } else {
-        toast.error(data.message || 'Không thể xóa');
+        toast.error(data.message || t.toastDeleteFail);
       }
     } catch (err) {
-      toast.error('Lỗi máy chủ khi xóa');
+      toast.error(t.toastServerErr);
     }
   };
 
@@ -157,17 +159,15 @@ export default function SuppliersPage() {
               <Building2 className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-zinc-900">Quản Lý Nhà Cung Cấp (Suppliers)</h1>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                Quản lý danh sách đối tác cung cấp sỉ và nhập khẩu giày
-              </p>
+              <h1 className="text-xl font-bold text-zinc-900">{t.title}</h1>
+              <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>
           <button
             onClick={handleOpenCreate}
             className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
           >
-            <Plus className="w-4 h-4" /> Thêm Nhà Cung Cấp
+            <Plus className="w-4 h-4" /> {t.addSupplier}
           </button>
         </div>
 
@@ -178,19 +178,17 @@ export default function SuppliersPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-black" />
             </div>
           ) : list.length === 0 ? (
-            <div className="text-center py-16 text-zinc-400 italic text-sm">
-              Chưa có nhà cung cấp nào. Bấm nút phía trên để thêm đối tác!
-            </div>
+            <div className="text-center py-16 text-zinc-400 italic text-sm">{t.noData}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-zinc-50 border-b border-zinc-100 text-xs font-bold text-zinc-500 uppercase tracking-wider">
                   <tr>
-                    <th className="p-4">Mã / Tên Nhà Cung Cấp</th>
-                    <th className="p-4">Người liên hệ</th>
-                    <th className="p-4">Thông tin liên lạc</th>
-                    <th className="p-4">Trạng thái</th>
-                    <th className="p-4 text-right">Thao tác</th>
+                    <th className="p-4">{t.colCodeName}</th>
+                    <th className="p-4">{t.colContact}</th>
+                    <th className="p-4">{t.colInfo}</th>
+                    <th className="p-4">{t.colStatus}</th>
+                    <th className="p-4 text-right">{t.colActions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
@@ -228,7 +226,7 @@ export default function SuppliersPage() {
                               : 'bg-zinc-100 text-zinc-600'
                           }`}
                         >
-                          {item.status === 'active' ? 'Đang hợp tác' : 'Ngưng hợp tác'}
+                          {item.status === 'active' ? t.statusActive : t.statusInactive}
                         </span>
                       </td>
                       <td className="p-4 text-right">
@@ -239,21 +237,21 @@ export default function SuppliersPage() {
                               setAuditOpen(true);
                             }}
                             className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 transition-all"
-                            title="Lịch sử"
+                            title={globalT.admin.inventory.historyTooltip}
                           >
                             <History className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleOpenEdit(item)}
                             className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 transition-all"
-                            title="Sửa"
+                            title={globalT.admin.inventory.editTooltip}
                           >
                             <Edit3 className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(item.id)}
                             className="p-2 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl hover:bg-rose-100 transition-all"
-                            title="Xóa"
+                            title={globalT.admin.inventory.deleteTooltip}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -273,7 +271,7 @@ export default function SuppliersPage() {
             <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4">
               <div className="flex justify-between items-center border-b pb-3">
                 <h2 className="text-lg font-bold text-zinc-900">
-                  {editingItem ? 'Chỉnh sửa Nhà Cung Cấp' : 'Thêm Nhà Cung Cấp Mới'}
+                  {editingItem ? t.modalEditTitle : t.modalAddTitle}
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
@@ -286,7 +284,7 @@ export default function SuppliersPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Mã NCC *
+                    {t.labelCode}
                   </label>
                   <input
                     type="text"
@@ -297,28 +295,28 @@ export default function SuppliersPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Trạng thái
+                    {t.labelStatus}
                   </label>
                   <select
                     value={status}
                     onChange={(e: any) => setStatus(e.target.value)}
                     className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                   >
-                    <option value="active">Đang hợp tác</option>
-                    <option value="inactive">Ngưng hợp tác</option>
+                    <option value="active">{t.optionActive}</option>
+                    <option value="inactive">{t.optionInactive}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Tên nhà cung cấp / Công ty *
+                  {t.labelName}
                 </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="VD: Công ty TNHH Nike Việt Nam..."
+                  placeholder={t.placeholderName}
                   className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                 />
               </div>
@@ -326,24 +324,25 @@ export default function SuppliersPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Người đại diện liên hệ
+                    {t.labelContact}
                   </label>
                   <input
                     type="text"
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
-                    placeholder="VD: Anh Minh (Sale Manager)"
+                    placeholder={t.placeholderContact}
                     className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Số điện thoại
+                    {t.labelPhone}
                   </label>
                   <input
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
+                    placeholder={t.placeholderPhone}
                     className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10 font-mono"
                   />
                 </div>
@@ -351,40 +350,57 @@ export default function SuppliersPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Email liên hệ
+                  {t.labelEmail}
                 </label>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t.placeholderEmail}
                   className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Địa chỉ kho / Trụ sở
+                  {t.labelAddress}
                 </label>
                 <textarea
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
+                  placeholder={t.placeholderAddress}
                   rows={2}
                   className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                 />
               </div>
+
+              {t.labelNotes && (
+                <div>
+                  <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
+                    {t.labelNotes}
+                  </label>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder={t.placeholderNotes}
+                    rows={2}
+                    className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
+                  />
+                </div>
+              )}
 
               <div className="flex justify-end gap-3 pt-3 border-t">
                 <button
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 border border-zinc-200 rounded-xl text-xs font-medium hover:bg-zinc-50"
                 >
-                  Hủy
+                  {t.btnCancel}
                 </button>
                 <button
                   onClick={handleSave}
                   className="px-5 py-2 bg-black text-white rounded-xl text-xs font-bold hover:bg-zinc-800"
                 >
-                  Lưu Nhà Cung Cấp
+                  {t.btnSave}
                 </button>
               </div>
             </div>

@@ -350,6 +350,7 @@ const Footer = () => {
                     rel="noopener noreferrer"
                     aria-label={item.name}
                     className="bg-zinc-800 text-zinc-300 hover:bg-white hover:text-black rounded-full p-2.5 transition-all duration-300 shadow-xs border border-zinc-700/50 hover:scale-110 active:scale-95"
+                    style={{ colorScheme: 'dark' }}
                   >
                     <IconComponent className="w-5 h-5" />
                   </a>

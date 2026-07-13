@@ -14,8 +14,10 @@ import {
   categories,
   users,
   flashSaleItems,
+  flashSales,
   pointTransactions,
   productColors,
+  inventoryLogs,
 } from '../schema';
 import { eq, and, sql, desc, lt, count, isNull } from 'drizzle-orm';
 import { eventBus } from '@/lib/events/eventBus';
@@ -172,6 +174,9 @@ export async function createOrder(orderData: {
       discount: String(orderData.discount || 0),
       hasGiftWrapping: orderData.hasGiftWrapping ? 1 : 0,
       giftWrapCost: String(orderData.giftWrapCost || 0),
+      paymentMethod: orderData.paymentMethod || 'cod',
+      paymentStatus:
+        (orderData.paymentStatus as 'pending' | 'paid' | 'failed' | 'refunded') || 'pending',
       placedAt: new Date(),
     });
 
@@ -288,7 +293,7 @@ export async function createOrder(orderData: {
         .where(
           and(
             eq(inventory.productVariantId, variantId),
-            sql`${inventory.quantity} >= ${item.quantity}`
+            sql`(${inventory.quantity} - ${inventory.reserved}) >= ${item.quantity}`
           )
         )
         .for('update');
@@ -298,7 +303,6 @@ export async function createOrder(orderData: {
       await tx
         .update(inventory)
         .set({
-          quantity: sql`${inventory.quantity} - ${item.quantity}`,
           reserved: sql`${inventory.reserved} + ${item.quantity}`,
         })
         .where(eq(inventory.id, stockItem.id));
@@ -332,17 +336,58 @@ export async function createOrder(orderData: {
         // Find flash sale item with lock
         const [flashItem] = await tx
           .select({
+            id: flashSaleItems.id,
             quantitySold: flashSaleItems.quantitySold,
             quantityLimit: flashSaleItems.quantityLimit,
+            perUserLimit: flashSaleItems.perUserLimit,
+            productId: flashSaleItems.productId,
+            flashSaleId: flashSaleItems.flashSaleId,
           })
           .from(flashSaleItems)
           .where(eq(flashSaleItems.id, item.flashSaleItemId))
           .for('update');
 
         if (flashItem) {
+          // 1. Verify global limit
           const newSold = Number(flashItem.quantitySold || 0) + item.quantity;
           if (flashItem.quantityLimit !== null && newSold > flashItem.quantityLimit) {
             throw new Error(`Sản phẩm ${item.productName} đã hết suất giảm giá Flash Sale`);
+          }
+
+          // 2. Verify per-user limit inside transaction
+          if (orderData.userId && flashItem.perUserLimit !== null) {
+            const [result] = await tx
+              .select({
+                totalBought: sql<number>`COALESCE(SUM(${orderItems.quantity}), 0)`,
+              })
+              .from(orderItems)
+              .innerJoin(orders, eq(orderItems.orderId, orders.id))
+              .where(
+                and(
+                  eq(orders.userId, orderData.userId),
+                  sql`${orders.status} NOT IN ('cancelled', 'refunded')`,
+                  eq(orderItems.productId, flashItem.productId),
+                  sql`EXISTS (
+                    SELECT 1 FROM flash_sales fs
+                    WHERE fs.id = ${flashItem.flashSaleId}
+                    AND ${orders.placedAt} BETWEEN fs.start_time AND fs.end_time
+                  )`
+                )
+              );
+
+            const alreadyBought = Number(result?.totalBought || 0);
+            if (alreadyBought + item.quantity > flashItem.perUserLimit) {
+              throw new Error(
+                `Bạn đã vượt quá giới hạn mua sản phẩm Flash Sale này (Đã mua: ${alreadyBought}, Giới hạn: ${flashItem.perUserLimit})`
+              );
+            }
+          } else if (!orderData.userId && flashItem.perUserLimit !== null) {
+            // For guests, check if quantity in this order exceeds limit
+            if (item.quantity > flashItem.perUserLimit) {
+              throw new Error(
+                `Sản phẩm này giới hạn tối đa ${flashItem.perUserLimit} sản phẩm Flash Sale mỗi đơn hàng đối với khách vãng lai.`
+              );
+            }
           }
 
           await tx
@@ -455,6 +500,8 @@ export async function getOrderById(id: number) {
       email_hash: orders.emailHash,
       customer_name: users.fullName,
       customer_email: users.email,
+      customer_email_encrypted: users.emailEncrypted,
+      customer_is_encrypted: users.isEncrypted,
     })
     .from(orders)
     .leftJoin(users, eq(orders.userId, users.id))
@@ -503,9 +550,22 @@ export async function getOrderById(id: number) {
     .from(orderItems)
     .where(eq(orderItems.orderId, id));
 
+  // Decrypt customer email if needed
+  const resolvedCustomerEmail =
+    order.customer_is_encrypted && order.customer_email_encrypted
+      ? (() => {
+          try {
+            return decrypt(order.customer_email_encrypted);
+          } catch {
+            return order.customer_email;
+          }
+        })()
+      : order.customer_email;
+
   return {
     ...order,
     ...deliveryInfo,
+    customer_email: resolvedCustomerEmail,
     items: items || [],
   };
 }
@@ -542,23 +602,50 @@ export async function updateOrderStatus(orderNumber: string, status: string, exi
 
       for (const item of items) {
         if (item.inventoryId && stockAction === 'finalize') {
-          // Move from reserved to finalized
+          // Trừ cả tồn kho thực tế và lượng giữ hàng
           await tx
             .update(inventory)
-            .set({ reserved: sql`GREATEST(0, ${inventory.reserved} - ${item.quantity})` })
+            .set({
+              quantity: sql`GREATEST(0, ${inventory.quantity} - ${item.quantity})`,
+              reserved: sql`GREATEST(0, ${inventory.reserved} - ${item.quantity})`,
+            })
             .where(eq(inventory.id, item.inventoryId!));
-        } else if (
-          item.inventoryId &&
-          (stockAction === 'release_reservation' || stockAction === 'restore_stock')
-        ) {
-          // Restore quantity and clear reserved
+
+          // Ghi log biến động kho: Xuất kho
+          await tx.insert(inventoryLogs).values({
+            inventoryId: item.inventoryId,
+            adminId: null, // Được xử lý tự động khi đặt hàng thành công
+            quantityChange: -item.quantity,
+            reason: 'order_fulfilled',
+            referenceId: String(currentOrder.id),
+            notes: `Xuất kho hoàn tất giao dịch cho đơn hàng #${orderNumber}`,
+          });
+        } else if (item.inventoryId && stockAction === 'release_reservation') {
+          // Hủy giữ hàng trước thanh toán: Chỉ giải phóng lượng giữ hàng (reserved)
+          await tx
+            .update(inventory)
+            .set({
+              reserved: sql`GREATEST(0, ${inventory.reserved} - ${item.quantity})`,
+            })
+            .where(eq(inventory.id, item.inventoryId!));
+        } else if (item.inventoryId && stockAction === 'restore_stock') {
+          // Hoàn kho khi đơn hàng đã thanh toán bị hủy/hoàn trả: Cộng lại quantity thực tế
           await tx
             .update(inventory)
             .set({
               quantity: sql`${inventory.quantity} + ${item.quantity}`,
-              reserved: sql`GREATEST(0, ${inventory.reserved} - ${item.quantity})`,
             })
             .where(eq(inventory.id, item.inventoryId!));
+
+          // Ghi log biến động kho: Hoàn kho
+          await tx.insert(inventoryLogs).values({
+            inventoryId: item.inventoryId,
+            adminId: null,
+            quantityChange: item.quantity,
+            reason: 'order_cancelled',
+            referenceId: String(currentOrder.id),
+            notes: `Hoàn kho từ đơn hàng bị hủy/hoàn tiền #${orderNumber}`,
+          });
         }
 
         // Broadcast Live Stock Update

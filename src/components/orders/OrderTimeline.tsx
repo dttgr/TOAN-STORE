@@ -1,7 +1,8 @@
 import { Check, Truck, Package, Clock, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils/utils';
 import { format } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { vi, enUS } from 'date-fns/locale';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface OrderTimelineProps {
   status: string;
@@ -16,17 +17,20 @@ interface OrderTimelineProps {
 }
 
 export function OrderTimeline({ status, dates, confirmedLabel }: OrderTimelineProps) {
+  const { t, language } = useLanguage();
+  const currentLocale = language === 'en' ? enUS : vi;
+
   if (status === 'cancelled') {
     return (
       <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6 mb-8 text-center">
         <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-zinc-100 mb-4">
           <XCircle className="w-6 h-6 text-zinc-600" />
         </div>
-        <h3 className="text-lg font-bold text-zinc-800 mb-2">Đơn hàng đã bị hủy</h3>
+        <h3 className="text-lg font-bold text-zinc-800 mb-2">{t.order_details.order_cancelled}</h3>
         <p className="text-zinc-600">
-          Đơn hàng này đã bị hủy vào lúc{' '}
+          {t.order_details.order_cancelled_at}{' '}
           {dates.cancelled_at
-            ? format(new Date(dates.cancelled_at), 'HH:mm dd/MM/yyyy', { locale: vi })
+            ? format(new Date(dates.cancelled_at), 'HH:mm dd/MM/yyyy', { locale: currentLocale })
             : ''}
         </p>
       </div>
@@ -36,28 +40,28 @@ export function OrderTimeline({ status, dates, confirmedLabel }: OrderTimelinePr
   const steps = [
     {
       id: 'pending',
-      label: 'Đặt hàng',
+      label: t.order_details.step_placed_short,
       icon: Clock,
       date: dates.placed_at,
       isActive: true, // Always active if order exists
     },
     {
       id: 'confirmed',
-      label: confirmedLabel || 'Đã xác nhận',
+      label: confirmedLabel || t.order_details.step_confirmed,
       icon: Check,
       date: dates.confirmed_at,
       isActive: ['confirmed', 'processing', 'shipping', 'delivered'].includes(status),
     },
     {
       id: 'shipping',
-      label: 'Đang vận chuyển',
+      label: t.order_details.step_shipping,
       icon: Truck,
       date: dates.shipped_at,
       isActive: ['shipping', 'delivered'].includes(status),
     },
     {
       id: 'delivered',
-      label: 'Giao hàng thành công',
+      label: t.order_details.shipped_success,
       icon: Package,
       date: dates.delivered_at,
       isActive: status === 'delivered',
@@ -101,7 +105,7 @@ export function OrderTimeline({ status, dates, confirmedLabel }: OrderTimelinePr
                 </p>
                 {step.isActive && step.date && (
                   <p className="text-xs text-gray-500 mt-1">
-                    {format(new Date(step.date), 'HH:mm dd/MM', { locale: vi })}
+                    {format(new Date(step.date), 'HH:mm dd/MM', { locale: currentLocale })}
                   </p>
                 )}
               </div>

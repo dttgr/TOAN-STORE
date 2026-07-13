@@ -119,7 +119,7 @@ export default function ProductDetailClient({
   const queryClient = useQueryClient();
   const socket = useSocket();
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { showAlert } = useModal();
   const router = useRouter();
   const [product, setProduct] = useState<Product | null>(null);
@@ -217,6 +217,7 @@ export default function ProductDetailClient({
           footLength,
           footWidth,
           productId: Number(product.id),
+          language,
         }),
       });
       const data = await response.json();
@@ -226,11 +227,11 @@ export default function ProductDetailClient({
           setSelectedSize(data.data.recommendedSize);
         }
       } else {
-        alert('Không thể lấy kết quả tư vấn size từ AI');
+        alert(data.error || t.product.ai_size.api_error);
       }
     } catch (err) {
       console.error('AI Size error:', err);
-      alert('Lỗi kết nối máy chủ AI');
+      alert(t.product.ai_size.connect_error);
     } finally {
       setAiSizeLoading(false);
     }
@@ -760,6 +761,7 @@ export default function ProductDetailClient({
                           alt={`${activeProduct.name} ${index + 1}`}
                           fill
                           className="object-cover"
+                          unoptimized={media.url?.startsWith('http')}
                         />
                       )
                     )}
@@ -793,6 +795,12 @@ export default function ProductDetailClient({
                     fill
                     className="object-cover"
                     priority
+                    unoptimized={(
+                      productImages[currentImageIndex]?.url ||
+                      (activeProduct as any).imageUrl ||
+                      (activeProduct as any).image_url ||
+                      ''
+                    ).startsWith('http')}
                   />
                 )}
 
@@ -879,10 +887,13 @@ export default function ProductDetailClient({
                         setShowAiSizeModal(true);
                         setAiSizeResult(null);
                       }}
-                      className="text-sm font-medium text-black dark:text-white bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1"
+                      className="text-sm font-medium text-black dark:text-white bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5"
                     >
-                      <Sparkles size={14} className="text-zinc-800 dark:text-zinc-200" />
-                      Tư vấn size AI 🤖
+                      <Sparkles
+                        size={14}
+                        className="text-zinc-800 dark:text-zinc-200 animate-pulse"
+                      />
+                      {t.product.ai_size_advisor}
                     </button>
                     <button
                       onClick={() => setShowSizeGuide(true)}
@@ -1273,6 +1284,7 @@ export default function ProductDetailClient({
                                   width={32}
                                   height={32}
                                   className="w-full h-full object-cover"
+                                  unoptimized={review.user_avatar.startsWith('http')}
                                 />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center bg-black text-white text-xs font-bold">
@@ -1386,7 +1398,7 @@ export default function ProductDetailClient({
                 </div>
               ))
             ) : (
-              <p className="text-gray-500 text-center py-8">Chưa có đánh giá nào.</p>
+              <p className="text-gray-500 text-center py-8">{t.product.no_reviews_yet}</p>
             )}
           </div>
         </div>
@@ -1410,11 +1422,9 @@ export default function ProductDetailClient({
                 <div>
                   <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-1.5">
                     <Sparkles className="w-5 h-5 text-zinc-800" />
-                    Tư vấn size bằng AI Gemini
+                    {t.product.shoe_size.title}
                   </h3>
-                  <p className="text-xs text-zinc-500 mt-1">
-                    Nhập thông số bàn chân của bạn để AI đề xuất size chuẩn nhất.
-                  </p>
+                  <p className="text-xs text-zinc-500 mt-1">{t.product.shoe_size.desc}</p>
                 </div>
                 <button
                   onClick={() => setShowAiSizeModal(false)}
@@ -1432,7 +1442,7 @@ export default function ProductDetailClient({
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-zinc-700 ml-1">
-                      Chiều dài bàn chân (cm) *
+                      {t.product.shoe_size.foot_length}
                     </label>
                     <input
                       type="number"
@@ -1448,7 +1458,7 @@ export default function ProductDetailClient({
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-zinc-700 ml-1">
-                      Chiều rộng bàn chân (cm) *
+                      {t.product.shoe_size.foot_width}
                     </label>
                     <input
                       type="number"
@@ -1471,12 +1481,12 @@ export default function ProductDetailClient({
                   {aiSizeLoading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Đang phân tích dữ liệu...
+                      {t.product.shoe_size.analyzing}
                     </>
                   ) : (
                     <>
                       <Sparkles className="w-4 h-4" />
-                      Bắt đầu phân tích
+                      {t.product.shoe_size.analyze_btn}
                     </>
                   )}
                 </button>
@@ -1485,14 +1495,18 @@ export default function ProductDetailClient({
                 {aiSizeResult && (
                   <div className="mt-6 p-5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-3 animate-fade-in">
                     <div className="flex justify-between items-center">
-                      <span className="text-xs font-bold text-zinc-500">Size đề xuất:</span>
+                      <span className="text-xs font-bold text-zinc-500">
+                        {t.product.shoe_size.suggested_size}
+                      </span>
                       <span className="text-xl font-black text-black dark:text-white bg-white dark:bg-zinc-800 px-3 py-1 rounded-xl shadow-sm border dark:border-zinc-700">
                         {aiSizeResult.recommendedSize}
                       </span>
                     </div>
 
                     <div className="flex justify-between items-center text-xs">
-                      <span className="font-semibold text-zinc-500">Độ tin cậy:</span>
+                      <span className="font-semibold text-zinc-500">
+                        {t.product.shoe_size.confidence}
+                      </span>
                       <span
                         className={`font-black uppercase tracking-wider px-2 py-0.5 rounded ${
                           aiSizeResult.confidence === 'High'
@@ -1509,13 +1523,15 @@ export default function ProductDetailClient({
                     <div className="h-px bg-zinc-200 my-2" />
 
                     <div className="space-y-1 text-xs">
-                      <span className="font-bold text-zinc-500 block">Lý do từ chuyên gia AI:</span>
+                      <span className="font-bold text-zinc-500 block">
+                        {t.product.shoe_size.ai_reason}
+                      </span>
                       <p className="text-zinc-700 leading-relaxed">{aiSizeResult.reason}</p>
                     </div>
 
                     <div className="p-3 bg-zinc-900 text-white rounded-xl text-xs space-y-1">
                       <span className="font-black text-zinc-400 uppercase text-[9px] tracking-wider block">
-                        Lời khuyên của hãng:
+                        {t.product.shoe_size.brand_advice}
                       </span>
                       <p className="leading-relaxed italic">"{aiSizeResult.advice}"</p>
                     </div>
@@ -1529,7 +1545,7 @@ export default function ProductDetailClient({
                     onClick={() => setShowAiSizeModal(false)}
                     className="px-6 py-2 border border-zinc-200 text-zinc-700 rounded-xl text-xs font-bold hover:bg-zinc-50 transition-colors uppercase"
                   >
-                    Đóng
+                    {t.product.shoe_size.close}
                   </button>
                   {aiSizeResult && (
                     <button
@@ -1540,7 +1556,7 @@ export default function ProductDetailClient({
                       }}
                       className="px-6 py-2 bg-black text-white rounded-xl text-xs font-bold hover:bg-zinc-800 transition-colors uppercase"
                     >
-                      Áp dụng Size
+                      {t.product.shoe_size.apply}
                     </button>
                   )}
                 </div>

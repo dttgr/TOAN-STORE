@@ -210,47 +210,70 @@ export async function POST(request: NextRequest) {
       request
     );
 
-    // Send email/notifications if recipient provided
-    if (recipient_email && targetUserId) {
-      const { sendVoucherReceivedEmail } = await import('@/lib/mail/mail');
-
+    // Send email/notifications if recipient is resolved
+    // Works for both recipient_email and recipient_user_id (AI gift code)
+    if (targetUserId) {
       const [userResult] = await db
-        .select({ fullName: users.fullName, promoNotifications: users.emailNotifications }) // Using emailNotifications for now
+        .select({
+          firstName: users.firstName,
+          lastName: users.lastName,
+          fullName: users.fullName,
+          email: users.email,
+          emailEncrypted: users.emailEncrypted,
+          isEncrypted: users.isEncrypted,
+          promoNotifications: users.emailNotifications,
+        })
         .from(users)
         .where(eq(users.id, targetUserId))
         .limit(1);
 
-      const recipientName =
-        userResult?.fullName?.trim().split(' ')[0] || recipient_email.split('@')[0];
+      if (userResult) {
+        // Resolve actual email (decrypt if needed)
+        const resolvedEmail =
+          recipient_email ||
+          (userResult.isEncrypted && userResult.emailEncrypted
+            ? decrypt(userResult.emailEncrypted)
+            : userResult.email) ||
+          null;
 
-      sendVoucherReceivedEmail(
-        recipient_email,
-        recipientName,
-        code,
-        parseFloat(numValue),
-        discount_type || 'fixed',
-        parseFloat(numMinOrder)
-      ).catch(console.error);
+        const recipientName =
+          [userResult.firstName, userResult.lastName].filter(Boolean).join(' ').trim() ||
+          userResult.fullName?.trim() ||
+          (resolvedEmail ? resolvedEmail.split('@')[0] : 'Khách hàng');
 
-      // Send In-app NOTIFICATION
-      const promoValueStr =
-        discount_type === 'percent'
-          ? `${numValue}%`
-          : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
-              parseFloat(numValue)
-            );
+        // Send email notification if email is available
+        if (resolvedEmail) {
+          const { sendVoucherReceivedEmail } = await import('@/lib/mail/mail');
+          sendVoucherReceivedEmail(
+            resolvedEmail,
+            recipientName,
+            code,
+            parseFloat(numValue),
+            discount_type || 'fixed',
+            parseFloat(numMinOrder)
+          ).catch(console.error);
+        }
 
-      await db
-        .insert(notifications)
-        .values({
-          userId: targetUserId,
-          type: 'promo',
-          title: 'Bạn vừa nhận được voucher mới!',
-          message: `Chúc mừng! Bạn vừa nhận được mã giảm giá ${code} trị giá ${promoValueStr}. Hãy sử dụng ngay!`,
-          linkUrl: '/account/vouchers',
-          isRead: 0,
-        })
-        .catch((err) => console.error('Error inserting voucher notification:', err));
+        // Always send in-app NOTIFICATION
+        const promoValueStr =
+          discount_type === 'percent'
+            ? `${numValue}%`
+            : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
+                parseFloat(numValue)
+              );
+
+        await db
+          .insert(notifications)
+          .values({
+            userId: targetUserId,
+            type: 'promo',
+            title: 'Bạn vừa nhận được voucher mới!',
+            message: `Chúc mừng! Bạn vừa nhận được mã giảm giá ${code} trị giá ${promoValueStr}. Hãy sử dụng ngay!`,
+            linkUrl: '/account/vouchers',
+            isRead: 0,
+          })
+          .catch((err) => console.error('Error inserting voucher notification:', err));
+      }
     }
 
     return ResponseWrapper.success(

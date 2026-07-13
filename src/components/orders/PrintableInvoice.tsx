@@ -1,6 +1,7 @@
 'use client';
 
 import { formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export interface InvoiceItem {
   id: string | number;
@@ -47,6 +48,7 @@ interface PrintableInvoiceProps {
 }
 
 export default function PrintableInvoice({ order, copyLabel, settings }: PrintableInvoiceProps) {
+  const { t } = useLanguage();
   const qrDataUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(
     `${typeof window !== 'undefined' ? window.location.origin : ''}/orders/${order.order_number}`
   )}`;
@@ -83,8 +85,10 @@ export default function PrintableInvoice({ order, copyLabel, settings }: Printab
           <div className="bg-zinc-900 text-white px-4 py-1 text-xs font-black rounded-lg inline-block uppercase mb-2">
             {copyLabel}
           </div>
-          <h2 className="text-xl font-black">HÓA ĐƠN BÁN HÀNG</h2>
-          <p className="text-sm font-bold text-zinc-500">Mã đơn: #{order.order_number}</p>
+          <h2 className="text-xl font-black">{t.invoice.title}</h2>
+          <p className="text-sm font-bold text-zinc-500">
+            {t.invoice.order_number} #{order.order_number}
+          </p>
           <p className="text-xs font-medium text-zinc-400">{formatDateTime(order.placed_at)}</p>
         </div>
       </div>
@@ -93,7 +97,7 @@ export default function PrintableInvoice({ order, copyLabel, settings }: Printab
       <div className="grid grid-cols-2 gap-8 mb-8 p-6 bg-zinc-50 rounded-2xl border border-zinc-100 text-left">
         <div className="space-y-2">
           <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-1">
-            Người nhận hàng
+            {t.invoice.recipient}
           </p>
           <p className="text-base font-black">{order.customer_name}</p>
           <p className="text-xs font-bold text-zinc-600">{order.delivery_phone}</p>
@@ -103,7 +107,7 @@ export default function PrintableInvoice({ order, copyLabel, settings }: Printab
         </div>
         <div className="space-y-2">
           <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-1">
-            Địa chỉ giao hàng
+            {t.invoice.shipping_address}
           </p>
           <p className="text-xs font-bold text-zinc-700 leading-relaxed">
             {order.delivery_address}
@@ -112,10 +116,8 @@ export default function PrintableInvoice({ order, copyLabel, settings }: Printab
             {order.delivery_district}, {order.delivery_city}
           </p>
           <p className="text-[10px] font-bold text-zinc-400 mt-2 uppercase">
-            Ghi chú:{' '}
-            <span className="text-zinc-600 normal-case">
-              Vui lòng kiểm tra hàng trước khi nhận.
-            </span>
+            {t.invoice.note}{' '}
+            <span className="text-zinc-600 normal-case">{t.invoice.note_value}</span>
           </p>
         </div>
       </div>
@@ -125,19 +127,19 @@ export default function PrintableInvoice({ order, copyLabel, settings }: Printab
         <thead>
           <tr className="border-b-2 border-zinc-900 text-left">
             <th className="pb-4 text-[10px] font-black uppercase tracking-widest text-zinc-400 text-left">
-              Sản phẩm
+              {t.invoice.product}
             </th>
             <th className="pb-4 text-center text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              Size/Màu
+              {t.invoice.size_color}
             </th>
             <th className="pb-4 text-center text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              SL
+              {t.invoice.quantity_short}
             </th>
             <th className="pb-4 text-right text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              Đơn giá
+              {t.invoice.unit_price}
             </th>
             <th className="pb-4 text-right text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              Thành tiền
+              {t.invoice.total_price}
             </th>
           </tr>
         </thead>
@@ -165,45 +167,48 @@ export default function PrintableInvoice({ order, copyLabel, settings }: Printab
       <div className="flex justify-end pt-6 border-t-2 border-zinc-900">
         <div className="w-64 space-y-3 text-left">
           <div className="flex justify-between text-xs font-bold text-zinc-500">
-            <span>Tổng tiền hàng:</span>
+            <span>{t.invoice.subtotal}</span>
             <span>{formatCurrency(order.subtotal)}</span>
           </div>
           <div className="flex justify-between text-xs font-bold text-zinc-500">
-            <span>Phí vận chuyển:</span>
+            <span>{t.invoice.shipping_fee}</span>
             <span>{formatCurrency(order.shipping_fee)}</span>
           </div>
           {Number(order.gift_wrap_cost) > 0 && (
             <div className="flex justify-between text-xs font-bold text-zinc-500">
-              <span>Phí gói quà:</span>
+              <span>{t.invoice.gift_wrap}</span>
               <span>{formatCurrency(order.gift_wrap_cost || 0)}</span>
             </div>
           )}
           {Number(order.tax) > 0 && (
             <div className="flex justify-between text-xs font-bold text-zinc-500">
-              <span>Thuế (VAT 10%):</span>
+              <span>{t.invoice.tax}</span>
               <span>{formatCurrency(order.tax || 0)}</span>
             </div>
           )}
           {Number(order.voucher_discount) > 0 && (
             <div className="flex justify-between text-xs font-black text-zinc-900 italic">
-              <span>Giảm giá Voucher{order.voucher_code ? ` (${order.voucher_code})` : ''}:</span>
+              <span>
+                {t.invoice.voucher_discount}
+                {order.voucher_code ? ` (${order.voucher_code})` : ''}:
+              </span>
               <span>-{formatCurrency(order.voucher_discount || 0)}</span>
             </div>
           )}
           {Number(order.giftcard_discount) > 0 && (
             <div className="flex justify-between text-xs font-black text-zinc-900 italic">
-              <span>Thẻ quà tặng:</span>
+              <span>{t.invoice.giftcard_discount}</span>
               <span>-{formatCurrency(order.giftcard_discount || 0)}</span>
             </div>
           )}
           {Number(order.membership_discount) > 0 && (
             <div className="flex justify-between text-xs font-black text-zinc-900 italic">
-              <span>Ưu đãi thành viên:</span>
+              <span>{t.invoice.member_discount}</span>
               <span>-{formatCurrency(order.membership_discount || 0)}</span>
             </div>
           )}
           <div className="flex justify-between text-lg font-black pt-3 border-t border-zinc-100">
-            <span>TỔNG CỘNG:</span>
+            <span>{t.invoice.total}</span>
             <span className="text-zinc-600">{formatCurrency(order.total)}</span>
           </div>
         </div>
@@ -212,7 +217,7 @@ export default function PrintableInvoice({ order, copyLabel, settings }: Printab
       {/* Signatures */}
       <div className="mt-12 flex justify-between items-end">
         <div className="text-center w-32 space-y-12">
-          <p className="text-[10px] font-black uppercase text-zinc-400">Người mua hàng</p>
+          <p className="text-[10px] font-black uppercase text-zinc-400">{t.invoice.buyer}</p>
           <div className="h-0.5 w-full bg-zinc-100" />
         </div>
         <div className="text-center space-y-2 flex flex-col items-center">
@@ -226,16 +231,16 @@ export default function PrintableInvoice({ order, copyLabel, settings }: Printab
             />
           </div>
           <p className="text-[8px] text-zinc-400 text-center font-bold">
-            QR Code
+            {t.invoice.qr_title}
             <br />
-            Truy xuất nhanh
+            {t.invoice.qr_desc}
           </p>
           <p className="text-[10px] font-black uppercase text-zinc-900 pt-1">
-            Cảm ơn bạn đã mua sắm!
+            {t.invoice.thank_you}
           </p>
         </div>
         <div className="text-center w-32 space-y-12">
-          <p className="text-[10px] font-black uppercase text-zinc-400">Người bán hàng</p>
+          <p className="text-[10px] font-black uppercase text-zinc-400">{t.invoice.seller}</p>
           <div className="h-0.5 w-full bg-zinc-100" />
         </div>
       </div>

@@ -14,8 +14,12 @@ import {
   Trophy,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function BirthdayPromoPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -60,7 +64,7 @@ export default function BirthdayPromoPage() {
             transition={{ delay: 0.4 }}
             className="text-3xl md:text-5xl lg:text-6xl font-extrabold mb-3 tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-zinc-100 to-amber-200"
           >
-            ƯU ĐÃI SINH NHẬT
+            {isEn ? 'BIRTHDAY OFFER' : 'ƯU ĐÃI SINH NHẬT'}
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
@@ -68,7 +72,9 @@ export default function BirthdayPromoPage() {
             transition={{ delay: 0.6 }}
             className="text-base md:text-lg lg:text-xl max-w-2xl text-zinc-300 font-medium"
           >
-            Chúc mừng sinh nhật! Nhận ngay voucher trị giá 200.000đ dành riêng cho bạn
+            {isEn
+              ? 'Happy Birthday! Get an exclusive 200,000₫ voucher just for you'
+              : 'Chúc mừng sinh nhật! Nhận ngay voucher trị giá 200.000đ dành riêng cho bạn'}
           </motion.p>
         </motion.div>
       </div>
@@ -82,7 +88,7 @@ export default function BirthdayPromoPage() {
             viewport={{ once: true }}
             className="text-2xl md:text-3xl lg:text-4xl font-extrabold mb-6 md:mb-8 text-center text-zinc-950 tracking-tight"
           >
-            Quà Tặng Sinh Nhật Của Bạn
+            {isEn ? 'Your Birthday Gifts' : 'Quà Tặng Sinh Nhật Của Bạn'}
           </motion.h2>
           <motion.div
             variants={containerVariants}
@@ -102,8 +108,12 @@ export default function BirthdayPromoPage() {
               <div className="text-4xl md:text-5xl mb-2 font-black text-zinc-950 tracking-tight">
                 200K
               </div>
-              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">Voucher Độc Quyền</h3>
-              <p className="text-sm text-zinc-500 font-medium">Áp dụng cho đơn từ 1.000.000đ</p>
+              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">
+                {isEn ? 'Exclusive Voucher' : 'Voucher Độc Quyền'}
+              </h3>
+              <p className="text-sm text-zinc-500 font-medium">
+                {isEn ? 'Applied for orders from 1,000,000₫' : 'Áp dụng cho đơn từ 1.000.000đ'}
+              </p>
             </motion.div>
             <motion.div
               variants={itemVariants}
@@ -113,8 +123,14 @@ export default function BirthdayPromoPage() {
               <div className="mb-4 text-emerald-600 bg-emerald-50 w-16 h-16 rounded-2xl flex justify-center items-center mx-auto border border-emerald-100">
                 <Gift size={32} strokeWidth={2} />
               </div>
-              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">Quà Đặc Biệt</h3>
-              <p className="text-sm text-zinc-500 font-medium">Tặng vớ hoặc túi vải cao cấp Nike</p>
+              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">
+                {isEn ? 'Special Gift' : 'Quà Đặc Biệt'}
+              </h3>
+              <p className="text-sm text-zinc-500 font-medium">
+                {isEn
+                  ? 'Free socks or a premium Nike tote bag'
+                  : 'Tặng vớ hoặc túi vải cao cấp Nike'}
+              </p>
             </motion.div>
             <motion.div
               variants={itemVariants}
@@ -124,9 +140,13 @@ export default function BirthdayPromoPage() {
               <div className="mb-4 text-purple-600 bg-purple-50 w-16 h-16 rounded-2xl flex justify-center items-center mx-auto border border-purple-100">
                 <Sparkles size={32} strokeWidth={2} />
               </div>
-              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">Điểm Thưởng x2</h3>
+              <h3 className="text-lg md:text-xl font-bold mb-2 text-zinc-900">
+                {isEn ? 'Double Points (2x)' : 'Điểm Thưởng x2'}
+              </h3>
               <p className="text-sm text-zinc-500 font-medium">
-                Tích điểm gấp đôi trong suốt tháng sinh nhật
+                {isEn
+                  ? 'Earn double points during your birthday month'
+                  : 'Tích điểm gấp đôi trong suốt tháng sinh nhật'}
               </p>
             </motion.div>
           </motion.div>
@@ -138,16 +158,22 @@ export default function BirthdayPromoPage() {
             viewport={{ once: true }}
             className="bg-zinc-50 rounded-2xl p-6 md:p-10 mb-8 border border-zinc-200/80"
           >
-            <h2 className="text-2xl md:text-3xl font-bold mb-6 text-zinc-950">Cách Nhận Ưu Đãi</h2>
+            <h2 className="text-2xl md:text-3xl font-bold mb-6 text-zinc-950">
+              {isEn ? 'How to Claim Your Offer' : 'Cách Nhận Ưu Đãi'}
+            </h2>
             <ol className="space-y-4 text-sm md:text-base">
               <li className="flex gap-4">
                 <span className="flex-shrink-0 w-8 h-8 bg-black text-white rounded-full flex items-center justify-center font-bold text-sm shadow-xs">
                   1
                 </span>
                 <div>
-                  <strong className="text-zinc-900">Đăng ký làm thành viên TOAN Store</strong>
+                  <strong className="text-zinc-900">
+                    {isEn ? 'Register as a TOAN Store member' : 'Đăng ký làm thành viên TOAN Store'}
+                  </strong>
                   <p className="text-zinc-600 mt-0.5">
-                    Cập nhật đầy đủ thông tin cá nhân, đặc biệt là ngày sinh của bạn
+                    {isEn
+                      ? 'Keep your personal details up-to-date, especially your date of birth'
+                      : 'Cập nhật đầy đủ thông tin cá nhân, đặc biệt là ngày sinh của bạn'}
                   </p>
                 </div>
               </li>
@@ -156,9 +182,13 @@ export default function BirthdayPromoPage() {
                   2
                 </span>
                 <div>
-                  <strong className="text-zinc-900">Nhận email chúc mừng</strong>
+                  <strong className="text-zinc-900">
+                    {isEn ? 'Receive greeting email' : 'Nhận email chúc mừng'}
+                  </strong>
                   <p className="text-zinc-600 mt-0.5">
-                    Vào ngày sinh nhật, bạn sẽ nhận email chúc mừng kèm mã voucher cá nhân
+                    {isEn
+                      ? 'On your birthday, you will receive a greeting email with your personal voucher code'
+                      : 'Vào ngày sinh nhật, bạn sẽ nhận email chúc mừng kèm mã voucher cá nhân'}
                   </p>
                 </div>
               </li>
@@ -167,9 +197,13 @@ export default function BirthdayPromoPage() {
                   3
                 </span>
                 <div>
-                  <strong className="text-zinc-900">Sử dụng voucher</strong>
+                  <strong className="text-zinc-900">
+                    {isEn ? 'Use the voucher' : 'Sử dụng voucher'}
+                  </strong>
                   <p className="text-zinc-600 mt-0.5">
-                    Áp dụng mã voucher khi thanh toán trong vòng 30 ngày
+                    {isEn
+                      ? 'Apply your voucher code at checkout within 30 days'
+                      : 'Áp dụng mã voucher khi thanh toán trong vòng 30 ngày'}
                   </p>
                 </div>
               </li>
@@ -178,9 +212,13 @@ export default function BirthdayPromoPage() {
                   4
                 </span>
                 <div>
-                  <strong className="text-zinc-900">Nhận quà và điểm thưởng</strong>
+                  <strong className="text-zinc-900">
+                    {isEn ? 'Get gifts & double points' : 'Nhận quà và điểm thưởng'}
+                  </strong>
                   <p className="text-zinc-600 mt-0.5">
-                    Nhận quà tặng kèm đơn hàng và tích điểm gấp đôi suốt tháng sinh nhật
+                    {isEn
+                      ? 'Get a free gift with your order and double points all month long'
+                      : 'Nhận quà tặng kèm đơn hàng và tích điểm gấp đôi suốt tháng sinh nhật'}
                   </p>
                 </div>
               </li>
@@ -197,35 +235,61 @@ export default function BirthdayPromoPage() {
           >
             <div className="flex items-center gap-3 mb-6">
               <PartyPopper className="text-amber-400" size={32} />
-              <h3 className="text-xl md:text-2xl font-bold">Đặc Quyền Tháng Sinh Nhật</h3>
+              <h3 className="text-xl md:text-2xl font-bold">
+                {isEn ? 'Birthday Month Privileges' : 'Đặc Quyền Tháng Sinh Nhật'}
+              </h3>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="flex items-start gap-3.5">
                 <HeartHandshake className="text-amber-400 shrink-0 mt-0.5" size={24} />
                 <div>
-                  <strong className="block mb-0.5 text-zinc-100">Ưu tiên hỗ trợ</strong>
-                  <p className="text-sm text-zinc-400">Được ưu tiên xử lý yêu cầu hỗ trợ 24/7</p>
+                  <strong className="block mb-0.5 text-zinc-100">
+                    {isEn ? 'Priority Support' : 'Ưu tiên hỗ trợ'}
+                  </strong>
+                  <p className="text-sm text-zinc-400">
+                    {isEn
+                      ? 'Get priority support handling 24/7'
+                      : 'Được ưu tiên xử lý yêu cầu hỗ trợ 24/7'}
+                  </p>
                 </div>
               </div>
               <div className="flex items-start gap-3.5">
                 <Package className="text-amber-400 shrink-0 mt-0.5" size={24} />
                 <div>
-                  <strong className="block mb-0.5 text-zinc-100">Giao hàng ưu tiên</strong>
-                  <p className="text-sm text-zinc-400">Giao hàng nhanh trong 24h nội thành</p>
+                  <strong className="block mb-0.5 text-zinc-100">
+                    {isEn ? 'Priority Delivery' : 'Giao hàng ưu tiên'}
+                  </strong>
+                  <p className="text-sm text-zinc-400">
+                    {isEn
+                      ? 'Fast 24h delivery within city areas'
+                      : 'Giao hàng nhanh trong 24h nội thành'}
+                  </p>
                 </div>
               </div>
               <div className="flex items-start gap-3.5">
                 <Target className="text-amber-400 shrink-0 mt-0.5" size={24} />
                 <div>
-                  <strong className="block mb-0.5 text-zinc-100">Sản phẩm độc quyền</strong>
-                  <p className="text-sm text-zinc-400">Được mua sản phẩm limited edition</p>
+                  <strong className="block mb-0.5 text-zinc-100">
+                    {isEn ? 'Exclusive Products' : 'Sản phẩm độc quyền'}
+                  </strong>
+                  <p className="text-sm text-zinc-400">
+                    {isEn
+                      ? 'Eligible to buy limited edition products'
+                      : 'Được mua sản phẩm limited edition'}
+                  </p>
                 </div>
               </div>
               <div className="flex items-start gap-3.5">
                 <Gift className="text-amber-400 shrink-0 mt-0.5" size={24} />
                 <div>
-                  <strong className="block mb-0.5 text-zinc-100">Gói quà miễn phí</strong>
-                  <p className="text-sm text-zinc-400">Gói quà đẹp miễn phí cho đơn hàng</p>
+                  <strong className="block mb-0.5 text-zinc-100">
+                    {isEn ? 'Free Gift Wrapping' : 'Gói quà miễn phí'}
+                  </strong>
+                  <p className="text-sm text-zinc-400">
+                    {isEn
+                      ? 'Free beautiful gift wrap for your order'
+                      : 'Gói quà đẹp miễn phí cho đơn hàng'}
+                  </p>
                 </div>
               </div>
             </div>
@@ -239,16 +303,34 @@ export default function BirthdayPromoPage() {
             className="border-t border-zinc-200 pt-8"
           >
             <h3 className="text-lg md:text-xl font-bold mb-4 text-zinc-900">
-              Điều Kiện & Điều Khoản
+              {isEn ? 'Terms & Conditions' : 'Điều Kiện & Điều Khoản'}
             </h3>
             <ul className="space-y-2 text-sm md:text-base text-zinc-600 font-medium">
-              <li>• Áp dụng cho tất cả thành viên TOAN Store có cập nhật ngày sinh</li>
-              <li>• Voucher 200.000đ áp dụng cho đơn hàng từ 1.000.000đ trở lên</li>
-              <li>• Voucher có hiệu lực 30 ngày kể từ ngày sinh nhật</li>
-              <li>• Điểm thưởng gấp đôi áp dụng cho tất cả đơn hàng trong tháng sinh nhật</li>
-              <li>• Quà tặng được giao kèm đơn hàng, không áp dụng cho đơn hàng dưới 500.000đ</li>
-              <li>• Không kết hợp với các chương trình khuyến mãi khác trừ tích điểm</li>
-              <li>• Mỗi tài khoản chỉ nhận 1 voucher sinh nhật/năm</li>
+              {isEn ? (
+                <>
+                  <li>• Applicable for all TOAN Store members with updated birthdate</li>
+                  <li>• 200,000₫ voucher applies to orders of 1,000,000₫ or more</li>
+                  <li>• Voucher is valid for 30 days starting from your birthday</li>
+                  <li>• Double points apply to all orders placed during your birthday month</li>
+                  <li>
+                    • Free gift is shipped with order, not applicable for orders below 500,000₫
+                  </li>
+                  <li>• Cannot be combined with other promotions except points system</li>
+                  <li>• Only one birthday voucher is issued per account per year</li>
+                </>
+              ) : (
+                <>
+                  <li>• Áp dụng cho tất cả thành viên TOAN Store có cập nhật ngày sinh</li>
+                  <li>• Voucher 200.000đ áp dụng cho đơn hàng từ 1.000.000đ trở lên</li>
+                  <li>• Voucher có hiệu lực 30 ngày kể từ ngày sinh nhật</li>
+                  <li>• Điểm thưởng gấp đôi áp dụng cho tất cả đơn hàng trong tháng sinh nhật</li>
+                  <li>
+                    • Quà tặng được giao kèm đơn hàng, không áp dụng cho đơn hàng dưới 500.000đ
+                  </li>
+                  <li>• Không kết hợp với các chương trình khuyến mãi khác trừ tích điểm</li>
+                  <li>• Mỗi tài khoản chỉ nhận 1 voucher sinh nhật/năm</li>
+                </>
+              )}
             </ul>
           </motion.div>
 
@@ -263,14 +345,32 @@ export default function BirthdayPromoPage() {
               href="/sign-up"
               className="inline-block bg-black text-white hover:bg-zinc-800 px-10 md:px-14 py-4 rounded-full font-bold transition-all text-base shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98]"
             >
-              Đăng Ký Ngay Để Nhận Ưu Đãi
+              {isEn ? 'Register Now to Get Offers' : 'Đăng Ký Ngay Để Nhận Ưu Đãi'}
             </Link>
             <p className="mt-4 text-sm text-zinc-500 font-medium">
-              Đã có tài khoản?{' '}
-              <Link href="/sign-in" className="text-black font-bold underline underline-offset-4">
-                Đăng nhập
-              </Link>{' '}
-              để cập nhật ngày sinh
+              {isEn ? (
+                <>
+                  Already have an account?{' '}
+                  <Link
+                    href="/sign-in"
+                    className="text-black font-bold underline underline-offset-4"
+                  >
+                    Log in
+                  </Link>{' '}
+                  to update your birthdate
+                </>
+              ) : (
+                <>
+                  Đã có tài khoản?{' '}
+                  <Link
+                    href="/sign-in"
+                    className="text-black font-bold underline underline-offset-4"
+                  >
+                    Đăng nhập
+                  </Link>{' '}
+                  để cập nhật ngày sinh
+                </>
+              )}
             </p>
           </motion.div>
         </div>

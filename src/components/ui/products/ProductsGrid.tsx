@@ -390,13 +390,15 @@ const ProductsGrid = ({
                 <div className="flex justify-center py-6">
                   <div className="flex items-center gap-3 text-gray-500 bg-white dark:bg-zinc-900 px-4 py-2 rounded-full shadow-sm border border-gray-100 dark:border-zinc-800">
                     <div className="w-5 h-5 border-2 border-gray-300 dark:border-zinc-700 border-t-black dark:border-t-white rounded-full animate-spin" />
-                    <span className="text-sm font-medium">Đang tải thêm...</span>
+                    <span className="text-sm font-medium">{t.plp.loading_more}</span>
                   </div>
                 </div>
               )}
               {pagination.page >= pagination.totalPages && products.length > 0 && (
                 <p className="text-center text-sm text-gray-400 py-8">
-                  Đã hiển thị tất cả {pagination.total} sản phẩm
+                  {t.plp.showing_all
+                    ? t.plp.showing_all.replace('{count}', String(pagination.total))
+                    : `Đã hiển thị tất cả ${pagination.total} sản phẩm`}
                 </p>
               )}
             </div>

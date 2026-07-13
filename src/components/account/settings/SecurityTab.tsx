@@ -23,6 +23,7 @@ interface SecurityTabProps {
   setIsPasswordModalOpen: (val: boolean) => void;
   setMessage: (msg: string) => void;
   setLoading: (val: boolean) => void;
+  t: any;
 }
 
 export default function SecurityTab({
@@ -41,6 +42,7 @@ export default function SecurityTab({
   setIsPasswordModalOpen,
   setMessage,
   setLoading,
+  t,
 }: SecurityTabProps) {
   const containerVariants = {
     hidden: { opacity: 0, y: 10 },
@@ -59,6 +61,8 @@ export default function SecurityTab({
     visible: { opacity: 1, x: 0 },
   };
 
+  const isEn = t.securityTab.title === 'Security';
+
   return (
     <motion.div
       initial="hidden"
@@ -66,7 +70,7 @@ export default function SecurityTab({
       variants={containerVariants}
       className="max-w-2xl"
     >
-      <h2 className="text-2xl font-bold mb-8">Bảo mật</h2>
+      <h2 className="text-2xl font-bold mb-8">{t.securityTab.title}</h2>
 
       <div className="space-y-6">
         {/* 2FA Section */}
@@ -79,7 +83,7 @@ export default function SecurityTab({
               <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
                 <Shield size={20} />
               </div>
-              <h3 className="text-lg font-bold">Xác thực 2 bước (2FA)</h3>
+              <h3 className="text-lg font-bold">{t.securityTab.twoFactor}</h3>
             </div>
             <Switch
               checked={!!user?.two_factor_enabled}
@@ -92,16 +96,13 @@ export default function SecurityTab({
               disabled={loading}
             />
           </div>
-          <p className="text-sm text-gray-500 pr-12">
-            Bảo vệ tài khoản của bạn bằng cách yêu cầu mã xác thực gửi qua email mỗi khi đăng nhập
-            từ thiết bị mới.
-          </p>
+          <p className="text-sm text-gray-500 pr-12">{t.securityTab.twoFactorDesc}</p>
           <div className="mt-4 flex items-center gap-2">
             <span
               className={`w-2 h-2 rounded-full ${user?.two_factor_enabled ? 'bg-zinc-500' : 'bg-gray-300'}`}
             />
             <span className="text-sm font-medium text-gray-600">
-              {user?.two_factor_enabled ? 'Đang kích hoạt' : 'Chưa kích hoạt'}
+              {user?.two_factor_enabled ? t.securityTab.active : t.securityTab.inactive}
             </span>
           </div>
         </motion.div>
@@ -115,14 +116,12 @@ export default function SecurityTab({
             <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
               <Lock size={20} />
             </div>
-            <h3 className="text-lg font-bold">Mật khẩu</h3>
+            <h3 className="text-lg font-bold">{t.securityTab.password}</h3>
           </div>
-          <p className="text-sm text-gray-500 mb-6">
-            Cập nhật mật khẩu thường xuyên để tăng cường bảo mật cho tài khoản.
-          </p>
+          <p className="text-sm text-gray-500 mb-6">{t.securityTab.passwordDesc}</p>
           <Link href="/account/change-password">
             <button className="px-8 py-3 border-2 border-black rounded-full font-bold hover:bg-black hover:text-white transition-all active:scale-95">
-              Đổi mật khẩu
+              {t.securityTab.btnChangePassword}
             </button>
           </Link>
         </motion.div>
@@ -137,13 +136,13 @@ export default function SecurityTab({
               <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
                 <Monitor size={20} />
               </div>
-              <h3 className="text-lg font-bold">Thiết bị đang hoạt động</h3>
+              <h3 className="text-lg font-bold">{t.securityTab.activeDevices}</h3>
             </div>
             <button
               onClick={loadSessions}
               className="text-sm font-bold text-gray-400 hover:text-black transition-colors underline decoration-2 underline-offset-4"
             >
-              Làm mới
+              {t.securityTab.refresh}
             </button>
           </div>
 
@@ -156,7 +155,7 @@ export default function SecurityTab({
           ) : sessions.length === 0 ? (
             <div className="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
               <p className="text-sm text-gray-400 italic font-medium">
-                Không có dữ liệu thiết bị khác
+                {t.securityTab.noOtherDevices}
               </p>
             </div>
           ) : (
@@ -176,7 +175,9 @@ export default function SecurityTab({
                         {s.browser} · IP: {s.ip}
                       </p>
                       <p className="text-[10px] text-gray-400 mt-0.5 uppercase tracking-wider">
-                        {s.loginAt ? new Date(s.loginAt).toLocaleString('vi-VN') : '-'}
+                        {s.loginAt
+                          ? new Date(s.loginAt).toLocaleString(isEn ? 'en-US' : 'vi-VN')
+                          : '-'}
                       </p>
                     </div>
                   </div>
@@ -185,7 +186,7 @@ export default function SecurityTab({
                     disabled={revokingSession === s.id}
                     className="text-xs font-bold text-zinc-600 hover:bg-zinc-600 hover:text-white transition-all px-4 py-2 border border-zinc-100 rounded-full hover:shadow-md disabled:bg-gray-100 disabled:text-gray-400"
                   >
-                    {revokingSession === s.id ? '...' : 'Thu hồi'}
+                    {revokingSession === s.id ? t.securityTab.revoking : t.securityTab.revoke}
                   </button>
                 </div>
               ))}
@@ -202,20 +203,16 @@ export default function SecurityTab({
             <div className="p-2.5 bg-white rounded-xl group-hover:bg-zinc-600 group-hover:text-white transition-colors shadow-sm">
               <Power size={20} />
             </div>
-            <h3 className="text-lg font-bold">An toàn tối đa</h3>
+            <h3 className="text-lg font-bold">{t.securityTab.maxSafety}</h3>
           </div>
-          <p className="text-sm text-zinc-700 mb-6 font-medium">
-            Bạn bị mất máy hoặc nghi ngờ tài khoản bị lộ? Hãy dùng tính năng này để đăng xuất khỏi
-            TẤT CẢ các thiết bị ngay lập tức.
-          </p>
+          <p className="text-sm text-zinc-700 mb-6 font-medium">{t.securityTab.maxSafetyDesc}</p>
           <button
             onClick={async () => {
               setConfirmConfig({
-                title: 'Đăng xuất khỏi tất cả thiết bị',
-                message:
-                  'Hệ thống sẽ ép buộc đăng xuất trên mọi thiết bị hiện tại (bao gồm cả trình duyệt này). Bạn sẽ cần đăng nhập lại.',
-                confirmText: 'Đăng xuất ngay',
-                cancelText: 'Hủy',
+                title: t.securityTab.logoutAllTitle,
+                message: t.securityTab.logoutAllConfirm,
+                confirmText: t.securityTab.btnLogoutAllConfirm,
+                cancelText: t.securityTab.btnCancel,
                 danger: true,
                 onConfirm: async () => {
                   setIsConfirmModalOpen(false);
@@ -224,14 +221,13 @@ export default function SecurityTab({
                     const res = await fetch('/api/auth/logout-all', { method: 'POST' });
                     const data = await res.json();
                     if (data.success) {
-                      window.location.href =
-                        '/login?message=Thành công đăng xuất khỏi tất cả thiết bị';
+                      window.location.href = `/login?message=${encodeURIComponent(t.securityTab.logoutSuccess)}`;
                     } else {
-                      setMessage(data.message || 'Lỗi khi đăng xuất');
+                      setMessage(data.message || t.securityTab.logoutFailed);
                     }
                   } catch (e) {
                     console.error(e);
-                    setMessage('Có lỗi xảy ra. Vui lòng thử lại sau.');
+                    setMessage(t.securityTab.logoutError);
                   } finally {
                     setLoading(false);
                   }
@@ -240,9 +236,9 @@ export default function SecurityTab({
               setIsConfirmModalOpen(true);
             }}
             disabled={loading}
-            className="w-full sm:w-auto px-6 py-4 bg-zinc-600 text-white rounded-full font-bold hover:bg-zinc-700 transition-all active:scale-95 shadow-lg shadow-zinc-200 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-6 py-4 bg-red-600 text-white rounded-full font-bold hover:bg-red-700 transition-all active:scale-95 shadow-lg shadow-red-200 flex items-center justify-center gap-2"
           >
-            <span>Đăng xuất tất cả thiết bị</span>
+            <span>{t.securityTab.btnLogoutAll}</span>
           </button>
         </motion.div>
       </div>

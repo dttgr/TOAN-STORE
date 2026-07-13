@@ -7,7 +7,7 @@ import { notFound } from 'next/navigation';
 import { ProductReviews } from '@/components/reviews/ProductReviews';
 import { SimilarProducts } from '@/components/product/SimilarProducts';
 
-export const revalidate = 60; // ISR: Revalidate page every 60 seconds
+export const dynamic = 'force-dynamic';
 
 interface Props {
   params: Promise<{ slug: string }>;

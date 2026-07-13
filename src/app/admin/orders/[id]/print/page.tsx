@@ -159,28 +159,66 @@ export default function OrderPrintPage({ params }: { params: Promise<{ id: strin
   };
 
   return (
-    <div className="bg-white min-h-screen py-6 px-4">
-      <div className="max-w-4xl mx-auto space-y-8">
+    <div className="bg-white min-h-screen">
+      {/* Screen preview */}
+      <div className="print:hidden py-6 px-4">
+        <div className="max-w-4xl mx-auto space-y-8">
+          <PrintableInvoice order={invoiceData} copyLabel="LIÊN 1: LƯU KHO" settings={settings} />
+          <div className="h-px border-b-2 border-dashed border-zinc-300 my-8" />
+          <PrintableInvoice
+            order={invoiceData}
+            copyLabel="LIÊN 2: KHÁCH HÀNG"
+            settings={settings}
+          />
+        </div>
+      </div>
+
+      {/* Print layout — only visible during printing */}
+      <div className="hidden print:block print-layout-root">
         <PrintableInvoice order={invoiceData} copyLabel="LIÊN 1: LƯU KHO" settings={settings} />
-        <div className="h-px border-b-2 border-dashed border-zinc-300 my-8 print:hidden" />
-        <div className="hidden print:block print-page-break" />
+        <div className="page-break" />
         <PrintableInvoice order={invoiceData} copyLabel="LIÊN 2: KHÁCH HÀNG" settings={settings} />
       </div>
 
       <style jsx global>{`
         @media print {
-          body {
-            background: white !important;
-            padding: 0 !important;
-            margin: 0 !important;
+          /* Hide EVERYTHING else in the page layout */
+          header,
+          footer,
+          nav,
+          aside,
+          .no-print {
+            display: none !important;
           }
+
           @page {
             size: A4;
-            margin: 10mm;
+            margin: 0mm; /* Let the component handle internal padding */
           }
-          .print-page-break {
-            page-break-before: always;
-            break-before: page;
+
+          body {
+            background-color: #fff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
+          .print-layout-root {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            z-index: 9999;
+          }
+
+          .page-break {
+            display: block;
+            page-break-after: always;
+            break-after: page;
+            height: 0;
+            overflow: hidden;
+            border: none;
           }
         }
       `}</style>

@@ -129,7 +129,9 @@ export default function ContactPage() {
                     <p className="font-medium text-xs text-zinc-500 uppercase">
                       {t.contact.working_hours}
                     </p>
-                    <p className="font-medium text-zinc-800">{siteSettings.store_working_hours}</p>
+                    <p className="font-medium text-zinc-800">
+                      {siteSettings.store_working_hours || 'Thứ 2 - Chủ Nhật: 8:00 - 22:00'}
+                    </p>
                   </div>
                 </div>
               )}

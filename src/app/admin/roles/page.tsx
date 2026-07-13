@@ -6,6 +6,7 @@ import { Shield, Key, Plus, Edit, Trash2, CheckCircle2, XCircle, History } from 
 import { toast } from 'react-hot-toast';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Permission {
   id: number;
@@ -21,6 +22,9 @@ interface Role {
 }
 
 export default function RolesManagementPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.roles;
+
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,7 +72,7 @@ export default function RolesManagementPage() {
       if (permData.success) setPermissions(permData.data);
     } catch (error) {
       console.error('Error fetching data:', error);
-      toast.error('Không thể tải dữ liệu phân quyền');
+      toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
     }
@@ -113,38 +117,33 @@ export default function RolesManagementPage() {
       const data = await res.json();
 
       if (data.success) {
-        toast.success(isEditing ? 'Đã cập nhật vai trò' : 'Đã tạo vai trò mới');
+        toast.success(isEditing ? t.toastUpdateSuccess : t.toastCreateSuccess);
         setShowModal(false);
         fetchData();
       } else {
-        toast.error(data.message || data.error || 'Thao tác thất bại');
+        toast.error(data.message || data.error || t.toastSaveFail);
       }
     } catch (error) {
       console.error('Error saving role:', error);
-      toast.error('Lỗi hệ thống');
+      toast.error(t.toastSysError);
     }
   };
 
   const handleDeleteRole = async (id: number) => {
-    if (
-      !confirm(
-        'Bạn có chắc chắn muốn xóa vai trò này? Nhân viên thuộc vai trò này sẽ mất các quyền hạn tương ứng.'
-      )
-    )
-      return;
+    if (!confirm(t.toastDeleteConfirm)) return;
 
     try {
       const res = await fetch(`/api/admin/roles/${id}`, { method: 'DELETE' });
       if (res.ok) {
-        toast.success('Đã xóa vai trò');
+        toast.success(t.toastDeleteSuccess);
         fetchData();
       } else {
         const data = await res.json();
-        toast.error(data.message || data.error || 'Lỗi khi xóa');
+        toast.error(data.message || data.error || t.toastDeleteFail);
       }
     } catch (error) {
       console.error('Error deleting role:', error);
-      toast.error('Lỗi hệ thống');
+      toast.error(t.toastSysError);
     }
   };
 
@@ -153,12 +152,8 @@ export default function RolesManagementPage() {
       <div className="space-y-6 pb-20">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">
-              Vai trò & Quyền hạn
-            </h1>
-            <p className="text-zinc-500 mt-1">
-              Cấu hình các nhóm quyền (Roles) và gán cho nhân viên.
-            </p>
+            <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">{t.title}</h1>
+            <p className="text-zinc-500 mt-1">{t.subtitle}</p>
           </div>
           <HasPermission do="write:roles">
             <button
@@ -166,7 +161,7 @@ export default function RolesManagementPage() {
               className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
             >
               <Plus className="w-5 h-5" />
-              Tạo vai trò mới
+              {t.btnAddNew}
             </button>
           </HasPermission>
         </div>
@@ -174,7 +169,7 @@ export default function RolesManagementPage() {
         {/* Roles List */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {loading ? (
-            <div className="col-span-full py-20 text-center">Đang tải dữ liệu...</div>
+            <div className="col-span-full py-20 text-center">{t.loading}</div>
           ) : (
             roles.map((role) => (
               <div
@@ -191,7 +186,7 @@ export default function RolesManagementPage() {
                         <button
                           onClick={() => openLogs(role.id, role.name)}
                           className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
-                          title="Nhật ký thay đổi"
+                          title={t.tooltipHistory}
                         >
                           <History className="w-4 h-4" />
                         </button>
@@ -200,7 +195,7 @@ export default function RolesManagementPage() {
                         <button
                           onClick={() => handleOpenModal(role)}
                           className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
-                          title="Chỉnh sửa"
+                          title={t.tooltipEdit}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
@@ -210,7 +205,7 @@ export default function RolesManagementPage() {
                           <button
                             onClick={() => handleDeleteRole(role.id)}
                             className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
-                            title="Xóa"
+                            title={t.tooltipDelete}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -223,13 +218,13 @@ export default function RolesManagementPage() {
                     {role.name.replace('_', ' ')}
                   </h3>
                   <p className="text-sm text-zinc-500 mt-1 line-clamp-2 min-h-[40px]">
-                    {role.description || 'Không có mô tả.'}
+                    {role.description || t.noDesc}
                   </p>
 
                   <div className="mt-6 pt-6 border-t border-gray-50">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">
-                        Quyền hạn
+                        {t.permissionsLabel}
                       </span>
                       <span className="text-xs font-bold px-2 py-1 bg-zinc-100 rounded-md">
                         {role.permissions.length}
@@ -246,7 +241,7 @@ export default function RolesManagementPage() {
                       ))}
                       {role.permissions.length > 5 && (
                         <span className="text-[10px] font-bold px-2 py-0.5 text-gray-400 italic">
-                          +{role.permissions.length - 5} nữa
+                          {t.andMore.replace('{count}', String(role.permissions.length - 5))}
                         </span>
                       )}
                     </div>
@@ -261,22 +256,19 @@ export default function RolesManagementPage() {
         {!loading && permissions.length === 0 && (
           <div className="bg-zinc-50 border border-zinc-100 rounded-2xl p-8 text-center max-w-2xl mx-auto">
             <Key className="w-12 h-12 text-zinc-500 mx-auto mb-4" />
-            <h2 className="text-xl font-bold text-zinc-900">Chưa có danh sách Quyền hạn</h2>
-            <p className="text-zinc-700 mt-2">
-              Hệ thống cần khởi tạo danh sách các quyền cơ bản (ví dụ: read:products, write:orders)
-              trước khi bạn có thể tạo Role.
-            </p>
+            <h2 className="text-xl font-bold text-zinc-900">{t.initTitle}</h2>
+            <p className="text-zinc-700 mt-2">{t.initDesc}</p>
             <button
               className="mt-6 px-6 py-3 bg-zinc-900 text-white rounded-xl font-bold hover:bg-zinc-800 transition-all shadow-md shadow-zinc-900/10"
               onClick={async () => {
                 const res = await fetch('/api/admin/permissions/seed', { method: 'POST' });
                 if (res.ok) {
-                  toast.success('Đã khởi tạo thành công');
+                  toast.success(t.toastInitSuccess);
                   fetchData();
                 }
               }}
             >
-              Khởi tạo mặc định
+              {t.btnInitDefault}
             </button>
           </div>
         )}
@@ -288,7 +280,7 @@ export default function RolesManagementPage() {
           <div className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-6 border-b border-gray-100 flex items-center justify-between">
               <h3 className="text-xl font-bold">
-                {editingRole ? 'Chỉnh sửa Vai trò' : 'Tạo Vai trò mới'}
+                {editingRole ? t.modalEditTitle : t.modalAddTitle}
               </h3>
               <button
                 onClick={() => setShowModal(false)}
@@ -303,7 +295,7 @@ export default function RolesManagementPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
                     <label className="block text-sm font-bold text-zinc-700 mb-2 uppercase tracking-wide">
-                      Tên vai trò (Slug)
+                      {t.labelRoleName}
                     </label>
                     <input
                       type="text"
@@ -315,19 +307,19 @@ export default function RolesManagementPage() {
                           name: e.target.value.toLowerCase().replace(/\s+/g, '_'),
                         })
                       }
-                      placeholder="e.g. content_editor"
+                      placeholder={t.placeholderRoleName}
                       className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all"
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-zinc-700 mb-2 uppercase tracking-wide">
-                      Mô tả
+                      {t.labelDesc}
                     </label>
                     <input
                       type="text"
                       value={form.description}
                       onChange={(e) => setForm({ ...form, description: e.target.value })}
-                      placeholder="e.g. Quản lý nội dung bài viết và hình ảnh"
+                      placeholder={t.placeholderDesc}
                       className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all"
                     />
                   </div>
@@ -336,10 +328,10 @@ export default function RolesManagementPage() {
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <label className="block text-sm font-bold text-zinc-700 uppercase tracking-wide">
-                      Phân quyền chi tiết
+                      {t.detailPermLabel}
                     </label>
                     <span className="text-xs text-gray-400 italic">
-                      Đã chọn {form.permissionIds.length} quyền
+                      {t.selectedCount.replace('{count}', String(form.permissionIds.length))}
                     </span>
                   </div>
 
@@ -378,13 +370,13 @@ export default function RolesManagementPage() {
                   onClick={() => setShowModal(false)}
                   className="flex-1 px-6 py-3 border border-zinc-200 rounded-xl font-bold text-zinc-600 hover:bg-zinc-50 transition-colors"
                 >
-                  Hủy bỏ
+                  {t.btnCancel}
                 </button>
                 <button
                   type="submit"
                   className="flex-1 px-6 py-3 bg-black text-white rounded-xl font-bold hover:bg-zinc-800 shadow-xl shadow-zinc-200 transition-all border border-black"
                 >
-                  {editingRole ? 'Lưu thay đổi' : 'Xác nhận tạo Role'}
+                  {editingRole ? t.btnSubmitSave : t.btnSubmitCreate}
                 </button>
               </div>
             </form>
@@ -397,7 +389,7 @@ export default function RolesManagementPage() {
         onClose={() => setLogModal({ ...logModal, isOpen: false })}
         entityType="roles"
         entityId={logModal.roleId || ''}
-        title={`Vai trò: ${logModal.roleName}`}
+        title={t.title + ': ' + logModal.roleName}
       />
     </AdminLayout>
   );

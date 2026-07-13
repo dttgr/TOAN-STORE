@@ -158,9 +158,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json();
     const { username, email, fullName, password, roleId } = body;
 
+    const { hashEmail, encrypt, decrypt } = await import('@/lib/security/encryption');
+
     const updates: any = {};
     if (username !== undefined) updates.username = username;
-    if (email !== undefined) updates.email = email;
+    if (email !== undefined) {
+      updates.email = '***';
+      updates.emailHash = hashEmail(email);
+      updates.emailEncrypted = encrypt(email);
+      updates.isEncrypted = 1;
+    }
     if (fullName !== undefined) updates.fullName = fullName;
     if (roleId !== undefined) updates.roleId = parseInt(roleId);
 
@@ -175,6 +182,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       .select({
         username: adminUsers.username,
         email: adminUsers.email,
+        emailEncrypted: adminUsers.emailEncrypted,
+        isEncrypted: adminUsers.isEncrypted,
         fullName: adminUsers.fullName,
         roleId: adminUsers.roleId,
       })
@@ -185,6 +194,19 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (!oldData) {
       return ResponseWrapper.notFound('Staff user not found');
     }
+
+    // Decrypt old email for clean logging
+    const resolvedOldEmail =
+      oldData.isEncrypted && oldData.emailEncrypted
+        ? decrypt(oldData.emailEncrypted)
+        : oldData.email;
+
+    const logOldData = {
+      username: oldData.username,
+      email: resolvedOldEmail,
+      fullName: oldData.fullName,
+      roleId: oldData.roleId,
+    };
 
     await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id));
 
@@ -200,7 +222,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       'UPDATE_STAFF_DETAILS',
       'admin_users',
       id,
-      oldData,
+      logOldData,
       updates,
       request
     );

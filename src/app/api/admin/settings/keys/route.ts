@@ -5,6 +5,7 @@ import { eq, and } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
+import { invalidateCache } from '@/lib/redis/cache';
 
 const SYSTEM_KEYS = [
   'GEMINI_API_KEY',
@@ -132,42 +133,48 @@ export async function PUT(request: NextRequest) {
       if (stringValue === '') {
         // Xóa ghi đè để fallback về env
         await db.delete(siteSettings).where(eq(siteSettings.key, key));
+        await invalidateCache('settings:' + key).catch(() => undefined);
+
         await logAdminAction(
           admin.userId,
           'DELETE_SETTING_OVERRIDE',
           'site_settings',
-          key,
-          existing.value,
+          existing.id,
+          { [key]: existing.value },
           null,
           request
         );
       } else {
         await db.update(siteSettings).set({ value: stringValue }).where(eq(siteSettings.key, key));
+        await invalidateCache('settings:' + key).catch(() => undefined);
+
         await logAdminAction(
           admin.userId,
           'UPDATE_SETTING_OVERRIDE',
           'site_settings',
-          key,
-          existing.value,
-          stringValue,
+          existing.id,
+          { [key]: existing.value },
+          { [key]: stringValue },
           request
         );
       }
     } else {
       if (stringValue !== '') {
-        await db.insert(siteSettings).values({
+        const [insertResult] = await db.insert(siteSettings).values({
           key,
           value: stringValue,
           valueType: 'string',
           description: `Ghi đè cấu hình bảo mật động cho ${key}`,
         });
+        await invalidateCache('settings:' + key).catch(() => undefined);
+
         await logAdminAction(
           admin.userId,
           'CREATE_SETTING_OVERRIDE',
           'site_settings',
-          key,
+          insertResult.insertId,
           null,
-          stringValue,
+          { [key]: stringValue },
           request
         );
       }

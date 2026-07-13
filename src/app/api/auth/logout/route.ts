@@ -1,19 +1,49 @@
 import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
-import { AUTH_TOKEN, REFRESH_TOKEN, verifyAuth, verifyRefreshToken } from '@/lib/auth/auth';
+import {
+  AUTH_TOKEN,
+  ADMIN_TOKEN,
+  REFRESH_TOKEN,
+  verifyAuth,
+  verifyRefreshToken,
+} from '@/lib/auth/auth';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 
 /**
- * API Đăng xuất người dùng.
+ * API Đăng xuất người dùng hoặc quản trị viên.
  * Quy trình:
- * 1. Thu hồi (revoke) Refresh Token trong Redis để ngăn chặn việc tái sử dụng.
- * 2. Xóa các Cookie định danh (Access Token, Refresh Token, Admin Session).
+ * 1. Xác định đối tượng đăng xuất (Admin vs User) qua query param ?type= hoặc Referer.
+ * 2. Xóa các Cookie định danh tương ứng để tránh bị đăng xuất chéo trên cùng trình duyệt.
+ * 3. Nếu là User, thu hồi Refresh Token trong Redis.
  */
 async function logoutHandler(req: NextRequest) {
   try {
     const cookieStore = await cookies();
+
+    // 1. Resolve type of logout
+    let type = null;
+    try {
+      const { searchParams } = new URL(req.url);
+      type = searchParams.get('type');
+    } catch {}
+
+    if (!type) {
+      const referer = req.headers.get('referer') || '';
+      if (referer.includes('/admin')) {
+        type = 'admin';
+      } else {
+        type = 'user';
+      }
+    }
+
+    if (type === 'admin') {
+      cookieStore.delete(ADMIN_TOKEN);
+      return ResponseWrapper.success(null, 'Admin logged out successfully');
+    }
+
+    // Default: User Logout
     const refreshToken = cookieStore.get(REFRESH_TOKEN)?.value;
 
     // Attempt to identify user to revoke in Redis
@@ -40,7 +70,6 @@ async function logoutHandler(req: NextRequest) {
     // 2. Clear Cookies
     cookieStore.delete(AUTH_TOKEN);
     cookieStore.delete(REFRESH_TOKEN);
-    cookieStore.delete('toan_admin_session');
 
     return ResponseWrapper.success(null, 'Logged out successfully');
   } catch (error) {

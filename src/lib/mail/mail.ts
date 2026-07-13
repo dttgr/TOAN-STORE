@@ -201,7 +201,7 @@ export function wrapEmailHtml(
                             </tr>
                             <tr>
                                 <td style="padding-bottom: 2px; text-align: left; color: #71717a; font-size: 12px; border: none;">
-                                    TOAN STORE • Thương Hiệu Thể Thao Hàng Đầu
+                                    <a href="__STORE_URL__" target="_blank" style="text-decoration: none; color: #18181b; font-weight: bold;">TOAN STORE</a> • Thương Hiệu Thể Thao Hàng Đầu
                                 </td>
                             </tr>
                             <tr>
@@ -210,30 +210,59 @@ export function wrapEmailHtml(
                                     <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse: collapse; border: none;">
                                         <tbody><tr>
                                             <td class="break-word" style="padding-bottom: 6px; border: none; overflow-wrap: anywhere; word-break: break-word;">
-                                                <a href="mailto:info@toanstore.com" target="_blank" style="text-decoration: none; color: #18181b;">
+                                                <a href="mailto:__STORE_EMAIL__" target="_blank" style="text-decoration: none; color: #18181b;">
                                                     <span style="display: inline-block; width: 18px; height: 18px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 18px; vertical-align: middle; margin-right: 6px;">
                                                         <img style="border: 0px; width: 10px; height: 10px; vertical-align: middle; display: inline-block; margin-top: -2px;" src="https://img.icons8.com/ios-filled/50/ffffff/mail.png" width="10" height="10" border="0" alt="Email">
                                                     </span>
-                                                    info@toanstore.com
+                                                    __STORE_EMAIL__
                                                 </a>
                                             </td>
                                         </tr>
                                         <tr>
                                             <td style="padding-bottom: 6px; border: none;">
-                                                <a href="tel:0869426904" target="_blank" style="text-decoration: none; color: #18181b;">
+                                                <a href="tel:__STORE_PHONE__" target="_blank" style="text-decoration: none; color: #18181b;">
                                                     <span style="display: inline-block; width: 18px; height: 18px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 18px; vertical-align: middle; margin-right: 6px;">
                                                         <img style="border: 0px; width: 10px; height: 10px; vertical-align: middle; display: inline-block; margin-top: -2px;" src="https://img.icons8.com/ios-filled/50/ffffff/phone.png" width="10" height="10" border="0" alt="Phone">
                                                     </span>
-                                                    Hotline Hỗ Trợ Khách Hàng
+                                                    Hotline: __STORE_PHONE__
                                                 </a>
                                             </td>
                                         </tr>
                                         <tr>
                                             <td class="break-word" style="padding-bottom: 6px; border: none; color: #18181b; overflow-wrap: anywhere; word-break: break-word;">
-                                                <span style="display: inline-block; width: 18px; height: 18px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 18px; vertical-align: middle; margin-right: 6px;">
-                                                    <img style="border: 0px; width: 10px; height: 10px; vertical-align: middle; display: inline-block; margin-top: -2px;" src="https://img.icons8.com/ios-filled/50/ffffff/home.png" width="10" height="10" border="0" alt="Address">
-                                                </span>
-                                                Hệ thống cửa hàng TOAN Store trên toàn quốc
+                                                <a href="__STORE_URL__/store" target="_blank" style="text-decoration: none; color: #18181b;">
+                                                    <span style="display: inline-block; width: 18px; height: 18px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 18px; vertical-align: middle; margin-right: 6px;">
+                                                        <img style="border: 0px; width: 10px; height: 10px; vertical-align: middle; display: inline-block; margin-top: -2px;" src="https://img.icons8.com/ios-filled/50/ffffff/home.png" width="10" height="10" border="0" alt="Address">
+                                                    </span>
+                                                    Hệ thống cửa hàng TOAN Store trên toàn quốc
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="break-word" style="padding-bottom: 6px; border: none; color: #18181b; overflow-wrap: anywhere; word-break: break-word;">
+                                                <a href="__STORE_URL__" target="_blank" style="text-decoration: none; color: #18181b;">
+                                                    <span style="display: inline-block; width: 18px; height: 18px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 18px; vertical-align: middle; margin-right: 6px;">
+                                                        <img style="border: 0px; width: 10px; height: 10px; vertical-align: middle; display: inline-block; margin-top: -2px;" src="https://img.icons8.com/ios-filled/50/ffffff/globe.png" width="10" height="10" border="0" alt="Website">
+                                                    </span>
+                                                    Website: toanstore.com
+                                                </a>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding-top: 6px; border: none;">
+                                                <!-- Social Links -->
+                                                <a href="__SOCIAL_FACEBOOK__" target="_blank" style="display: inline-block; margin-right: 12px; text-decoration: none; width: 28px; height: 28px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 28px; vertical-align: middle;">
+                                                    <img src="https://img.icons8.com/ios-filled/50/ffffff/facebook-new.png" width="14" height="14" style="display: inline-block; vertical-align: middle; border: 0;" alt="Facebook">
+                                                </a>
+                                                <a href="__SOCIAL_INSTAGRAM__" target="_blank" style="display: inline-block; margin-right: 12px; text-decoration: none; width: 28px; height: 28px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 28px; vertical-align: middle;">
+                                                    <img src="https://img.icons8.com/ios-filled/50/ffffff/instagram-new.png" width="14" height="14" style="display: inline-block; vertical-align: middle; border: 0;" alt="Instagram">
+                                                </a>
+                                                <a href="__SOCIAL_YOUTUBE__" target="_blank" style="display: inline-block; margin-right: 12px; text-decoration: none; width: 28px; height: 28px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 28px; vertical-align: middle;">
+                                                    <img src="https://img.icons8.com/ios-filled/50/ffffff/youtube-play.png" width="14" height="14" style="display: inline-block; vertical-align: middle; border: 0;" alt="YouTube">
+                                                </a>
+                                                <a href="__SOCIAL_TWITTER__" target="_blank" style="display: inline-block; text-decoration: none; width: 28px; height: 28px; border-radius: 50%; background-color: #18181b; text-align: center; line-height: 28px; vertical-align: middle;">
+                                                    <img src="https://img.icons8.com/ios-filled/50/ffffff/twitter.png" width="14" height="14" style="display: inline-block; vertical-align: middle; border: 0;" alt="Twitter">
+                                                </a>
                                             </td>
                                         </tr>
                                     </tbody></table>
@@ -283,11 +312,45 @@ export async function sendEmail({ to, subject, html }: EmailOptions) {
   }
 
   // Dynamically inject store settings into the email signature
-  const storeEmail = settings.store_email ? settings.store_email : '';
-  const storePhone = settings.store_phone ? settings.store_phone : '';
+  const storeEmail = settings.store_email ? settings.store_email : 'info@toanstore.com';
+  const storePhone = settings.store_phone ? settings.store_phone : '0869426904';
+
+  // Parse Social Links
+  let facebook = 'https://facebook.com';
+  let instagram = 'https://instagram.com';
+  let youtube = 'https://youtube.com';
+  let twitter = 'https://twitter.com';
+
+  if (settings.facebook) facebook = settings.facebook;
+  if (settings.instagram) instagram = settings.instagram;
+  if (settings.youtube) youtube = settings.youtube;
+  if (settings.twitter) twitter = settings.twitter;
+
+  if (settings.social_links) {
+    try {
+      const socialObj =
+        typeof settings.social_links === 'string'
+          ? JSON.parse(settings.social_links)
+          : settings.social_links;
+      if (socialObj.facebook) facebook = socialObj.facebook;
+      if (socialObj.instagram) instagram = socialObj.instagram;
+      if (socialObj.youtube) youtube = socialObj.youtube;
+      if (socialObj.twitter) twitter = socialObj.twitter;
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  const storeUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
   const finalHtml = html
-    .replaceAll('info@toanstore.com', storeEmail)
-    .replaceAll('0869426904', storePhone);
+    .replaceAll('__STORE_EMAIL__', storeEmail)
+    .replaceAll('__STORE_PHONE__', storePhone)
+    .replaceAll('__STORE_URL__', storeUrl)
+    .replaceAll('__SOCIAL_FACEBOOK__', facebook)
+    .replaceAll('__SOCIAL_INSTAGRAM__', instagram)
+    .replaceAll('__SOCIAL_YOUTUBE__', youtube)
+    .replaceAll('__SOCIAL_TWITTER__', twitter);
 
   try {
     const transporter = await getTransporter();

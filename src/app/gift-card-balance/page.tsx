@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { formatDate, formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
 
 type GiftCardTransaction = {
@@ -17,6 +18,7 @@ type GiftCardTransaction = {
 
 export default function GiftCardBalancePage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [cardNumber, setCardNumber] = useState('');
   const [pin, setPin] = useState('');
   const [balanceData, setBalanceData] = useState<{
@@ -123,23 +125,21 @@ export default function GiftCardBalancePage() {
     <div className="min-h-screen bg-gray-50">
       <div className="toan-container py-12">
         <div className="max-w-2xl mx-auto">
-          <h1 className="text-4xl font-bold mb-4">Kiểm Tra Số Dư Thẻ Quà Tặng</h1>
-          <p className="text-gray-600 mb-8">
-            Nhập thông tin thẻ quà tặng của bạn để kiểm tra số dư
-          </p>
+          <h1 className="text-4xl font-bold mb-4">{t.giftCardBalance.title}</h1>
+          <p className="text-gray-600 mb-8">{t.giftCardBalance.subtitle}</p>
 
           <div className="bg-white rounded-lg p-8 shadow-sm">
             <form onSubmit={handleCheckBalance} className="space-y-6">
               <div>
                 <label htmlFor="cardNumber" className="block text-sm font-medium mb-2">
-                  Số Thẻ Quà Tặng *
+                  {t.giftCardBalance.cardNumberLabel}
                 </label>
                 <input
                   type="text"
                   id="cardNumber"
                   value={cardNumber}
                   onChange={(e) => setCardNumber(e.target.value)}
-                  placeholder="Nhập số thẻ quà tặng"
+                  placeholder={t.giftCardBalance.cardNumberPlaceholder}
                   required
                   autoComplete="off"
                   className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-black focus:border-transparent"
@@ -148,14 +148,14 @@ export default function GiftCardBalancePage() {
 
               <div>
                 <label htmlFor="pin" className="block text-sm font-medium mb-2">
-                  Mã PIN *
+                  {t.giftCardBalance.pinLabel}
                 </label>
                 <input
                   type="text"
                   id="pin"
                   value={pin}
                   onChange={(e) => setPin(e.target.value)}
-                  placeholder="Nhập mã PIN"
+                  placeholder={t.giftCardBalance.pinPlaceholder}
                   required
                   maxLength={4}
                   autoComplete="off"
@@ -171,13 +171,15 @@ export default function GiftCardBalancePage() {
 
               {balanceData !== null && (
                 <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6">
-                  <h3 className="text-lg font-helvetica-medium mb-2">Số Dư Thẻ Quà Tặng</h3>
+                  <h3 className="text-lg font-helvetica-medium mb-2">
+                    {t.giftCardBalance.cardBalanceTitle}
+                  </h3>
                   <p className="text-3xl font-bold text-zinc-800 mb-2">
                     {formatCurrency(balanceData.balance)}
                   </p>
                   {balanceData.expiresAt && (
                     <p className="text-sm text-gray-600 mb-4">
-                      Hết hạn:{' '}
+                      {t.giftCardBalance.expiresAt}:{' '}
                       <span className="font-medium">{formatDate(balanceData.expiresAt)}</span>
                     </p>
                   )}
@@ -186,17 +188,23 @@ export default function GiftCardBalancePage() {
                     disabled={loadingHistory}
                     className="text-sm text-zinc-600 hover:text-zinc-800 underline"
                   >
-                    {loadingHistory ? 'Đang tải...' : 'Xem lịch sử giao dịch'}
+                    {loadingHistory
+                      ? t.giftCardBalance.loadingHistory
+                      : t.giftCardBalance.viewHistory}
                   </button>
                 </div>
               )}
 
               {showHistory && (
                 <div className="mt-6 border-t pt-6">
-                  <h3 className="text-lg font-helvetica-medium mb-4">Lịch Sử Giao Dịch</h3>
+                  <h3 className="text-lg font-helvetica-medium mb-4">
+                    {t.giftCardBalance.historyTitle}
+                  </h3>
                   <div className="space-y-3 max-h-96 overflow-y-auto">
                     {history.length === 0 ? (
-                      <p className="text-center py-4 text-gray-500 italic">Chưa có giao dịch nào</p>
+                      <p className="text-center py-4 text-gray-500 italic">
+                        {t.giftCardBalance.emptyHistory}
+                      </p>
                     ) : (
                       history.map((transaction) => (
                         <div key={transaction.id} className="bg-gray-50 rounded-lg p-4 border">
@@ -204,19 +212,21 @@ export default function GiftCardBalancePage() {
                             <div>
                               <p className="font-medium">
                                 {transaction.type === 'purchase'
-                                  ? 'Mua thẻ'
+                                  ? t.giftCardBalance.typePurchase
                                   : transaction.type === 'redeem'
-                                    ? 'Sử dụng thẻ'
+                                    ? t.giftCardBalance.typeRedeem
                                     : transaction.type === 'refund'
-                                      ? 'Hoàn tiền'
-                                      : 'Giao dịch'}
+                                      ? t.giftCardBalance.typeRefund
+                                      : transaction.type === 'adjustment'
+                                        ? t.giftCardBalance.typeAdjustment
+                                        : t.giftCardBalance.typeGeneric}
                               </p>
                               <p className="text-sm text-gray-600">
-                                {transaction.description || 'Không có mô tả'}
+                                {transaction.description || t.giftCardBalance.noDescription}
                               </p>
                               {transaction.orderId && (
                                 <p className="text-xs text-gray-500">
-                                  Đơn hàng: #{transaction.orderId}
+                                  {t.giftCardBalance.orderLabel}: #{transaction.orderId}
                                 </p>
                               )}
                             </div>
@@ -233,7 +243,8 @@ export default function GiftCardBalancePage() {
                             </div>
                           </div>
                           <div className="text-xs text-gray-500 mt-2">
-                            Số dư: {formatCurrency(Number(transaction.balanceBefore))} →{' '}
+                            {t.giftCardBalance.balanceFlow}:{' '}
+                            {formatCurrency(Number(transaction.balanceBefore))} →{' '}
                             {formatCurrency(Number(transaction.balanceAfter))}
                           </div>
                         </div>
@@ -248,19 +259,16 @@ export default function GiftCardBalancePage() {
                 disabled={loading}
                 className="w-full px-6 py-3 bg-black text-white rounded-lg font-medium hover:bg-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {loading ? 'Đang kiểm tra...' : 'Kiểm Tra Số Dư'}
+                {loading ? t.giftCardBalance.checking : t.giftCardBalance.btnCheck}
               </button>
             </form>
 
             <div className="mt-8 pt-8 border-t border-gray-200">
-              <h3 className="font-helvetica-medium mb-4">Thông Tin Thêm</h3>
+              <h3 className="font-helvetica-medium mb-4">{t.giftCardBalance.infoTitle}</h3>
               <ul className="space-y-2 text-sm text-gray-600">
-                <li>• Thẻ quà tặng có thể sử dụng cho tất cả sản phẩm trên website</li>
-                <li>• Thẻ quà tặng không thể đổi lấy tiền mặt</li>
-                <li>• Thẻ quà tặng có thời hạn sử dụng 12 tháng kể từ ngày mua</li>
-                <li>
-                  • Nếu số dư không đủ, bạn có thể thanh toán phần còn lại bằng phương thức khác
-                </li>
+                {t.giftCardBalance.infoList.map((info, idx) => (
+                  <li key={idx}>• {info}</li>
+                ))}
               </ul>
             </div>
           </div>

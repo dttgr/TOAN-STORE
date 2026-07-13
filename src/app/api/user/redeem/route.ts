@@ -17,11 +17,11 @@ import { withRateLimit } from '@/lib/api/with-rate-limit';
  * - Validate đầu vào: kiểm tra voucherId là số nguyên dương.
  */
 
-// Custom SQL for points required calculation
+// Custom SQL for points required calculation (5% cashback rate ratio)
 const pointsRequiredSql = sql<number>`
   CASE 
-    WHEN ${vouchersTable.discountType} = 'percent' THEN FLOOR(${vouchersTable.value} * 10)
-    ELSE FLOOR(${vouchersTable.value} / 1000)
+    WHEN ${vouchersTable.discountType} = 'percent' THEN FLOOR(${vouchersTable.value} * 100)
+    ELSE FLOOR(${vouchersTable.value} / 50)
   END
 `;
 
@@ -63,7 +63,7 @@ export async function GET() {
     const vouchers = await db
       .select({
         id: vouchersTable.id,
-        code: vouchersTable.code,
+        code: sql<string>`CONCAT(SUBSTRING_INDEX(${vouchersTable.code}, '-', 1), '-*****')`,
         value: vouchersTable.value,
         discountType: vouchersTable.discountType,
         description: vouchersTable.description,

@@ -14,6 +14,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface PointTx {
   id: number;
@@ -28,10 +29,18 @@ interface PointTx {
 }
 
 export default function LoyaltyPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.loyalty;
+
   const [list, setList] = useState<PointTx[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [customers, setCustomers] = useState<any[]>([]);
+
+  // Autocomplete customer search state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [selectedCust, setSelectedCust] = useState<any | null>(null);
+  const [showDropdown, setShowDropdown] = useState(false);
 
   // Audit Log state
   const [auditOpen, setAuditOpen] = useState(false);
@@ -41,17 +50,28 @@ export default function LoyaltyPage() {
   const [userId, setUserId] = useState('');
   const [points, setPoints] = useState(100);
   const [type, setType] = useState<'bonus' | 'adjust'>('bonus');
-  const [description, setDescription] = useState('Thưởng điểm tri ân khách hàng');
+  const [description, setDescription] = useState(
+    t.modalDescPlaceholder || 'Thưởng điểm tri ân khách hàng'
+  );
 
   useEffect(() => {
     fetchList();
   }, []);
 
-  const fetchCustomers = async () => {
+  const handleSearchCustomer = async (query: string) => {
+    setSearchQuery(query);
+    if (!query.trim()) {
+      setSearchResults([]);
+      setShowDropdown(false);
+      return;
+    }
     try {
-      const res = await fetch('/api/admin/loyalty?mode=users');
+      const res = await fetch(`/api/admin/loyalty?mode=users&search=${encodeURIComponent(query)}`);
       const data = await res.json();
-      if (data.success) setCustomers(data.data || []);
+      if (data.success) {
+        setSearchResults(data.data || []);
+        setShowDropdown(true);
+      }
     } catch (e) {
       console.error(e);
     }
@@ -61,9 +81,12 @@ export default function LoyaltyPage() {
     setUserId('');
     setPoints(100);
     setType('bonus');
-    setDescription('Thưởng điểm tri ân khách hàng');
+    setDescription(t.modalDescPlaceholder || 'Thưởng điểm tri ân khách hàng');
+    setSearchQuery('');
+    setSearchResults([]);
+    setSelectedCust(null);
+    setShowDropdown(false);
     setShowModal(true);
-    fetchCustomers();
   };
 
   const fetchList = async () => {
@@ -73,7 +96,7 @@ export default function LoyaltyPage() {
       const data = await res.json();
       if (data.success) setList(data.data || []);
     } catch (err) {
-      toast.error('Lỗi tải danh sách điểm thưởng');
+      toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
     }
@@ -81,7 +104,7 @@ export default function LoyaltyPage() {
 
   const handleSave = async () => {
     if (!userId || !points) {
-      toast.error('Vui lòng chọn hoặc điền ID Khách hàng và Số điểm');
+      toast.error(t.toastRequireFields);
       return;
     }
     try {
@@ -92,14 +115,14 @@ export default function LoyaltyPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Cập nhật điểm thưởng thành công!');
+        toast.success(t.toastUpdateSuccess);
         setShowModal(false);
         fetchList();
       } else {
-        toast.error(data.message || 'Lỗi cập nhật');
+        toast.error(data.message || t.toastUpdateFail);
       }
     } catch (err) {
-      toast.error('Lỗi máy chủ');
+      toast.error(t.toastServerErr);
     }
   };
 
@@ -113,19 +136,15 @@ export default function LoyaltyPage() {
               <Award className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-zinc-900">
-                Chương Trình Tích Điểm & Hội Viên (Loyalty)
-              </h1>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                Quản lý lịch sử cộng/trừ điểm thưởng và hạng thành viên khách hàng
-              </p>
+              <h1 className="text-xl font-bold text-zinc-900">{t.title}</h1>
+              <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>
           <button
             onClick={openAdjustModal}
             className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
           >
-            <Plus className="w-4 h-4" /> Cộng / Trừ Điểm Thủ Công
+            <Plus className="w-4 h-4" /> {t.adjustPoints}
           </button>
         </div>
 
@@ -136,8 +155,8 @@ export default function LoyaltyPage() {
               <Coins className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs text-zinc-400 font-bold uppercase">Quy Tắc Tích Điểm</p>
-              <h3 className="text-lg font-black text-zinc-900 mt-0.5">100.000đ = 1 Điểm</h3>
+              <p className="text-xs text-zinc-400 font-bold uppercase">{t.ruleEarn}</p>
+              <h3 className="text-lg font-black text-zinc-900 mt-0.5">{t.ruleEarnVal}</h3>
             </div>
           </div>
           <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center gap-4">
@@ -145,8 +164,8 @@ export default function LoyaltyPage() {
               <UserCheck className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs text-zinc-400 font-bold uppercase">Quy Đổi Tiêu Điểm</p>
-              <h3 className="text-lg font-black text-zinc-900 mt-0.5">1 Điểm = 1.000đ</h3>
+              <p className="text-xs text-zinc-400 font-bold uppercase">{t.ruleRedeem}</p>
+              <h3 className="text-lg font-black text-zinc-900 mt-0.5">{t.ruleRedeemVal}</h3>
             </div>
           </div>
           <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center gap-4">
@@ -154,10 +173,8 @@ export default function LoyaltyPage() {
               <Award className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs text-zinc-400 font-bold uppercase">Hạng Hội Viên</p>
-              <h3 className="text-sm font-bold text-zinc-800 mt-0.5">
-                Bronze • Silver • Gold • Platinum
-              </h3>
+              <p className="text-xs text-zinc-400 font-bold uppercase">{t.memberTiers}</p>
+              <h3 className="text-sm font-bold text-zinc-800 mt-0.5">{t.memberTiersList}</h3>
             </div>
           </div>
         </div>
@@ -165,14 +182,12 @@ export default function LoyaltyPage() {
         {/* Transactions Table */}
         <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-zinc-100 bg-zinc-50/50 flex justify-between items-center">
-            <h3 className="font-bold text-zinc-800 text-sm">
-              Nhật ký biến động điểm thưởng gần đây
-            </h3>
+            <h3 className="font-bold text-zinc-800 text-sm">{t.tableTitle}</h3>
             <button
               onClick={fetchList}
               className="text-xs text-zinc-500 hover:text-black flex items-center gap-1"
             >
-              <RefreshCw className="w-3.5 h-3.5" /> Làm mới
+              <RefreshCw className="w-3.5 h-3.5" /> {t.btnRefresh}
             </button>
           </div>
 
@@ -181,19 +196,17 @@ export default function LoyaltyPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-black" />
             </div>
           ) : list.length === 0 ? (
-            <div className="text-center py-16 text-zinc-400 italic text-sm">
-              Chưa có giao dịch điểm thưởng nào.
-            </div>
+            <div className="text-center py-16 text-zinc-400 italic text-sm">{t.noData}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-zinc-50 border-b border-zinc-100 text-xs font-bold text-zinc-500 uppercase tracking-wider">
                   <tr>
-                    <th className="p-4">Khách hàng</th>
-                    <th className="p-4">Loại giao dịch</th>
-                    <th className="p-4">Số điểm</th>
-                    <th className="p-4">Nội dung / Ghi chú</th>
-                    <th className="p-4 text-right">Thời gian</th>
+                    <th className="p-4">{t.colCustomer}</th>
+                    <th className="p-4">{t.colType}</th>
+                    <th className="p-4">{t.colPoints}</th>
+                    <th className="p-4">{t.colNotes}</th>
+                    <th className="p-4 text-right">{t.colTime}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
@@ -201,7 +214,7 @@ export default function LoyaltyPage() {
                     <tr key={item.id} className="hover:bg-zinc-50/60 transition-colors">
                       <td className="p-4">
                         <h4 className="font-bold text-zinc-900">
-                          {item.customerName || `Khách hàng #${item.userId}`}
+                          {item.customerName || `Customer #${item.userId}`}
                         </h4>
                         <p className="text-xs text-zinc-400">
                           {item.customerEmail || `User ID: ${item.userId}`}
@@ -221,12 +234,12 @@ export default function LoyaltyPage() {
                             <ArrowDownRight className="w-3.5 h-3.5" />
                           )}
                           {item.type === 'earn'
-                            ? 'Tích điểm đơn hàng'
+                            ? t.typeEarn
                             : item.type === 'bonus'
-                              ? 'Thưởng mốc hội viên'
+                              ? t.typeBonus
                               : item.type === 'redeem'
-                                ? 'Tiêu điểm đổi quà'
-                                : 'Điều chỉnh admin'}
+                                ? t.typeRedeem
+                                : t.typeAdjust}
                         </span>
                       </td>
                       <td
@@ -237,7 +250,9 @@ export default function LoyaltyPage() {
                       <td className="p-4 text-xs text-zinc-600 font-medium">
                         {item.description || '—'}{' '}
                         {item.orderId && (
-                          <span className="text-zinc-400 font-mono">(Đơn #{item.orderId})</span>
+                          <span className="text-zinc-400 font-mono">
+                            {t.orderSuffix.replace('{id}', String(item.orderId))}
+                          </span>
                         )}
                       </td>
                       <td className="p-4 text-right text-xs text-zinc-400 font-mono">
@@ -255,33 +270,81 @@ export default function LoyaltyPage() {
         {showModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
             <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-              <h2 className="text-lg font-bold text-zinc-900 border-b pb-3">
-                Điều Chỉnh Điểm Thưởng Thủ Công
-              </h2>
-
-              <div>
+              <h2 className="text-lg font-bold text-zinc-900 border-b pb-3">{t.modalTitle}</h2>
+              <div className="relative">
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Chọn Khách Hàng *
+                  {t.modalSelectCustomer}
                 </label>
-                <select
-                  value={userId}
-                  onChange={(e) => setUserId(e.target.value)}
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => handleSearchCustomer(e.target.value)}
+                  onFocus={() => {
+                    if (searchResults.length > 0) setShowDropdown(true);
+                  }}
+                  placeholder="Nhập email hoặc tên khách hàng..."
                   className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10 font-medium"
-                >
-                  <option value="">-- Chọn khách hàng --</option>
-                  {customers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      #{c.id} - {c.fullName || 'Khách hàng'} ({c.email || c.phone || 'Không email'})
-                      • {c.availablePoints || 0} điểm [{c.membershipTier || 'bronze'}]
-                    </option>
-                  ))}
-                </select>
+                />
+
+                {/* Autocomplete Dropdown list */}
+                {showDropdown && searchResults.length > 0 && (
+                  <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-zinc-200 rounded-xl shadow-xl max-h-48 overflow-y-auto divide-y divide-zinc-100">
+                    {searchResults.map((cust) => (
+                      <button
+                        key={cust.id}
+                        type="button"
+                        onClick={() => {
+                          setUserId(String(cust.id));
+                          setSelectedCust(cust);
+                          setSearchQuery(
+                            `${cust.fullName} (${cust.email || cust.phone || 'No Email'})`
+                          );
+                          setShowDropdown(false);
+                        }}
+                        className="w-full text-left px-4 py-2.5 hover:bg-zinc-50 transition-colors text-xs flex flex-col gap-0.5"
+                      >
+                        <span className="font-bold text-zinc-900">{cust.fullName}</span>
+                        <span className="text-zinc-500 font-mono">
+                          {cust.email || cust.phone || 'No Contact'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Selected customer summary card */}
+                {selectedCust && (
+                  <div className="mt-3 bg-zinc-50 border border-zinc-200/60 p-3 rounded-xl space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500 font-medium">Khách hàng:</span>
+                      <span className="font-bold text-zinc-800">
+                        #{selectedCust.id} - {selectedCust.fullName}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500 font-medium">Email:</span>
+                      <span className="font-mono text-zinc-600">{selectedCust.email || '—'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500 font-medium">Điểm hiện tại:</span>
+                      <span className="font-black text-amber-600">
+                        {selectedCust.availablePoints || 0} pts
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-zinc-500 font-medium">Hạng hội viên:</span>
+                      <span className="font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded text-[10px]">
+                        {selectedCust.membershipTier || 'bronze'}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Số điểm (+ / -) *
+                    {t.modalPoints}
                   </label>
                   <input
                     type="number"
@@ -292,22 +355,22 @@ export default function LoyaltyPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Loại lý do
+                    {t.modalReasonType}
                   </label>
                   <select
                     value={type}
                     onChange={(e: any) => setType(e.target.value)}
                     className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                   >
-                    <option value="bonus">Thưởng sự kiện / Tri ân</option>
-                    <option value="adjust">Điều chỉnh sai sót</option>
+                    <option value="bonus">{t.reasonBonus}</option>
+                    <option value="adjust">{t.reasonAdjust}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Mô tả lý do
+                  {t.modalDesc}
                 </label>
                 <input
                   type="text"
@@ -322,13 +385,13 @@ export default function LoyaltyPage() {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 border border-zinc-200 rounded-xl text-xs font-medium hover:bg-zinc-50"
                 >
-                  Hủy
+                  {t.btnCancel}
                 </button>
                 <button
                   onClick={handleSave}
                   className="px-5 py-2 bg-black text-white rounded-xl text-xs font-bold hover:bg-zinc-800"
                 >
-                  Xác Nhận Cập Nhật
+                  {t.btnConfirm}
                 </button>
               </div>
             </div>

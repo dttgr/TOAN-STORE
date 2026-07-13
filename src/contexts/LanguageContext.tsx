@@ -19,27 +19,43 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
  * LanguageProvider: Bao bọc ứng dụng để cung cấp hệ thống Đa Ngôn Ngữ (i18n).
  * Đọc cài đặt ngôn ngữ từ localStorage khi load trang và tự động gióng 't' vào đúng bộ từ điển `vi` hoặc `en`.
  */
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Locale>('vi');
-  const [mounted, setMounted] = useState(false);
+interface LanguageProviderProps {
+  children: React.ReactNode;
+  defaultLanguage?: Locale;
+}
+
+export function LanguageProvider({ children, defaultLanguage = 'vi' }: LanguageProviderProps) {
+  const [language, setLanguageState] = useState<Locale>(defaultLanguage);
 
   useEffect(() => {
     const saved = localStorage.getItem('language') as Locale;
     if (saved && (saved === 'vi' || saved === 'en')) {
-      setLanguageState(saved);
+      if (saved !== language) {
+        setLanguageState(saved);
+      }
+      if (typeof document !== 'undefined') {
+        const hasCookie = document.cookie.split('; ').some((row) => row.startsWith('language='));
+        const currentCookieValue = document.cookie
+          .split('; ')
+          .find((row) => row.startsWith('language='))
+          ?.split('=')[1];
+        if (!hasCookie || currentCookieValue !== saved) {
+          document.cookie = `language=${saved}; path=/; max-age=31536000; SameSite=Lax`;
+        }
+      }
     }
-    setMounted(true);
-  }, []);
+  }, [language]);
 
   const setLanguage = (lang: Locale) => {
     setLanguageState(lang);
     localStorage.setItem('language', lang);
+    if (typeof document !== 'undefined') {
+      document.cookie = `language=${lang}; path=/; max-age=31536000; SameSite=Lax`;
+      window.location.reload();
+    }
   };
 
   const t = dictionary[language];
-
-  // Prevent hydration mismatch by identifying mounted state,
-  // but we still render children to avoid layout shift, just using default 'vi' initially server-side
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>

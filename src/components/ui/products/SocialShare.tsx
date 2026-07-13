@@ -2,17 +2,23 @@
 
 import React, { useState } from 'react';
 import { Facebook, Twitter, Pin as Pinterest, Link as LinkIcon, Check } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface SocialShareProps {
   productName: string;
 }
 
 export default function SocialShare({ productName }: SocialShareProps) {
+  const { t, language } = useLanguage();
   const [copied, setCopied] = useState(false);
 
   const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
   const encodedUrl = encodeURIComponent(shareUrl);
-  const encodedText = encodeURIComponent(`Xem ngay: ${productName} tại TOAN Store!`);
+  const shareMessage =
+    language === 'en'
+      ? `Check out: ${productName} at TOAN Store!`
+      : `Xem ngay: ${productName} tại TOAN Store!`;
+  const encodedText = encodeURIComponent(shareMessage);
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(shareUrl);
@@ -43,7 +49,9 @@ export default function SocialShare({ productName }: SocialShareProps) {
 
   return (
     <div className="flex items-center gap-4">
-      <span className="text-sm font-medium text-gray-500 uppercase tracking-wider">Chia sẻ:</span>
+      <span className="text-sm font-medium text-gray-500 uppercase tracking-wider">
+        {language === 'en' ? 'Share:' : 'Chia sẻ:'}
+      </span>
       <div className="flex gap-2">
         {shareLinks.map((link) => (
           <a
@@ -52,7 +60,7 @@ export default function SocialShare({ productName }: SocialShareProps) {
             target="_blank"
             rel="noopener noreferrer"
             className={`p-2 rounded-full border border-gray-200 text-gray-400 transition-all duration-300 hover:border-black ${link.color} hover:scale-110`}
-            title={`Chia sẻ lên ${link.name}`}
+            title={language === 'en' ? `Share on ${link.name}` : `Chia sẻ lên ${link.name}`}
           >
             <link.icon className="w-5 h-5" />
           </a>
@@ -60,12 +68,12 @@ export default function SocialShare({ productName }: SocialShareProps) {
         <button
           onClick={handleCopyLink}
           className={`p-2 rounded-full border border-gray-200 text-gray-400 transition-all duration-300 hover:border-black hover:text-black hover:scale-110 relative ${copied ? 'border-zinc-500 text-zinc-500' : ''}`}
-          title="Sao chép liên kết"
+          title={language === 'en' ? 'Copy link' : 'Sao chép liên kết'}
         >
           {copied ? <Check className="w-5 h-5" /> : <LinkIcon className="w-5 h-5" />}
           {copied && (
             <span className="absolute -top-10 left-1/2 -translate-x-1/2 bg-black text-white text-[10px] py-1 px-2 rounded whitespace-nowrap animate-in fade-in slide-in-from-bottom-1">
-              Đã sao chép!
+              {language === 'en' ? 'Copied!' : 'Đã sao chép!'}
             </span>
           )}
         </button>

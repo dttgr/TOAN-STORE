@@ -7,6 +7,8 @@ import { eq, and } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { dictionary } from '@/lib/utils/dictionary';
 
+import SafeHtml from '@/components/ui/SafeHtml';
+
 interface PageProps {
   params: Promise<{
     slug: string;
@@ -31,8 +33,20 @@ export async function generateMetadata({ params }: PageProps) {
       };
     }
 
+    let displayTitle = page.title;
+    if (lang === 'en') {
+      const t = dictionary[lang];
+      const enPage = (t.helpPages as Record<string, { title?: string; content?: string }>)?.[slug];
+      if (enPage && enPage.title) {
+        displayTitle = enPage.title;
+      }
+    }
+
     return {
-      title: page.metaTitle || `${page.title} | TOAN Store`,
+      title:
+        lang === 'en'
+          ? `${displayTitle} | TOAN Store`
+          : page.metaTitle || `${page.title} | TOAN Store`,
       description: page.metaDescription || '',
     };
   } catch (error) {
@@ -59,17 +73,29 @@ export default async function DynamicHelpPage({ params }: PageProps) {
     notFound();
   }
 
+  // Override content for English from dictionary if available
+  let displayTitle = page.title;
+  let displayContent = page.content || '';
+
+  if (lang === 'en') {
+    const enPage = (t.helpPages as Record<string, { title?: string; content?: string }>)?.[slug];
+    if (enPage) {
+      displayTitle = enPage.title || displayTitle;
+      displayContent = enPage.content || displayContent;
+    }
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 py-12">
       <div className="toan-container max-w-4xl mx-auto px-4 sm:px-6">
         <div className="bg-white rounded-lg p-8 shadow-sm border border-gray-100">
           {/* Header */}
-          <h1 className="text-4xl font-bold mb-6 text-gray-900 border-b pb-4">{page.title}</h1>
+          <h1 className="text-4xl font-bold mb-6 text-gray-900 border-b pb-4">{displayTitle}</h1>
 
           {/* Content */}
-          <div
+          <SafeHtml
+            html={displayContent}
             className="prose max-w-none text-gray-700 leading-relaxed space-y-6"
-            dangerouslySetInnerHTML={{ __html: page.content || '' }}
           />
 
           {/* Navigation Back */}

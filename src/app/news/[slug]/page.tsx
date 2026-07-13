@@ -7,6 +7,7 @@ import { formatDate } from '@/lib/utils/date-utils';
 import NewsComments from '@/components/news/NewsComments';
 import { Facebook, Twitter, Link2, Check } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface NewsDetail {
   id: number;
@@ -76,6 +77,8 @@ function SafeImage({ src, alt, className }: { src: string; alt: string; classNam
 }
 
 export default function NewsDetailPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const params = useParams();
   const router = useRouter();
   const slug = params?.slug as string;
@@ -150,7 +153,7 @@ export default function NewsDetailPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-500">Đang tải...</p>
+        <p className="text-gray-500">{isEn ? 'Loading...' : 'Đang tải...'}</p>
       </div>
     );
   }
@@ -159,9 +162,11 @@ export default function NewsDetailPage() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-2xl font-bold mb-4">Không tìm thấy tin tức</h2>
+          <h2 className="text-2xl font-bold mb-4">
+            {isEn ? 'News article not found' : 'Không tìm thấy tin tức'}
+          </h2>
           <Link href="/news" className="text-black underline">
-            ← Quay lại danh sách tin tức
+            ← {isEn ? 'Back to news list' : 'Quay lại danh sách tin tức'}
           </Link>
         </div>
       </div>
@@ -175,7 +180,7 @@ export default function NewsDetailPage() {
           {/* Breadcrumb */}
           <div className="mb-6">
             <Link href="/news" className="text-gray-600 hover:text-black">
-              ← Quay lại tin tức
+              ← {isEn ? 'Back to news' : 'Quay lại tin tức'}
             </Link>
           </div>
 
@@ -207,7 +212,7 @@ export default function NewsDetailPage() {
               <div className="flex items-center gap-4 text-sm text-gray-600 mb-6 pb-6 border-b">
                 {news.authorName && (
                   <span>
-                    Tác giả:{' '}
+                    {isEn ? 'Author' : 'Tác giả'}:{' '}
                     {news.authorId ? (
                       <Link
                         href={`/news/author/${news.authorId}`}
@@ -223,7 +228,9 @@ export default function NewsDetailPage() {
                 <span>•</span>
                 <span>{formatDate(news.publishedAt)}</span>
                 <span>•</span>
-                <span>{news.views} lượt xem</span>
+                <span>
+                  {news.views} {isEn ? 'views' : 'lượt xem'}
+                </span>
               </div>
 
               {/* Excerpt */}
@@ -247,7 +254,7 @@ export default function NewsDetailPage() {
               {/* Share Buttons (Optional) */}
               <div className="mt-12 pt-8 border-t border-gray-100">
                 <p className="text-sm font-semibold text-zinc-700 mb-4 flex items-center gap-1.5">
-                  Chia sẻ bài viết:
+                  {isEn ? 'Share article:' : 'Chia sẻ bài viết:'}
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <button
@@ -275,12 +282,12 @@ export default function NewsDetailPage() {
                     {copied ? (
                       <>
                         <Check className="w-4.5 h-4.5" />
-                        Đã sao chép
+                        {isEn ? 'Copied' : 'Đã sao chép'}
                       </>
                     ) : (
                       <>
                         <Link2 className="w-4.5 h-4.5" />
-                        Sao chép Link
+                        {isEn ? 'Copy link' : 'Sao chép Link'}
                       </>
                     )}
                   </button>
@@ -298,7 +305,7 @@ export default function NewsDetailPage() {
               href="/news"
               className="inline-block px-6 py-3 bg-black text-white rounded-lg hover:bg-gray-800 transition"
             >
-              Xem thêm tin tức khác
+              {isEn ? 'View more news' : 'Xem thêm tin tức khác'}
             </Link>
           </div>
         </div>

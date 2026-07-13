@@ -682,26 +682,37 @@ export default function StoresAdminPage() {
                 </div>
 
                 {/* Google Maps Preview */}
-                {formData.latitude && formData.longitude && (
-                  <div className="border border-zinc-100 rounded-xl p-4 bg-zinc-50">
-                    <h4 className="text-sm font-bold text-zinc-800 mb-2 flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4 text-red-500" />
-                      Xem trước bản đồ nhúng (Google Maps Preview)
-                    </h4>
-                    <div className="w-full h-48 rounded-lg overflow-hidden border bg-white">
-                      <iframe
-                        width="100%"
-                        height="100%"
-                        frameBorder="0"
-                        style={{ border: 0 }}
-                        src={`https://maps.google.com/maps?q=${formData.latitude},${formData.longitude}&hl=vi&z=15&output=embed`}
-                        allowFullScreen
-                        loading="lazy"
-                        title="Bản đồ xem trước"
-                      ></iframe>
+                {(() => {
+                  const previewQuery =
+                    formData.latitude && formData.longitude
+                      ? `${formData.latitude},${formData.longitude}`
+                      : formData.address
+                        ? `${formData.address}, ${formData.city || ''}`
+                        : '';
+
+                  if (!previewQuery) return null;
+
+                  return (
+                    <div className="border border-zinc-100 rounded-xl p-4 bg-zinc-50">
+                      <h4 className="text-sm font-bold text-zinc-800 mb-2 flex items-center gap-1.5">
+                        <MapPin className="w-4 h-4 text-red-500" />
+                        Xem trước bản đồ nhúng (Google Maps Preview)
+                      </h4>
+                      <div className="w-full h-48 rounded-lg overflow-hidden border bg-white">
+                        <iframe
+                          width="100%"
+                          height="100%"
+                          frameBorder="0"
+                          style={{ border: 0 }}
+                          src={`https://maps.google.com/maps?q=${encodeURIComponent(previewQuery)}&hl=vi&z=15&output=embed`}
+                          allowFullScreen
+                          loading="lazy"
+                          title="Bản đồ xem trước"
+                        ></iframe>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* Giờ mở cửa */}
                 <div className="border border-zinc-100 rounded-xl p-4 bg-zinc-50">

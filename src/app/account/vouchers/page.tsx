@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useRouter } from 'next/navigation';
 import { Ticket, Clock, CheckCircle, AlertCircle, Copy, ChevronLeft } from 'lucide-react';
 import { formatDate, formatCurrency } from '@/lib/utils/date-utils';
@@ -18,6 +19,7 @@ interface UserVoucher {
 
 export default function UserVouchersPage() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const { t } = useLanguage();
   const [vouchers, setVouchers] = useState<UserVoucher[]>([]);
   const [loading, setLoading] = useState(true);
   const [copySuccess, setCopySuccess] = useState<string | null>(null);
@@ -78,14 +80,14 @@ export default function UserVouchersPage() {
           </Link>
           <div className="flex-1 flex justify-between items-center">
             <div>
-              <h1 className="text-2xl font-helvetica-bold text-gray-900">Ưu đãi của tôi</h1>
-              <p className="text-sm text-gray-500">Mã giảm giá dành riêng cho bạn</p>
+              <h1 className="text-2xl font-helvetica-bold text-gray-900">{t.vouchersPage.title}</h1>
+              <p className="text-sm text-gray-500">{t.vouchersPage.subtitle}</p>
             </div>
             <Link
               href="/account/redeem"
               className="hidden sm:inline-flex px-5 py-2.5 bg-black text-white text-sm font-helvetica-medium rounded-full hover:bg-gray-800 transition-colors shadow-sm"
             >
-              Đổi điểm nhận Voucher
+              {t.vouchersPage.btnRedeem}
             </Link>
           </div>
         </div>
@@ -106,24 +108,21 @@ export default function UserVouchersPage() {
               <Ticket className="w-10 h-10 text-gray-300" />
             </div>
             <h2 className="text-xl font-helvetica-medium text-gray-900 mb-2">
-              Bạn chưa có voucher nào
+              {t.vouchersPage.emptyTitle}
             </h2>
-            <p className="text-gray-500 max-w-sm mx-auto mb-8">
-              Mã giảm giá cá nhân sẽ xuất hiện ở đây sau khi bạn nhận được từ các chương trình ưu
-              đãi hoặc quà tặng.
-            </p>
+            <p className="text-gray-500 max-w-sm mx-auto mb-8">{t.vouchersPage.emptyDesc}</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
                 href="/"
                 className="inline-block px-10 py-4 bg-black text-white rounded-full font-helvetica-medium hover:bg-gray-800 transition-colors shadow-md"
               >
-                Khám phá sản phẩm
+                {t.vouchersPage.btnExplore}
               </Link>
               <Link
                 href="/account/redeem"
                 className="inline-block px-10 py-4 bg-white text-black border-2 border-black rounded-full font-helvetica-medium hover:bg-gray-50 transition-colors shadow-sm"
               >
-                Đổi điểm thưởng
+                {t.vouchersPage.btnRedeemPoints}
               </Link>
             </div>
           </div>
@@ -142,7 +141,7 @@ export default function UserVouchersPage() {
                   {/* Left Side (Value) */}
                   <div className="bg-black text-white p-8 md:w-56 flex flex-col items-center justify-center text-center">
                     <div className="text-sm font-helvetica-medium opacity-70 mb-1 uppercase tracking-widest text-white/80">
-                      GIẢM
+                      {t.vouchersPage.labelOff}
                     </div>
                     <div className="text-4xl font-helvetica-bold">
                       {voucher.discountType === 'percent'
@@ -156,7 +155,7 @@ export default function UserVouchersPage() {
                     <div>
                       <div className="flex justify-between items-start mb-2">
                         <h3 className="text-xl font-helvetica-bold text-gray-900">
-                          {voucher.description || 'Quà tặng dành cho bạn'}
+                          {voucher.description || t.vouchersPage.defaultDesc}
                         </h3>
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${
@@ -165,12 +164,13 @@ export default function UserVouchersPage() {
                               : 'bg-gray-100 text-gray-500'
                           }`}
                         >
-                          {voucher.status === 'active' ? 'Sẵn sàng dùng' : 'Vô hiệu'}
+                          {voucher.status === 'active'
+                            ? t.vouchersPage.labelReady
+                            : t.vouchersPage.labelInactive}
                         </span>
                       </div>
                       <p className="text-gray-500 text-sm mb-6 leading-relaxed">
-                        Sử dụng mã này tại trang thanh toán để nhận ngay ưu đãi khi mua sắm tại TOAN
-                        Store.
+                        {t.vouchersPage.cardUsageTip}
                       </p>
                     </div>
 
@@ -179,13 +179,15 @@ export default function UserVouchersPage() {
                         <div className="flex items-center gap-2 text-sm text-gray-600">
                           <Clock className="w-4 h-4" />
                           <span>
-                            Hạn dùng:{' '}
-                            {voucher.validUntil ? formatDate(voucher.validUntil) : 'Không giới hạn'}
+                            {t.vouchersPage.expiryLabel}:{' '}
+                            {voucher.validUntil
+                              ? formatDate(voucher.validUntil)
+                              : t.vouchersPage.expiryUnlimit}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-sm text-gray-400">
                           <CheckCircle className="w-4 h-4 text-zinc-500" />
-                          <span className="text-xs">Chỉ áp dụng cho tài khoản của bạn</span>
+                          <span className="text-xs">{t.vouchersPage.onlyForYou}</span>
                         </div>
                       </div>
 
@@ -211,8 +213,8 @@ export default function UserVouchersPage() {
                 </div>
 
                 {copySuccess === voucher.code && (
-                  <div className="absolute bottom-0 left-0 right-0 bg-zinc-500 text-white text-xs py-1 text-center font-helvetica-medium animate-in slide-in-from-bottom duration-300">
-                    Đã sao chép mã thành công!
+                  <div className="absolute bottom-0 left-0 right-0 bg-emerald-600 text-white text-xs py-1.5 text-center font-helvetica-medium animate-in slide-in-from-bottom duration-300">
+                    {t.vouchersPage.copiedSuccess}
                   </div>
                 )}
               </div>
@@ -222,16 +224,13 @@ export default function UserVouchersPage() {
 
         <div className="mt-12 p-8 bg-zinc-50/50 rounded-3xl border border-zinc-100/50 text-center">
           <AlertCircle className="w-8 h-8 text-zinc-500 mx-auto mb-4" />
-          <h4 className="font-helvetica-bold text-zinc-900 mb-1">Cần hỗ trợ?</h4>
-          <p className="text-zinc-700 text-sm mb-4">
-            Nếu bạn gặp khó khăn khi sử dụng mã, vui lòng liên hệ bộ phận hỗ trợ khách hàng của
-            chúng tôi.
-          </p>
+          <h4 className="font-helvetica-bold text-zinc-900 mb-1">{t.vouchersPage.needHelp}</h4>
+          <p className="text-zinc-700 text-sm mb-4">{t.vouchersPage.helpDesc}</p>
           <Link
             href="/help"
             className="text-zinc-600 font-helvetica-medium border-b border-zinc-600 pb-0.5 hover:text-zinc-800 transition-colors"
           >
-            Xem Trung tâm trợ giúp
+            {t.vouchersPage.viewHelpCenter}
           </Link>
         </div>
       </div>

@@ -25,6 +25,7 @@ function applyTheme(mode: ThemeMode) {
 
 export default function AppearanceTab({ currentLang, setLanguage, t }: AppearanceTabProps) {
   const [themeMode, setThemeMode] = useState<ThemeMode>('light');
+  const isEn = currentLang === 'en';
 
   useEffect(() => {
     const savedTheme = (localStorage.getItem(THEME_KEY) as ThemeMode | null) || 'light';
@@ -57,12 +58,12 @@ export default function AppearanceTab({ currentLang, setLanguage, t }: Appearanc
       <h2 className="text-2xl font-semibold mb-6">{t.common.appearance}</h2>
       <div className="space-y-6">
         <div>
-          <label className="block text-sm font-medium mb-3">Giao diện</label>
+          <label className="block text-sm font-medium mb-3">{isEn ? 'Theme' : 'Giao diện'}</label>
           <div className="grid grid-cols-3 gap-2">
             {[
-              { value: 'light', label: 'Sáng' },
-              { value: 'dark', label: 'Tối' },
-              { value: 'system', label: 'Hệ thống' },
+              { value: 'light', label: isEn ? 'Light' : 'Sáng' },
+              { value: 'dark', label: isEn ? 'Dark' : 'Tối' },
+              { value: 'system', label: isEn ? 'System' : 'Hệ thống' },
             ].map((option) => (
               <button
                 key={option.value}
@@ -93,7 +94,9 @@ export default function AppearanceTab({ currentLang, setLanguage, t }: Appearanc
         </div>
 
         <div className="p-4 border rounded-lg border-gray-200 dark:border-zinc-700">
-          <h3 className="font-medium mb-3">Trợ năng (Accessibility)</h3>
+          <h3 className="font-medium mb-3">
+            {isEn ? 'Accessibility' : 'Trợ năng (Accessibility)'}
+          </h3>
           <div className="space-y-4">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
@@ -108,9 +111,13 @@ export default function AppearanceTab({ currentLang, setLanguage, t }: Appearanc
                 className="w-4 h-4"
               />
               <div>
-                <span className="text-sm font-medium">Chế độ tương phản cao</span>
+                <span className="text-sm font-medium">
+                  {isEn ? 'High contrast mode' : 'Chế độ tương phản cao'}
+                </span>
                 <p className="text-xs text-gray-500 dark:text-zinc-400">
-                  Tăng độ tương phản cho văn bản và viền để dễ đọc hơn
+                  {isEn
+                    ? 'Increase contrast for text and borders to make them easier to read'
+                    : 'Tăng độ tương phản cho văn bản và viền để dễ đọc hơn'}
                 </p>
               </div>
             </label>
@@ -131,9 +138,13 @@ export default function AppearanceTab({ currentLang, setLanguage, t }: Appearanc
                 className="w-4 h-4"
               />
               <div>
-                <span className="text-sm font-medium">Chế độ đơn sắc</span>
+                <span className="text-sm font-medium">
+                  {isEn ? 'Monochrome mode' : 'Chế độ đơn sắc'}
+                </span>
                 <p className="text-xs text-gray-500 dark:text-zinc-400">
-                  Giảm phụ thuộc vào màu sắc, ưu tiên độ đậm và tương phản
+                  {isEn
+                    ? 'Reduce reliance on colors, prioritizing boldness and contrast'
+                    : 'Giảm phụ thuộc vào màu sắc, ưu tiên độ đậm và tương phản'}
                 </p>
               </div>
             </label>

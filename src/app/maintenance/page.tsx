@@ -24,7 +24,7 @@ export default function MaintenancePage() {
         const response = await fetch('/api/maintenance-check');
         const data = await response.json();
 
-        if (!data.maintenance) {
+        if (!data.data?.maintenance) {
           window.location.href = '/';
         }
       } catch (error) {
@@ -68,22 +68,22 @@ export default function MaintenancePage() {
         {/* Description */}
         <div className="bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl p-8 mb-8">
           <p className="text-gray-200 text-lg mb-4">
-            Website đang được nâng cấp để mang đến trải nghiệm tốt hơn cho bạn.
+            We&apos;re upgrading our website to bring you a better experience.
           </p>
           <p className="text-gray-300">
-            Chúng tôi sẽ quay lại sớm nhất có thể. Cảm ơn bạn đã kiên nhẫn chờ đợi!
+            We&apos;ll be back as soon as possible. Thank you for your patience!
           </p>
         </div>
 
         {/* Countdown */}
         <div className="flex items-center justify-center gap-2 text-gray-400">
           <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-          <span>Kiểm tra lại sau {countdown}s...</span>
+          <span>Checking again in {countdown}s...</span>
         </div>
 
         {/* Contact Info */}
         <div className="mt-12 text-gray-400">
-          <p className="mb-2">Cần hỗ trợ gấp?</p>
+          <p className="mb-2">Need urgent support?</p>
           {siteSettings ? (
             <a
               href={`mailto:${siteSettings.store_email}`}

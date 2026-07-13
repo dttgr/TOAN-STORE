@@ -95,7 +95,51 @@ const csrfExemptApiRoutes = [
   '/api/payment/momo/ipn',
   '/api/payment/vnpay/return',
   '/api/payment/qr',
+  '/api/v1/external',
+  '/api/products/search/visual',
+  '/api/chat/gemini',
+  '/api/ai/recommend-size',
+  '/api/ai/size-recommend',
 ];
+
+// Routes luôn được phép kể cả khi bảo trì
+const MAINTENANCE_EXEMPT_ROUTES = [
+  '/maintenance',
+  '/admin',
+  '/api/admin',
+  '/api/maintenance-check',
+  '/api/auth',
+  '/api/socket',
+  '/api/webhooks',
+  '/api/payment',
+  '/api/cron',
+  '/api/v1/external',
+  '/_next',
+];
+
+/**
+ * Kiểm tra chế độ bảo trì bằng cách gọi internal API.
+ * Timeout 800ms để không ảnh hưởng đến performance.
+ */
+async function isMaintenanceMode(req: NextRequest): Promise<boolean> {
+  try {
+    const baseUrl = req.nextUrl.clone();
+    baseUrl.pathname = '/api/maintenance-check';
+    baseUrl.search = '';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 800);
+    const res = await fetch(baseUrl.toString(), {
+      signal: controller.signal,
+      headers: { 'x-internal-check': '1' },
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) return false;
+    const json = await res.json();
+    return json?.data?.maintenance === true;
+  } catch {
+    return false;
+  }
+}
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -141,7 +185,7 @@ export async function middleware(req: NextRequest) {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(), geolocation=(), interest-cohort=()'
+    'camera=(), microphone=(self), geolocation=(), interest-cohort=()'
   );
 
   // Anti Spectre-type attacks
@@ -163,8 +207,38 @@ export async function middleware(req: NextRequest) {
     // console.log(`[Edge] Request IP: ${clientIp} -> ${req.method} ${pathname}`);
   }
 
+  // --- 3. Maintenance Mode Check ---
+  // Cho phép các route ngoại lệ đi qua: admin, auth, webhook, maintenance page
+  const isMaintenanceExempt = MAINTENANCE_EXEMPT_ROUTES.some((route) => pathname.startsWith(route));
+  if (!isMaintenanceExempt) {
+    const maintenance = await isMaintenanceMode(req);
+    if (maintenance) {
+      // Nếu là API request → trả về 503
+      if (pathname.startsWith('/api/')) {
+        return new NextResponse(
+          JSON.stringify({
+            success: false,
+            error: 'Hệ thống đang trong chế độ bảo trì. Vui lòng thử lại sau.',
+            code: 'MAINTENANCE_MODE',
+          }),
+          {
+            status: 503,
+            headers: {
+              'Content-Type': 'application/json',
+              'Retry-After': '3600',
+            },
+          }
+        );
+      }
+      // Nếu là trang web → redirect sang /maintenance
+      const maintenanceUrl = redirectUrl(req, '/maintenance');
+      return NextResponse.redirect(maintenanceUrl);
+    }
+  }
+
   /**
-   * 2. CSRF (Cross-Site Request Forgery) Protection - Strict Target
+   * 4. CSRF (Cross-Site Request Forgery) Protection - Strict Target
+
    * Chặn tuyệt đối các domain giả mạo chữ ký. (Ví dụ: evil-toanstore.com)
    */
   if (pathname.startsWith('/api')) {

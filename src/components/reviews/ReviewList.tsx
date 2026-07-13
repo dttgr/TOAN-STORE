@@ -6,6 +6,7 @@ import { format } from 'date-fns';
 import { vi } from 'date-fns/locale';
 import Image from 'next/image';
 import { ThumbsUp, CheckCircle, MoreVertical } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Review {
   id: number;
@@ -37,6 +38,7 @@ export function ReviewList({
   filterRating,
   onStatsLoaded,
 }: ReviewListProps) {
+  const { t } = useLanguage();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -96,14 +98,14 @@ export function ReviewList({
   };
 
   if (loading && reviews.length === 0) {
-    return <div className="text-center py-8">Đang tải đánh giá...</div>;
+    return <div className="text-center py-8">{t.product.reviews_loading}</div>;
   }
 
   if (reviews.length === 0) {
     return (
       <div className="text-center py-12 bg-gray-50 rounded-lg">
-        <p className="text-gray-500 mb-2">Chưa có đánh giá nào cho sản phẩm này.</p>
-        <p className="text-sm text-gray-400">Hãy là người đầu tiên chia sẻ cảm nhận của bạn!</p>
+        <p className="text-gray-500 mb-2">{t.product.no_reviews_this_product}</p>
+        <p className="text-sm text-gray-400">{t.product.first_review_prompt}</p>
       </div>
     );
   }
@@ -111,15 +113,17 @@ export function ReviewList({
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center pb-4 border-b">
-        <h3 className="font-semibold text-lg">{reviews.length} Đánh giá</h3>
+        <h3 className="font-semibold text-lg">
+          {t.product.reviews_count.replace('{count}', String(reviews.length))}
+        </h3>
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as any)}
           className="border rounded-md px-3 py-1 text-sm bg-white"
         >
-          <option value="newest">Mới nhất</option>
-          <option value="highest">Điểm cao nhất</option>
-          <option value="lowest">Điểm thấp nhất</option>
+          <option value="newest">{t.product.sort_by.newest}</option>
+          <option value="highest">{t.product.sort_by.highest}</option>
+          <option value="lowest">{t.product.sort_by.lowest}</option>
         </select>
       </div>
 
@@ -176,12 +180,12 @@ export function ReviewList({
                   <span className="font-bold text-gray-900 leading-none">
                     {review.user_name && review.user_name !== '0'
                       ? review.user_name
-                      : 'Người dùng ẩn danh'}
+                      : t.product.anonymous}
                   </span>
                   {review.is_verified_purchase && (
                     <div className="flex items-center gap-1 text-zinc-600 text-[10px] font-medium">
                       <CheckCircle size={10} />
-                      <span>Đã xác thực mua hàng</span>
+                      <span>{t.product.verified_purchase}</span>
                     </div>
                   )}
                 </div>
@@ -191,7 +195,9 @@ export function ReviewList({
                 className="flex items-center gap-1.5 hover:text-black transition-colors bg-white px-3 py-1.5 rounded-full border border-gray-100 shadow-sm active:scale-95"
               >
                 <ThumbsUp size={12} className="text-gray-400" />
-                <span className="font-helvetica-bold">Hữu ích ({review.helpful_count})</span>
+                <span className="font-helvetica-bold">
+                  {t.product.helpful.replace('{count}', String(review.helpful_count))}
+                </span>
               </button>
             </div>
           </div>

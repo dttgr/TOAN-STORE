@@ -109,12 +109,24 @@ export default function CartPage() {
     }
   };
 
+  const MAX_CART_TOTAL = 5;
+  const totalCartItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+
   const handleUpdateQuantity = async (itemId: number, newQuantity: number) => {
     if (newQuantity < 1) return;
 
     const item = cartItems.find((item) => item.id === itemId);
-    if (!item || newQuantity > item.stock) return;
+    if (!item) return;
 
+    // Kiểm tra tồn kho
+    if (newQuantity > item.stock) return;
+
+    // Kiểm tra giới hạn tổng giỏ hàng
+    const otherItemsTotal = totalCartItems - item.quantity;
+    if (otherItemsTotal + newQuantity > MAX_CART_TOTAL) {
+      toast.error(`Giỏ hàng chỉ cho phép tối đa ${MAX_CART_TOTAL} sản phẩm.`);
+      return;
+    }
     await updateQuantity(itemId, newQuantity);
   };
 
@@ -381,8 +393,15 @@ export default function CartPage() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-3xl font-bold mb-2">{t.cart.bag}</h1>
-              <p className="text-gray-600">
+              <p className="text-gray-600 flex items-center gap-2">
                 {cartItems.length > 0 ? `${cartItems.length} ${t.orders.items}` : t.cart.empty}
+                {cartItems.length > 0 && (
+                  <span
+                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${totalCartItems >= MAX_CART_TOTAL ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-500'}`}
+                  >
+                    {totalCartItems}/{MAX_CART_TOTAL} sản phẩm
+                  </span>
+                )}
               </p>
             </div>
             <Link href="/" className="text-zinc-600 hover:text-zinc-800">
@@ -487,8 +506,15 @@ export default function CartPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
-                                disabled={item.quantity >= item.stock}
-                                className="h-8 w-8 p-0 rounded-none hover:bg-gray-200 transition-colors"
+                                disabled={
+                                  item.quantity >= item.stock || totalCartItems >= MAX_CART_TOTAL
+                                }
+                                className="h-8 w-8 p-0 rounded-none hover:bg-gray-200 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                title={
+                                  totalCartItems >= MAX_CART_TOTAL
+                                    ? `Giỏ hàng tối đa ${MAX_CART_TOTAL} sản phẩm`
+                                    : undefined
+                                }
                               >
                                 +
                               </Button>

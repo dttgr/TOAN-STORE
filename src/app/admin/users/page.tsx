@@ -24,6 +24,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface User {
   id: number;
@@ -39,6 +40,9 @@ interface User {
 }
 
 export default function AdminUsersPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.users;
+
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -91,6 +95,7 @@ export default function AdminUsersPage() {
       }
     } catch (error) {
       console.error('Error fetching users:', error);
+      toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
     }
@@ -104,11 +109,11 @@ export default function AdminUsersPage() {
       if (data.success) {
         setAnalysisData(data.data);
       } else {
-        toast.error(data.message || 'Lỗi khi tải phân tích khách hàng.');
+        toast.error(data.message || t.toastAiFetchFail);
       }
     } catch (error) {
       console.error('Customer analysis error:', error);
-      toast.error('Lỗi kết nối API phân tích.');
+      toast.error(t.toastAiApiFail);
     } finally {
       setLoadingAnalysis(false);
     }
@@ -140,7 +145,9 @@ export default function AdminUsersPage() {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        toast.success(`Đã tặng thành công mã ${randomCode} (100k) cho ${item.fullName}!`);
+        toast.success(
+          t.toastGiftSuccess.replace('{code}', randomCode).replace('{name}', item.fullName)
+        );
         setAnalysisData((prev) =>
           prev.map((i) => {
             if (i.id === item.id) {
@@ -150,11 +157,11 @@ export default function AdminUsersPage() {
           })
         );
       } else {
-        toast.error(data.message || 'Lỗi khi tặng voucher');
+        toast.error(data.message || t.toastGiftFail);
       }
     } catch (error) {
       console.error('Error gifting code:', error);
-      toast.error('Lỗi hệ thống khi gửi tặng code');
+      toast.error(t.toastGiftSysFail);
     } finally {
       setGiftingIds((prev) => ({ ...prev, [item.id]: false }));
     }
@@ -162,8 +169,7 @@ export default function AdminUsersPage() {
 
   const toggleBanStatus = async (userId: number, currentBanStatus: number) => {
     const action = currentBanStatus === 1 ? 'unban' : 'ban';
-    if (!confirm(`Bạn có chắc muốn ${action === 'ban' ? 'khóa' : 'mở khóa'} tài khoản này?`))
-      return;
+    if (!confirm(action === 'ban' ? t.toastConfirmBan : t.toastConfirmUnban)) return;
 
     try {
       const response = await fetch(`/api/admin/users/${userId}`, {
@@ -173,22 +179,19 @@ export default function AdminUsersPage() {
       });
 
       if (response.ok) {
-        toast.success(`${action === 'ban' ? 'Khóa' : 'Mở khóa'} tài khoản thành công!`);
+        toast.success(action === 'ban' ? t.toastBanSuccess : t.toastUnbanSuccess);
         fetchUsers();
       } else {
-        toast.error('Có lỗi xảy ra!');
+        toast.error(t.toastActionFail);
       }
     } catch (error) {
       console.error('Error updating user ban status:', error);
-      toast.error('Có lỗi xảy ra!');
+      toast.error(t.toastActionFail);
     }
   };
 
   const handleDeleteUser = async (userId: number) => {
-    if (
-      !confirm('Bạn có chắc muốn xóa người dùng này? Thao tác này sẽ ẩn người dùng khỏi hệ thống.')
-    )
-      return;
+    if (!confirm(t.toastConfirmDelete)) return;
 
     try {
       const response = await fetch(`/api/admin/users/${userId}`, {
@@ -196,21 +199,21 @@ export default function AdminUsersPage() {
       });
 
       if (response.ok) {
-        toast.success('Xóa người dùng thành công!');
+        toast.success(t.toastDeleteSuccess);
         fetchUsers();
       } else {
-        toast.error('Có lỗi xảy ra khi xóa!');
+        toast.error(t.toastDeleteFail);
       }
     } catch (error) {
       console.error('Error deleting user:', error);
-      toast.error('Có lỗi xảy ra!');
+      toast.error(t.toastActionFail);
     }
   };
 
   const updateUserTier = async (userId: number, newTier: string) => {
-    const reason = prompt('Nhập lý do thay đổi hạng thành viên (Bắt buộc):');
+    const reason = prompt(t.promptTierReason);
     if (!reason || reason.trim().length < 5) {
-      alert('Bạn phải nhập lý do hợp lệ (tối thiểu 5 ký tự).');
+      alert(t.alertReasonInvalid);
       fetchUsers(); // Reset select
       return;
     }
@@ -223,11 +226,11 @@ export default function AdminUsersPage() {
       });
 
       if (response.ok) {
-        toast.success('Cập nhật hạng thành viên thành công!');
+        toast.success(t.toastTierSuccess);
         fetchUsers();
       } else {
         const data = await response.json();
-        toast.error(data.message || 'Lỗi khi cập nhật hạng thành viên');
+        toast.error(data.message || t.toastTierFail);
         fetchUsers();
       }
     } catch (error) {
@@ -236,7 +239,10 @@ export default function AdminUsersPage() {
   };
 
   const handleBulkAction = async (action: 'delete' | 'ban', value?: any) => {
-    if (action === 'delete' && !confirm(`Bạn có chắc muốn xóa ${selectedIds.length} người dùng?`))
+    if (
+      action === 'delete' &&
+      !confirm(t.toastBulkConfirmDelete.replace('{count}', String(selectedIds.length)))
+    )
       return;
 
     try {
@@ -246,13 +252,13 @@ export default function AdminUsersPage() {
         body: JSON.stringify({ ids: selectedIds, action, value }),
       });
       if (response.ok) {
-        toast.success('Thực hiện thành công');
+        toast.success(t.toastBulkSuccess);
         setSelectedIds([]);
         fetchUsers();
       }
     } catch (error) {
       console.error('Error in bulk action:', error);
-      toast.error('Lỗi khi thực hiện hành động hàng loạt');
+      toast.error(t.toastBulkFail);
     }
   };
 
@@ -278,10 +284,8 @@ export default function AdminUsersPage() {
         {/* Header */}
         <div className="flex justify-between items-end">
           <div>
-            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">Users</h1>
-            <p className="mt-1 text-sm font-medium text-zinc-500">
-              Manage user accounts and permissions
-            </p>
+            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">{t.title}</h1>
+            <p className="mt-1 text-sm font-medium text-zinc-500">{t.subtitle}</p>
           </div>
           <div className="flex items-center gap-3">
             <HasPermission do="read:users">
@@ -293,7 +297,7 @@ export default function AdminUsersPage() {
                 className="flex items-center gap-2 px-5 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-md shadow-zinc-200"
               >
                 <Sparkles className="w-5 h-5 animate-pulse" />
-                <span>Phân tích AI</span>
+                <span>{t.btnAiAnalysis}</span>
               </button>
             </HasPermission>
             <button
@@ -302,10 +306,11 @@ export default function AdminUsersPage() {
               title="Xuất danh sách khách hàng ra CSV"
             >
               <Download className="w-5 h-5" />
-              <span>Xuất CSV</span>
+              <span>{t.btnExportCsv}</span>
             </button>
             <div className="text-sm font-bold bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl shadow-sm border border-zinc-200">
-              Tổng khách hàng: <span className="text-lg ml-1">{total}</span>
+              {t.totalCustomers}
+              <span className="text-lg ml-1">{total}</span>
             </div>
           </div>
         </div>
@@ -315,26 +320,26 @@ export default function AdminUsersPage() {
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
               <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
-                {selectedIds.length} mục đã chọn
+                {t.bulkSelected.replace('{count}', String(selectedIds.length))}
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('ban', true)}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                <Ban className="w-4 h-4" /> Khóa tài khoản
+                <Ban className="w-4 h-4" /> {t.bulkBan}
               </button>
               <button
                 onClick={() => handleBulkAction('ban', false)}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                <UserCheck className="w-4 h-4" /> Mở khóa
+                <UserCheck className="w-4 h-4" /> {t.bulkUnban}
               </button>
               <button
                 onClick={() => handleBulkAction('delete')}
                 className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
               >
-                <Trash2 className="w-4 h-4" /> Xóa tất cả
+                <Trash2 className="w-4 h-4" /> {t.bulkDelete}
               </button>
             </div>
             <button
@@ -356,7 +361,7 @@ export default function AdminUsersPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search by name or email..."
+              placeholder={t.searchPlaceholder}
               className="w-full px-5 py-3 bg-zinc-50 border border-zinc-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
             />
             {search && (
@@ -367,7 +372,7 @@ export default function AdminUsersPage() {
                 }}
                 className="px-6 py-3 border border-zinc-200 rounded-2xl hover:bg-zinc-50 transition-all font-bold text-zinc-600 shadow-sm whitespace-nowrap"
               >
-                Clear
+                {t.btnClearSearch}
               </button>
             )}
           </div>
@@ -395,22 +400,22 @@ export default function AdminUsersPage() {
                       </button>
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-[250px]">
-                      Người dùng
+                      {t.colUser}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-[280px]">
-                      Email
+                      {t.colEmail}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-[120px]">
-                      Hạng TV
+                      {t.colTier}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-[120px]">
-                      Trạng thái
+                      {t.colStatus}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-[140px]">
-                      Tham gia
+                      {t.colJoined}
                     </th>
                     <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-[200px]">
-                      Hành động
+                      {t.colActions}
                     </th>
                   </tr>
                 </thead>
@@ -478,10 +483,10 @@ export default function AdminUsersPage() {
                           onChange={(e) => updateUserTier(user.id, e.target.value)}
                           className="bg-zinc-50 border border-zinc-200 rounded-full px-3 py-1 font-bold text-zinc-700 uppercase tracking-widest text-[10px] focus:ring-2 focus:ring-black outline-none"
                         >
-                          <option value="bronze">Bronze (Đồng)</option>
-                          <option value="silver">Silver (Bạc)</option>
-                          <option value="gold">Gold (Vàng)</option>
-                          <option value="platinum">Platinum (Bạch Kim)</option>
+                          <option value="bronze">Bronze</option>
+                          <option value="silver">Silver</option>
+                          <option value="gold">Gold</option>
+                          <option value="platinum">Platinum</option>
                         </select>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -492,7 +497,7 @@ export default function AdminUsersPage() {
                               : 'bg-zinc-50 text-zinc-600 border-zinc-200/50'
                           }`}
                         >
-                          {user.isBanned === 1 ? 'Bị khóa' : 'Hoạt động'}
+                          {user.isBanned === 1 ? t.statusBanned : t.statusActive}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -512,7 +517,7 @@ export default function AdminUsersPage() {
                                     ? 'bg-red-50 text-red-600 border-red-100 hover:bg-red-100 hover:text-red-700'
                                     : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
                                 }`}
-                                title={user.isBanned === 1 ? 'Bỏ cấm người dùng' : 'Cấm người dùng'}
+                                title={user.isBanned === 1 ? t.tooltipUnban : t.tooltipBan}
                               >
                                 {user.isBanned === 1 ? (
                                   <ToggleRight className="w-4 h-4" />
@@ -528,7 +533,7 @@ export default function AdminUsersPage() {
                                   openLogs(user.id, `${user.firstName} ${user.lastName}`)
                                 }
                                 className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
-                                title="Nhật ký thay đổi"
+                                title={t.tooltipHistory}
                               >
                                 <History className="w-4 h-4" />
                               </button>
@@ -547,7 +552,7 @@ export default function AdminUsersPage() {
                             <Link href={`/admin/orders?search=${user.email}`}>
                               <button
                                 className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
-                                title="Xem đơn hàng"
+                                title={t.tooltipOrders}
                               >
                                 <Eye className="w-4 h-4" />
                               </button>
@@ -556,7 +561,7 @@ export default function AdminUsersPage() {
                             <HasPermission do="write:users">
                               <button
                                 className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
-                                title="Chỉnh sửa thông tin"
+                                title={t.tooltipEdit}
                               >
                                 <Edit className="w-4 h-4" />
                               </button>
@@ -566,7 +571,7 @@ export default function AdminUsersPage() {
                               <button
                                 onClick={() => handleDeleteUser(user.id)}
                                 className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
-                                title="Xóa vĩnh viễn"
+                                title={t.tooltipDelete}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -587,17 +592,19 @@ export default function AdminUsersPage() {
                     disabled={page === 1}
                     className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
-                    Trước
+                    {t.btnPrev}
                   </button>
                   <span className="text-sm font-bold text-zinc-500 tracking-widest uppercase">
-                    Trang {page} / {totalPages}
+                    {t.paginationText
+                      .replace('{page}', String(page))
+                      .replace('{totalPages}', String(totalPages))}
                   </span>
                   <button
                     onClick={() => setPage(page + 1)}
                     disabled={page === totalPages}
                     className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
-                    Tiếp
+                    {t.btnNext}
                   </button>
                 </div>
               )}
@@ -621,7 +628,7 @@ export default function AdminUsersPage() {
             <div className="px-6 py-4 border-b border-zinc-200 flex justify-between items-center bg-zinc-50">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-6 h-6 text-black animate-pulse" />
-                <h3 className="text-xl font-bold text-zinc-900">Phân khúc & Cảnh báo Churn AI</h3>
+                <h3 className="text-xl font-bold text-zinc-900">{t.modalAiTitle}</h3>
               </div>
               <button
                 onClick={() => setShowAnalysisModal(false)}
@@ -634,21 +641,17 @@ export default function AdminUsersPage() {
               {loadingAnalysis ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
                   <span className="w-10 h-10 animate-spin text-black border-4 border-zinc-200 border-t-black rounded-full mb-4"></span>
-                  <p className="text-zinc-500 font-medium">
-                    AI đang xử lý thông tin mua hàng và phân khúc khách hàng...
-                  </p>
+                  <p className="text-zinc-500 font-medium">{t.modalAiProcessing}</p>
                 </div>
               ) : analysisData.length === 0 ? (
-                <div className="text-center py-12 text-zinc-500">
-                  Không có đủ dữ liệu khách hàng để phân tích.
-                </div>
+                <div className="text-center py-12 text-zinc-500">{t.modalAiNoData}</div>
               ) : (
                 <div className="space-y-6">
                   {/* Summary grid */}
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="p-4 bg-zinc-900 rounded-xl border border-zinc-800">
                       <h4 className="font-bold text-zinc-400 text-xs uppercase tracking-wider">
-                        Champions
+                        {t.segmentChamp}
                       </h4>
                       <p className="text-2xl font-extrabold text-white mt-1">
                         {
@@ -656,13 +659,11 @@ export default function AdminUsersPage() {
                             .length
                         }
                       </p>
-                      <p className="text-[10px] text-zinc-500 mt-0.5">
-                        Khách hàng chi tiêu nhiều nhất
-                      </p>
+                      <p className="text-[10px] text-zinc-500 mt-0.5">{t.segmentChampDesc}</p>
                     </div>
                     <div className="p-4 bg-zinc-100 rounded-xl border border-zinc-200">
                       <h4 className="font-bold text-zinc-800 text-xs uppercase tracking-wider">
-                        Loyal Customers
+                        {t.segmentLoyal}
                       </h4>
                       <p className="text-2xl font-extrabold text-zinc-900 mt-1">
                         {
@@ -673,11 +674,11 @@ export default function AdminUsersPage() {
                           ).length
                         }
                       </p>
-                      <p className="text-[10px] text-zinc-500 mt-0.5">Khách mua hàng đều đặn</p>
+                      <p className="text-[10px] text-zinc-500 mt-0.5">{t.segmentLoyalDesc}</p>
                     </div>
                     <div className="p-4 bg-zinc-50 rounded-xl border border-zinc-200">
                       <h4 className="font-bold text-zinc-700 text-xs uppercase tracking-wider">
-                        At-Risk (Rủi ro)
+                        {t.segmentAtRisk}
                       </h4>
                       <p className="text-2xl font-extrabold text-zinc-800 mt-1">
                         {
@@ -688,13 +689,11 @@ export default function AdminUsersPage() {
                           ).length
                         }
                       </p>
-                      <p className="text-[10px] text-zinc-500 mt-0.5">
-                        Nguy cơ rời bỏ trung bình-cao
-                      </p>
+                      <p className="text-[10px] text-zinc-500 mt-0.5">{t.segmentAtRiskDesc}</p>
                     </div>
                     <div className="p-4 bg-white rounded-xl border border-zinc-300">
                       <h4 className="font-bold text-zinc-500 text-xs uppercase tracking-wider">
-                        Lost / Churn
+                        {t.segmentLost}
                       </h4>
                       <p className="text-2xl font-extrabold text-zinc-700 mt-1">
                         {
@@ -704,9 +703,7 @@ export default function AdminUsersPage() {
                           ).length
                         }
                       </p>
-                      <p className="text-[10px] text-zinc-400 mt-0.5">
-                        Nguy cơ rời bỏ cực cao / Đã rời bỏ
-                      </p>
+                      <p className="text-[10px] text-zinc-400 mt-0.5">{t.segmentLostDesc}</p>
                     </div>
                   </div>
 
@@ -716,25 +713,25 @@ export default function AdminUsersPage() {
                       <thead className="bg-zinc-50">
                         <tr>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[180px]">
-                            Khách hàng
+                            {t.aiTableColUser}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[120px]">
-                            Tổng chi tiêu
+                            {t.aiTableColSpent}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[120px]">
-                            Ngày từ đơn cuối
+                            {t.aiTableColLastOrder}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[140px]">
-                            Phân khúc AI
+                            {t.aiTableColSegment}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[140px]">
-                            Nguy cơ Churn
+                            {t.aiTableColChurn}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase w-[220px]">
-                            Khuyến nghị Marketing
+                            {t.aiTableColRec}
                           </th>
                           <th className="px-6 py-3 text-right text-xs font-bold text-zinc-500 uppercase w-[120px]">
-                            Giữ chân
+                            {t.aiTableColAction}
                           </th>
                         </tr>
                       </thead>
@@ -810,7 +807,7 @@ export default function AdminUsersPage() {
                                 {giftingIds[item.id] ? (
                                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                                 ) : (
-                                  'Tặng Code'
+                                  t.btnGiftCode
                                 )}
                               </button>
                             </td>
@@ -827,7 +824,7 @@ export default function AdminUsersPage() {
                 onClick={() => setShowAnalysisModal(false)}
                 className="px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold"
               >
-                Đóng
+                {t.btnClose}
               </button>
             </div>
           </div>

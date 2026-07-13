@@ -77,6 +77,34 @@ export const eventWorker = new Worker<AppEvent>(
 
 // Event Handlers
 
+function resolveOrderEmail(order: any, decrypt: any): string {
+  if (order.shipping_address_snapshot) {
+    try {
+      const snapshot =
+        typeof order.shipping_address_snapshot === 'string'
+          ? JSON.parse(order.shipping_address_snapshot)
+          : order.shipping_address_snapshot;
+      if (snapshot && snapshot.email) {
+        const decrypted = decrypt(snapshot.email);
+        if (decrypted && decrypted !== '***') return decrypted;
+      }
+    } catch (e) {
+      console.error('Error parsing shipping snapshot for email', e);
+    }
+  }
+  if (order.customer_email) {
+    return order.customer_email;
+  }
+  if (order.email && order.email !== '***') {
+    try {
+      return decrypt(order.email);
+    } catch {
+      return order.email;
+    }
+  }
+  return '';
+}
+
 async function handleOrderCreated(payload: any) {
   const { orderId, orderNumber } = payload;
   let orderDetails = payload;
@@ -90,8 +118,7 @@ async function handleOrderCreated(payload: any) {
       return;
     }
 
-    const rawEmail = dbOrder.email || dbOrder.customer_email;
-    const decryptedEmail = rawEmail ? decrypt(rawEmail) : '';
+    const decryptedEmail = resolveOrderEmail(dbOrder, decrypt);
 
     orderDetails = {
       email: decryptedEmail,
@@ -172,13 +199,12 @@ async function handleOrderUpdated(payload: OrderUpdatedPayload) {
     return;
   }
 
-  const rawEmail = order.email || order.customer_email;
-  if (!rawEmail) {
+  const decryptedEmail = resolveOrderEmail(order, decrypt);
+  if (!decryptedEmail) {
     console.warn(`⚠️ Could not find recipient email for order ${orderNumber}`);
     return;
   }
 
-  const decryptedEmail = order.is_encrypted ? decrypt(rawEmail) : rawEmail;
   const customerName = order.customer_name || 'bạn';
 
   if (newStatus === 'shipped') {

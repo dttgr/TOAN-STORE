@@ -26,7 +26,8 @@ interface Comment {
 
 export default function NewsComments({ slug }: { slug: string }) {
   const { user, isAuthenticated } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = language === 'en';
   const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState('');
   const [loading, setLoading] = useState(true);
@@ -66,7 +67,10 @@ export default function NewsComments({ slug }: { slug: string }) {
     const text = parentId ? replyText : newComment;
 
     if (!isAuthenticated) {
-      toast.error(t.reviews?.login_req || 'Vui lòng đăng nhập để bình luận');
+      toast.error(
+        t.reviews?.login_req ||
+          (isEn ? 'Please sign in to comment' : 'Vui lòng đăng nhập để bình luận')
+      );
       return;
     }
 
@@ -82,7 +86,15 @@ export default function NewsComments({ slug }: { slug: string }) {
 
       const data = await response.json();
       if (data.success) {
-        toast.success(parentId ? 'Đã gửi phản hồi!' : 'Bình luận thành công!');
+        toast.success(
+          parentId
+            ? isEn
+              ? 'Reply posted!'
+              : 'Đã gửi phản hồi!'
+            : isEn
+              ? 'Comment posted successfully!'
+              : 'Bình luận thành công!'
+        );
         if (parentId) {
           setReplyText('');
           setReplyingTo(null);
@@ -91,10 +103,12 @@ export default function NewsComments({ slug }: { slug: string }) {
         }
         fetchComments();
       } else {
-        toast.error(data.error || data.message || 'Lỗi khi gửi bình luận');
+        toast.error(
+          data.error || data.message || (isEn ? 'Error posting comment' : 'Lỗi khi gửi bình luận')
+        );
       }
     } catch (error) {
-      toast.error('Đã xảy ra lỗi kết nối');
+      toast.error(isEn ? 'Connection error occurred' : 'Đã xảy ra lỗi kết nối');
     } finally {
       setSubmitting(false);
     }
@@ -261,14 +275,14 @@ export default function NewsComments({ slug }: { slug: string }) {
                   <button
                     onClick={() => setEditingComment({ id: comment.id, text: comment.comment })}
                     className="p-1 hover:bg-gray-100 rounded-full text-gray-400 hover:text-zinc-600 transition-colors"
-                    title="Sửa"
+                    title={isEn ? 'Edit' : 'Sửa'}
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => setDeleteModal({ isOpen: true, commentId: comment.id })}
                     className="p-1.5 hover:bg-gray-100 rounded-full text-gray-400 hover:text-zinc-600 transition-colors"
-                    title="Xóa"
+                    title={isEn ? 'Delete' : 'Xóa'}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -280,17 +294,19 @@ export default function NewsComments({ slug }: { slug: string }) {
           <div className="flex items-center gap-4 mt-2 ml-2">
             <button
               onClick={() => handleLike(comment.id)}
-              className={`flex items-center gap-1.5 text-[11px] font-helvetica-bold transition-colors ${comment.is_liked ? 'text-zinc-500' : 'text-gray-400 hover:text-zinc-500'}`}
+              className={`flex items-center gap-1.5 text-[11px] font-helvetica-bold transition-colors ${comment.is_liked ? 'text-red-500 hover:text-red-600' : 'text-gray-400 hover:text-zinc-500'}`}
             >
               <motion.div
                 whileTap={{ scale: 1.4 }}
                 animate={{ scale: comment.is_liked ? [1, 1.2, 1] : 1 }}
                 transition={{ duration: 0.3 }}
               >
-                <Heart className={`w-3.5 h-3.5 ${comment.is_liked ? 'fill-current' : ''}`} />
+                <Heart
+                  className={`w-3.5 h-3.5 transition-all duration-300 ${comment.is_liked ? 'fill-red-500 text-red-500' : ''}`}
+                />
               </motion.div>
               {comment.likes_count > 0 && <span>{comment.likes_count}</span>}
-              {comment.is_liked ? 'Đã thích' : 'Thích'}
+              {comment.is_liked ? (isEn ? 'Liked' : 'Đã thích') : isEn ? 'Like' : 'Thích'}
             </button>
             {!isReply && (
               <button
@@ -298,7 +314,7 @@ export default function NewsComments({ slug }: { slug: string }) {
                 className={`flex items-center gap-1.5 text-[11px] font-helvetica-bold transition-colors ${replyingTo === comment.id ? 'text-black' : 'text-gray-400 hover:text-black'}`}
               >
                 <Reply className="w-3.5 h-3.5" />
-                Phản hồi
+                {isEn ? 'Reply' : 'Phản hồi'}
               </button>
             )}
           </div>
@@ -316,13 +332,13 @@ export default function NewsComments({ slug }: { slug: string }) {
                     <Reply className="w-3 h-3" />
                   </div>
                   <span className="text-xs font-bold text-gray-500">
-                    Trả lời {comment.user_name}
+                    {isEn ? 'Replying to' : 'Trả lời'} {comment.user_name}
                   </span>
                 </div>
                 <textarea
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
-                  placeholder="Viết phản hồi của bạn..."
+                  placeholder={isEn ? 'Write your reply...' : 'Viết phản hồi của bạn...'}
                   className="w-full p-4 text-sm bg-white border border-transparent rounded-2xl focus:outline-none focus:ring-4 focus:ring-black/5 min-h-[80px] resize-none shadow-inner"
                   autoFocus
                 />
@@ -332,14 +348,20 @@ export default function NewsComments({ slug }: { slug: string }) {
                     onClick={() => setReplyingTo(null)}
                     className="px-4 py-2 text-xs font-bold text-gray-400 hover:text-black rounded-full transition-all"
                   >
-                    Hủy
+                    {isEn ? 'Cancel' : 'Hủy'}
                   </button>
                   <button
                     type="submit"
                     disabled={!replyText.trim() || submitting}
-                    className="px-6 py-2 bg-black text-white text-xs font-bold rounded-full hover:bg-gray-800 disabled:opacity-30 transition-all shadow-sm"
+                    className="px-6 py-2 bg-black text-white text-xs font-bold rounded-full hover:bg-zinc-900 transition-all shadow-sm disabled:opacity-50 disabled:bg-gray-100 disabled:text-gray-400"
                   >
-                    {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Gửi phản hồi'}
+                    {submitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : isEn ? (
+                      'Post reply'
+                    ) : (
+                      'Gửi phản hồi'
+                    )}
                   </button>
                 </div>
               </form>
@@ -363,10 +385,14 @@ export default function NewsComments({ slug }: { slug: string }) {
         isOpen={deleteModal.isOpen}
         onClose={() => setDeleteModal({ isOpen: false, commentId: null })}
         onConfirm={confirmDelete}
-        title="Xóa bình luận?"
-        message="Hành động này không thể hoàn tác. Các phản hồi liên quan cũng sẽ bị xóa."
-        confirmText="Xóa vĩnh viễn"
-        cancelText="Hủy bỏ"
+        title={isEn ? 'Delete comment?' : 'Xóa bình luận?'}
+        message={
+          isEn
+            ? 'This action cannot be undone. All replies will also be deleted.'
+            : 'Hành động này không thể hoàn tác. Các phản hồi liên quan cũng sẽ bị xóa.'
+        }
+        confirmText={isEn ? 'Delete permanently' : 'Xóa vĩnh viễn'}
+        cancelText={isEn ? 'Cancel' : 'Hủy bỏ'}
         type="info"
       />
 
@@ -375,7 +401,7 @@ export default function NewsComments({ slug }: { slug: string }) {
           <MessageSquare className="w-6 h-6 text-black" />
         </div>
         <h3 className="text-2xl font-helvetica-bold text-gray-900">
-          Bình luận {loading ? '' : `(${comments.length})`}
+          {isEn ? 'Comments' : 'Bình luận'} {loading ? '' : `(${comments.length})`}
         </h3>
       </div>
 
@@ -387,10 +413,12 @@ export default function NewsComments({ slug }: { slug: string }) {
               <User className="w-8 h-8 text-gray-300" />
             </div>
             <p className="text-gray-600 mb-6 font-helvetica-medium">
-              Tham gia thảo luận cùng cộng đồng TOAN Store
+              {isEn
+                ? 'Join the discussion with the TOAN Store community'
+                : 'Tham gia thảo luận cùng cộng đồng TOAN Store'}
             </p>
             <Button asChild className="rounded-full px-8 outline-none">
-              <a href="/sign-in">Đăng nhập ngay</a>
+              <a href="/sign-in">{isEn ? 'Sign in now' : 'Đăng nhập ngay'}</a>
             </Button>
           </div>
         ) : (
@@ -407,7 +435,11 @@ export default function NewsComments({ slug }: { slug: string }) {
                 <textarea
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
-                  placeholder="Chia sẻ ý kiến của bạn về bài viết này..."
+                  placeholder={
+                    isEn
+                      ? 'Share your thoughts on this article...'
+                      : 'Chia sẻ ý kiến của bạn về bài viết này...'
+                  }
                   className="w-full bg-gray-50 border border-transparent rounded-2xl p-4 focus:outline-none focus:ring-4 focus:ring-black/5 focus:bg-white focus:border-gray-200 transition-all min-h-[120px] resize-none text-gray-800"
                   maxLength={1000}
                 />
@@ -416,18 +448,18 @@ export default function NewsComments({ slug }: { slug: string }) {
                     <div
                       className={`w-1 h-1 rounded-full mr-2 ${newComment.length > 900 ? 'bg-zinc-500' : 'bg-gray-300'}`}
                     />
-                    {newComment.length}/1000 ký tự
+                    {newComment.length}/1000 {isEn ? 'characters' : 'ký tự'}
                   </div>
                   <Button
                     type="submit"
                     disabled={submitting || !newComment.trim()}
-                    className="rounded-full px-8 py-6 h-auto text-base font-helvetica-bold group outline-none"
+                    className="rounded-full px-8 py-4 h-auto text-sm font-helvetica-bold group outline-none bg-black text-white hover:bg-zinc-900 transition-all duration-300 disabled:opacity-50 disabled:bg-gray-100 disabled:text-gray-400 border-none"
                   >
                     {submitting ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
                     ) : (
                       <>
-                        Gửi ý kiến
+                        {isEn ? 'Post' : 'Gửi ý kiến'}
                         <Send className="w-4 h-4 ml-2 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                       </>
                     )}
@@ -443,12 +475,16 @@ export default function NewsComments({ slug }: { slug: string }) {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20">
           <Loader2 className="w-10 h-10 animate-spin text-gray-100 mb-4" />
-          <p className="text-gray-400 text-sm animate-pulse">Đang tải bình luận...</p>
+          <p className="text-gray-400 text-sm animate-pulse">
+            {isEn ? 'Loading comments...' : 'Đang tải bình luận...'}
+          </p>
         </div>
       ) : rootComments.length === 0 ? (
         <div className="text-center py-16 bg-gray-50/30 rounded-3xl border border-dashed border-gray-200">
           <p className="text-gray-400 font-helvetica-medium">
-            Chưa có bình luận nào. Hãy là người đầu tiên!
+            {isEn
+              ? 'No comments yet. Be the first to comment!'
+              : 'Chưa có bình luận nào. Hãy là người đầu tiên!'}
           </p>
         </div>
       ) : (

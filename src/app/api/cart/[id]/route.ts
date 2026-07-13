@@ -88,7 +88,11 @@ async function updateCartItemHandler(
       null,
       numericQuantity === 0 ? 'Đã xóa sản phẩm khỏi giỏ hàng' : 'Đã cập nhật số lượng'
     );
-  } catch (error) {
+  } catch (error: any) {
+    const msg = error?.message || '';
+    if (msg.includes('Không thể cập nhật') || msg.includes('kho') || msg.includes('tồn kho')) {
+      return ResponseWrapper.error(msg, 400);
+    }
     console.error('Lỗi khi cập nhật giỏ hàng:', error);
     return ResponseWrapper.serverError('Lỗi server nội bộ', error);
   }

@@ -5,6 +5,7 @@ import { Search, X, Loader2, Mic } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface SearchResult {
   id: number;
@@ -17,6 +18,7 @@ interface SearchResult {
 }
 
 export default function SearchBar() {
+  const { t, language } = useLanguage();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -28,55 +30,69 @@ export default function SearchBar() {
   const recognitionRef = useRef<any>(null);
   const router = useRouter();
 
-  // Voice Search Setup
+  // Voice Search — chỉ kiểm tra xem browser có hỗ trợ không
   useEffect(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognition) {
       setSpeechSupported(true);
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'vi-VN';
-      recognition.continuous = false;
-      recognition.interimResults = true;
-
-      recognition.onresult = (event: any) => {
-        const transcript = Array.from(event.results)
-          .map((result: any) => result[0].transcript)
-          .join('');
-        setQuery(transcript);
-      };
-
-      recognition.onend = () => setIsListening(false);
-      recognition.onerror = (e: any) => {
-        setIsListening(false);
-        console.error('Speech recognition error:', e.error);
-        if (e.error === 'not-allowed') {
-          toast.error(
-            'Vui lòng cấp quyền truy cập Micro trong cài đặt trình duyệt để sử dụng tìm kiếm giọng nói.'
-          );
-        } else if (e.error === 'service-not-allowed') {
-          toast.error('Dịch vụ nhận diện giọng nói không khả dụng hoặc bị chặn bởi trình duyệt.');
-        } else if (e.error === 'no-speech') {
-          // Thao tác kết thúc tự động nếu không nghe thấy gì, không cần báo lỗi to lớn
-        } else {
-          toast.error(`Lỗi nhận diện giọng nói: ${e.error}`);
-        }
-      };
-
-      recognitionRef.current = recognition;
     }
   }, []);
+
+  const startNewRecognition = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return null;
+    // Tạo instance MỚI mỗi lần để trình duyệt kiểm tra lại quyền micro hiện tại
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'vi-VN';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onresult = (event: any) => {
+      const transcript = Array.from(event.results)
+        .map((result: any) => result[0].transcript)
+        .join('');
+      setQuery(transcript);
+    };
+
+    recognition.onend = () => setIsListening(false);
+    recognition.onerror = (e: any) => {
+      setIsListening(false);
+      console.error('Speech recognition error:', e.error);
+      if (e.error === 'not-allowed') {
+        toast.error(t.search.voice_err_mic);
+      } else if (e.error === 'service-not-allowed') {
+        toast.error(t.search.voice_err_service);
+      } else if (e.error === 'no-speech') {
+        // Không cần báo lỗi — kết thúc tự động
+      } else {
+        toast.error(
+          `${language === 'en' ? 'Speech error' : 'Lỗi nhận diện giọng nói'}: ${e.error}`
+        );
+      }
+    };
+    return recognition;
+  };
 
   const toggleVoiceSearch = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!recognitionRef.current) return;
     if (isListening) {
-      recognitionRef.current.stop();
+      recognitionRef.current?.stop();
+      setIsListening(false);
     } else {
+      const recognition = startNewRecognition();
+      if (!recognition) return;
+      recognitionRef.current = recognition;
       setQuery('');
-      recognitionRef.current.start();
-      setIsListening(true);
+      try {
+        recognition.start();
+        setIsListening(true);
+      } catch (err) {
+        setIsListening(false);
+        console.error('Failed to start recognition:', err);
+      }
     }
   };
 
@@ -156,8 +172,12 @@ export default function SearchBar() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => query.length >= 2 && results.length > 0 && setIsOpen(true)}
-            placeholder={isListening ? 'Đang nghe...' : 'Tìm kiếm sản phẩm...'}
-            className={`w-full pl-10 pr-20 py-2 border ${isListening ? 'border-zinc-500 bg-zinc-50' : 'border-gray-300'} rounded-full focus:outline-none focus:border-black transition-all`}
+            placeholder={isListening ? t.search.voice_listening : t.search.placeholder}
+            className={`w-full pl-10 pr-20 py-2 ${
+              isListening
+                ? 'bg-zinc-50 dark:bg-zinc-900 text-black dark:text-white border border-zinc-400'
+                : 'bg-gray-100 dark:bg-zinc-900 text-black dark:text-white border-none hover:bg-gray-200 dark:hover:bg-zinc-800'
+            } rounded-full focus:outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-zinc-500`}
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {(isLoading && (
@@ -169,7 +189,7 @@ export default function SearchBar() {
                 <button
                   type="button"
                   onClick={handleClear}
-                  className="p-1 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors"
+                  className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
                 >
                   <X size={18} />
                 </button>
@@ -181,9 +201,15 @@ export default function SearchBar() {
                 className={`p-2 rounded-full transition-all ${
                   isListening
                     ? 'bg-zinc-500 text-white animate-pulse'
-                    : 'text-gray-400 hover:text-black hover:bg-gray-100'
+                    : 'text-gray-400 hover:text-black hover:bg-gray-100 dark:hover:bg-zinc-800'
                 }`}
-                title={isListening ? 'Dừng nghe' : 'Tìm kiếm bằng giọng nói'}
+                title={
+                  isListening
+                    ? language === 'en'
+                      ? 'Stop listening'
+                      : 'Dừng nghe'
+                    : t.search.voice_search
+                }
               >
                 <Mic size={18} />
               </button>
@@ -194,7 +220,7 @@ export default function SearchBar() {
 
       {/* Search Results Dropdown */}
       {isOpen && results.length > 0 && (
-        <div className="absolute top-full mt-2 w-full bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-96 overflow-y-auto">
+        <div className="absolute top-full mt-2 w-full bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-lg shadow-lg z-50 max-h-96 overflow-y-auto">
           <div className="p-2">
             {results.map((product) => (
               <Link
@@ -204,9 +230,9 @@ export default function SearchBar() {
                   setIsOpen(false);
                   setQuery('');
                 }}
-                className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg transition-colors"
+                className="flex items-center gap-3 p-2 hover:bg-gray-50 dark:hover:bg-zinc-900 rounded-lg transition-colors"
               >
-                <div className="relative w-16 h-16 flex-shrink-0 bg-gray-100 rounded">
+                <div className="relative w-16 h-16 flex-shrink-0 bg-gray-100 dark:bg-zinc-900 rounded">
                   <Image
                     src={product.image_url}
                     alt={product.name}
@@ -215,8 +241,10 @@ export default function SearchBar() {
                   />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h4 className="font-medium text-sm line-clamp-1">{product.name}</h4>
-                  <p className="text-xs text-gray-500">{product.category}</p>
+                  <h4 className="font-medium text-sm text-gray-900 dark:text-white line-clamp-1">
+                    {product.name}
+                  </h4>
+                  <p className="text-xs text-gray-500 dark:text-zinc-400">{product.category}</p>
                   <div className="flex items-center gap-2 mt-1">
                     {product.msrp_price &&
                     product.price_cache &&
@@ -230,7 +258,7 @@ export default function SearchBar() {
                         </span>
                       </>
                     ) : (
-                      <span className="text-sm font-semibold">
+                      <span className="text-sm font-semibold text-gray-900 dark:text-white">
                         {formatPrice(product.msrp_price || product.price_cache)}
                       </span>
                     )}
@@ -240,13 +268,15 @@ export default function SearchBar() {
             ))}
           </div>
           {results.length >= 5 && (
-            <div className="border-t p-3">
+            <div className="border-t border-gray-100 dark:border-zinc-800 p-3">
               <Link
                 href={`/search?q=${encodeURIComponent(query)}`}
                 onClick={() => setIsOpen(false)}
-                className="text-sm text-center block text-zinc-600 hover:text-zinc-700 font-medium"
+                className="text-sm text-center block text-zinc-600 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 font-medium"
               >
-                Xem tất cả kết quả cho "{query}"
+                {t.search.all_results
+                  ? t.search.all_results.replace('{query}', query)
+                  : `Xem tất cả kết quả cho "${query}"`}
               </Link>
             </div>
           )}
@@ -255,8 +285,12 @@ export default function SearchBar() {
 
       {/* No Results */}
       {isOpen && !isLoading && query.length >= 2 && results.length === 0 && (
-        <div className="absolute top-full mt-2 w-full bg-white border border-gray-200 rounded-lg shadow-lg z-50 p-4 text-center">
-          <p className="text-gray-500">Không tìm thấy sản phẩm nào cho "{query}"</p>
+        <div className="absolute top-full mt-2 w-full bg-white dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-lg shadow-lg z-50 p-4 text-center">
+          <p className="text-gray-500 dark:text-zinc-400">
+            {t.search.no_results_for
+              ? t.search.no_results_for.replace('{query}', query)
+              : `Không tìm thấy sản phẩm nào cho "${query}"`}
+          </p>
         </div>
       )}
     </div>

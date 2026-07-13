@@ -2,6 +2,9 @@ import { db } from '../drizzle';
 import { carts, cartItems, productVariants, products, productImages, inventory } from '../schema';
 import { eq, and, sql, desc, or } from 'drizzle-orm';
 
+/** Tổng số lượng tối đa trong một giỏ hàng */
+const MAX_CART_TOTAL_QUANTITY = 5;
+
 /**
  * Thêm sản phẩm vào giỏ hàng của user.
  */
@@ -58,6 +61,53 @@ export async function addToCart(
       )
     )
     .limit(1);
+
+  // Kiểm tra giới hạn tổng giỏ hàng (MAX_CART_TOTAL_QUANTITY)
+  const [cartTotalRow] = await db
+    .select({ total: sql<number>`COALESCE(SUM(${cartItems.quantity}), 0)` })
+    .from(cartItems)
+    .where(eq(cartItems.cartId, cartId));
+  const currentTotalQty = cartTotalRow ? Number(cartTotalRow.total) : 0;
+  // Nếu item đã có trong giỏ thì currentTotalQty đã bao gồm currentCartQty rồi
+  const currentCartQty = existing ? Number(existing.quantity) : 0;
+  const projectedTotal = currentTotalQty + quantity; // thêm mới số lượng
+  if (projectedTotal > MAX_CART_TOTAL_QUANTITY) {
+    const canAdd = MAX_CART_TOTAL_QUANTITY - currentTotalQty;
+    if (canAdd <= 0) {
+      throw new Error(
+        `Giỏ hàng đã đạt giới hạn tối đa ${MAX_CART_TOTAL_QUANTITY} sản phẩm. Không thể thêm.`
+      );
+    }
+    throw new Error(
+      `Giỏ hàng chỉ cho phép tối đa ${MAX_CART_TOTAL_QUANTITY} sản phẩm. Hiện có ${currentTotalQty}, chỉ có thể thêm tối đa ${canAdd} sản phẩm nữa.`
+    );
+  }
+
+  // Kiểm tra tồn kho: tổng số lượng (đã có trong giỏ + thêm mới) không vượt tồn kho thực tế
+  const [inv] = await db
+    .select({
+      available: sql<number>`COALESCE(${inventory.quantity}, 0) - COALESCE(${inventory.reserved}, 0)`,
+      allowBackorder: sql<number>`COALESCE(${inventory.allowBackorder}, 0)`,
+    })
+    .from(inventory)
+    .where(eq(inventory.productVariantId, variantId))
+    .limit(1);
+
+  const availableStock = inv ? Number(inv.available) : 0;
+  const allowBackorder = inv ? inv.allowBackorder === 1 : false;
+  const totalQtyAfterAdd = currentCartQty + quantity;
+
+  if (!allowBackorder && totalQtyAfterAdd > availableStock) {
+    const canAdd = availableStock - currentCartQty;
+    if (canAdd <= 0) {
+      throw new Error(
+        `Giỏ hàng đã đạt tối đa tồn kho (${availableStock} sản phẩm). Không thể thêm.`
+      );
+    }
+    throw new Error(
+      `Chỉ còn ${availableStock} sản phẩm trong kho, giỏ hàng của bạn đã có ${currentCartQty}. Chỉ có thể thêm tối đa ${canAdd} sản phẩm.`
+    );
+  }
 
   if (existing) {
     // Cập nhật số lượng và variant_id nếu chưa có (Drizzle update)
@@ -137,6 +187,46 @@ export async function updateCartItemQuantity(cartItemId: number, quantity: numbe
   if (quantity <= 0) {
     await removeFromCart(cartItemId, userId);
   } else {
+    // 1. Get current cart item to find variant ID and cartId
+    const [item] = await db
+      .select({ productVariantId: cartItems.productVariantId, cartId: cartItems.cartId })
+      .from(cartItems)
+      .where(eq(cartItems.id, cartItemId))
+      .limit(1);
+
+    if (!item || !item.productVariantId) {
+      throw new Error('Sản phẩm không tồn tại trong giỏ hàng');
+    }
+
+    // 2. Kiểm tra giới hạn tổng giỏ hàng (MAX_CART_TOTAL_QUANTITY)
+    const [cartTotalRow] = await db
+      .select({ total: sql<number>`COALESCE(SUM(${cartItems.quantity}), 0)` })
+      .from(cartItems)
+      .where(and(eq(cartItems.cartId, item.cartId), sql`${cartItems.id} != ${cartItemId}`));
+    const otherItemsTotal = cartTotalRow ? Number(cartTotalRow.total) : 0;
+    if (otherItemsTotal + quantity > MAX_CART_TOTAL_QUANTITY) {
+      throw new Error(
+        `Giỏ hàng chỉ cho phép tối đa ${MAX_CART_TOTAL_QUANTITY} sản phẩm. Không thể cập nhật số lượng.`
+      );
+    }
+
+    // 3. Check stock for this variant
+    const [inv] = await db
+      .select({
+        available: sql<number>`COALESCE(${inventory.quantity}, 0) - COALESCE(${inventory.reserved}, 0)`,
+        allowBackorder: sql<number>`COALESCE(${inventory.allowBackorder}, 0)`,
+      })
+      .from(inventory)
+      .where(eq(inventory.productVariantId, item.productVariantId))
+      .limit(1);
+
+    const availableStock = inv ? Number(inv.available) : 0;
+    const allowBackorder = inv ? inv.allowBackorder === 1 : false;
+
+    if (!allowBackorder && quantity > availableStock) {
+      throw new Error(`Không thể cập nhật số lượng. Chỉ còn ${availableStock} sản phẩm trong kho.`);
+    }
+
     const cartIdSubquery = db.select({ id: carts.id }).from(carts).where(eq(carts.userId, userId));
 
     await db

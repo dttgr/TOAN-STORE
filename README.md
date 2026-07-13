@@ -2,7 +2,7 @@
 
 Dự án E-commerce Full-Stack chuyên nghiệp TOAN Store, được xây dựng với kiến trúc **enterprise-grade**, hiệu năng tối ưu và bảo mật đa tầng. Dự án không chỉ dừng lại ở giao diện mà còn tập trung sâu vào **logic kinh doanh phức tạp** như Flash Sales, quản lý kho đa kho (Multi-Warehouse Inventory), hệ thống Loyalty, thanh toán trực tuyến (VNPay/MoMo), và trí tuệ nhân tạo (AI Chatbot).
 
-> **219+ API Routes** · **89 Database Tables** · **58 Unit Tests** · **100% Vietnamese JSDoc (Full Project)** · **Enterprise Grade (Level 3/3)** · **10/10 Security Score** · **v2.23.0 (Admin ERP & Global i18n Modernization) ✅**
+> **219+ API Routes** · **89 Database Tables** · **58 Unit Tests** · **100% Vietnamese JSDoc (Full Project)** · **Enterprise Grade (Level 3/3)** · **10/10 Security Score** · **v2.24.0 (Cart optimization, Purchase Orders & Stock Flow Hardening) ✅**
 
 ---
 

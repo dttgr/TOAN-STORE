@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Carrier {
   id: number;
@@ -27,6 +28,9 @@ interface Carrier {
 }
 
 export default function ShippingPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.shipping;
+
   const [list, setList] = useState<Carrier[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -55,7 +59,7 @@ export default function ShippingPage() {
       const data = await res.json();
       if (data.success) setList(data.data || []);
     } catch (err) {
-      toast.error('Lỗi tải danh sách đối tác vận chuyển');
+      toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
     }
@@ -85,7 +89,7 @@ export default function ShippingPage() {
 
   const handleSave = async () => {
     if (!name.trim() || !code.trim()) {
-      toast.error('Vui lòng nhập Tên và Mã đối tác vận chuyển');
+      toast.error(t.toastRequireFields);
       return;
     }
     try {
@@ -104,32 +108,30 @@ export default function ShippingPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success(
-          editingItem ? 'Cập nhật đối tác thành công!' : 'Thêm đối tác vận chuyển thành công!'
-        );
+        toast.success(editingItem ? t.toastUpdateSuccess : t.toastAddSuccess);
         setShowModal(false);
         fetchList();
       } else {
-        toast.error(data.message || 'Lỗi lưu dữ liệu');
+        toast.error(data.message || t.toastSaveFail);
       }
     } catch (err) {
-      toast.error('Lỗi máy chủ');
+      toast.error(t.toastServerErr);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bạn có chắc muốn xóa đối tác vận chuyển này?')) return;
+    if (!confirm(t.toastDeleteConfirm)) return;
     try {
       const res = await fetch(`/api/admin/shipping/carriers?id=${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
-        toast.success('Đã xóa đối tác vận chuyển');
+        toast.success(t.toastDeleteSuccess);
         fetchList();
       } else {
-        toast.error(data.message || 'Không thể xóa');
+        toast.error(data.message || t.toastDeleteFail);
       }
     } catch (err) {
-      toast.error('Lỗi máy chủ khi xóa');
+      toast.error(t.toastServerErr);
     }
   };
 
@@ -146,19 +148,15 @@ export default function ShippingPage() {
               <Truck className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-zinc-900">
-                Quản Lý Vận Chuyển & Phí Ship (Shipping Carriers)
-              </h1>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                Cấu hình các đối tác giao hàng toàn quốc và điều kiện Miễn Phí Vận Chuyển (Freeship)
-              </p>
+              <h1 className="text-xl font-bold text-zinc-900">{t.title}</h1>
+              <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>
           <button
             onClick={handleOpenCreate}
             className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
           >
-            <Plus className="w-4 h-4" /> Thêm Đối Tác Vận Chuyển
+            <Plus className="w-4 h-4" /> {t.addCarrier}
           </button>
         </div>
 
@@ -169,9 +167,7 @@ export default function ShippingPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-black" />
             </div>
           ) : list.length === 0 ? (
-            <div className="text-center py-16 text-zinc-400 italic text-sm">
-              Chưa có đối tác vận chuyển nào. Bấm nút phía trên để thêm mới!
-            </div>
+            <div className="text-center py-16 text-zinc-400 italic text-sm">{t.noData}</div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 p-6">
               {list.map((item) => (
@@ -194,29 +190,29 @@ export default function ShippingPage() {
                             : 'bg-zinc-200 text-zinc-600'
                         }`}
                       >
-                        {item.isActive ? 'Kích hoạt' : 'Tắt'}
+                        {item.isActive ? t.statusActive : t.statusInactive}
                       </span>
                     </div>
 
                     <div className="space-y-2 text-xs border-t border-zinc-200/60 pt-3">
                       <div className="flex justify-between">
-                        <span className="text-zinc-500 font-medium">Cước phí mặc định:</span>
+                        <span className="text-zinc-500 font-medium">{t.labelBaseFee}</span>
                         <span className="font-bold text-zinc-900">
                           {formatCurrency(Number(item.baseFee))}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-zinc-500 font-medium">Freeship từ:</span>
+                        <span className="text-zinc-500 font-medium">{t.labelFreeship}</span>
                         <span className="font-bold text-emerald-600">
                           {item.freeShippingThreshold
                             ? formatCurrency(Number(item.freeShippingThreshold))
-                            : 'Không áp dụng'}
+                            : t.notApplied}
                         </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-zinc-500 font-medium">Thời gian giao:</span>
+                        <span className="text-zinc-500 font-medium">{t.labelEstimatedDays}</span>
                         <span className="font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded">
-                          {item.estimatedDays || '2-4 ngày'}
+                          {item.estimatedDays || '2-4 days'}
                         </span>
                       </div>
                     </div>
@@ -230,21 +226,21 @@ export default function ShippingPage() {
                         setAuditOpen(true);
                       }}
                       className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 transition-all"
-                      title="Lịch sử"
+                      title={t.historyTooltip}
                     >
                       <History className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleOpenEdit(item)}
                       className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 transition-all"
-                      title="Sửa"
+                      title={t.editTooltip}
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDelete(item.id)}
                       className="p-2 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl hover:bg-rose-100 transition-all"
-                      title="Xóa"
+                      title={t.deleteTooltip}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -260,13 +256,13 @@ export default function ShippingPage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
             <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
               <h2 className="text-lg font-bold text-zinc-900 border-b pb-3">
-                {editingItem ? 'Chỉnh sửa Đối Tác Vận Chuyển' : 'Thêm Đối Tác Vận Chuyển Mới'}
+                {editingItem ? t.modalEdit : t.modalAdd}
               </h2>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Mã Code (Ví dụ: GHN) *
+                    {t.modalCode}
                   </label>
                   <input
                     type="text"
@@ -277,28 +273,28 @@ export default function ShippingPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Trạng thái
+                    {t.modalStatus}
                   </label>
                   <select
                     value={isActive ? '1' : '0'}
                     onChange={(e) => setIsActive(e.target.value === '1')}
                     className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                   >
-                    <option value="1">Bật (Hoạt động)</option>
-                    <option value="0">Tắt (Tạm ngưng)</option>
+                    <option value="1">{t.statusOn}</option>
+                    <option value="0">{t.statusOff}</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Tên đơn vị vận chuyển *
+                  {t.modalName}
                 </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="VD: Giao Hàng Nhanh (GHN)..."
+                  placeholder={t.modalNamePlaceholder}
                   className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10 font-medium"
                 />
               </div>
@@ -306,7 +302,7 @@ export default function ShippingPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Cước mặc định (VND)
+                    {t.modalBaseFee}
                   </label>
                   <input
                     type="number"
@@ -317,7 +313,7 @@ export default function ShippingPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Freeship từ đơn (VND)
+                    {t.modalFreeship}
                   </label>
                   <input
                     type="number"
@@ -330,13 +326,13 @@ export default function ShippingPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Thời gian dự kiến
+                  {t.modalEstDays}
                 </label>
                 <input
                   type="text"
                   value={estimatedDays}
                   onChange={(e) => setEstimatedDays(e.target.value)}
-                  placeholder="VD: 2-4 ngày"
+                  placeholder={t.modalEstDaysPlaceholder}
                   className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                 />
               </div>
@@ -346,13 +342,13 @@ export default function ShippingPage() {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 border border-zinc-200 rounded-xl text-xs font-medium hover:bg-zinc-50"
                 >
-                  Hủy
+                  {t.btnCancel}
                 </button>
                 <button
                   onClick={handleSave}
                   className="px-5 py-2 bg-black text-white rounded-xl text-xs font-bold hover:bg-zinc-800"
                 >
-                  Lưu Đối Tác
+                  {t.btnSave}
                 </button>
               </div>
             </div>

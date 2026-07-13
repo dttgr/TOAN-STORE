@@ -6,6 +6,7 @@ import { formatDate, formatCurrency } from '@/lib/utils/date-utils';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { History, Eye, Edit, Trash2, Plus, X } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Voucher {
   id: number;
@@ -27,6 +28,9 @@ interface Voucher {
 }
 
 export default function AdminVouchersPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.personalCodes;
+
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -84,7 +88,7 @@ export default function AdminVouchersPage() {
     e.preventDefault();
 
     if (!formData.code.trim() || !formData.value) {
-      alert('Vui lòng điền đầy đủ thông tin');
+      alert(t.alertRequired);
       return;
     }
 
@@ -106,15 +110,15 @@ export default function AdminVouchersPage() {
       const data = await response.json();
 
       if (data.success) {
-        alert(editingId ? 'Cập nhật thành công' : 'Tạo thành công');
+        alert(editingId ? t.alertUpdateSuccess : t.alertCreateSuccess);
         resetForm();
         fetchVouchers();
       } else {
-        alert(data.message || 'Lỗi khi lưu');
+        alert(data.message || t.alertSaveFail);
       }
     } catch (error) {
       console.error('Error saving voucher:', error);
-      alert('Lỗi khi lưu');
+      alert(t.alertSaveFail);
     }
   };
 
@@ -135,7 +139,7 @@ export default function AdminVouchersPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa?')) return;
+    if (!confirm(t.alertDeleteConfirm)) return;
 
     try {
       const response = await fetch(`/api/admin/vouchers?id=${id}`, {
@@ -145,12 +149,12 @@ export default function AdminVouchersPage() {
       const data = await response.json();
 
       if (data.success) {
-        alert('Xóa thành công');
+        alert(t.alertDeleteSuccess);
         fetchVouchers();
       }
     } catch (error) {
       console.error('Error deleting voucher:', error);
-      alert('Lỗi khi xóa');
+      alert(t.alertDeleteFail);
     }
   };
 
@@ -175,10 +179,8 @@ export default function AdminVouchersPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Vouchers Cá nhân</h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              Gán mã ưu đãi cho từng khách hàng cụ thể qua Email
-            </p>
+            <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
+            <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
           </div>
           <HasPermission do="write:vouchers">
             <button
@@ -186,7 +188,7 @@ export default function AdminVouchersPage() {
               className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
             >
               <Plus className="w-5 h-5" />
-              Tạo Voucher mới
+              {t.btnAddNew}
             </button>
           </HasPermission>
         </div>
@@ -194,12 +196,12 @@ export default function AdminVouchersPage() {
         {showForm && (
           <div className="bg-white rounded-lg shadow-sm border p-6">
             <h2 className="text-xl font-helvetica-medium mb-6">
-              {editingId ? 'Chỉnh sửa Voucher' : 'Tạo Voucher mới'}
+              {editingId ? t.formTitleEdit : t.formTitleCreate}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">Mã Voucher *</label>
+                  <label className="block text-sm font-medium text-zinc-700">{t.labelCode}</label>
                   <input
                     type="text"
                     value={formData.code}
@@ -207,13 +209,13 @@ export default function AdminVouchersPage() {
                       setFormData({ ...formData, code: e.target.value.toUpperCase() })
                     }
                     className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
-                    placeholder="VD: VIP-USER-2024"
+                    placeholder={t.placeholderCode}
                     disabled={!!editingId}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">Loại giảm giá</label>
+                  <label className="block text-sm font-medium text-zinc-700">{t.labelType}</label>
                   <select
                     value={formData.discount_type}
                     onChange={(e) =>
@@ -224,13 +226,13 @@ export default function AdminVouchersPage() {
                     }
                     className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
                   >
-                    <option value="fixed">Cố định (đ)</option>
-                    <option value="percent">Phần trăm (%)</option>
+                    <option value="fixed">{t.typeFixed}</option>
+                    <option value="percent">{t.typePercent}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">Giá trị giảm *</label>
+                  <label className="block text-sm font-medium text-zinc-700">{t.labelValue}</label>
                   <input
                     type="number"
                     value={formData.value}
@@ -238,7 +240,11 @@ export default function AdminVouchersPage() {
                       setFormData({ ...formData, value: parseFloat(e.target.value) || 0 })
                     }
                     className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
-                    placeholder={formData.discount_type === 'percent' ? '10' : '50000'}
+                    placeholder={
+                      formData.discount_type === 'percent'
+                        ? t.placeholderValuePercent
+                        : t.placeholderValueFixed
+                    }
                   />
                 </div>
               </div>
@@ -246,23 +252,21 @@ export default function AdminVouchersPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-zinc-700">
-                    Email Người nhận (Target Email)
+                    {t.labelRecipientEmail}
                   </label>
                   <input
                     type="email"
                     value={formData.recipient_email}
                     onChange={(e) => setFormData({ ...formData, recipient_email: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
-                    placeholder="customer@example.com"
+                    placeholder={t.placeholderEmail}
                   />
-                  <p className="mt-1 text-xs text-zinc-500">
-                    Chỉ người dùng có email này mới thấy và sử dụng được mã.
-                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">{t.hintEmail}</p>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-zinc-700">
-                    Giá trị đơn hàng tối thiểu
+                    {t.labelMinOrder}
                   </label>
                   <input
                     type="number"
@@ -278,7 +282,7 @@ export default function AdminVouchersPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">Ngày hết hạn</label>
+                  <label className="block text-sm font-medium text-zinc-700">{t.labelExpiry}</label>
                   <input
                     type="date"
                     value={formData.valid_until}
@@ -288,44 +292,40 @@ export default function AdminVouchersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">
-                    Hạng thành viên tối thiểu
-                  </label>
+                  <label className="block text-sm font-medium text-zinc-700">{t.labelTier}</label>
                   <select
                     value={formData.applicable_tier}
                     onChange={(e) => setFormData({ ...formData, applicable_tier: e.target.value })}
                     className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
                   >
-                    <option value="bronze">Bronze (Tất cả)</option>
-                    <option value="silver">Silver trở lên</option>
-                    <option value="gold">Gold trở lên</option>
-                    <option value="platinum">Platinum</option>
+                    <option value="bronze">{t.tierBronze}</option>
+                    <option value="silver">{t.tierSilver}</option>
+                    <option value="gold">{t.tierGold}</option>
+                    <option value="platinum">{t.tierPlatinum}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">Trạng thái</label>
+                  <label className="block text-sm font-medium text-zinc-700">{t.labelStatus}</label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
                     className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
                   >
-                    <option value="active">Hoạt động</option>
-                    <option value="inactive">Vô hiệu</option>
+                    <option value="active">{t.statusActive}</option>
+                    <option value="inactive">{t.statusInactive}</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">
-                  Mô tả hiển thị cho khách
-                </label>
+                <label className="block text-sm font-medium text-zinc-700">{t.labelDesc}</label>
                 <input
                   type="text"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
-                  placeholder="VD: Quà tặng tri ân khách hàng thân thiết"
+                  placeholder={t.placeholderDesc}
                 />
               </div>
 
@@ -334,14 +334,14 @@ export default function AdminVouchersPage() {
                   type="submit"
                   className="px-6 py-2.5 bg-black text-white font-bold rounded-xl hover:bg-zinc-800 transition-all shadow-sm"
                 >
-                  {editingId ? 'Cập nhật' : 'Tạo Voucher'}
+                  {editingId ? t.btnUpdate : t.btnCreate}
                 </button>
                 <button
                   type="button"
                   onClick={resetForm}
                   className="px-6 py-2.5 bg-white border border-zinc-200 text-zinc-700 font-bold rounded-xl hover:bg-zinc-50 hover:border-zinc-900 transition-all shadow-2xs"
                 >
-                  Hủy
+                  {t.btnCancel}
                 </button>
               </div>
             </form>
@@ -354,22 +354,22 @@ export default function AdminVouchersPage() {
               <thead className="bg-zinc-50/50">
                 <tr>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                    Mã / Mô tả
+                    {t.colCodeDesc}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                    Giá trị / ĐK
+                    {t.colValueCond}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                    Email Người nhận
+                    {t.colEmail}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                    Hạn dùng / Hạng
+                    {t.colExpiry}
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-zinc-500 uppercase tracking-wider">
-                    Trạng thái
+                    {t.colStatus}
                   </th>
                   <th className="px-6 py-4 text-right text-xs font-semibold text-zinc-500 uppercase tracking-wider whitespace-nowrap">
-                    Thao tác
+                    {t.colActions}
                   </th>
                 </tr>
               </thead>
@@ -377,13 +377,13 @@ export default function AdminVouchersPage() {
                 {loading ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-10 text-center text-zinc-500">
-                      Đang tải dữ liệu...
+                      {t.loading}
                     </td>
                   </tr>
                 ) : vouchers.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-10 text-center text-zinc-500">
-                      Chưa có voucher nào được tạo.
+                      {t.noData}
                     </td>
                   </tr>
                 ) : (
@@ -392,7 +392,7 @@ export default function AdminVouchersPage() {
                       <td className="px-6 py-4">
                         <div className="font-bold text-zinc-900">{voucher.code}</div>
                         <div className="text-xs text-zinc-500 max-w-[200px] truncate">
-                          {voucher.description || 'Không có mô tả'}
+                          {voucher.description || t.noDesc}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -411,12 +411,12 @@ export default function AdminVouchersPage() {
                             {voucher.recipient_email}
                           </div>
                         ) : (
-                          <span className="text-xs text-gray-400 italic">Dùng chung (Public)</span>
+                          <span className="text-xs text-gray-400 italic">{t.publicVoucher}</span>
                         )}
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-sm text-gray-600">
-                          {voucher.valid_until ? formatDate(voucher.valid_until) : 'Vĩnh viễn'}
+                          {voucher.valid_until ? formatDate(voucher.valid_until) : t.forever}
                         </div>
                         <div className="mt-1">
                           <span
@@ -447,12 +447,12 @@ export default function AdminVouchersPage() {
                           }`}
                         >
                           {voucher.status === 'active'
-                            ? 'Sẵn dùng'
+                            ? t.statusBadgeActive
                             : voucher.status === 'redeemed'
-                              ? 'Đã dùng'
+                              ? t.statusBadgeRedeemed
                               : voucher.status === 'expired'
-                                ? 'Hết hạn'
-                                : 'Vô hiệu'}
+                                ? t.statusBadgeExpired
+                                : t.statusBadgeInactive}
                         </span>
                       </td>
                       <td className="px-6 py-3 text-right">
@@ -460,7 +460,7 @@ export default function AdminVouchersPage() {
                           <button
                             onClick={() => setViewVoucher(voucher)}
                             className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
-                            title="Xem chi tiết"
+                            title={t.tooltipView}
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -468,7 +468,7 @@ export default function AdminVouchersPage() {
                             <button
                               onClick={() => openLogs(voucher.id, voucher.code)}
                               className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
-                              title="Nhật ký thay đổi"
+                              title={t.tooltipHistory}
                             >
                               <History className="w-4 h-4" />
                             </button>
@@ -477,7 +477,7 @@ export default function AdminVouchersPage() {
                             <button
                               onClick={() => handleEdit(voucher)}
                               className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
-                              title="Chỉnh sửa"
+                              title={t.tooltipEdit}
                             >
                               <Edit className="w-4 h-4" />
                             </button>
@@ -486,7 +486,7 @@ export default function AdminVouchersPage() {
                             <button
                               onClick={() => handleDelete(voucher.id)}
                               className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
-                              title="Xóa"
+                              title={t.tooltipDelete}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -507,17 +507,17 @@ export default function AdminVouchersPage() {
                 disabled={page === 1}
                 className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
               >
-                Trước
+                {t.btnPrev}
               </button>
               <span className="text-sm font-medium text-zinc-700">
-                Trang {page} / {totalPages}
+                {t.pageOf.replace('{page}', String(page)).replace('{total}', String(totalPages))}
               </span>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
                 className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
               >
-                Tiếp
+                {t.btnNext}
               </button>
             </div>
           )}
@@ -529,13 +529,13 @@ export default function AdminVouchersPage() {
           <div className="w-full max-w-3xl bg-white rounded-xl shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
             <div className="p-6 border-b flex items-center justify-between bg-zinc-50">
               <div>
-                <h2 className="text-xl font-bold text-zinc-900">Chi tiết Voucher cá nhân</h2>
+                <h2 className="text-xl font-bold text-zinc-900">{t.modalTitle}</h2>
                 <p className="text-sm text-zinc-500">{viewVoucher.code}</p>
               </div>
               <button
                 onClick={() => setViewVoucher(null)}
                 className="p-2 text-zinc-400 hover:text-zinc-700 transition-colors"
-                title="Đóng"
+                title={t.btnClose}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -544,23 +544,23 @@ export default function AdminVouchersPage() {
             <div className="p-6 overflow-y-auto">
               <dl className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <div>
-                  <dt className="text-zinc-500">Mã</dt>
+                  <dt className="text-zinc-500">{t.detailCode}</dt>
                   <dd className="font-semibold text-zinc-900">{viewVoucher.code}</dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Trạng thái</dt>
+                  <dt className="text-zinc-500">{t.detailStatus}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {viewVoucher.status === 'active'
-                      ? 'Sẵn dụng'
+                      ? t.detailStatusActive
                       : viewVoucher.status === 'redeemed'
-                        ? 'Đã dùng'
+                        ? t.detailStatusRedeemed
                         : viewVoucher.status === 'expired'
-                          ? 'Hết hạn'
-                          : 'Vô hiệu'}
+                          ? t.detailStatusExpired
+                          : t.detailStatusInactive}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Giảm giá</dt>
+                  <dt className="text-zinc-500">{t.detailDiscount}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {viewVoucher.discount_type === 'percent'
                       ? `${viewVoucher.value}%`
@@ -568,63 +568,67 @@ export default function AdminVouchersPage() {
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Đơn tối thiểu</dt>
+                  <dt className="text-zinc-500">{t.detailMinOrder}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {formatCurrency(viewVoucher.min_order_value)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Email nhận</dt>
+                  <dt className="text-zinc-500">{t.detailEmail}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewVoucher.recipient_email || 'Dùng chung'}
+                    {viewVoucher.recipient_email || t.detailEmailPublic}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Hạng áp dụng</dt>
+                  <dt className="text-zinc-500">{t.detailTier}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {viewVoucher.applicable_tier || 'bronze'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Bắt đầu</dt>
+                  <dt className="text-zinc-500">{t.detailFrom}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewVoucher.valid_from ? formatDate(viewVoucher.valid_from) : 'Ngay lập tức'}
+                    {viewVoucher.valid_from ? formatDate(viewVoucher.valid_from) : t.detailFromNow}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Hết hạn</dt>
+                  <dt className="text-zinc-500">{t.detailUntil}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewVoucher.valid_until ? formatDate(viewVoucher.valid_until) : 'Vĩnh viễn'}
+                    {viewVoucher.valid_until
+                      ? formatDate(viewVoucher.valid_until)
+                      : t.detailUntilForever}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Người đã dùng</dt>
+                  <dt className="text-zinc-500">{t.detailRedeemedBy}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewVoucher.redeemed_by_user_id || 'Chưa dùng'}
+                    {viewVoucher.redeemed_by_user_id || t.detailRedeemedByNone}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Ngày dùng</dt>
+                  <dt className="text-zinc-500">{t.detailRedeemedAt}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewVoucher.redeemed_at ? formatDate(viewVoucher.redeemed_at) : 'Chưa dùng'}
+                    {viewVoucher.redeemed_at
+                      ? formatDate(viewVoucher.redeemed_at)
+                      : t.detailRedeemedAtNone}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Ngày tạo</dt>
+                  <dt className="text-zinc-500">{t.detailCreated}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {formatDate(viewVoucher.created_at)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Cập nhật lần cuối</dt>
+                  <dt className="text-zinc-500">{t.detailUpdated}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {formatDate(viewVoucher.updated_at)}
                   </dd>
                 </div>
                 <div className="md:col-span-2">
-                  <dt className="text-zinc-500">Mô tả</dt>
+                  <dt className="text-zinc-500">{t.detailDesc}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewVoucher.description || 'Không có mô tả'}
+                    {viewVoucher.description || t.detailNoDesc}
                   </dd>
                 </div>
               </dl>
@@ -635,7 +639,7 @@ export default function AdminVouchersPage() {
                 onClick={() => setViewVoucher(null)}
                 className="px-5 py-2 bg-black text-white rounded-lg hover:bg-zinc-800 transition-colors"
               >
-                Đóng
+                {t.btnClose}
               </button>
             </div>
           </div>
@@ -647,7 +651,7 @@ export default function AdminVouchersPage() {
         onClose={() => setLogModal({ ...logModal, isOpen: false })}
         entityType="vouchers"
         entityId={logModal.voucherId || ''}
-        title={`Voucher: ${logModal.voucherCode}`}
+        title={t.logModalTitle.replace('{code}', logModal.voucherCode)}
       />
     </AdminLayout>
   );

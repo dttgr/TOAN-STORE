@@ -11,13 +11,17 @@ interface MembershipTabProps {
   currentLifetimePoints: number;
   progress: number;
   nextCheckpoint: number;
+  currentLang?: string;
 }
 
 const TIER_CONFIG: {
   [key: string]: {
-    name: string;
-    range: string;
-    benefits: string[];
+    nameVi: string;
+    nameEn: string;
+    rangeVi: string;
+    rangeEn: string;
+    benefitsVi: string[];
+    benefitsEn: string[];
     gradient: string;
     icon: any;
     textColor: string;
@@ -25,36 +29,56 @@ const TIER_CONFIG: {
   };
 } = {
   bronze: {
-    name: 'Đồng (Bronze)',
-    range: '0 - 999 điểm',
-    benefits: ['Tích điểm đổi quà', 'Ưu đãi sinh nhật'],
+    nameVi: 'Đồng (Bronze)',
+    nameEn: 'Bronze',
+    rangeVi: '0 - 999 điểm',
+    rangeEn: '0 - 999 points',
+    benefitsVi: ['Tích điểm đổi quà', 'Ưu đãi sinh nhật'],
+    benefitsEn: ['Earn points for rewards', 'Birthday offers'],
     gradient: 'from-[#8D5524] to-[#C68642]',
     icon: Star,
     textColor: 'text-zinc-900',
     borderColor: 'border-zinc-200',
   },
   silver: {
-    name: 'Bạc (Silver)',
-    range: '1,000 - 4,999 điểm',
-    benefits: ['Tất cả quyền lợi hạng Đồng', 'Freeship mọi đơn hàng', 'Giảm 5% khi mua hàng'],
+    nameVi: 'Bạc (Silver)',
+    nameEn: 'Silver',
+    rangeVi: '1,000 - 4,999 điểm',
+    rangeEn: '1,000 - 4,999 points',
+    benefitsVi: ['Tất cả quyền lợi hạng Đồng', 'Freeship mọi đơn hàng', 'Giảm 5% khi mua hàng'],
+    benefitsEn: ['All Bronze tier benefits', 'Free shipping on all orders', '5% off all purchases'],
     gradient: 'from-[#757575] to-[#BDBDBD]',
     icon: Zap,
     textColor: 'text-gray-700',
     borderColor: 'border-gray-300',
   },
   gold: {
-    name: 'Vàng (Gold)',
-    range: '5,000 - 9,999 điểm',
-    benefits: ['Tất cả quyền lợi hạng Bạc', 'Giảm 10% khi mua hàng', 'Quà tặng độc quyền'],
+    nameVi: 'Vàng (Gold)',
+    nameEn: 'Gold',
+    rangeVi: '5,000 - 9,999 điểm',
+    rangeEn: '5,000 - 9,999 points',
+    benefitsVi: ['Tất cả quyền lợi hạng Bạc', 'Giảm 10% khi mua hàng', 'Quà tặng độc quyền'],
+    benefitsEn: ['All Silver tier benefits', '10% off all purchases', 'Exclusive gifts'],
     gradient: 'from-[#D4AF37] to-[#FFD700]',
     icon: Crown,
     textColor: 'text-zinc-700',
     borderColor: 'border-zinc-300',
   },
   platinum: {
-    name: 'Bạch kim (Platinum)',
-    range: '10,000+ điểm',
-    benefits: ['Tất cả quyền lợi hạng Vàng', 'Giảm 15% khi mua hàng', 'Ưu đãi VIP & Early Access'],
+    nameVi: 'Bạch kim (Platinum)',
+    nameEn: 'Platinum',
+    rangeVi: '10,000+ điểm',
+    rangeEn: '10,000+ points',
+    benefitsVi: [
+      'Tất cả quyền lợi hạng Vàng',
+      'Giảm 15% khi mua hàng',
+      'Ưu đãi VIP & Early Access',
+    ],
+    benefitsEn: [
+      'All Gold tier benefits',
+      '15% off all purchases',
+      'VIP & Early Access privileges',
+    ],
     gradient: 'from-[#303F9F] to-[#7986CB]',
     icon: ShieldCheck,
     textColor: 'text-zinc-900',
@@ -68,22 +92,24 @@ export default function MembershipTab({
   currentLifetimePoints,
   progress,
   nextCheckpoint,
+  currentLang = 'vi',
 }: MembershipTabProps) {
   const safeTier = (currentTier?.toLowerCase() as keyof typeof TIER_CONFIG) || 'bronze';
   const activeTier = TIER_CONFIG[safeTier];
   const TierIcon = activeTier.icon;
+  const isEn = currentLang === 'en';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 text-black dark:text-white">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold flex items-center gap-3">
-          <div className="p-2 border-2 border-black rounded-xl">
+          <div className="p-2 border-2 border-black rounded-xl dark:border-white">
             <Award size={24} />
           </div>
-          Hạng thành viên
+          {isEn ? 'Membership Tier' : 'Hạng thành viên'}
         </h2>
-        <div className="px-4 py-1.5 bg-gray-100 rounded-full text-[10px] font-black uppercase tracking-widest text-gray-500">
-          Chương trình khách hàng thân thiết
+        <div className="px-4 py-1.5 bg-gray-100 rounded-full text-[10px] font-black uppercase tracking-widest text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+          {isEn ? 'Loyalty Program' : 'Chương trình khách hàng thân thiết'}
         </div>
       </div>
 
@@ -105,10 +131,10 @@ export default function MembershipTab({
               </div>
               <div>
                 <p className="text-sm font-medium text-white/80 uppercase tracking-[0.2em]">
-                  Hạng hiện tại
+                  {isEn ? 'Current Tier' : 'Hạng hiện tại'}
                 </p>
                 <h3 className="text-4xl font-extrabold tracking-tight uppercase">
-                  {activeTier.name.split(' (')[0]}
+                  {isEn ? activeTier.nameEn : activeTier.nameVi.split(' (')[0]}
                 </h3>
               </div>
             </div>
@@ -116,7 +142,7 @@ export default function MembershipTab({
 
           <div className="text-left md:text-right bg-black/10 backdrop-blur-sm p-4 rounded-2xl border border-white/10">
             <p className="text-sm font-medium text-white/80 uppercase tracking-widest">
-              Điểm khả dụng (Đổi quà)
+              {isEn ? 'Available Points (Redeem)' : 'Điểm khả dụng (Đổi quà)'}
             </p>
             <p className="text-4xl font-black">{currentAvailablePoints.toLocaleString('vi-VN')}</p>
             <p className="text-xs font-bold text-white/60">TOAN POINTS</p>
@@ -127,22 +153,38 @@ export default function MembershipTab({
           <div className="flex justify-between items-end">
             <div className="space-y-1">
               <span className="text-xs font-bold uppercase tracking-widest text-white/80">
-                Tiến trình thăng hạng
+                {isEn ? 'Tier Upgrade Progress' : 'Tiến trình thăng hạng'}
               </span>
               <div className="text-4xl font-black">{Math.round(progress)}%</div>
             </div>
             <div className="text-right">
               {currentTier?.toLowerCase() !== 'platinum' ? (
                 <p className="text-sm font-bold bg-white/20 px-3 py-1 rounded-full backdrop-blur-md">
-                  Còn{' '}
-                  <span className="underline decoration-2">
-                    {Math.max(0, nextCheckpoint - currentLifetimePoints).toLocaleString('vi-VN')}
-                  </span>{' '}
-                  điểm để lên hạng kế tiếp
+                  {isEn ? (
+                    <>
+                      Need{' '}
+                      <span className="underline decoration-2">
+                        {Math.max(0, nextCheckpoint - currentLifetimePoints).toLocaleString(
+                          'en-US'
+                        )}
+                      </span>{' '}
+                      more points to reach next tier
+                    </>
+                  ) : (
+                    <>
+                      Còn{' '}
+                      <span className="underline decoration-2">
+                        {Math.max(0, nextCheckpoint - currentLifetimePoints).toLocaleString(
+                          'vi-VN'
+                        )}
+                      </span>{' '}
+                      điểm để lên hạng kế tiếp
+                    </>
+                  )}
                 </p>
               ) : (
                 <p className="text-sm font-bold bg-white/20 px-3 py-1 rounded-full backdrop-blur-md">
-                  Bạn đã đạt cấp độ tối thượng!
+                  {isEn ? 'You have reached the ultimate tier!' : 'Bạn đã đạt cấp độ tối thượng!'}
                 </p>
               )}
             </div>
@@ -175,15 +217,15 @@ export default function MembershipTab({
               transition={{ delay: index * 0.1 }}
               className={`relative p-6 rounded-3xl border-2 transition-all duration-300 ${
                 isActive
-                  ? `bg-white ${config.borderColor} shadow-xl ring-4 ring-black/5 scale-[1.02] z-10`
-                  : 'bg-gray-50 border-gray-100 hover:border-gray-200 grayscale-[0.5] opacity-80'
+                  ? `bg-white ${config.borderColor} shadow-xl ring-4 ring-black/5 scale-[1.02] z-10 dark:bg-black dark:border-white`
+                  : 'bg-gray-50 border-gray-100 hover:border-gray-200 grayscale-[0.5] opacity-80 dark:bg-zinc-950 dark:border-zinc-900'
               }`}
             >
               {isActive && (
                 <div
                   className={`absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r ${config.gradient} text-white text-[10px] font-black uppercase px-3 py-1 rounded-full shadow-lg whitespace-nowrap`}
                 >
-                  Hạng của bạn
+                  {isEn ? 'Your tier' : 'Hạng của bạn'}
                 </div>
               )}
 
@@ -194,19 +236,19 @@ export default function MembershipTab({
               </div>
 
               <h4
-                className={`font-black text-lg mb-1 uppercase tracking-tight ${config.textColor}`}
+                className={`font-black text-lg mb-1 uppercase tracking-tight ${config.textColor} dark:text-white`}
               >
-                {config.name.split(' (')[0]}
+                {isEn ? config.nameEn : config.nameVi.split(' (')[0]}
               </h4>
               <p className="text-xs font-bold text-gray-400 mb-6 uppercase tracking-widest">
-                {config.range}
+                {isEn ? config.rangeEn : config.rangeVi}
               </p>
 
               <ul className="space-y-3">
-                {config.benefits.map((benefit, i) => (
+                {(isEn ? config.benefitsEn : config.benefitsVi).map((benefit, i) => (
                   <li
                     key={i}
-                    className="flex items-start gap-2 text-xs font-bold text-gray-700 leading-relaxed"
+                    className="flex items-start gap-2 text-xs font-bold text-gray-700 dark:text-zinc-300 leading-relaxed"
                   >
                     <div
                       className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 bg-gradient-to-br ${isActive ? config.gradient : 'from-gray-300 to-gray-300'}`}
@@ -221,19 +263,30 @@ export default function MembershipTab({
       </div>
 
       {/* CTA/Info Box */}
-      <div className="p-8 bg-black text-white rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
+      <div className="p-8 bg-black text-white rounded-[2rem] flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl dark:bg-zinc-950 dark:border dark:border-zinc-800">
         <div>
-          <h3 className="text-xl font-bold mb-2">Đổi điểm nhận quà</h3>
+          <h3 className="text-xl font-bold mb-2">{isEn ? 'Redeem Points' : 'Đổi điểm nhận quà'}</h3>
           <p className="text-sm text-gray-400 max-w-md">
-            Bạn sẽ nhận được <span className="text-white font-bold">1 điểm cho mỗi 1.000 VNĐ</span>{' '}
-            giá trị đơn hàng. Dùng điểm thưởng hiện có để đổi lấy các Voucher giảm giá đặc quyền.
+            {isEn ? (
+              <>
+                You will receive{' '}
+                <span className="text-white font-bold">1 point for every 1,000 VNĐ</span> of order
+                value. Use your available points to redeem exclusive discount vouchers.
+              </>
+            ) : (
+              <>
+                Bạn sẽ nhận được{' '}
+                <span className="text-white font-bold">1 điểm cho mỗi 1.000 VNĐ</span> giá trị đơn
+                hàng. Dùng điểm thưởng hiện có để đổi lấy các Voucher giảm giá đặc quyền.
+              </>
+            )}
           </p>
         </div>
         <Link
           href="/account/redeem"
           className="px-8 py-4 bg-white text-black rounded-full font-black text-sm uppercase hover:bg-gray-200 transition-colors shrink-0 text-center"
         >
-          Đổi Voucher ngay
+          {isEn ? 'Redeem Voucher Now' : 'Đổi Voucher ngay'}
         </Link>
       </div>
     </div>

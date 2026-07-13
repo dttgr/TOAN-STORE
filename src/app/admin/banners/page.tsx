@@ -5,6 +5,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { History, Edit, Trash2, ToggleLeft, ToggleRight, Eye, Plus } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Banner {
   id: number;
@@ -26,6 +27,9 @@ interface Banner {
 }
 
 export default function AdminBannersPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.banners;
+
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -101,7 +105,7 @@ export default function AdminBannersPage() {
   };
 
   const deleteBanner = async (bannerId: number) => {
-    if (!confirm('Are you sure you want to delete this banner?')) return;
+    if (!confirm(t.toastDeleteConfirm)) return;
 
     try {
       const response = await fetch(`/api/admin/banners?id=${bannerId}`, {
@@ -177,15 +181,15 @@ export default function AdminBannersPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Banners</h1>
-            <p className="mt-1 text-sm text-zinc-500">Manage homepage banners</p>
+            <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
+            <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
           </div>
           <HasPermission do="write:banners">
             <button
               onClick={() => setShowForm(!showForm)}
               className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
             >
-              {showForm ? 'Hủy bỏ' : 'Thêm Banner mới'}
+              {showForm ? t.btnCancel : t.btnAddNew}
             </button>
           </HasPermission>
         </div>
@@ -194,11 +198,13 @@ export default function AdminBannersPage() {
         {showForm && (
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-xl font-semibold mb-4">
-              {editingBanner ? 'Edit Banner' : 'Create New Banner'}
+              {editingBanner ? t.modalEditTitle : t.modalAddTitle}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">Title *</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  {t.labelTitle}
+                </label>
                 <input
                   type="text"
                   required
@@ -209,7 +215,9 @@ export default function AdminBannersPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">Description</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  {t.labelDesc}
+                </label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -219,7 +227,9 @@ export default function AdminBannersPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">Image URL *</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  {t.labelImage}
+                </label>
                 <input
                   type="url"
                   required
@@ -237,7 +247,9 @@ export default function AdminBannersPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">Link URL</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  {t.labelLink}
+                </label>
                 <input
                   type="url"
                   value={formData.link_url}
@@ -247,19 +259,23 @@ export default function AdminBannersPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">Link Text</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  {t.labelLinkText}
+                </label>
                 <input
                   type="text"
                   value={formData.link_text}
                   onChange={(e) => setFormData({ ...formData, link_text: e.target.value })}
-                  placeholder="e.g. Mua Ngay, Xem thêm"
+                  placeholder={t.placeholderLinkText}
                   className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700 mb-2">Position</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-2">
+                    {t.labelPosition}
+                  </label>
                   <select
                     value={formData.position}
                     onChange={(e) => setFormData({ ...formData, position: e.target.value })}
@@ -273,7 +289,7 @@ export default function AdminBannersPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-2">
-                    Display Order
+                    {t.labelOrder}
                   </label>
                   <input
                     type="number"
@@ -289,7 +305,7 @@ export default function AdminBannersPage() {
                   type="submit"
                   className="px-6 py-2 bg-black text-white rounded-md hover:bg-gray-800 transition-colors"
                 >
-                  {editingBanner ? 'Update Banner' : 'Create Banner'}
+                  {editingBanner ? t.btnUpdate : t.btnCreate}
                 </button>
               </div>
             </form>
@@ -302,15 +318,13 @@ export default function AdminBannersPage() {
             <div className="flex items-center justify-center h-64">
               <div className="text-center">
                 <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-                <p className="mt-2 text-gray-600">Loading banners...</p>
+                <p className="mt-2 text-gray-600">{t.loading}</p>
               </div>
             </div>
           ) : (
             <div className="p-6 space-y-4">
               {banners.length === 0 ? (
-                <div className="text-center text-zinc-500 py-8">
-                  No banners found. Create your first banner!
-                </div>
+                <div className="text-center text-zinc-500 py-8">{t.noData}</div>
               ) : (
                 banners.map((banner) => (
                   <div
@@ -328,7 +342,9 @@ export default function AdminBannersPage() {
                         <p className="text-sm text-gray-600 mt-1">{banner.description}</p>
                       )}
                       <div className="flex items-center space-x-4 mt-2">
-                        <span className="text-xs text-zinc-500">Order: {banner.display_order}</span>
+                        <span className="text-xs text-zinc-500">
+                          {t.labelOrder}: {banner.display_order}
+                        </span>
                         <span
                           className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                             banner.is_active === 1
@@ -336,7 +352,7 @@ export default function AdminBannersPage() {
                               : 'bg-zinc-100 text-zinc-800'
                           }`}
                         >
-                          {banner.is_active === 1 ? 'Active' : 'Inactive'}
+                          {banner.is_active === 1 ? t.statusActive : t.statusInactive}
                         </span>
                       </div>
                     </div>
@@ -350,7 +366,7 @@ export default function AdminBannersPage() {
                                 ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
                                 : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                             }`}
-                            title={banner.is_active === 1 ? 'Ngừng hoạt động' : 'Kích hoạt'}
+                            title={t.tooltipToggleStatus}
                           >
                             {banner.is_active === 1 ? (
                               <ToggleRight className="w-4 h-4" />
@@ -364,7 +380,7 @@ export default function AdminBannersPage() {
                           <button
                             onClick={() => openLogs(banner.id, banner.title)}
                             className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                            title="Xem lịch sử thay đổi"
+                            title={t.tooltipHistory}
                           >
                             <History className="w-4 h-4" />
                           </button>
@@ -378,7 +394,7 @@ export default function AdminBannersPage() {
                               setShowForm(true);
                             }}
                             className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
-                            title="Thêm mới banner"
+                            title={t.tooltipAddNew}
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -390,7 +406,7 @@ export default function AdminBannersPage() {
                           href={banner.image_url}
                           target="_blank"
                           className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
-                          title="Xem ảnh banner"
+                          title={t.tooltipViewImage}
                         >
                           <Eye className="w-4 h-4" />
                         </a>
@@ -399,7 +415,7 @@ export default function AdminBannersPage() {
                           <button
                             onClick={() => editBanner(banner)}
                             className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
-                            title="Chỉnh sửa"
+                            title={t.tooltipEdit}
                           >
                             <Edit className="w-4 h-4" />
                           </button>
@@ -409,7 +425,7 @@ export default function AdminBannersPage() {
                           <button
                             onClick={() => deleteBanner(banner.id)}
                             className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
-                            title="Xóa"
+                            title={t.tooltipDelete}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -429,7 +445,7 @@ export default function AdminBannersPage() {
         onClose={() => setLogModal({ ...logModal, isOpen: false })}
         entityType="banners"
         entityId={logModal.bannerId || ''}
-        title={logModal.bannerTitle}
+        title={t.title + ': ' + logModal.bannerTitle}
       />
     </AdminLayout>
   );

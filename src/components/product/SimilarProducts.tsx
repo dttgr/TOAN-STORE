@@ -60,52 +60,64 @@ export function SimilarProducts({ slug }: { slug: string }) {
         You Might Also Like
       </h3>
       <div className="flex gap-4 overflow-x-auto pb-8 hide-scrollbar snap-x">
-        {products.map((product) => (
-          <Link
-            key={product.id}
-            href={`/products/${product.slug || product.id}`}
-            className="min-w-[280px] w-[280px] group flex flex-col snap-start"
-          >
-            <div className="relative aspect-[4/5] bg-[#f6f6f6] overflow-hidden rounded-md mb-3">
-              {product.image_url ? (
-                <Image
-                  src={product.image_url}
-                  alt={product.name}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-zinc-400">
-                  No Image
-                </div>
-              )}
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm text-[#707072] font-medium">
-                {product.category || 'Shoes'}
-              </span>
-              <span className="font-helvetica-medium text-toan-black truncate mt-1 group-hover:underline">
-                {product.name}
-              </span>
-              <div className="mt-1 flex items-center gap-2">
-                {product.sale_price && product.sale_price < product.price ? (
-                  <>
-                    <span className="font-helvetica-medium text-toan-black">
-                      {formatCurrency(product.sale_price)}
-                    </span>
-                    <span className="text-sm text-[#707072] line-through">
-                      {formatCurrency(product.price)}
-                    </span>
-                  </>
+        {products.map((product) => {
+          const hasDiscount = product.sale_price !== null && product.sale_price < product.price;
+          const discountPercent = hasDiscount
+            ? Math.round(((product.price - product.sale_price!) / product.price) * 100)
+            : 0;
+
+          return (
+            <Link
+              key={product.id}
+              href={`/products/${product.slug || product.id}`}
+              className="min-w-[280px] w-[280px] group flex flex-col snap-start"
+            >
+              <div className="relative aspect-[4/5] bg-[#f6f6f6] overflow-hidden rounded-md mb-3">
+                {product.image_url ? (
+                  <Image
+                    src={product.image_url}
+                    alt={product.name}
+                    fill
+                    className="object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
                 ) : (
-                  <span className="font-helvetica-medium text-toan-black">
-                    {formatCurrency(product.price)}
-                  </span>
+                  <div className="w-full h-full flex items-center justify-center text-zinc-400">
+                    No Image
+                  </div>
+                )}
+                {hasDiscount && (
+                  <div className="absolute left-2 top-2 z-10 bg-red-600 px-2 py-1 text-xs font-bold text-white rounded shadow-sm">
+                    -{discountPercent}%
+                  </div>
                 )}
               </div>
-            </div>
-          </Link>
-        ))}
+              <div className="flex flex-col">
+                <span className="text-sm text-[#707072] font-medium">
+                  {product.category || 'Shoes'}
+                </span>
+                <span className="font-helvetica-medium text-toan-black truncate mt-1 group-hover:underline">
+                  {product.name}
+                </span>
+                <div className="mt-1 flex items-center gap-2">
+                  {hasDiscount ? (
+                    <>
+                      <span className="font-helvetica-medium text-toan-black">
+                        {formatCurrency(product.sale_price!)}
+                      </span>
+                      <span className="text-sm text-[#707072] line-through">
+                        {formatCurrency(product.price)}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="font-helvetica-medium text-toan-black">
+                      {formatCurrency(product.price)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

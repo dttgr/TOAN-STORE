@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { formatCurrency } from '@/lib/utils/date-utils';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -37,6 +38,7 @@ interface Product {
 }
 
 export default function AdminProductsPage() {
+  const { language } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -92,8 +94,11 @@ export default function AdminProductsPage() {
   };
 
   const deleteProduct = async (productId: number) => {
-    if (!confirm('Are you sure you want to delete this product? This action cannot be undone.'))
-      return;
+    const confirmMsg =
+      language === 'en'
+        ? 'Are you sure you want to delete this product? This action cannot be undone.'
+        : 'Bạn có chắc chắn muốn xóa sản phẩm này? Thao tác này không thể hoàn tác.';
+    if (!confirm(confirmMsg)) return;
 
     try {
       const response = await fetch(`/api/admin/products/${productId}`, {
@@ -101,10 +106,12 @@ export default function AdminProductsPage() {
       });
 
       if (response.ok) {
-        toast.success('Đã xóa sản phẩm thành công!');
+        toast.success(
+          language === 'en' ? 'Product deleted successfully!' : 'Đã xóa sản phẩm thành công!'
+        );
         fetchProducts();
       } else {
-        toast.error('Lỗi khi xóa sản phẩm');
+        toast.error(language === 'en' ? 'Error deleting product' : 'Lỗi khi xóa sản phẩm');
       }
     } catch (error) {
       console.error('Error deleting product:', error);
@@ -119,16 +126,25 @@ export default function AdminProductsPage() {
         body: JSON.stringify({ isActive: currentStatus === 1 ? 0 : 1 }),
       });
       if (response.ok) {
-        toast.success('Đã cập nhật trạng thái');
+        toast.success(
+          language === 'en' ? 'Status updated successfully!' : 'Đã cập nhật trạng thái'
+        );
         fetchProducts();
       }
     } catch {
-      toast.error('Lỗi khi cập nhật trạng thái');
+      toast.error(language === 'en' ? 'Error updating status' : 'Lỗi khi cập nhật trạng thái');
     }
   };
 
   const handleBulkAction = async (action: 'delete' | 'status', value?: any) => {
-    if (action === 'delete' && !confirm(`Bạn có chắc muốn xóa ${selectedIds.length} sản phẩm?`))
+    if (
+      action === 'delete' &&
+      !confirm(
+        language === 'en'
+          ? `Are you sure you want to delete ${selectedIds.length} products?`
+          : `Bạn có chắc muốn xóa ${selectedIds.length} sản phẩm?`
+      )
+    )
       return;
 
     try {
@@ -138,12 +154,16 @@ export default function AdminProductsPage() {
         body: JSON.stringify({ ids: selectedIds, action, value }),
       });
       if (response.ok) {
-        toast.success('Thực hiện thành công');
+        toast.success(
+          language === 'en' ? 'Action performed successfully!' : 'Thực hiện thành công'
+        );
         setSelectedIds([]);
         fetchProducts();
       }
     } catch {
-      toast.error('Lỗi khi thực hiện hành động hàng loạt');
+      toast.error(
+        language === 'en' ? 'Error performing bulk action' : 'Lỗi khi thực hiện hành động hàng loạt'
+      );
     }
   };
 
@@ -169,12 +189,17 @@ export default function AdminProductsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">Products</h1>
-            <p className="mt-1 text-sm font-medium text-zinc-500">Manage your product inventory</p>
+            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">
+              {language === 'en' ? 'Products' : 'Sản phẩm'}
+            </h1>
+            <p className="mt-1 text-sm font-medium text-zinc-500">
+              {language === 'en' ? 'Manage your product inventory' : 'Quản lý kho sản phẩm của bạn'}
+            </p>
           </div>
           <div className="flex items-center gap-3">
             <div className="text-sm font-bold bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl shadow-sm border border-zinc-200">
-              Tổng sản phẩm: <span className="text-lg ml-1">{total}</span>
+              {language === 'en' ? 'Total Products:' : 'Tổng sản phẩm:'}{' '}
+              <span className="text-lg ml-1">{total}</span>
             </div>
             <HasPermission do="write:products">
               <Link
@@ -182,7 +207,7 @@ export default function AdminProductsPage() {
                 className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
               >
                 <Plus className="w-5 h-5" />
-                Thêm sản phẩm mới
+                {language === 'en' ? 'Add New Product' : 'Thêm sản phẩm mới'}
               </Link>
             </HasPermission>
           </div>
@@ -193,26 +218,30 @@ export default function AdminProductsPage() {
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
               <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
-                {selectedIds.length} sản phẩm đã chọn
+                {language === 'en'
+                  ? `${selectedIds.length} products selected`
+                  : `${selectedIds.length} sản phẩm đã chọn`}
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('status', true)}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                <CheckSquare className="w-4 h-4" /> Bật đang bán
+                <CheckSquare className="w-4 h-4" />{' '}
+                {language === 'en' ? 'Enable Status' : 'Bật đang bán'}
               </button>
               <button
                 onClick={() => handleBulkAction('status', false)}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                <Square className="w-4 h-4" /> Tạm ẩn
+                <Square className="w-4 h-4" /> {language === 'en' ? 'Hide' : 'Tạm ẩn'}
               </button>
               <button
                 onClick={() => handleBulkAction('delete')}
                 className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
               >
-                <Trash2 className="w-4 h-4" /> Xóa tất cả
+                <Trash2 className="w-4 h-4" />{' '}
+                {language === 'en' ? 'Delete Selected' : 'Xóa tất cả'}
               </button>
             </div>
             <button
@@ -229,28 +258,30 @@ export default function AdminProductsPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
               <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
-                Tìm kiếm
+                {language === 'en' ? 'Search' : 'Tìm kiếm'}
               </label>
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tên sản phẩm, SKU..."
+                placeholder={language === 'en' ? 'Product name, SKU...' : 'Tên sản phẩm, SKU...'}
                 className="w-full px-5 py-3 bg-zinc-50 border border-zinc-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
               />
             </div>
             <div>
               <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
-                Trạng thái
+                {language === 'en' ? 'Status' : 'Trạng thái'}
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
                 className="w-full px-5 py-3 bg-zinc-50 border border-zinc-200 rounded-2xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium"
               >
-                <option value="all">Tất cả trạng thái</option>
-                <option value="active">Đang bán</option>
-                <option value="inactive">Đã ẩn</option>
+                <option value="all">
+                  {language === 'en' ? 'All Statuses' : 'Tất cả trạng thái'}
+                </option>
+                <option value="active">{language === 'en' ? 'Active' : 'Đang bán'}</option>
+                <option value="inactive">{language === 'en' ? 'Hidden' : 'Đã ẩn'}</option>
               </select>
             </div>
             <div className="md:col-span-2 flex items-end">
@@ -262,7 +293,7 @@ export default function AdminProductsPage() {
                 }}
                 className="w-full px-4 py-3 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-bold text-zinc-600"
               >
-                Xóa bộ lọc
+                {language === 'en' ? 'Clear Filters' : 'Xóa bộ lọc'}
               </button>
             </div>
           </div>
@@ -290,22 +321,22 @@ export default function AdminProductsPage() {
                       </button>
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Sản phẩm
+                      {language === 'en' ? 'Product' : 'Sản phẩm'}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
                       SKU
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Giá
+                      {language === 'en' ? 'Price' : 'Giá'}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Stock
+                      {language === 'en' ? 'Stock' : 'Tồn kho'}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Trạng thái
+                      {language === 'en' ? 'Status' : 'Trạng thái'}
                     </th>
                     <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Hành động
+                      {language === 'en' ? 'Actions' : 'Hành động'}
                     </th>
                   </tr>
                 </thead>
@@ -376,7 +407,13 @@ export default function AdminProductsPage() {
                               : 'bg-zinc-100 text-zinc-600 border-zinc-200'
                           }`}
                         >
-                          {product.isActive === 1 ? 'Đang bán' : 'Đã ẩn'}
+                          {product.isActive === 1
+                            ? language === 'en'
+                              ? 'Active'
+                              : 'Đang bán'
+                            : language === 'en'
+                              ? 'Hidden'
+                              : 'Đã ẩn'}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -391,7 +428,15 @@ export default function AdminProductsPage() {
                                     ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
                                     : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                                 }`}
-                                title={product.isActive === 1 ? 'Ẩn sản phẩm' : 'Hiện sản phẩm'}
+                                title={
+                                  product.isActive === 1
+                                    ? language === 'en'
+                                      ? 'Hide Product'
+                                      : 'Ẩn sản phẩm'
+                                    : language === 'en'
+                                      ? 'Show Product'
+                                      : 'Hiện sản phẩm'
+                                }
                               >
                                 {product.isActive === 1 ? (
                                   <ToggleRight className="w-4 h-4" />
@@ -405,7 +450,7 @@ export default function AdminProductsPage() {
                               <button
                                 onClick={() => openLogs(product.id, product.name)}
                                 className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                                title="Lịch sử"
+                                title={language === 'en' ? 'History' : 'Lịch sử'}
                               >
                                 <History className="w-4 h-4" />
                               </button>
@@ -415,7 +460,7 @@ export default function AdminProductsPage() {
                               <Link
                                 href={`/admin/inventory?productId=${product.id}`}
                                 className="p-2 bg-purple-50 text-purple-600 border border-purple-100 rounded-xl hover:bg-purple-100 hover:text-purple-700 transition-all"
-                                title="Kho hàng"
+                                title={language === 'en' ? 'Inventory' : 'Kho hàng'}
                               >
                                 <Package className="w-4 h-4" />
                               </Link>
@@ -428,7 +473,7 @@ export default function AdminProductsPage() {
                               href={`/product/${product.id}`}
                               target="_blank"
                               className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
-                              title="Xem trên Web"
+                              title={language === 'en' ? 'View on Store' : 'Xem trên Web'}
                             >
                               <Globe className="w-4 h-4" />
                             </Link>
@@ -437,7 +482,7 @@ export default function AdminProductsPage() {
                               <Link
                                 href={`/admin/products/${product.id}/edit`}
                                 className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
-                                title="Chỉnh sửa"
+                                title={language === 'en' ? 'Edit' : 'Chỉnh sửa'}
                               >
                                 <Edit className="w-4 h-4" />
                               </Link>
@@ -447,7 +492,7 @@ export default function AdminProductsPage() {
                               <button
                                 onClick={() => deleteProduct(product.id)}
                                 className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
-                                title="Xóa"
+                                title={language === 'en' ? 'Delete' : 'Xóa'}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -468,17 +513,19 @@ export default function AdminProductsPage() {
                     disabled={page === 1}
                     className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
-                    Trước
+                    {language === 'en' ? 'Previous' : 'Trước'}
                   </button>
                   <span className="text-sm font-bold text-zinc-500 tracking-widest uppercase">
-                    Trang {page} / {totalPages}
+                    {language === 'en'
+                      ? `Page ${page} of ${totalPages}`
+                      : `Trang ${page} / ${totalPages}`}
                   </span>
                   <button
                     onClick={() => setPage(page + 1)}
                     disabled={page === totalPages}
                     className="px-5 py-2.5 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                   >
-                    Tiếp
+                    {language === 'en' ? 'Next' : 'Tiếp'}
                   </button>
                 </div>
               )}

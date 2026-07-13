@@ -4,19 +4,23 @@ import React from 'react';
 import Link from 'next/link';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { Tag, UserCheck, ArrowRight } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function VouchersPortalPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.vouchersPortal;
+
   const sections = [
     {
-      title: 'Promo Codes',
-      description: 'Quản lý mã giảm giá chung cho tất cả khách hàng (VD: SUMMER50, WELCOME).',
+      title: t.promoTitle,
+      description: t.promoDesc,
       href: '/admin/vouchers/promo-codes',
       icon: <Tag className="w-12 h-12 text-zinc-500" />,
       color: 'bg-zinc-50',
     },
     {
-      title: 'Personal Vouchers',
-      description: 'Quản lý voucher cá nhân, mã quà tặng và mã referral dành cho từng user cụ thể.',
+      title: t.personalTitle,
+      description: t.personalDesc,
       href: '/admin/vouchers/personal-codes',
       icon: <UserCheck className="w-12 h-12 text-zinc-500" />,
       color: 'bg-zinc-50',
@@ -27,8 +31,8 @@ export default function VouchersPortalPage() {
     <AdminLayout>
       <div className="space-y-8">
         <div>
-          <h1 className="text-3xl font-bold text-zinc-900">Quản lý Vouchers & Coupons</h1>
-          <p className="mt-2 text-gray-600">Chọn loại mã bạn muốn quản lý bên dưới.</p>
+          <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
+          <p className="mt-2 text-gray-600">{t.subtitle}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -44,7 +48,7 @@ export default function VouchersPortalPage() {
               <h2 className="text-2xl font-bold text-zinc-900 mb-4">{section.title}</h2>
               <p className="text-gray-600 mb-8 max-w-xs">{section.description}</p>
               <div className="mt-auto flex items-center font-semibold text-black">
-                Truy cập quản lý{' '}
+                {t.btnManage}{' '}
                 <ArrowRight className="ml-2 w-5 h-5 transition-transform group-hover:translate-x-1" />
               </div>
             </Link>
@@ -55,9 +59,7 @@ export default function VouchersPortalPage() {
           <div className="flex">
             <div className="ml-3">
               <p className="text-sm text-zinc-700">
-                <strong>Lưu ý:</strong> Promo Codes áp dụng dựa trên mã nhập tại trang thanh toán.
-                Vouchers thường là số dư credit được cộng trực tiếp vào tài khoản người dùng hoặc mã
-                quà tặng đặc biệt.
+                <strong>{t.noteStrong}</strong> {t.noteText}
               </p>
             </div>
           </div>

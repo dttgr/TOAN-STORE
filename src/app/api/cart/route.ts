@@ -143,7 +143,17 @@ export const POST = withRateLimit(
       await invalidateCache(`user:cart:${userId}`);
 
       return ResponseWrapper.success(null, 'Đã thêm vào giỏ hàng');
-    } catch (error) {
+    } catch (error: any) {
+      // Lỗi từ addToCart liên quan đến tồn kho → trả 400 với message rõ ràng
+      const msg: string = error?.message || '';
+      const isStockError =
+        msg.includes('tồn kho') ||
+        msg.includes('hết hàng') ||
+        msg.includes('Giỏ hàng đã đạt') ||
+        msg.includes('Chỉ còn');
+      if (isStockError) {
+        return ResponseWrapper.error(msg, 400);
+      }
       console.error('Lỗi khi thêm vào giỏ hàng:', error);
       return ResponseWrapper.serverError('Lỗi server nội bộ', error);
     }

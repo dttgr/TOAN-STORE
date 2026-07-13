@@ -78,7 +78,7 @@ import EditShippingAddressModal from '@/components/orders/EditShippingAddressMod
 import { useAuth } from '@/contexts/AuthContext';
 
 export default function OrderDetailPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { user: authUser, loading: authLoading } = useAuth();
   const params = useParams();
   const router = useRouter();
@@ -97,7 +97,22 @@ export default function OrderDetailPage() {
     const fetchOrderData = async () => {
       try {
         if (authLoading) return;
-        if (!authUser) {
+
+        let phone = '';
+        let email = '';
+        if (typeof window !== 'undefined') {
+          const searchParams = new URLSearchParams(window.location.search);
+          phone =
+            searchParams.get('phone') ||
+            sessionStorage.getItem(`guest_order_phone_${orderNumber}`) ||
+            '';
+          email =
+            searchParams.get('email') ||
+            sessionStorage.getItem(`guest_order_email_${orderNumber}`) ||
+            '';
+        }
+
+        if (!authUser && !phone && !email) {
           router.push(`/login?callbackUrl=/orders/${orderNumber}`);
           return;
         }
@@ -116,13 +131,21 @@ export default function OrderDetailPage() {
           console.error('Error fetching site data', e);
         }
 
-        let response = await fetch(`/api/orders/${orderNumber}`);
+        const queryParams = new URLSearchParams();
+        if (phone) queryParams.set('phone', phone);
+        if (email) queryParams.set('email', email);
+
+        let response = await fetch(
+          `/api/orders/${orderNumber}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
+        );
 
         if (response.status === 401) {
           // Thử refresh token một lần
           const refreshRes = await fetch('/api/auth/refresh', { method: 'POST' });
           if (refreshRes.ok) {
-            response = await fetch(`/api/orders/${orderNumber}`);
+            response = await fetch(
+              `/api/orders/${orderNumber}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`
+            );
           }
         }
 
@@ -227,6 +250,16 @@ export default function OrderDetailPage() {
 
         setOrderData(transformedData);
         setLoading(false);
+
+        // Kích hoạt In hóa đơn tự động nếu có flag print=true trong URL
+        if (typeof window !== 'undefined') {
+          const urlParams = new URLSearchParams(window.location.search);
+          if (urlParams.get('print') === 'true') {
+            setTimeout(() => {
+              window.print();
+            }, 800);
+          }
+        }
       } catch (error) {
         console.error('Lỗi khi tải thông tin đơn hàng:', error);
         setOrderData(null);
@@ -404,13 +437,13 @@ export default function OrderDetailPage() {
                   href="/orders"
                   className="text-zinc-600 hover:text-zinc-800 inline-flex items-center mb-2 text-sm font-medium"
                 >
-                  ← Quay lại danh sách đơn hàng
+                  ← {t.order_details.back_to_list}
                 </Link>
                 <h1 className="text-2xl sm:text-3xl font-bold break-all text-left">
-                  Chi tiết đơn hàng #{orderData.orderNumber}
+                  {t.order_details.order_detail} #{orderData.orderNumber}
                 </h1>
                 <p className="text-sm text-gray-600 mt-1 text-left">
-                  Đặt hàng ngày {orderData.orderDate}
+                  {t.order_details.order_date} {orderData.orderDate}
                 </p>
               </div>
               <div className="md:text-right text-left">
@@ -428,7 +461,7 @@ export default function OrderDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-8">
               <div className="bg-white rounded-lg shadow-sm border p-6">
-                <h2 className="text-xl font-helvetica-medium mb-6">Theo dõi đơn hàng</h2>
+                <h2 className="text-xl font-helvetica-medium mb-6">{t.order_details.tracking}</h2>
                 <OrderTimeline
                   status={orderData.status}
                   dates={{
@@ -444,11 +477,12 @@ export default function OrderDetailPage() {
                   <div className="mt-4 p-4 bg-zinc-50 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <p className="text-sm text-zinc-800 font-bold text-left">
-                        Mã vận đơn: {orderData.trackingNumber}
+                        {language === 'en' ? 'Tracking Code' : 'Mã vận đơn'}:{' '}
+                        {orderData.trackingNumber}
                       </p>
                       {orderData.carrier && (
                         <p className="text-xs text-zinc-600 text-left mt-0.5">
-                          Đơn vị vận chuyển: {orderData.carrier}
+                          {language === 'en' ? 'Carrier' : 'Đơn vị vận chuyển'}: {orderData.carrier}
                         </p>
                       )}
                     </div>
@@ -458,7 +492,9 @@ export default function OrderDetailPage() {
                       rel="noopener noreferrer"
                       className="px-4 py-2 bg-zinc-600 text-white text-xs font-bold rounded-full hover:bg-zinc-700 transition text-center w-full sm:w-auto"
                     >
-                      Theo dõi tại web vận chuyển
+                      {language === 'en'
+                        ? 'Track on carrier website'
+                        : 'Theo dõi tại web vận chuyển'}
                     </a>
                   </div>
                 )}
@@ -466,7 +502,8 @@ export default function OrderDetailPage() {
 
               <div className="bg-white rounded-lg shadow-sm border p-6">
                 <h2 className="text-xl font-helvetica-medium mb-6">
-                  Sản phẩm đã đặt ({orderData.items.length} sản phẩm)
+                  {t.order_details.items_purchased} ({orderData.items.length}{' '}
+                  {language === 'en' ? 'items' : 'sản phẩm'})
                 </h2>
                 <div className="space-y-4">
                   {orderData.items.map((item) => (
@@ -487,16 +524,27 @@ export default function OrderDetailPage() {
                             {item.name}
                           </h3>
                           <div className="text-xs sm:text-sm text-gray-600 space-y-0.5 mt-1 text-left">
-                            <p>Kích thước: {item.size}</p>
-                            <p>Màu sắc: {item.color}</p>
-                            <p>Số lượng: {item.quantity}</p>
-                            <p className="sm:hidden">Đơn giá: {formatCurrency(item.unit_price)}</p>
+                            <p>
+                              {t.cart.size || 'Size'}: {item.size}
+                            </p>
+                            <p>
+                              {t.common.color || 'Color'}: {item.color}
+                            </p>
+                            <p>
+                              {t.cart.quantity || 'Quantity'}: {item.quantity}
+                            </p>
+                            <p className="sm:hidden">
+                              {language === 'en' ? 'Unit Price' : 'Đơn giá'}:{' '}
+                              {formatCurrency(item.unit_price)}
+                            </p>
                           </div>
                         </div>
                       </div>
                       <div className="hidden sm:block flex-1" />
                       <div className="w-full sm:w-auto sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 flex sm:flex-col justify-between sm:justify-center items-center sm:items-end">
-                        <p className="text-xs text-gray-500 sm:hidden">Thành tiền:</p>
+                        <p className="text-xs text-gray-500 sm:hidden">
+                          {t.cart.total || 'Subtotal'}:
+                        </p>
                         <div className="text-right">
                           <p className="font-helvetica-medium text-base sm:text-lg">
                             {formatCurrency(item.total_price)}
@@ -513,7 +561,7 @@ export default function OrderDetailPage() {
 
               <div className="bg-white rounded-lg shadow-sm border p-6">
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-xl font-helvetica-medium">Thông tin giao hàng</h2>
+                  <h2 className="text-xl font-helvetica-medium">{t.order_details.shipping_info}</h2>
                   {(orderData.status === 'pending' ||
                     orderData.status === 'pending_payment' ||
                     orderData.status === 'paid' ||
@@ -523,32 +571,33 @@ export default function OrderDetailPage() {
                       className="text-sm font-medium text-zinc-600 hover:text-zinc-800 underline disabled:opacity-50"
                       disabled={loading}
                     >
-                      Sửa địa chỉ
+                      {language === 'en' ? 'Edit Address' : 'Sửa địa chỉ'}
                     </button>
                   )}
                 </div>
                 <div className="space-y-2">
                   <p>
-                    <span className="font-medium">Người nhận:</span>{' '}
+                    <span className="font-medium">{t.order_details.receiver}:</span>{' '}
                     {orderData.shippingAddress.name}
                   </p>
                   <p>
-                    <span className="font-medium">Số điện thoại:</span>{' '}
+                    <span className="font-medium">{t.order_details.phone}:</span>{' '}
                     {orderData.shippingAddress.phone}
                   </p>
                   <p>
-                    <span className="font-medium">Địa chỉ:</span>{' '}
+                    <span className="font-medium">{t.order_details.address}:</span>{' '}
                     {orderData.shippingAddress.address}
                   </p>
                   <p>
-                    <span className="font-medium">Phường/Xã:</span> {orderData.shippingAddress.ward}
+                    <span className="font-medium">{t.order_details.ward}:</span>{' '}
+                    {orderData.shippingAddress.ward}
                   </p>
                   <p>
-                    <span className="font-medium">Quận/Huyện:</span>{' '}
+                    <span className="font-medium">{t.order_details.district}:</span>{' '}
                     {orderData.shippingAddress.district}
                   </p>
                   <p>
-                    <span className="font-medium">Tỉnh/Thành phố:</span>{' '}
+                    <span className="font-medium">{t.order_details.province}:</span>{' '}
                     {orderData.shippingAddress.city}
                   </p>
                 </div>
@@ -557,47 +606,54 @@ export default function OrderDetailPage() {
 
             <div className="space-y-6">
               <div className="bg-white rounded-lg shadow-sm border p-6">
-                <h2 className="text-xl font-helvetica-medium mb-6">Tóm tắt đơn hàng</h2>
+                <h2 className="text-xl font-helvetica-medium mb-6">
+                  {t.order_details.order_summary}
+                </h2>
                 <div className="space-y-4">
                   <div className="flex justify-between">
-                    <span>Tổng tiền hàng:</span>
+                    <span>{t.order_details.subtotal}:</span>
                     <span>{formatCurrency(orderData.totalAmount)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Phí vận chuyển:</span>
+                    <span>{t.order_details.shipping_fee}:</span>
                     <span>{formatCurrency(orderData.shippingFee)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Thuế VAT:</span>
+                    <span>{t.order_details.tax}:</span>
                     <span>{formatCurrency(orderData.tax)}</span>
                   </div>
                   {orderData.voucherDiscount > 0 && (
                     <div className="flex justify-between text-zinc-600">
-                      <span>Giảm giá Voucher ({orderData.voucherCode}):</span>
+                      <span>
+                        {t.order_details.voucher_discount} ({orderData.voucherCode}):
+                      </span>
                       <span>-{formatCurrency(orderData.voucherDiscount)}</span>
                     </div>
                   )}
                   {orderData.giftcardDiscount > 0 && (
                     <div className="flex justify-between text-zinc-600">
-                      <span>Thẻ quà tặng (****{orderData.giftcardNumber?.slice(-4)}):</span>
+                      <span>
+                        {t.order_details.giftcard_discount} (****
+                        {orderData.giftcardNumber?.slice(-4)}):
+                      </span>
                       <span>-{formatCurrency(orderData.giftcardDiscount)}</span>
                     </div>
                   )}
                   {orderData.discount - orderData.voucherDiscount > 1 && (
                     <div className="flex justify-between text-zinc-600">
-                      <span>Ưu đãi thành viên:</span>
+                      <span>{t.order_details.member_discount}:</span>
                       <span>-{formatCurrency(orderData.discount - orderData.voucherDiscount)}</span>
                     </div>
                   )}
                   {orderData.giftWrapCost > 0 && (
                     <div className="flex justify-between">
-                      <span>Phí gói quà:</span>
+                      <span>{t.order_details.giftwrap_fee}:</span>
                       <span>{formatCurrency(orderData.giftWrapCost)}</span>
                     </div>
                   )}
                   <hr />
                   <div className="flex justify-between font-helvetica-medium text-lg">
-                    <span>Tổng cộng:</span>
+                    <span>{t.order_details.total}:</span>
                     <span>{formatCurrency(orderData.finalTotal)}</span>
                   </div>
                 </div>
@@ -638,24 +694,24 @@ export default function OrderDetailPage() {
                       orderData.paymentStatus === 'confirmed' ? (
                         <>
                           <Check className="w-3.5 h-3.5" />
-                          <span>Đã thanh toán</span>
+                          <span>{t.order_details.paid_status}</span>
                         </>
                       ) : (
                         <>
                           <X className="w-3.5 h-3.5" />
-                          <span>Hủy thanh toán</span>
+                          <span>{language === 'en' ? 'Payment Cancelled' : 'Hủy thanh toán'}</span>
                         </>
                       )
                     ) : orderData.paymentStatus === 'paid' ||
                       orderData.paymentStatus === 'confirmed' ? (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Đã thanh toán</span>
+                        <span>{t.order_details.paid_status}</span>
                       </>
                     ) : (
                       <>
                         <Clock className="w-3.5 h-3.5 animate-pulse" />
-                        <span>Chờ thanh toán</span>
+                        <span>{t.order_details.unpaid_status}</span>
                       </>
                     )}
                   </span>
@@ -672,24 +728,26 @@ export default function OrderDetailPage() {
                   <div className="bg-white rounded-lg shadow-sm border p-6">
                     <h2 className="text-xl font-helvetica-medium mb-2 flex items-center gap-2">
                       <CreditCard className="w-5 h-5" />
-                      Thông tin chuyển khoản
+                      {language === 'en' ? 'Bank Transfer Details' : 'Thông tin chuyển khoản'}
                     </h2>
                     <p className="text-sm text-gray-500 mb-4">
-                      Quét mã QR hoặc chuyển khoản theo thông tin bên dưới. Hệ thống sẽ tự xác nhận
-                      sau khi nhận được tiền.
+                      {language === 'en'
+                        ? 'Scan the QR code or transfer to the account details below. The system will automatically confirm once payment is received.'
+                        : 'Quét mã QR hoặc chuyển khoản theo thông tin bên dưới. Hệ thống sẽ tự xác nhận sau khi nhận được tiền.'}
                     </p>
                     <PaymentQRCode
                       amount={orderData.finalTotal}
                       description={orderData.orderNumber}
                     />
                     <p className="text-xs text-center text-gray-400 mt-3">
-                      Nội dung chuyển khoản: <strong>{orderData.orderNumber}</strong>
+                      {language === 'en' ? 'Transfer content' : 'Nội dung chuyển khoản'}:{' '}
+                      <strong>{orderData.orderNumber}</strong>
                     </p>
                   </div>
                 )}
 
               <div className="bg-white rounded-lg shadow-sm border p-6">
-                <h2 className="text-xl font-helvetica-medium mb-4">Hành động</h2>
+                <h2 className="text-xl font-helvetica-medium mb-4">{t.order_details.actions}</h2>
                 <div className="space-y-3">
                   <Link href={`/orders/${orderNumber}`} className="block w-full">
                     <Button
@@ -697,7 +755,7 @@ export default function OrderDetailPage() {
                       className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2"
                     >
                       <Package className="w-4 h-4" />
-                      Theo dõi đơn hàng
+                      {t.order_details.tracking}
                     </Button>
                   </Link>
                   <Button
@@ -706,7 +764,7 @@ export default function OrderDetailPage() {
                     className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2"
                   >
                     <Share2 className="w-4 h-4" />
-                    Chia sẻ đơn hàng
+                    {t.order_details.share_order}
                   </Button>
                   <Button
                     variant="outline"
@@ -714,7 +772,7 @@ export default function OrderDetailPage() {
                     className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2"
                   >
                     <Calendar className="w-4 h-4" />
-                    Thêm vào lịch
+                    {t.order_details.add_calendar}
                   </Button>
                   <Link href="/help/contact" className="block w-full">
                     <Button
@@ -722,7 +780,7 @@ export default function OrderDetailPage() {
                       className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2"
                     >
                       <Headphones className="w-4 h-4" />
-                      Liên hệ hỗ trợ
+                      {t.order_details.contact_support}
                     </Button>
                   </Link>
                   <Button
@@ -731,7 +789,7 @@ export default function OrderDetailPage() {
                     className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2"
                   >
                     <Printer className="w-4 h-4" />
-                    In hóa đơn
+                    {t.order_details.print_invoice}
                   </Button>
                   {orderData.status === 'pending' && (
                     <Button
@@ -740,14 +798,22 @@ export default function OrderDetailPage() {
                       disabled={cancelling}
                       className="w-full rounded-full border-red-500 text-red-600 hover:bg-red-50 disabled:opacity-50"
                     >
-                      {cancelling ? 'Đang hủy...' : 'Hủy đơn hàng'}
+                      {cancelling
+                        ? language === 'en'
+                          ? 'Cancelling...'
+                          : 'Đang hủy...'
+                        : language === 'en'
+                          ? 'Cancel Order'
+                          : 'Hủy đơn hàng'}
                     </Button>
                   )}
                 </div>
               </div>
 
               <div className="bg-white rounded-lg shadow-sm border p-6">
-                <h2 className="text-xl font-helvetica-medium mb-4">Mua lại</h2>
+                <h2 className="text-xl font-helvetica-medium mb-4">
+                  {language === 'en' ? 'Reorder' : 'Mua lại'}
+                </h2>
                 <Button
                   className="w-full rounded-full mb-3"
                   onClick={handleReorder}
@@ -756,10 +822,10 @@ export default function OrderDetailPage() {
                   {reordering ? (
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>Đang xử lý...</span>
+                      <span>{t.common.loading}</span>
                     </div>
                   ) : (
-                    'Đặt lại đơn hàng này'
+                    t.order_details.reorder
                   )}
                 </Button>
 
@@ -767,23 +833,21 @@ export default function OrderDetailPage() {
                 {orderData.status === 'delivered' && (
                   <>
                     {refundStatus ? (
-                      <div
-                        className={`text-center p-3 rounded-lg border ${
-                          refundStatus === 'approved'
-                            ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
-                            : refundStatus === 'rejected'
-                              ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
-                              : 'bg-zinc-50 border-zinc-200 text-zinc-700'
-                        }`}
-                      >
+                      <div className="text-center p-3 rounded-lg border bg-zinc-50 border-zinc-200 text-zinc-700">
                         <p className="font-medium">
-                          Trạng thái hoàn tiền:
+                          {language === 'en' ? 'Refund Status' : 'Trạng thái hoàn tiền'}:
                           {refundStatus === 'pending'
-                            ? ' Đang chờ xử lý'
+                            ? language === 'en'
+                              ? ' Pending'
+                              : ' Đang chờ xử lý'
                             : refundStatus === 'approved'
-                              ? ' Đã chấp nhận'
+                              ? language === 'en'
+                                ? ' Approved'
+                                : ' Đã chấp nhận'
                               : refundStatus === 'rejected'
-                                ? ' Đã từ chối'
+                                ? language === 'en'
+                                  ? ' Rejected'
+                                  : ' Đã từ chối'
                                 : refundStatus}
                         </p>
                       </div>
@@ -793,7 +857,7 @@ export default function OrderDetailPage() {
                         className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-100"
                         onClick={() => setShowRefundModal(true)}
                       >
-                        Yêu cầu hoàn tiền / Trả hàng
+                        {t.order_details.refund_return}
                       </Button>
                     )}
                   </>

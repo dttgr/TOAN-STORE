@@ -154,7 +154,7 @@ export default function NewsletterMarketingPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black text-zinc-900 tracking-tight flex items-center gap-3">
-              <div className="p-2 bg-zinc-500 rounded-lg text-white">
+              <div className="p-2 bg-black rounded-lg text-white">
                 <Mail className="w-6 h-6" />
               </div>
               Newsletter Campaign
@@ -166,7 +166,7 @@ export default function NewsletterMarketingPage() {
 
           <div className="flex items-center gap-3">
             <div className="bg-white px-4 py-2.5 rounded-xl shadow-sm border border-gray-100 flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full bg-zinc-500 animate-pulse" />
+              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <div>
                 <div className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
                   Target Audience
@@ -203,7 +203,7 @@ export default function NewsletterMarketingPage() {
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-black hover:bg-zinc-800 text-white rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        Viết bằng AI 🤖
+                        Viết bằng AI
                       </button>
                       <span className="px-2 py-1 bg-zinc-100 text-zinc-700 text-[10px] font-bold uppercase rounded">
                         Editor
@@ -447,8 +447,8 @@ export default function NewsletterMarketingPage() {
                     )}
                   </div>
                 </div>
-                <div className="md:w-1/3 flex flex-col justify-center items-center text-center p-6 bg-zinc-500 rounded-2xl shadow-xl shadow-zinc-500/20">
-                  <Users className="w-10 h-10 mb-3" />
+                <div className="md:w-1/3 flex flex-col justify-center items-center text-center p-6 bg-zinc-900 text-white rounded-2xl shadow-xl shadow-zinc-950/20">
+                  <Users className="w-10 h-10 mb-3 text-amber-400" />
                   <div className="text-2xl font-black">{total}</div>
                   <div className="text-[10px] font-black uppercase tracking-widest opacity-80">
                     Total Reach Potential

@@ -2,10 +2,10 @@
 
 TOAN Store sử dụng **MySQL 8.0**
 
-- **Tổng số bảng:** 85 bảng
+- **Tổng số bảng:** 89 bảng
 - **Migrations:** 47 migrations đã áp dụng
-- **Trạng thái:** 🟢 PRODUCTION CERTIFIED (Đã vá lỗi PII & Tài chính)
-- **Ngày kiểm tra cuối:** 19/04/2026
+- **Trạng thái:** 🟢 PRODUCTION CERTIFIED (Đã vá lỗi PII, Tài chính, Kho hàng & ERP)
+- **Ngày kiểm tra cuối:** 12/07/2026
   Schema tự khởi tạo qua `src/lib/db/init.ts` với **47 migrations** đã được thực thi thành công.
 
 ---

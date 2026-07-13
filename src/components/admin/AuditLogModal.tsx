@@ -20,7 +20,7 @@ interface AuditLogModalProps {
   isOpen: boolean;
   onClose: () => void;
   entityType: string;
-  entityId: string | number;
+  entityId?: string | number;
   title: string;
 }
 
@@ -296,9 +296,11 @@ export default function AuditLogModal({
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      const res = await fetch(
-        `/api/admin/audit-logs?module=${entityType}&entityId=${entityId}&limit=100`
-      );
+      let url = `/api/admin/audit-logs?module=${entityType}&limit=100`;
+      if (entityId && entityId !== 'global') {
+        url += `&entityId=${entityId}`;
+      }
+      const res = await fetch(url);
       const data = await res.json();
       if (data.success) {
         setLogs(

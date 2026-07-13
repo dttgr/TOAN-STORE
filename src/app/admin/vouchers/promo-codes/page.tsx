@@ -21,6 +21,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Coupon {
   id: number;
@@ -41,6 +42,9 @@ interface Coupon {
 }
 
 export default function AdminCouponsPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.promoCodes;
+
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -141,20 +145,20 @@ export default function AdminCouponsPage() {
       const data = await response.json();
 
       if (response.ok) {
-        toast.success(editingCoupon ? 'Đã cập nhật coupon!' : 'Đã tạo coupon mới!');
+        toast.success(editingCoupon ? t.toastUpdateSuccess : t.toastSaveSuccess);
         fetchCoupons();
         resetForm();
       } else {
-        toast.error(data.message || 'Lỗi khi lưu coupon');
+        toast.error(data.message || t.toastSaveFail);
       }
     } catch (error) {
       console.error('Error saving coupon:', error);
-      toast.error('Lỗi server');
+      toast.error(t.toastSysFail);
     }
   };
 
   const deleteCoupon = async (couponId: number) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa coupon này?')) return;
+    if (!confirm(t.toastDeleteConfirm)) return;
 
     try {
       const response = await fetch(`/api/admin/promo-codes/${couponId}`, {
@@ -162,17 +166,20 @@ export default function AdminCouponsPage() {
       });
 
       if (response.ok) {
-        toast.success('Đã xóa coupon!');
+        toast.success(t.toastDeleteSuccess);
         fetchCoupons();
       }
     } catch (error) {
       console.error('Error deleting coupon:', error);
-      toast.error('Lỗi khi xóa coupon');
+      toast.error(t.toastDeleteFail);
     }
   };
 
   const handleBulkAction = async (action: 'delete' | 'extend', value?: any) => {
-    if (action === 'delete' && !confirm(`Bạn có chắc muốn xóa ${selectedIds.length} coupon?`))
+    if (
+      action === 'delete' &&
+      !confirm(t.toastBulkConfirm.replace('{count}', String(selectedIds.length)))
+    )
       return;
 
     try {
@@ -182,13 +189,13 @@ export default function AdminCouponsPage() {
         body: JSON.stringify({ ids: selectedIds, action, value }),
       });
       if (response.ok) {
-        toast.success('Thực hiện thành công');
+        toast.success(t.toastBulkSuccess);
         setSelectedIds([]);
         fetchCoupons();
       }
     } catch (error) {
       console.error('Error in bulk action:', error);
-      toast.error('Lỗi khi thực hiện hành động hàng loạt');
+      toast.error(t.toastBulkFail);
     }
   };
 
@@ -264,8 +271,8 @@ export default function AdminCouponsPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Coupons</h1>
-            <p className="mt-1 text-sm text-zinc-500">Quản lý mã giảm giá</p>
+            <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
+            <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
           </div>
           <HasPermission do="write:vouchers">
             <div className="flex items-center gap-2">
@@ -280,7 +287,7 @@ export default function AdminCouponsPage() {
                   const formData = new FormData();
                   formData.append('file', file);
 
-                  const toastId = toast.loading('Đang nhập dữ liệu...');
+                  const toastId = toast.loading(t.toastImporting);
                   try {
                     const res = await fetch('/api/admin/promo-codes/import', {
                       method: 'POST',
@@ -288,13 +295,13 @@ export default function AdminCouponsPage() {
                     });
                     const data = await res.json();
                     if (res.ok && data.success) {
-                      toast.success(data.message || 'Nhập mã giảm giá thành công', { id: toastId });
+                      toast.success(data.message || t.toastImportSuccess, { id: toastId });
                       fetchCoupons();
                     } else {
-                      toast.error(data.error || 'Lỗi nhập dữ liệu', { id: toastId });
+                      toast.error(data.error || t.toastImportFail, { id: toastId });
                     }
                   } catch (err) {
-                    toast.error('Lỗi hệ thống', { id: toastId });
+                    toast.error(t.toastSysFail, { id: toastId });
                   } finally {
                     e.target.value = ''; // Reset
                   }
@@ -304,7 +311,7 @@ export default function AdminCouponsPage() {
                 onClick={() => document.getElementById('import-csv')?.click()}
                 className="px-4 py-2 bg-zinc-100 text-zinc-600 rounded-xl font-bold border border-zinc-100 hover:bg-zinc-100 transition-colors flex items-center gap-2"
               >
-                <Package className="w-4 h-4" /> Import Excel/CSV
+                <Package className="w-4 h-4" /> {t.btnImport}
               </button>
               <button
                 onClick={() => {
@@ -312,14 +319,14 @@ export default function AdminCouponsPage() {
                 }}
                 className="px-4 py-2 bg-zinc-900 text-white rounded-xl font-bold hover:bg-zinc-800 transition-colors flex items-center gap-2 shadow-sm mr-2"
               >
-                <Download className="w-4 h-4" /> Export CSV
+                <Download className="w-4 h-4" /> {t.btnExport}
               </button>
               <button
                 onClick={() => setShowForm(!showForm)}
                 className="flex items-center gap-2 px-6 py-2 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
               >
                 {showForm ? <XCircle className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-                {showForm ? 'Hủy bỏ' : 'Tạo Coupon mới'}
+                {showForm ? t.btnCancel : t.btnAddNew}
               </button>
             </div>
           </HasPermission>
@@ -330,20 +337,20 @@ export default function AdminCouponsPage() {
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
               <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
-                {selectedIds.length} coupon đã chọn
+                {t.bulkSelected.replace('{count}', String(selectedIds.length))}
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('extend', 7)}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                Gia hạn 7 ngày
+                {t.bulkExtend}
               </button>
               <button
                 onClick={() => handleBulkAction('delete')}
                 className="text-sm font-bold text-zinc-400 hover:text-zinc-300 transition-colors flex items-center gap-2"
               >
-                <Trash2 className="w-4 h-4" /> Xóa tất cả
+                <Trash2 className="w-4 h-4" /> {t.bulkDelete}
               </button>
             </div>
             <button
@@ -359,25 +366,27 @@ export default function AdminCouponsPage() {
         {showForm && (
           <div className="bg-white rounded-lg shadow p-6">
             <h2 className="text-xl font-semibold mb-4">
-              {editingCoupon ? 'Chỉnh sửa Coupon' : 'Tạo Coupon Mới'}
+              {editingCoupon ? t.modalEditTitle : t.modalAddTitle}
             </h2>
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">Mã Coupon *</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  {t.labelCode}
+                </label>
                 <input
                   type="text"
                   name="code"
                   required
                   value={formData.code}
                   onChange={handleChange}
-                  placeholder="VD: SUMMER50"
+                  placeholder={t.placeholderCode}
                   className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Loại giảm giá *
+                  {t.labelType}
                 </label>
                 <select
                   name="discount_type"
@@ -385,14 +394,14 @@ export default function AdminCouponsPage() {
                   onChange={handleChange}
                   className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 >
-                  <option value="percent">Phần trăm (%)</option>
-                  <option value="fixed">Số tiền cố định</option>
+                  <option value="percent">{t.typePercent}</option>
+                  <option value="fixed">{t.typeFixed}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Giá trị giảm *
+                  {t.labelValue}
                 </label>
                 <input
                   type="number"
@@ -407,20 +416,22 @@ export default function AdminCouponsPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">Mô tả</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  {t.labelDesc}
+                </label>
                 <input
                   type="text"
                   name="description"
                   value={formData.description}
                   onChange={handleChange}
-                  placeholder="Mô tả coupon"
+                  placeholder={t.placeholderDesc}
                   className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Số tiền đơn hàng tối thiểu
+                  {t.labelMinOrder}
                 </label>
                 <input
                   type="number"
@@ -428,14 +439,14 @@ export default function AdminCouponsPage() {
                   step="1000"
                   value={formData.min_order_amount}
                   onChange={handleChange}
-                  placeholder="VD: 500000"
+                  placeholder={t.placeholderMinOrder}
                   className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Giảm giá tối đa
+                  {t.labelMaxDiscount}
                 </label>
                 <input
                   type="number"
@@ -443,41 +454,43 @@ export default function AdminCouponsPage() {
                   step="1000"
                   value={formData.max_discount_amount}
                   onChange={handleChange}
-                  placeholder="VD: 100000"
+                  placeholder={t.placeholderMaxDiscount}
                   className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Tổng số lần sử dụng
+                  {t.labelUsageLimit}
                 </label>
                 <input
                   type="number"
                   name="usage_limit"
                   value={formData.usage_limit}
                   onChange={handleChange}
-                  placeholder="Để trống = không giới hạn"
+                  placeholder={t.placeholderNoLimit}
                   className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Số lần dùng/người
+                  {t.labelUserLimit}
                 </label>
                 <input
                   type="number"
                   name="usage_limit_per_user"
                   value={formData.usage_limit_per_user}
                   onChange={handleChange}
-                  placeholder="Để trống = không giới hạn"
+                  placeholder={t.placeholderNoLimit}
                   className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">Ngày bắt đầu</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-2">
+                  {t.labelStartsAt}
+                </label>
                 <input
                   type="datetime-local"
                   name="starts_at"
@@ -489,7 +502,7 @@ export default function AdminCouponsPage() {
 
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Ngày kết thúc
+                  {t.labelEndsAt}
                 </label>
                 <input
                   type="datetime-local"
@@ -502,7 +515,7 @@ export default function AdminCouponsPage() {
 
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  Hạng thành viên áp dụng
+                  {t.labelTier}
                 </label>
                 <select
                   name="applicable_tier"
@@ -522,14 +535,14 @@ export default function AdminCouponsPage() {
                   type="submit"
                   className="px-6 py-2 bg-black text-white rounded-md hover:bg-gray-800 transition-colors mr-2"
                 >
-                  {editingCoupon ? 'Cập nhật Coupon' : 'Tạo Coupon'}
+                  {editingCoupon ? t.btnUpdate : t.btnCreate}
                 </button>
                 <button
                   type="button"
                   onClick={resetForm}
                   className="px-6 py-2 border border-zinc-200 rounded-md hover:bg-gray-50"
                 >
-                  Hủy
+                  {t.btnCancelForm}
                 </button>
               </div>
             </form>
@@ -542,12 +555,12 @@ export default function AdminCouponsPage() {
             <div className="flex items-center justify-center h-64">
               <div className="text-center">
                 <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-                <p className="mt-2 text-gray-600">Đang tải...</p>
+                <p className="mt-2 text-gray-600">{t.loading}</p>
               </div>
             </div>
           ) : coupons.length === 0 ? (
             <div className="flex items-center justify-center h-64">
-              <p className="text-gray-600">Chưa có coupon nào</p>
+              <p className="text-gray-600">{t.noData}</p>
             </div>
           ) : (
             <table className="min-w-full divide-y divide-zinc-100">
@@ -566,19 +579,19 @@ export default function AdminCouponsPage() {
                     </button>
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Mã
+                    {t.colCode}
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Giảm giá
+                    {t.colDiscount}
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Điều kiện
+                    {t.colCondition}
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Thời gian
+                    {t.colTime}
                   </th>
                   <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Hành động
+                    {t.colActions}
                   </th>
                 </tr>
               </thead>
@@ -627,17 +640,27 @@ export default function AdminCouponsPage() {
                     </td>
                     <td className="px-6 py-4 text-sm text-zinc-900">
                       {coupon.min_order_amount && (
-                        <div>Tối thiểu: {formatCurrency(coupon.min_order_amount)}</div>
+                        <div>
+                          {t.condMin.replace('{amount}', formatCurrency(coupon.min_order_amount))}
+                        </div>
                       )}
                       {coupon.max_discount_amount && (
-                        <div>Tối đa: {formatCurrency(coupon.max_discount_amount)}</div>
+                        <div>
+                          {t.condMax.replace(
+                            '{amount}',
+                            formatCurrency(coupon.max_discount_amount)
+                          )}
+                        </div>
                       )}
                       {coupon.usage_limit && (
                         <div>
-                          Đã dùng: {coupon.times_used || 0}/{coupon.usage_limit}
-                          <span className="ml-2 text-xs">
-                            (Còn {Math.max(0, coupon.usage_limit - (coupon.times_used || 0))})
-                          </span>
+                          {t.condUsage
+                            .replace('{used}', String(coupon.times_used || 0))
+                            .replace('{limit}', String(coupon.usage_limit))
+                            .replace(
+                              '{remaining}',
+                              String(Math.max(0, coupon.usage_limit - (coupon.times_used || 0)))
+                            )}
                         </div>
                       )}
                     </td>
@@ -666,16 +689,16 @@ export default function AdminCouponsPage() {
 
                                   if (!response.ok) {
                                     const data = await response.json().catch(() => null);
-                                    toast.error(data?.message || 'Lỗi cập nhật trạng thái');
+                                    toast.error(data?.message || t.toastStatusUpdateFail);
                                     return;
                                   }
 
                                   toast.success(
-                                    coupon.is_active === 1 ? 'Đã tắt coupon' : 'Đã bật coupon'
+                                    coupon.is_active === 1 ? t.toastStatusOff : t.toastStatusOn
                                   );
                                   fetchCoupons();
                                 } catch (e) {
-                                  toast.error('Lỗi cập nhật trạng thái');
+                                  toast.error(t.toastStatusUpdateFail);
                                 }
                               }}
                               className={`p-2 border rounded-lg transition-colors ${
@@ -685,8 +708,8 @@ export default function AdminCouponsPage() {
                               }`}
                               title={
                                 coupon.is_active === 1
-                                  ? 'Đang bật - bấm để tắt'
-                                  : 'Đang tắt - bấm để bật'
+                                  ? t.tooltipToggleActive
+                                  : t.tooltipToggleInactive
                               }
                             >
                               {coupon.is_active === 1 ? (
@@ -701,7 +724,7 @@ export default function AdminCouponsPage() {
                             <button
                               onClick={() => openLogs(coupon.id, coupon.code)}
                               className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
-                              title="Nhật ký thay đổi"
+                              title={t.tooltipHistory}
                             >
                               <History className="w-4 h-4" />
                             </button>
@@ -713,7 +736,7 @@ export default function AdminCouponsPage() {
                               setShowForm(true);
                             }}
                             className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
-                            title="Thêm mới"
+                            title={t.tooltipAddNew}
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -724,7 +747,7 @@ export default function AdminCouponsPage() {
                           <button
                             onClick={() => setViewCoupon(coupon)}
                             className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
-                            title="Xem chi tiết"
+                            title={t.tooltipDetails}
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -733,7 +756,7 @@ export default function AdminCouponsPage() {
                             <button
                               onClick={() => editCoupon(coupon)}
                               className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
-                              title="Chỉnh sửa"
+                              title={t.tooltipEdit}
                             >
                               <Edit className="w-4 h-4" />
                             </button>
@@ -743,7 +766,7 @@ export default function AdminCouponsPage() {
                             <button
                               onClick={() => deleteCoupon(coupon.id)}
                               className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
-                              title="Xóa"
+                              title={t.tooltipDelete}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -764,13 +787,13 @@ export default function AdminCouponsPage() {
           <div className="w-full max-w-3xl bg-white rounded-xl shadow-2xl max-h-[90vh] overflow-hidden flex flex-col">
             <div className="p-6 border-b flex items-center justify-between bg-zinc-50">
               <div>
-                <h2 className="text-xl font-bold text-zinc-900">Chi tiết Coupon</h2>
+                <h2 className="text-xl font-bold text-zinc-900">{t.modalDetailTitle}</h2>
                 <p className="text-sm text-zinc-500">{viewCoupon.code}</p>
               </div>
               <button
                 onClick={() => setViewCoupon(null)}
                 className="p-2 text-zinc-400 hover:text-zinc-700 transition-colors"
-                title="Đóng"
+                title={t.btnClose}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -779,77 +802,77 @@ export default function AdminCouponsPage() {
             <div className="p-6 overflow-y-auto">
               <dl className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                 <div>
-                  <dt className="text-zinc-500">Mã</dt>
+                  <dt className="text-zinc-500">{t.detailLabelCode}</dt>
                   <dd className="font-semibold text-zinc-900">{viewCoupon.code}</dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Trạng thái</dt>
+                  <dt className="text-zinc-500">{t.detailLabelStatus}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewCoupon.is_active === 1 ? 'Đang bật' : 'Đang tắt'}
+                    {viewCoupon.is_active === 1 ? t.detailStatusOn : t.detailStatusOff}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Giảm giá</dt>
+                  <dt className="text-zinc-500">{t.detailLabelDiscount}</dt>
                   <dd className="font-semibold text-zinc-900">{formatDiscount(viewCoupon)}</dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Hạng áp dụng</dt>
+                  <dt className="text-zinc-500">{t.detailLabelTier}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {viewCoupon.applicable_tier || 'bronze'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Đơn tối thiểu</dt>
+                  <dt className="text-zinc-500">{t.detailLabelMinOrder}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {viewCoupon.min_order_amount
                       ? formatCurrency(viewCoupon.min_order_amount)
-                      : 'Không giới hạn'}
+                      : t.condUnlimited}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Giảm tối đa</dt>
+                  <dt className="text-zinc-500">{t.detailLabelMaxDiscount}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {viewCoupon.max_discount_amount
                       ? formatCurrency(viewCoupon.max_discount_amount)
-                      : 'Không giới hạn'}
+                      : t.condUnlimited}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Số lượt dùng</dt>
+                  <dt className="text-zinc-500">{t.detailLabelUsage}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {viewCoupon.times_used || 0}
                     {viewCoupon.usage_limit ? ` / ${viewCoupon.usage_limit}` : ''}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Mỗi người dùng</dt>
+                  <dt className="text-zinc-500">{t.detailLabelUserLimit}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewCoupon.usage_limit_per_user || 'Không giới hạn'}
+                    {viewCoupon.usage_limit_per_user || t.condUnlimited}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Bắt đầu</dt>
+                  <dt className="text-zinc-500">{t.detailLabelStarts}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewCoupon.starts_at ? formatDateTime(viewCoupon.starts_at) : 'Ngay lập tức'}
+                    {viewCoupon.starts_at
+                      ? formatDateTime(viewCoupon.starts_at)
+                      : t.startsImmediate}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Kết thúc</dt>
+                  <dt className="text-zinc-500">{t.detailLabelEnds}</dt>
                   <dd className="font-semibold text-zinc-900">
-                    {viewCoupon.ends_at ? formatDateTime(viewCoupon.ends_at) : 'Không giới hạn'}
+                    {viewCoupon.ends_at ? formatDateTime(viewCoupon.ends_at) : t.condUnlimited}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-zinc-500">Ngày tạo</dt>
+                  <dt className="text-zinc-500">{t.detailLabelCreated}</dt>
                   <dd className="font-semibold text-zinc-900">
                     {formatDateTime(viewCoupon.created_at)}
                   </dd>
                 </div>
                 <div className="md:col-span-2">
-                  <dt className="text-zinc-500">Mô tả</dt>
-                  <dd className="font-semibold text-zinc-900">
-                    {viewCoupon.description || 'Không có mô tả'}
-                  </dd>
+                  <dt className="text-zinc-500">{t.detailLabelDesc}</dt>
+                  <dd className="font-semibold text-zinc-900">{viewCoupon.description || '-'}</dd>
                 </div>
               </dl>
             </div>
@@ -859,7 +882,7 @@ export default function AdminCouponsPage() {
                 onClick={() => setViewCoupon(null)}
                 className="px-5 py-2 bg-black text-white rounded-lg hover:bg-zinc-800 transition-colors"
               >
-                Đóng
+                {t.btnClose}
               </button>
             </div>
           </div>

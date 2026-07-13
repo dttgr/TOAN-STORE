@@ -5,6 +5,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { Ruler, Plus, Edit3, Trash2, History, Check, X, ShieldAlert } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface SizeChartItem {
   id: number;
@@ -16,6 +17,9 @@ interface SizeChartItem {
 }
 
 export default function SizeChartsPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.sizeCharts;
+
   const [list, setList] = useState<SizeChartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -50,7 +54,7 @@ export default function SizeChartsPage() {
         setList(data.data || []);
       }
     } catch (err) {
-      toast.error('Không thể tải bảng quy đổi size');
+      toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
     }
@@ -93,7 +97,7 @@ export default function SizeChartsPage() {
 
   const handleSave = async () => {
     if (!brand.trim()) {
-      toast.error('Vui lòng nhập tên thương hiệu');
+      toast.error(t.toastRequireFields);
       return;
     }
     try {
@@ -109,30 +113,30 @@ export default function SizeChartsPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success(editingItem ? 'Cập nhật thành công!' : 'Tạo mới thành công!');
+        toast.success(editingItem ? t.toastUpdateSuccess : t.toastAddSuccess);
         setShowModal(false);
         fetchList();
       } else {
-        toast.error(data.message || 'Lỗi lưu dữ liệu');
+        toast.error(data.message || t.toastSaveFail);
       }
     } catch (err) {
-      toast.error('Lỗi kết nối máy chủ');
+      toast.error(t.toastServerErr);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa bảng size này?')) return;
+    if (!confirm(t.toastDeleteConfirm)) return;
     try {
       const res = await fetch(`/api/admin/size-charts?id=${id}`, { method: 'DELETE' });
       const data = await res.json();
       if (data.success) {
-        toast.success('Đã xóa bảng size');
+        toast.success(t.toastDeleteSuccess);
         fetchList();
       } else {
-        toast.error(data.message || 'Không thể xóa');
+        toast.error(data.message || t.toastDeleteFail);
       }
     } catch (err) {
-      toast.error('Lỗi máy chủ khi xóa');
+      toast.error(t.toastServerErr);
     }
   };
 
@@ -146,19 +150,15 @@ export default function SizeChartsPage() {
               <Ruler className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-zinc-900">
-                Bảng Quy Đổi Size Giày (Size Charts)
-              </h1>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                Quản lý ma trận quy đổi size chuẩn EU/US/UK/CM cho từng thương hiệu
-              </p>
+              <h1 className="text-xl font-bold text-zinc-900">{t.title}</h1>
+              <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>
           <button
             onClick={handleOpenCreate}
             className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
           >
-            <Plus className="w-4 h-4" /> Thêm Bảng Size Mới
+            <Plus className="w-4 h-4" /> {t.addChart}
           </button>
         </div>
 
@@ -169,9 +169,7 @@ export default function SizeChartsPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-black" />
             </div>
           ) : list.length === 0 ? (
-            <div className="text-center py-16 text-zinc-400 italic text-sm">
-              Chưa có bảng quy đổi size nào. Bấm nút phía trên để tạo mới!
-            </div>
+            <div className="text-center py-16 text-zinc-400 italic text-sm">{t.noData}</div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
               {list.map((item) => (
@@ -183,18 +181,18 @@ export default function SizeChartsPage() {
                     <div className="flex justify-between items-start mb-3">
                       <div>
                         <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                          Thương hiệu
+                          {t.colBrandCategory}
                         </span>
                         <h3 className="text-lg font-black text-zinc-900">{item.brand}</h3>
                       </div>
                       <span className="px-2.5 py-1 bg-black text-white text-[10px] font-bold uppercase rounded-lg">
                         {item.gender === 'men'
-                          ? 'Nam'
+                          ? t.genderMen
                           : item.gender === 'women'
-                            ? 'Nữ'
+                            ? t.genderWomen
                             : item.gender === 'kids'
-                              ? 'Trẻ em'
-                              : 'Unisex'}
+                              ? t.genderKids
+                              : t.genderUnisex}
                       </span>
                     </div>
 
@@ -203,10 +201,10 @@ export default function SizeChartsPage() {
                       <table className="w-full text-center">
                         <thead className="bg-zinc-100 font-bold text-zinc-600 border-b border-zinc-200">
                           <tr>
-                            <th className="py-1.5 px-2">EU</th>
-                            <th className="py-1.5 px-2">US</th>
-                            <th className="py-1.5 px-2">UK</th>
-                            <th className="py-1.5 px-2">CM</th>
+                            <th className="py-1.5 px-2">{t.tableEu}</th>
+                            <th className="py-1.5 px-2">{t.tableUs}</th>
+                            <th className="py-1.5 px-2">{t.tableUk}</th>
+                            <th className="py-1.5 px-2">{t.tableCm}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-zinc-100">
@@ -240,21 +238,21 @@ export default function SizeChartsPage() {
                         setAuditOpen(true);
                       }}
                       className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 transition-all"
-                      title="Xem nhật ký"
+                      title={t.historyTooltip}
                     >
                       <History className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleOpenEdit(item)}
                       className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 transition-all"
-                      title="Chỉnh sửa"
+                      title={t.editTooltip}
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDelete(item.id)}
                       className="p-2 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl hover:bg-rose-100 transition-all"
-                      title="Xóa"
+                      title={t.deleteTooltip}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -271,7 +269,7 @@ export default function SizeChartsPage() {
             <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center border-b pb-3">
                 <h2 className="text-lg font-bold text-zinc-900">
-                  {editingItem ? 'Chỉnh sửa Bảng Size' : 'Thêm Bảng Size Mới'}
+                  {editingItem ? t.modalEdit : t.modalAdd}
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
@@ -284,7 +282,7 @@ export default function SizeChartsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Thương hiệu
+                    {t.labelBrand}
                   </label>
                   <input
                     type="text"
@@ -296,17 +294,17 @@ export default function SizeChartsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                    Dành cho
+                    {t.labelGender}
                   </label>
                   <select
                     value={gender}
                     onChange={(e: any) => setGender(e.target.value)}
                     className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                   >
-                    <option value="unisex">Unisex (Dùng chung)</option>
-                    <option value="men">Giày Nam</option>
-                    <option value="women">Giày Nữ</option>
-                    <option value="kids">Trẻ em</option>
+                    <option value="unisex">{t.genderUnisex}</option>
+                    <option value="men">{t.genderMen}</option>
+                    <option value="women">{t.genderWomen}</option>
+                    <option value="kids">{t.genderKids}</option>
                   </select>
                 </div>
               </div>
@@ -315,23 +313,23 @@ export default function SizeChartsPage() {
               <div>
                 <div className="flex justify-between items-center mb-2">
                   <label className="block text-xs font-bold uppercase text-zinc-600">
-                    Chi tiết ma trận quy đổi
+                    {t.labelChartTable}
                   </label>
                   <button
                     onClick={handleAddRow}
                     className="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1"
                   >
-                    <Plus className="w-3 h-3" /> Thêm dòng
+                    <Plus className="w-3 h-3" /> {t.labelAddRow}
                   </button>
                 </div>
                 <div className="border border-zinc-200 rounded-xl overflow-hidden text-xs">
                   <table className="w-full text-center">
                     <thead className="bg-zinc-100 font-bold text-zinc-700 border-b border-zinc-200">
                       <tr>
-                        <th className="p-2">Size EU</th>
-                        <th className="p-2">Size US</th>
-                        <th className="p-2">Size UK</th>
-                        <th className="p-2">Chiều dài (CM)</th>
+                        <th className="p-2">{t.tableEu}</th>
+                        <th className="p-2">{t.tableUs}</th>
+                        <th className="p-2">{t.tableUk}</th>
+                        <th className="p-2">{t.tableCm}</th>
                         <th className="p-2 w-10"></th>
                       </tr>
                     </thead>
@@ -390,13 +388,13 @@ export default function SizeChartsPage() {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 border border-zinc-200 rounded-xl text-xs font-medium hover:bg-zinc-50"
                 >
-                  Hủy
+                  {t.btnCancel}
                 </button>
                 <button
                   onClick={handleSave}
                   className="px-5 py-2 bg-black text-white rounded-xl text-xs font-bold hover:bg-zinc-800"
                 >
-                  Lưu Bảng Size
+                  {t.btnSave}
                 </button>
               </div>
             </div>

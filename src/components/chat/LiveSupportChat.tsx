@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Loader2, User, CheckCircle2, Clock, Paperclip, X } from 'lucide-react';
+import { Send, Loader2, User, CheckCircle2, Clock, Paperclip, X, Mic } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'react-hot-toast';
 
 interface Message {
   id: number;
@@ -21,6 +23,7 @@ interface LiveSupportChatProps {
 }
 
 export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveSupportChatProps) {
+  const { t, language } = useLanguage();
   const [chatId, setChatId] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -37,6 +40,9 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initInProgressRef = useRef<boolean>(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const recognitionRef = useRef<any>(null);
 
   const getChatToken = (id: number | null = chatId) => {
     if (!id || typeof window === 'undefined') return '';
@@ -88,6 +94,63 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Setup Voice Input - chỉ kiểm tra xem browser có hỗ trợ không
+  useEffect(() => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      setSpeechSupported(true);
+    }
+  }, []);
+
+  const startNewRecognition = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return null;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'vi-VN';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onresult = (event: any) => {
+      const transcript = Array.from(event.results)
+        .map((result: any) => result[0].transcript)
+        .join('');
+      setInputValue(transcript);
+    };
+
+    recognition.onend = () => setIsListening(false);
+    recognition.onerror = (e: any) => {
+      setIsListening(false);
+      console.error('Speech recognition error:', e.error);
+      if (e.error === 'not-allowed') {
+        toast.error(t.search.voice_err_mic);
+      }
+    };
+    return recognition;
+  };
+
+  const toggleVoiceInput = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+    } else {
+      const recognition = startNewRecognition();
+      if (!recognition) return;
+      recognitionRef.current = recognition;
+      setInputValue('');
+      try {
+        recognition.start();
+        setIsListening(true);
+      } catch (err) {
+        setIsListening(false);
+        console.error('Failed to start recognition:', err);
+      }
+    }
+  };
 
   // Initialize chat session
   useEffect(() => {
@@ -530,15 +593,13 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
               <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:0.2s]" />
               <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce [animation-delay:0.4s]" />
               <span className="text-[10px] text-gray-400 ml-1 font-medium">
-                Đội ngũ TOAN Store đang soạn tin...
+                {t.chat.agent_typing}
               </span>
             </div>
           </div>
         )}
         {messages.length === 0 && (
-          <div className="text-center text-gray-400 text-sm py-8">
-            Bắt đầu cuộc trò chuyện với đội ngũ hỗ trợ của chúng tôi
-          </div>
+          <div className="text-center text-gray-400 text-sm py-8">{t.chat.start_chat}</div>
         )}
         <div ref={messagesEndRef} />
       </div>
@@ -557,7 +618,7 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
             </button>
           </div>
         )}
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
           <input
             type="file"
             ref={fileInputRef}
@@ -571,15 +632,44 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
             onClick={() => fileInputRef.current?.click()}
             className="p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
             disabled={isLoading || chatStatus === 'closed' || chatStatus === 'resolved'}
-            title="Gửi ảnh"
+            title={t.chat.send_file}
           >
             <Paperclip size={20} />
           </button>
+          {speechSupported && (
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              className={`p-2 rounded-full transition-all ${
+                isListening
+                  ? 'bg-zinc-900 text-white animate-pulse'
+                  : 'text-gray-500 hover:bg-gray-100'
+              }`}
+              disabled={isLoading || chatStatus === 'closed' || chatStatus === 'resolved'}
+              title={
+                isListening
+                  ? language === 'en'
+                    ? 'Stop listening'
+                    : 'Dừng nghe'
+                  : language === 'en'
+                    ? 'Voice input'
+                    : 'Nhập bằng giọng nói'
+              }
+            >
+              <Mic size={20} />
+            </button>
+          )}
           <input
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder={chatStatus === 'closed' ? 'Chat đã đóng' : 'Nhập tin nhắn...'}
+            placeholder={
+              chatStatus === 'closed'
+                ? t.chat.chat_closed
+                : isListening
+                  ? t.search.voice_listening
+                  : t.chat.placeholder_msg
+            }
             className="flex-1 px-4 py-2 border border-gray-200 rounded-full focus:outline-none focus:border-black focus:ring-1 focus:ring-black text-sm"
             disabled={isLoading || chatStatus === 'closed' || chatStatus === 'resolved'}
           />

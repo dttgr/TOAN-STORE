@@ -750,6 +750,7 @@ export default function AccountSettings() {
                   currentLifetimePoints={currentLifetimePoints}
                   progress={progress}
                   nextCheckpoint={nextCheckpoint}
+                  currentLang={currentLang as string}
                 />
               )}
 
@@ -784,6 +785,7 @@ export default function AccountSettings() {
                   setIsPasswordModalOpen={setIsPasswordModalOpen}
                   setMessage={setMessage}
                   setLoading={setLoading}
+                  t={t}
                 />
               )}
 
@@ -809,7 +811,7 @@ export default function AccountSettings() {
                 />
               )}
 
-              {activeTab === 'orders' && <OrdersTab />}
+              {activeTab === 'orders' && <OrdersTab currentLang={currentLang as string} />}
 
               {activeTab === 'wishlist' && <WishlistTab />}
 
@@ -829,10 +831,11 @@ export default function AccountSettings() {
                   setPushNotifications={setPushNotifications}
                   onSave={handleSaveSettings}
                   loading={loading}
+                  currentLang={currentLang as string}
                 />
               )}
 
-              {activeTab === 'payment' && <PaymentTab />}
+              {activeTab === 'payment' && <PaymentTab currentLang={currentLang as string} />}
 
               {activeTab === 'privacy' && (
                 <PrivacyTab
@@ -845,6 +848,7 @@ export default function AccountSettings() {
                   setPublicProfile={setPublicProfile}
                   showAlert={showAlert}
                   onSave={handleSaveSettings}
+                  currentLang={currentLang as string}
                 />
               )}
 

@@ -150,6 +150,7 @@ const ProductCard = ({
               fill
               className="object-cover transition-transform duration-300 group-hover:scale-105 mix-blend-multiply dark:mix-blend-normal"
               loading="lazy"
+              unoptimized={finalImageUrl?.startsWith('http')}
             />
             {/* Wishlist & Compare icons */}
             <div className="absolute top-2 right-2 z-10 flex flex-col gap-1">

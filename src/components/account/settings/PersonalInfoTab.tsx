@@ -51,7 +51,7 @@ export default function PersonalInfoTab({
               {formData.avatarUrl ? (
                 <img
                   src={formData.avatarUrl}
-                  alt="Avatar Preview"
+                  alt={t.profile.avatarPreview}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -84,7 +84,7 @@ export default function PersonalInfoTab({
 
                   // Validate file size (max 5MB for avatar)
                   if (file.size > 5 * 1024 * 1024) {
-                    toast.error('Ảnh quá lớn (tối đa 5MB)');
+                    toast.error(t.profile.uploadTooLarge);
                     return;
                   }
 
@@ -102,12 +102,12 @@ export default function PersonalInfoTab({
                     const payload = data.data ?? data;
                     if (data.success && payload?.imageUrl) {
                       setFormData((prev: any) => ({ ...prev, avatarUrl: payload.imageUrl }));
-                      toast.success('Đã tải ảnh lên! Hãy nhấn Lưu để cập nhật.');
+                      toast.success(t.profile.uploadSuccess);
                     } else {
-                      toast.error(data.error || 'Lỗi khi tải ảnh');
+                      toast.error(data.error || t.profile.uploadFailed);
                     }
                   } catch (err) {
-                    toast.error('Lỗi kết nối server');
+                    toast.error(t.profile.serverError);
                   } finally {
                     setIsUploading(false);
                   }
@@ -118,7 +118,7 @@ export default function PersonalInfoTab({
 
           <div className="flex-1 text-center md:text-left">
             <div className="flex flex-col md:flex-row items-center gap-2 mb-1">
-              <h3 className="font-bold text-gray-900">Thông tin cá nhân</h3>
+              <h3 className="font-bold text-gray-900">{t.common.profile}</h3>
               {user?.membershipTier && (
                 <div
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-black uppercase shadow-sm border ${
@@ -135,13 +135,13 @@ export default function PersonalInfoTab({
                   {user.membershipTier === 'gold' && <Crown className="w-3 h-3" />}
                   {user.membershipTier === 'silver' && <Zap className="w-3 h-3" />}
                   {user.membershipTier === 'bronze' && <Star className="w-3 h-3" />}
-                  {user.membershipTier} Member
+                  {t.profile.memberSuffix === 'Member'
+                    ? `${user.membershipTier.charAt(0).toUpperCase() + user.membershipTier.slice(1)} Member`
+                    : `${t.profile.memberSuffix} ${user.membershipTier.charAt(0).toUpperCase() + user.membershipTier.slice(1)}`}
                 </div>
               )}
             </div>
-            <p className="text-sm text-gray-500 mb-3">
-              Quản lý thông tin hồ sơ của bạn và cách hiển thị trên hệ thống.
-            </p>
+            <p className="text-sm text-gray-500 mb-3">{t.common.settings_subtitle}</p>
             {formData.avatarUrl && (
               <button
                 type="button"
@@ -149,7 +149,7 @@ export default function PersonalInfoTab({
                 className="text-xs font-semibold text-zinc-600 flex items-center gap-1 hover:underline mx-auto md:mx-0"
               >
                 <X className="w-3 h-3" />
-                Gỡ ảnh hiện tại
+                {t.profile.removeAvatar}
               </button>
             )}
           </div>
@@ -226,7 +226,7 @@ export default function PersonalInfoTab({
               disabled
               className="w-full border border-gray-300 rounded-lg px-4 py-3 bg-gray-100 cursor-not-allowed"
             />
-            <p className="text-xs text-gray-500 mt-1">Email không thể thay đổi</p>
+            <p className="text-xs text-gray-500 mt-1">{t.profile.email_readonly}</p>
           </div>
           <div>
             <label className="block text-sm font-medium mb-2">{t.common.phone}</label>

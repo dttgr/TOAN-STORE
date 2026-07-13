@@ -11,6 +11,7 @@ import Link from 'next/link';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { usePathname } from 'next/navigation';
 
 type ChatMode = 'ai' | 'live';
@@ -191,21 +192,34 @@ export default function ChatWidget() {
   const [chatMode, setChatMode] = useState<ChatMode>('ai');
   const { user } = useAuth();
   const { addToCart } = useCart();
+  const { t } = useLanguage();
   const userId = user?.id ? parseInt(user.id.toString()) : undefined;
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      role: 'model',
-      content:
-        'Chào bạn! Tôi là trợ lý ảo AI cao cấp của TOAN Store. Tôi có thể giúp bạn tìm sản phẩm, xem hàng mới về hoặc tra cứu trạng thái đơn hàng. Bạn cần giúp gì hôm nay?',
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
+
+  // Sync welcome message translation when language changes
+  useEffect(() => {
+    setMessages((prev) => {
+      const welcomeMsg = {
+        id: 'welcome',
+        role: 'model' as const,
+        content: t.chat.welcome,
+      };
+      const hasWelcome = prev.some((m) => m.id === 'welcome');
+      if (!hasWelcome) {
+        return [welcomeMsg, ...prev];
+      } else {
+        return prev.map((m) => (m.id === 'welcome' ? welcomeMsg : m));
+      }
+    });
+  }, [t.chat.welcome]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, 150);
   };
 
   useEffect(() => {
@@ -300,7 +314,7 @@ export default function ChatWidget() {
                 </div>
                 <div>
                   <h3 className="font-black text-xs tracking-tight">TOAN STORE ASSISTANT</h3>
-                  <p className="text-[9px] text-gray-400 font-medium">Trực tuyến 24/7</p>
+                  <p className="text-[9px] text-gray-400 font-medium">{t.chat.online}</p>
                 </div>
               </div>
               <button
@@ -323,7 +337,7 @@ export default function ChatWidget() {
               >
                 <div className="flex items-center justify-center gap-2">
                   <Sparkles size={12} />
-                  <span>AI Support</span>
+                  <span>{t.chat.aiSupport}</span>
                 </div>
               </button>
               <button
@@ -336,7 +350,7 @@ export default function ChatWidget() {
               >
                 <div className="flex items-center justify-center gap-2">
                   <Headphones size={12} />
-                  <span>Live Agent</span>
+                  <span>{t.chat.liveAgent}</span>
                 </div>
               </button>
             </div>
@@ -347,8 +361,12 @@ export default function ChatWidget() {
                 {/* AI Messages */}
                 <div className="flex-1 overflow-y-auto p-4 space-y-6 bg-gray-50/50 scrollbar-hide">
                   {messages.map((msg) => (
-                    <div
+                    <motion.div
                       key={msg.id}
+                      layout
+                      initial={{ opacity: 0, y: 24, scale: 0.9 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ type: 'spring', damping: 15, stiffness: 180 }}
                       className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                     >
                       <div
@@ -397,10 +415,15 @@ export default function ChatWidget() {
                           />
                         </div>
                       )}
-                    </div>
+                    </motion.div>
                   ))}
                   {isLoading && (
-                    <div className="flex justify-start">
+                    <motion.div
+                      layout
+                      initial={{ opacity: 0, y: 12, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      className="flex justify-start"
+                    >
                       <div className="bg-white border border-gray-100 px-4 py-3 rounded-2xl rounded-tl-none shadow-sm flex items-center gap-3">
                         <div className="flex gap-1">
                           <motion.span
@@ -420,10 +443,10 @@ export default function ChatWidget() {
                           />
                         </div>
                         <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                          Assistant is typing
+                          {t.chat.typing}
                         </span>
                       </div>
-                    </div>
+                    </motion.div>
                   )}
                   <div ref={messagesEndRef} />
                 </div>
@@ -435,7 +458,7 @@ export default function ChatWidget() {
                       type="text"
                       value={inputValue}
                       onChange={(e) => setInputValue(e.target.value)}
-                      placeholder="Bạn cần tìm gì hôm nay?"
+                      placeholder={t.chat.placeholder}
                       className="w-full pl-5 pr-12 py-3 bg-gray-100 border-none rounded-2xl focus:ring-2 focus:ring-black/5 text-sm font-medium placeholder:text-gray-400 transition-all"
                       disabled={isLoading}
                     />
@@ -448,7 +471,7 @@ export default function ChatWidget() {
                     </button>
                   </form>
                   <p className="text-center text-[8px] text-gray-400 mt-1.5 font-medium uppercase tracking-tighter">
-                    Powered TOAN Store AI
+                    {t.chat.powered}
                   </p>
                 </div>
               </>

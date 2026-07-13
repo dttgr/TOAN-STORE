@@ -47,9 +47,12 @@ export async function GET(request: NextRequest) {
       .select({
         id: usersSchema.id,
         email: usersSchema.email,
+        emailEncrypted: usersSchema.emailEncrypted,
+        isEncrypted: usersSchema.isEncrypted,
         firstName: usersSchema.firstName,
         lastName: usersSchema.lastName,
         phone: usersSchema.phone,
+        phoneEncrypted: usersSchema.phoneEncrypted,
         isActive: usersSchema.isActive,
         isVerified: usersSchema.isVerified,
         isBanned: usersSchema.isBanned,
@@ -67,7 +70,16 @@ export async function GET(request: NextRequest) {
     // Decrypt PII data
     const decryptedUsers = data.map((user) => ({
       ...user,
-      phone: user.phone ? decrypt(user.phone) : null,
+      email: user.isEncrypted && user.emailEncrypted ? decrypt(user.emailEncrypted) : user.email,
+      phone:
+        user.isEncrypted && user.phoneEncrypted
+          ? decrypt(user.phoneEncrypted)
+          : user.phone !== '***'
+            ? user.phone
+            : null,
+      emailEncrypted: undefined,
+      phoneEncrypted: undefined,
+      isEncrypted: undefined,
     }));
 
     // Get total count

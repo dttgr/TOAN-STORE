@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Sparkles, X, Check, Shirt, Dumbbell } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface AISizeRecommenderModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export default function AISizeRecommenderModal({
   productName,
   category,
 }: AISizeRecommenderModalProps) {
+  const { t, language } = useLanguage();
   const [height, setHeight] = useState('170');
   const [weight, setWeight] = useState('65');
   const [bodyType, setBodyType] = useState('cân đối');
@@ -42,6 +44,7 @@ export default function AISizeRecommenderModal({
           gender,
           productName,
           category,
+          language,
         }),
       });
 
@@ -49,11 +52,11 @@ export default function AISizeRecommenderModal({
       if (json.success) {
         setResult(json.data);
       } else {
-        alert(json.error || 'Có lỗi xảy ra khi lấy gợi ý');
+        alert(json.error || t.product.ai_size.api_error);
       }
     } catch (err) {
       console.error('Error fetching AI size recommendation:', err);
-      alert('Không thể kết nối với dịch vụ tư vấn AI lúc này.');
+      alert(t.product.ai_size.connect_error);
     } finally {
       setLoading(false);
     }
@@ -73,8 +76,10 @@ export default function AISizeRecommenderModal({
           <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-widest mb-1">
             <Sparkles className="w-4 h-4" /> AI Styling Assistant
           </div>
-          <h2 className="text-xl font-bold">Tư Vấn Chọn Size & Outfit chuẩn Nike</h2>
-          <p className="text-xs text-zinc-400 mt-1 line-clamp-1">Sản phẩm: {productName}</p>
+          <h2 className="text-xl font-bold">{t.product.ai_size.title}</h2>
+          <p className="text-xs text-zinc-400 mt-1 line-clamp-1">
+            {t.product.ai_size.product}: {productName}
+          </p>
         </div>
 
         {/* Content */}
@@ -83,28 +88,32 @@ export default function AISizeRecommenderModal({
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">Giới tính</label>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                    {t.product.ai_size.gender}
+                  </label>
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value)}
                     className="w-full p-2.5 border border-zinc-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-black"
                   >
-                    <option value="Nam">Nam</option>
-                    <option value="Nữ">Nữ</option>
-                    <option value="Unisex">Unisex</option>
+                    <option value="Nam">{t.product.ai_size.male}</option>
+                    <option value="Nữ">{t.product.ai_size.female}</option>
+                    <option value="Unisex">{t.product.ai_size.unisex}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">Dáng người</label>
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
+                    {t.product.ai_size.body_type}
+                  </label>
                   <select
                     value={bodyType}
                     onChange={(e) => setBodyType(e.target.value)}
                     className="w-full p-2.5 border border-zinc-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-black"
                   >
-                    <option value="thon gọn">Thon gọn / Mảnh khảnh</option>
-                    <option value="cân đối">Cân đối / Tiêu chuẩn</option>
-                    <option value="cơ bắp">Cơ bắp / Thể thao</option>
-                    <option value="mập">Đầy đặn / Mập</option>
+                    <option value="thon gọn">{t.product.ai_size.body_slim}</option>
+                    <option value="cân đối">{t.product.ai_size.body_average}</option>
+                    <option value="cơ bắp">{t.product.ai_size.body_muscular}</option>
+                    <option value="mập">{t.product.ai_size.body_heavy}</option>
                   </select>
                 </div>
               </div>
@@ -112,7 +121,7 @@ export default function AISizeRecommenderModal({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 mb-1">
-                    Chiều cao (cm)
+                    {t.product.ai_size.height}
                   </label>
                   <input
                     type="number"
@@ -126,7 +135,7 @@ export default function AISizeRecommenderModal({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-zinc-700 mb-1">
-                    Cân nặng (kg)
+                    {t.product.ai_size.weight}
                   </label>
                   <input
                     type="number"
@@ -148,12 +157,12 @@ export default function AISizeRecommenderModal({
                 {loading ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>AI đang phân tích vóc dáng...</span>
+                    <span>{t.product.ai_size.analyzing}</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4 text-amber-400" />
-                    <span>Phân tích & Tư vấn ngay</span>
+                    <span>{t.product.ai_size.analyze_btn}</span>
                   </>
                 )}
               </Button>
@@ -163,7 +172,7 @@ export default function AISizeRecommenderModal({
               {/* Size Result Box */}
               <div className="bg-zinc-50 border-2 border-zinc-900 rounded-2xl p-5 text-center relative overflow-hidden">
                 <span className="text-xs font-bold text-zinc-500 uppercase tracking-wider block mb-1">
-                  Size gợi ý chuẩn nhất
+                  {t.product.ai_size.suggested_size}
                 </span>
                 <div className="text-4xl font-black text-zinc-900 my-2 tracking-tight">
                   SIZE {result.recommendedSize}
@@ -177,7 +186,7 @@ export default function AISizeRecommenderModal({
               {result.outfitSuggestions && result.outfitSuggestions.length > 0 && (
                 <div>
                   <h4 className="text-sm font-bold text-zinc-900 flex items-center gap-2 mb-3">
-                    <Shirt className="w-4 h-4 text-amber-500" /> Gợi ý Outfit phối kèm (Mix & Match)
+                    <Shirt className="w-4 h-4 text-amber-500" /> {t.product.ai_size.outfit_title}
                   </h4>
                   <div className="space-y-2.5">
                     {result.outfitSuggestions.map((item: any, idx: number) => (
@@ -204,13 +213,13 @@ export default function AISizeRecommenderModal({
                   onClick={() => setResult(null)}
                   className="flex-1 rounded-full text-xs"
                 >
-                  Tư vấn lại
+                  {t.product.ai_size.re_analyze}
                 </Button>
                 <Button
                   onClick={onClose}
                   className="flex-1 rounded-full text-xs bg-black text-white"
                 >
-                  Hoàn tất
+                  {t.product.ai_size.done}
                 </Button>
               </div>
             </div>

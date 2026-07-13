@@ -34,7 +34,7 @@ const orderItemSchema = z.object({
     .transform((v) => parseInt(String(v)))
     .optional(),
   size: z.string().min(1).max(20),
-  quantity: z.number().int().min(1).max(20),
+  quantity: z.number().int().min(1).max(5),
   productName: z.string().max(500).optional(),
   name: z.string().max(500).optional(),
   productImage: z.string().max(2000).optional(),
@@ -42,24 +42,35 @@ const orderItemSchema = z.object({
   image_url: z.string().max(2000).optional(),
 });
 
-const createOrderSchema = z.object({
-  items: z.array(orderItemSchema).min(1).max(50),
-  shippingAddress: z.union([z.string().max(2000), z.record(z.string(), z.unknown())]),
-  phone: z.string().min(9).max(15),
-  email: z.string().email().max(255),
-  paymentMethod: z.enum(['cod', 'vnpay', 'momo', 'bank_transfer', 'gift_card']).default('cod'),
-  notes: z.string().max(1000).optional().nullable(),
-  shippingFee: z.number().min(0).optional(),
-  discount: z.number().min(0).optional(),
-  voucherCode: z.string().max(100).optional().nullable(),
-  voucherDiscount: z.number().min(0).optional(),
-  giftcardNumber: z.string().max(50).optional().nullable(),
-  giftcardDiscount: z.number().min(0).optional(),
-  has_gift_wrapping: z.boolean().optional(),
-  gift_wrap_cost: z.number().min(0).optional(),
-  tax: z.number().min(0).optional(),
-  // [M-02 CRITICAL] paymentStatus KHONG nhan tu client - luon set server-side
-});
+const createOrderSchema = z
+  .object({
+    items: z.array(orderItemSchema).min(1).max(50),
+    shippingAddress: z.union([z.string().max(2000), z.record(z.string(), z.unknown())]),
+    phone: z.string().min(9).max(15),
+    email: z.string().email().max(255),
+    paymentMethod: z.enum(['cod', 'vnpay', 'momo', 'bank_transfer', 'gift_card']).default('cod'),
+    notes: z.string().max(1000).optional().nullable(),
+    shippingFee: z.number().min(0).optional(),
+    discount: z.number().min(0).optional(),
+    voucherCode: z.string().max(100).optional().nullable(),
+    voucherDiscount: z.number().min(0).optional(),
+    giftcardNumber: z.string().max(50).optional().nullable(),
+    giftcardDiscount: z.number().min(0).optional(),
+    has_gift_wrapping: z.boolean().optional(),
+    gift_wrap_cost: z.number().min(0).optional(),
+    tax: z.number().min(0).optional(),
+    // [M-02 CRITICAL] paymentStatus KHONG nhan tu client - luon set server-side
+  })
+  .refine(
+    (data) => {
+      const totalQty = data.items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+      return totalQty <= 5;
+    },
+    {
+      message: 'Too big: expected total order quantity to be <=5',
+      path: ['items'],
+    }
+  );
 
 // GET - Lấy danh sách đơn hàng
 export async function GET(request: NextRequest) {
@@ -224,6 +235,7 @@ async function createOrderHandler(request: NextRequest) {
         // 3. Determine Price (Base vs Flash Sale)
         let finalPrice = parseFloat(variant.price.toString());
         const flashSaleItem = flashSaleItems.find((f: any) => f.productId === productId);
+        let appliedFlashSaleItemId: number | null = null;
 
         if (flashSaleItem) {
           // Check flash sale stock
@@ -231,7 +243,24 @@ async function createOrderHandler(request: NextRequest) {
             Number(flashSaleItem.quantitySold || 0) + quantity <=
             Number(flashSaleItem.quantityLimit || 0)
           ) {
+            // Check user-specific flash sale limit
+            if (userId && flashSaleItem.perUserLimit !== null) {
+              const { checkFlashSaleLimit } = await import('@/lib/db/repositories/flash_sale');
+              const alreadyBought = await checkFlashSaleLimit(Number(userId), flashSaleItem.id);
+              if (alreadyBought + quantity > Number(flashSaleItem.perUserLimit)) {
+                throw new Error(
+                  `Sản phẩm ${variant.productName || item.productName || 'này'} giới hạn tối đa ${flashSaleItem.perUserLimit} suất mua mỗi khách hàng. Bạn đã mua/đăng ký ${alreadyBought} suất.`
+                );
+              }
+            } else if (!userId && flashSaleItem.perUserLimit !== null) {
+              if (quantity > Number(flashSaleItem.perUserLimit)) {
+                throw new Error(
+                  `Sản phẩm ${variant.productName || item.productName || 'này'} giới hạn tối đa ${flashSaleItem.perUserLimit} suất mua đối với khách vãng lai.`
+                );
+              }
+            }
             finalPrice = parseFloat(flashSaleItem.flashPrice.toString());
+            appliedFlashSaleItemId = flashSaleItem.id;
           }
         }
 
@@ -245,7 +274,7 @@ async function createOrderHandler(request: NextRequest) {
           productVariantId: variant.id,
           sku: variant.sku,
           costPrice: variant.costPrice || 0,
-          flashSaleItemId: flashSaleItem?.id || null,
+          flashSaleItemId: appliedFlashSaleItemId,
         });
       }
     } catch (e: any) {
@@ -378,13 +407,10 @@ async function createOrderHandler(request: NextRequest) {
 
     // Automatic 10% VAT calculation - forced server-side to prevent price manipulation
     const calculatedTax = Math.round(subtotal * 0.1);
+    const serverGiftWrapCost = has_gift_wrapping ? Number(settings.gift_wrap_fee || 25000) : 0;
 
     let totalAmount =
-      subtotal +
-      finalShippingFee +
-      calculatedTax -
-      finalDiscount +
-      (has_gift_wrapping ? gift_wrap_cost || 0 : 0);
+      subtotal + finalShippingFee + calculatedTax - finalDiscount + serverGiftWrapCost;
     if (totalAmount < 0) totalAmount = 0;
 
     // 3. Gift Card Validation
@@ -455,7 +481,7 @@ async function createOrderHandler(request: NextRequest) {
       // Chi duoc cap nhat qua IPN/Webhook tu cong thanh toan chinh thuc
       paymentStatus: 'pending',
       hasGiftWrapping: has_gift_wrapping || false,
-      giftWrapCost: has_gift_wrapping ? settings.gift_wrap_fee || 25000 : 0,
+      giftWrapCost: serverGiftWrapCost,
       items: validatedItems,
       notes: notes || undefined,
     });

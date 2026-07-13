@@ -7,11 +7,12 @@ import {
   inventory,
   productVariants,
   products,
+  inventoryLogs,
 } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
-import { eq, desc, sql } from 'drizzle-orm';
+import { eq, desc, sql, and } from 'drizzle-orm';
 
 async function ensureTablesExist() {
   try {
@@ -114,10 +115,44 @@ export async function POST(req: NextRequest) {
             .from(purchaseOrderItems)
             .where(eq(purchaseOrderItems.purchaseOrderId, Number(id)));
           for (const item of poItems) {
-            await tx
-              .update(inventory)
-              .set({ quantity: sql`${inventory.quantity} + ${item.quantity}` })
-              .where(eq(inventory.productVariantId, item.productVariantId));
+            // Kiểm tra tồn kho tại Warehouse 1 (mặc định)
+            const [existingInv] = await tx
+              .select()
+              .from(inventory)
+              .where(
+                and(
+                  eq(inventory.productVariantId, item.productVariantId),
+                  eq(inventory.warehouseId, 1)
+                )
+              )
+              .limit(1);
+
+            let inventoryId: number;
+            if (existingInv) {
+              inventoryId = existingInv.id;
+              await tx
+                .update(inventory)
+                .set({ quantity: sql`${inventory.quantity} + ${item.quantity}` })
+                .where(eq(inventory.id, existingInv.id));
+            } else {
+              const [insertedInv] = await tx.insert(inventory).values({
+                productVariantId: item.productVariantId,
+                warehouseId: 1, // Kho mặc định
+                quantity: item.quantity,
+                reserved: 0,
+              });
+              inventoryId = insertedInv.insertId;
+            }
+
+            // Ghi nhận lịch sử log kho (inventory_logs)
+            await tx.insert(inventoryLogs).values({
+              inventoryId: inventoryId,
+              adminId: auth.userId as any,
+              quantityChange: item.quantity,
+              reason: 'restock',
+              referenceId: String(id),
+              notes: `Nhập kho tự động từ Đơn nhập hàng #${oldPO.poNumber}`,
+            });
           }
         }
       });

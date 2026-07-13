@@ -19,9 +19,12 @@ export async function GET(request: NextRequest) {
       .select({
         id: usersTable.id,
         email: usersTable.email,
+        emailEncrypted: usersTable.emailEncrypted,
+        isEncrypted: usersTable.isEncrypted,
         firstName: usersTable.firstName,
         lastName: usersTable.lastName,
         phone: usersTable.phone,
+        phoneEncrypted: usersTable.phoneEncrypted,
         isActive: usersTable.isActive,
         createdAt: usersTable.createdAt,
       })
@@ -49,19 +52,30 @@ export async function GET(request: NextRequest) {
       return `"${str.replace(/"/g, '""')}"`;
     };
 
+    const { decrypt } = await import('@/lib/security/encryption');
+
     const csvRows = [
       headers.join(','),
-      ...users.map((user) =>
-        [
+      ...users.map((user) => {
+        const resolvedEmail =
+          user.isEncrypted && user.emailEncrypted ? decrypt(user.emailEncrypted) : user.email;
+        const resolvedPhone =
+          user.isEncrypted && user.phoneEncrypted
+            ? decrypt(user.phoneEncrypted)
+            : user.phone !== '***'
+              ? user.phone
+              : '';
+
+        return [
           user.id,
           sanitizeCSV(user.firstName),
           sanitizeCSV(user.lastName),
-          sanitizeCSV(user.email),
-          sanitizeCSV(user.phone),
+          sanitizeCSV(resolvedEmail),
+          sanitizeCSV(resolvedPhone),
           user.isActive ? '"Active"' : '"Inactive"',
           `"${user.createdAt ? new Date(user.createdAt).toLocaleString() : ''}"`,
-        ].join(',')
-      ),
+        ].join(',');
+      }),
     ];
 
     const csvContent = '\ufeff' + csvRows.join('\n');

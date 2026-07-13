@@ -24,6 +24,7 @@ import { toast } from 'react-hot-toast';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import TableSkeleton from '@/components/admin/TableSkeleton';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface InventoryItem {
   id: number;
@@ -41,8 +42,10 @@ interface InventoryItem {
 }
 
 export default function InventoryPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.inventory;
+
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
-  // ... (keep state as is)
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -55,12 +58,10 @@ export default function InventoryPage() {
   const [editNotes, setEditNotes] = useState('');
   const [updating, setUpdating] = useState(false);
 
-  // AI Forecast State
   const [showForecastModal, setShowForecastModal] = useState(false);
   const [forecastData, setForecastData] = useState<any[]>([]);
   const [loadingForecast, setLoadingForecast] = useState(false);
 
-  // Audit Log State
   const [logModal, setLogModal] = useState<{
     isOpen: boolean;
     inventoryId: number | null;
@@ -75,7 +76,6 @@ export default function InventoryPage() {
     setLogModal({ isOpen: true, inventoryId: id, itemName: name });
   };
 
-  // Add inventory modal state
   const [showAddModal, setShowAddModal] = useState(false);
   const [products, setProducts] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
@@ -90,14 +90,14 @@ export default function InventoryPage() {
 
   useEffect(() => {
     fetchInventory();
-  }, [page, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page, search]);
 
   useEffect(() => {
     if (showAddModal) {
       fetchProducts();
       fetchWarehouses();
     }
-  }, [showAddModal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showAddModal]);
 
   const fetchWarehouses = async () => {
     try {
@@ -152,53 +152,87 @@ export default function InventoryPage() {
   const fetchInventoryForecast = async () => {
     setLoadingForecast(true);
     try {
-      const res = await fetch('/api/admin/ai/inventory-forecast');
-      const data = await res.json();
+      const response = await fetch('/api/admin/inventory/forecast');
+      const data = await response.json();
       if (data.success) {
         setForecastData(data.data);
-      } else {
-        toast.error(data.message || 'Lỗi khi tải dự báo tồn kho.');
       }
     } catch (error) {
-      console.error('Forecast error:', error);
-      toast.error('Lỗi kết nối API dự báo.');
+      console.error('Error fetching forecast:', error);
     } finally {
       setLoadingForecast(false);
     }
   };
 
   const handleUpdateQuantity = async (id: number) => {
+    setUpdating(true);
     try {
-      setUpdating(true);
-      const diff = editQuantity - (inventory.find((i) => i.id === id)?.quantity || 0);
-
-      const response = await fetch(`/api/admin/inventory`, {
-        // Use POST for adjustments too if it supports reason
-        method: 'POST',
+      const response = await fetch(`/api/admin/inventory/${id}`, {
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          inventory_id: id, // Need to handle this in POST or creating a new PATCH endpoint
-          quantity: diff,
+          quantity: editQuantity,
           reason: editReason,
           notes: editNotes,
-          mode: 'adjust', // Signal this is an adjustment
         }),
       });
-
-      if (response.ok) {
+      const data = await response.json();
+      if (data.success) {
+        toast.success(t.toastUpdateSuccess);
         setEditingId(null);
         setEditNotes('');
-        toast.success('Cập nhật tồn kho thành công');
         fetchInventory();
       } else {
-        const err = await response.json();
-        toast.error(err.message || 'Lỗi khi cập nhật');
+        toast.error(data.message || t.toastUpdateFail);
       }
     } catch (error) {
-      console.error('Error updating inventory:', error);
-      toast.error('Có lỗi xảy ra');
+      toast.error(t.toastUpdateFail);
+      console.error(error);
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('Bạn có chắc chắn muốn xóa sản phẩm này khỏi kho?')) return;
+    try {
+      const response = await fetch(`/api/admin/inventory/${id}`, {
+        method: 'DELETE',
+      });
+      const data = await response.json();
+      if (data.success) {
+        toast.success(t.toastDeleteSuccess);
+        fetchInventory();
+      } else {
+        toast.error(t.toastDeleteFail);
+      }
+    } catch (error) {
+      toast.error(t.toastDeleteFail);
+      console.error(error);
+    }
+  };
+
+  const handleBulkAction = async (action: string) => {
+    if (action === 'delete') {
+      if (!confirm(`Bạn có chắc muốn xóa hàng loạt ${selectedIds.length} mục đã chọn?`)) return;
+      try {
+        const response = await fetch('/api/admin/inventory/bulk-delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: selectedIds }),
+        });
+        const data = await response.json();
+        if (data.success) {
+          toast.success(t.toastBulkDeleteSuccess);
+          setSelectedIds([]);
+          fetchInventory();
+        } else {
+          toast.error(t.toastBulkDeleteFail);
+        }
+      } catch (error) {
+        toast.error(t.toastBulkDeleteFail);
+        console.error(error);
+      }
     }
   };
 
@@ -211,91 +245,85 @@ export default function InventoryPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newInventory),
       });
-
-      if (response.ok) {
-        toast.success('Đã khởi tạo tồn kho mới!');
+      const data = await response.json();
+      if (data.success) {
+        toast.success(t.toastAddSuccess);
         setShowAddModal(false);
-        setNewInventory({ product_id: '', warehouse_id: '', size: '', color: '', quantity: 0 });
+        setNewInventory({
+          product_id: '',
+          warehouse_id: '',
+          size: '',
+          color: '',
+          quantity: 0,
+        });
         fetchInventory();
       } else {
-        const errorData = await response.json();
-        toast.error(errorData.message || 'Lỗi khi thêm kho');
+        toast.error(data.message || t.toastAddFail);
       }
     } catch (error) {
-      console.error('Error adding inventory:', error);
-      toast.error('Có lỗi xảy ra');
+      toast.error(t.toastAddFail);
+      console.error(error);
     } finally {
       setAdding(false);
     }
   };
 
-  const handleBulkAction = async (action: string) => {
-    if (
-      !confirm(`Bạn có chắc chắn muốn thực hiện ${action} cho ${selectedIds.length} mục đã chọn?`)
-    )
-      return;
-
-    try {
-      const response = await fetch('/api/admin/inventory/bulk', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: selectedIds, action }),
-      });
-
-      if (response.ok) {
-        toast.success('Thao tác thành công');
-        setSelectedIds([]);
-        fetchInventory();
-      } else {
-        toast.error('Có lỗi xảy ra');
-      }
-    } catch (error) {
-      toast.error('Lỗi kết nối');
-    }
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.length === inventory.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(inventory.map((i) => i.id));
-    }
-  };
-
-  const toggleSelect = (id: number) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]));
+    setSelectedIds((prev) =>
+      prev.length === inventory.length ? [] : inventory.map((item) => item.id)
+    );
   };
 
   const getStockStatus = (quantity: number) => {
-    if (quantity <= 0) {
+    if (quantity === 0) {
       return (
-        <span className="px-3 py-1 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-100/60 rounded-lg uppercase tracking-wider">
-          Hết hàng
-        </span>
-      );
-    } else if (quantity <= 10) {
-      return (
-        <span className="px-3 py-1 text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-100/60 rounded-lg uppercase tracking-wider">
-          Cần nhập
-        </span>
-      );
-    } else {
-      return (
-        <span className="px-3 py-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100/60 rounded-lg uppercase tracking-wider">
-          Có sẵn
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-100">
+          <AlertTriangle size={12} />
+          {t.statusOutOfStock}
         </span>
       );
     }
+    if (quantity < 10) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-100">
+          <AlertTriangle size={12} />
+          {t.statusLowStock.replace('{qty}', quantity.toString())}
+        </span>
+      );
+    }
+    if (quantity < 50) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
+          <Check size={12} />
+          {t.statusHealthy.replace('{qty}', quantity.toString())}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100">
+        <Check size={12} />
+        {t.statusExcess.replace('{qty}', quantity.toString())}
+      </span>
+    );
   };
 
   return (
     <AdminLayout>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex justify-between items-end">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Kho hàng</h1>
-            <p className="mt-1 text-sm text-zinc-500">Theo dõi và cập nhật số lượng sản phẩm</p>
+            <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight flex items-center gap-2">
+              <Warehouse className="w-8 h-8 text-black" />
+              {t.title}
+            </h1>
+            <p className="text-zinc-500 text-sm mt-1">{t.subtitle}</p>
           </div>
           <div className="flex items-center gap-3">
             <Link
@@ -303,7 +331,7 @@ export default function InventoryPage() {
               className="flex items-center gap-2 px-5 py-3 bg-white border border-zinc-200 text-zinc-900 rounded-xl hover:bg-zinc-50 transition-all font-bold shadow-sm"
             >
               <History className="w-5 h-5" />
-              <span>Xem nhật ký</span>
+              <span>{t.viewLogs}</span>
             </Link>
             <HasPermission do="read:inventory">
               <button
@@ -314,7 +342,7 @@ export default function InventoryPage() {
                 className="flex items-center gap-2 px-5 py-3 bg-black hover:bg-zinc-800 text-white rounded-xl transition-all font-bold shadow-md shadow-zinc-200"
               >
                 <Sparkles className="w-5 h-5 animate-pulse text-white" />
-                <span>Dự báo AI</span>
+                <span>{t.aiForecast}</span>
               </button>
             </HasPermission>
             <HasPermission do="write:inventory">
@@ -323,7 +351,7 @@ export default function InventoryPage() {
                 className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
               >
                 <Plus className="w-5 h-5" />
-                <span>Nhập kho mới</span>
+                <span>{t.addInventory}</span>
               </button>
             </HasPermission>
           </div>
@@ -334,7 +362,7 @@ export default function InventoryPage() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 w-5 h-5" />
             <input
               type="text"
-              placeholder="Tìm kiếm sản phẩm, SKU, size..."
+              placeholder={t.searchPlaceholder}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -350,14 +378,14 @@ export default function InventoryPage() {
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
               <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
-                {selectedIds.length} mục đã chọn
+                {t.selectedCount.replace('{count}', selectedIds.length.toString())}
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('delete')}
                 className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
               >
-                <X className="w-4 h-4" /> Xóa hàng loạt
+                <X className="w-4 h-4" /> {t.bulkDelete}
               </button>
             </div>
             <button
@@ -391,28 +419,28 @@ export default function InventoryPage() {
                       </button>
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Kho hàng
+                      {t.colWarehouse}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Sản phẩm
+                      {t.colProduct}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      SKU
+                      {t.colSku}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Biến thể
+                      {t.colVariant}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Tồn kho
+                      {t.colStock}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Đặt trước
+                      {t.colReserved}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Trạng thái
+                      {t.colStatus}
                     </th>
                     <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Hành động
+                      {t.colActions}
                     </th>
                   </tr>
                 </thead>
@@ -491,15 +519,15 @@ export default function InventoryPage() {
                                 onChange={(e) => setEditReason(e.target.value)}
                                 className="flex-1 px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-[11px] font-bold uppercase tracking-wider outline-none"
                               >
-                                <option value="adjustment">Điều chỉnh khác</option>
-                                <option value="restock">Nhập thêm hàng</option>
-                                <option value="return">Khách trả hàng</option>
-                                <option value="correction">Sửa lỗi kiểm kho</option>
+                                <option value="adjustment">{t.reasonOther}</option>
+                                <option value="restock">{t.reasonRestock}</option>
+                                <option value="return">{t.reasonReturn}</option>
+                                <option value="correction">{t.reasonCorrection}</option>
                               </select>
                             </div>
                             <input
                               type="text"
-                              placeholder="Ghi chú lý do..."
+                              placeholder={t.notePlaceholder}
                               value={editNotes}
                               onChange={(e) => setEditNotes(e.target.value)}
                               className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-xs outline-none"
@@ -509,7 +537,7 @@ export default function InventoryPage() {
                                 onClick={() => handleUpdateQuantity(item.id)}
                                 disabled={updating}
                                 className="p-2 hover:bg-zinc-50 rounded-lg text-zinc-600 transition-colors disabled:opacity-50"
-                                title="Lưu thay đổi"
+                                title={t.saveBtn}
                               >
                                 {updating ? (
                                   <span className="animate-spin text-xs font-bold">...</span>
@@ -520,7 +548,7 @@ export default function InventoryPage() {
                               <button
                                 onClick={() => setEditingId(null)}
                                 className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-600 transition-colors"
-                                title="Hủy bỏ"
+                                title={t.cancelBtn}
                               >
                                 <X className="w-4 h-4" />
                               </button>
@@ -528,7 +556,6 @@ export default function InventoryPage() {
                           </div>
                         ) : (
                           <div className="flex flex-col items-end gap-2">
-                            {/* Row 1: History, Quick Edit, Transfer */}
                             <div className="flex items-center justify-end gap-2">
                               <HasPermission do="view:audit_logs">
                                 <button
@@ -539,7 +566,7 @@ export default function InventoryPage() {
                                     )
                                   }
                                   className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
-                                  title="Lịch sử"
+                                  title={t.historyTooltip}
                                 >
                                   <History className="w-4 h-4" />
                                 </button>
@@ -551,40 +578,40 @@ export default function InventoryPage() {
                                   setEditQuantity(item.quantity);
                                 }}
                                 className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
-                                title="Chỉnh sửa nhanh"
+                                title={t.editTooltip}
                               >
                                 <Edit className="w-4 h-4" />
                               </button>
 
                               <button
                                 className="p-2 bg-purple-50 text-purple-600 border border-purple-100 rounded-lg hover:bg-purple-100 hover:text-purple-700 transition-colors"
-                                title="Chuyển kho"
+                                title={t.transferTooltip}
                               >
                                 <Truck className="w-4 h-4" />
                               </button>
                             </div>
 
-                            {/* Row 2: View, Delete, Restock */}
                             <div className="flex items-center justify-end gap-2">
                               <a
                                 href={`/product/${item.product_slug}`}
                                 target="_blank"
                                 className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
-                                title="Xem trên Web"
+                                title={t.viewWebTooltip}
                               >
                                 <Globe className="w-4 h-4" />
                               </a>
 
                               <button
+                                onClick={() => handleDelete(item.id)}
                                 className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
-                                title="Xóa"
+                                title={t.deleteTooltip}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
 
                               <button
                                 className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
-                                title="Nhập hàng"
+                                title={t.restockTooltip}
                               >
                                 <Package className="w-4 h-4" />
                               </button>
@@ -598,7 +625,7 @@ export default function InventoryPage() {
                     <tr>
                       <td colSpan={8} className="px-6 py-20 text-center text-zinc-500">
                         <Package className="w-12 h-12 mx-auto text-zinc-200 mb-4" />
-                        Không tìm thấy dữ liệu tồn kho.
+                        {t.noData}
                       </td>
                     </tr>
                   )}
@@ -616,7 +643,7 @@ export default function InventoryPage() {
               disabled={page === 1}
               className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
-              Trước
+              {t.prev}
             </button>
             <span className="px-4 py-2 text-sm text-zinc-600">
               Trang {page} / {totalPages}
@@ -626,7 +653,7 @@ export default function InventoryPage() {
               disabled={page === totalPages}
               className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
-              Sau
+              {t.next}
             </button>
           </div>
         )}
@@ -636,7 +663,7 @@ export default function InventoryPage() {
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden">
               <div className="px-6 py-4 border-b border-zinc-200 flex justify-between items-center">
-                <h3 className="text-xl font-bold text-zinc-900">Thêm tồn kho mới</h3>
+                <h3 className="text-xl font-bold text-zinc-900">{t.addModalTitle}</h3>
                 <button
                   onClick={() => setShowAddModal(false)}
                   className="text-gray-400 hover:text-gray-600"
@@ -647,7 +674,7 @@ export default function InventoryPage() {
               <form onSubmit={handleAddInventory} className="p-6 space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">
-                    Chi nhánh / Kho hàng *
+                    {t.addModalWarehouse}
                   </label>
                   <select
                     required
@@ -657,7 +684,7 @@ export default function InventoryPage() {
                     }
                     className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black outline-none"
                   >
-                    <option value="">Chọn kho hàng...</option>
+                    <option value="">{t.addModalWarehouseSelect}</option>
                     {warehouses.map((w) => (
                       <option key={w.id} value={w.id.toString()}>
                         {w.name}
@@ -666,7 +693,9 @@ export default function InventoryPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700 mb-1">Sản phẩm *</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
+                    {t.addModalProduct}
+                  </label>
                   <select
                     required
                     value={newInventory.product_id}
@@ -675,7 +704,7 @@ export default function InventoryPage() {
                     }
                     className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black outline-none"
                   >
-                    <option value="">Chọn sản phẩm...</option>
+                    <option value="">{t.addModalProductSelect}</option>
                     {products.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({p.sku})
@@ -685,7 +714,9 @@ export default function InventoryPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">Size *</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      {t.addModalSize}
+                    </label>
                     <input
                       type="text"
                       required
@@ -696,7 +727,9 @@ export default function InventoryPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">Màu sắc</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      {t.addModalColor}
+                    </label>
                     <input
                       type="text"
                       placeholder="Trắng, Đen..."
@@ -708,7 +741,7 @@ export default function InventoryPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">
-                    Số lượng tồn kho *
+                    {t.addModalQty}
                   </label>
                   <input
                     type="number"
@@ -725,16 +758,16 @@ export default function InventoryPage() {
                   <button
                     type="submit"
                     disabled={adding}
-                    className="flex-1 bg-black text-white py-2 rounded-lg hover:bg-gray-800 transition-colors disabled:bg-gray-400"
+                    className="flex-1 bg-black text-white py-2 rounded-lg hover:bg-gray-800 transition-colors disabled:bg-gray-400 font-bold"
                   >
-                    {adding ? 'Đang thêm...' : 'Xác nhận'}
+                    {adding ? t.addModalAdding : t.addModalConfirm}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowAddModal(false)}
-                    className="flex-1 border border-zinc-200 py-2 rounded-lg hover:bg-gray-50 transition-colors"
+                    className="flex-1 border border-zinc-200 py-2 rounded-lg hover:bg-gray-50 transition-colors font-bold"
                   >
-                    Hủy
+                    {t.cancelBtn}
                   </button>
                 </div>
               </form>
@@ -748,7 +781,7 @@ export default function InventoryPage() {
         onClose={() => setLogModal({ ...logModal, isOpen: false })}
         entityType="inventory"
         entityId={logModal.inventoryId || ''}
-        title={`Kho hàng: ${logModal.itemName}`}
+        title={t.auditModalTitle.replace('{name}', logModal.itemName)}
       />
 
       {/* AI Forecast Modal */}
@@ -758,7 +791,7 @@ export default function InventoryPage() {
             <div className="px-6 py-4 border-b border-zinc-200 flex justify-between items-center bg-zinc-50">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-6 h-6 text-black animate-pulse" />
-                <h3 className="text-xl font-bold text-zinc-950">Dự báo Tồn kho & Lời khuyên AI</h3>
+                <h3 className="text-xl font-bold text-zinc-950">{t.aiModalTitle}</h3>
               </div>
               <button
                 onClick={() => setShowForecastModal(false)}
@@ -771,14 +804,12 @@ export default function InventoryPage() {
               {loadingForecast ? (
                 <div className="flex flex-col items-center justify-center py-20 text-center">
                   <span className="w-10 h-10 animate-spin text-black border-4 border-zinc-200 border-t-black rounded-full mb-4"></span>
-                  <p className="text-zinc-500 font-medium">
-                    AI đang tải và phân tích dữ liệu bán lẻ trong 30 ngày qua...
-                  </p>
+                  <p className="text-zinc-500 font-medium">{t.aiLoading}</p>
                 </div>
               ) : forecastData.length === 0 ? (
                 <div className="text-center py-12 text-zinc-500">
                   <Package className="w-12 h-12 mx-auto text-zinc-200 mb-4" />
-                  Không có đủ dữ liệu bán hàng hoặc tồn kho để đưa ra dự báo.
+                  {t.aiNoData}
                 </div>
               ) : (
                 <div className="space-y-6">
@@ -788,8 +819,8 @@ export default function InventoryPage() {
                         {forecastData.filter((i) => i.riskStatus === 'Critical').length}
                       </div>
                       <div>
-                        <h4 className="font-bold text-white text-sm">Critical (Khẩn cấp)</h4>
-                        <p className="text-xs text-zinc-300">Sắp hết hàng trong 7 ngày tới</p>
+                        <h4 className="font-bold text-white text-sm">{t.aiCritical}</h4>
+                        <p className="text-xs text-zinc-300">{t.aiCriticalDesc}</p>
                       </div>
                     </div>
                     <div className="p-4 bg-zinc-100 text-zinc-800 rounded-xl border border-zinc-200 flex items-center gap-4">
@@ -797,8 +828,8 @@ export default function InventoryPage() {
                         {forecastData.filter((i) => i.riskStatus === 'Warning').length}
                       </div>
                       <div>
-                        <h4 className="font-bold text-zinc-900 text-sm">Warning (Cảnh báo)</h4>
-                        <p className="text-xs text-zinc-500">Hết hàng trong 8-20 ngày tới</p>
+                        <h4 className="font-bold text-zinc-900 text-sm">{t.aiWarning}</h4>
+                        <p className="text-xs text-zinc-500">{t.aiWarningDesc}</p>
                       </div>
                     </div>
                     <div className="p-4 bg-zinc-50 text-zinc-500 rounded-xl border border-zinc-200 flex items-center gap-4">
@@ -806,8 +837,8 @@ export default function InventoryPage() {
                         {forecastData.filter((i) => i.riskStatus === 'Healthy').length}
                       </div>
                       <div>
-                        <h4 className="font-bold text-zinc-700 text-sm">Healthy (An toàn)</h4>
-                        <p className="text-xs text-zinc-400">Đảm bảo bán trên 20 ngày</p>
+                        <h4 className="font-bold text-zinc-700 text-sm">{t.aiHealthy}</h4>
+                        <p className="text-xs text-zinc-400">{t.aiHealthyDesc}</p>
                       </div>
                     </div>
                   </div>
@@ -817,22 +848,22 @@ export default function InventoryPage() {
                       <thead className="bg-zinc-50">
                         <tr>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
-                            Sản phẩm
+                            {t.aiColProduct}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
-                            Size
+                            {t.aiColSize}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
-                            Tồn hiện tại
+                            {t.aiColStock}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
-                            Ngày còn lại
+                            {t.aiColDaysRemaining}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
-                            Rủi ro
+                            {t.aiColRisk}
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-bold text-zinc-500 uppercase">
-                            Lời khuyên AI
+                            {t.aiColAdvice}
                           </th>
                         </tr>
                       </thead>
@@ -850,21 +881,21 @@ export default function InventoryPage() {
                             </td>
                             <td className="px-6 py-4 text-sm font-bold text-zinc-900">
                               {item.daysRemaining === 999
-                                ? 'Không xác định'
-                                : `${item.daysRemaining} ngày`}
+                                ? t.aiUndefined
+                                : t.aiDays.replace('{days}', item.daysRemaining.toString())}
                             </td>
                             <td className="px-6 py-4">
                               {item.riskStatus === 'Critical' ? (
                                 <span className="px-2.5 py-1 text-[10px] font-bold bg-black text-white rounded-full uppercase border border-black">
-                                  Khẩn cấp
+                                  {t.aiCritical}
                                 </span>
                               ) : item.riskStatus === 'Warning' ? (
                                 <span className="px-2.5 py-1 text-[10px] font-bold bg-zinc-200 text-zinc-800 rounded-full uppercase border border-zinc-300">
-                                  Cảnh báo
+                                  {t.aiWarning}
                                 </span>
                               ) : (
                                 <span className="px-2.5 py-1 text-[10px] font-bold bg-zinc-50 text-zinc-500 rounded-full uppercase border border-zinc-200">
-                                  An toàn
+                                  {t.aiHealthy}
                                 </span>
                               )}
                             </td>
@@ -884,7 +915,7 @@ export default function InventoryPage() {
                 onClick={() => setShowForecastModal(false)}
                 className="px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold"
               >
-                Đóng
+                {t.aiClose}
               </button>
             </div>
           </div>

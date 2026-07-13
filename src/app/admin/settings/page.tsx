@@ -5,6 +5,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { History } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Settings {
   store_name: string;
@@ -38,6 +39,9 @@ interface Settings {
 }
 
 export default function SettingsPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.settings;
+
   const [settings, setSettings] = useState<Settings>({
     store_name: 'TOAN Store',
     store_email: 'admin@toanstore.com',
@@ -89,7 +93,6 @@ export default function SettingsPage() {
       const data = await response.json();
 
       if (data.success && Array.isArray(data.data)) {
-        // Convert array [{key, value}, ...] to object {key: value, ...}
         const settingsObj: any = {};
         let dbSocialLinks: any = {};
         data.data.forEach((item: any) => {
@@ -103,7 +106,6 @@ export default function SettingsPage() {
           settingsObj[item.key] = item.value;
         });
 
-        // Map database values into the state format
         const formattedSettings: Partial<Settings> = {
           ...settingsObj,
           facebook: settingsObj.facebook || dbSocialLinks.facebook || '',
@@ -114,7 +116,6 @@ export default function SettingsPage() {
             settingsObj.maintenance_mode === 'true' ||
             settingsObj.maintenance_mode === '1' ||
             settingsObj.maintenance_mode === true,
-          // Numeric conversions
           tax_rate:
             settingsObj.tax_rate !== undefined
               ? parseFloat(settingsObj.tax_rate)
@@ -202,12 +203,12 @@ export default function SettingsPage() {
       const data = await response.json();
 
       if (response.ok || data.success) {
-        setMessage('Cài đặt đã được lưu thành công!');
+        setMessage(t.saveSuccess);
       } else {
-        setMessage('Lỗi khi lưu cài đặt');
+        setMessage(t.saveFail);
       }
     } catch (error) {
-      setMessage('Có lỗi xảy ra');
+      setMessage(t.saveErr);
       console.error(error);
     } finally {
       setSaving(false);
@@ -220,7 +221,7 @@ export default function SettingsPage() {
         <div className="flex justify-center items-center h-64">
           <div className="text-center">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-            <p className="mt-2 text-gray-600">Đang tải...</p>
+            <p className="mt-2 text-gray-600">{t.loading}</p>
           </div>
         </div>
       </AdminLayout>
@@ -233,10 +234,8 @@ export default function SettingsPage() {
         {/* Header */}
         <div className="flex justify-between items-end">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Cài đặt chung</h1>
-            <p className="mt-1 text-sm text-zinc-500">
-              Quản lý thông tin cửa hàng và cài đặt hệ thống
-            </p>
+            <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
+            <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
           </div>
           <HasPermission do="view:audit_logs">
             <button
@@ -244,7 +243,7 @@ export default function SettingsPage() {
               className="flex items-center gap-2 px-4 py-2 bg-white border border-zinc-200 text-zinc-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium shadow-sm"
             >
               <History size={18} />
-              <span>Xem lịch sử thay đổi</span>
+              <span>{t.historyBtn}</span>
             </button>
           </HasPermission>
         </div>
@@ -260,11 +259,11 @@ export default function SettingsPage() {
           <form onSubmit={handleSubmit} className="space-y-8">
             {/* Thông tin cửa hàng */}
             <section>
-              <h2 className="text-xl font-semibold mb-4">Thông tin cửa hàng</h2>
+              <h2 className="text-xl font-semibold mb-4">{t.sectionStore}</h2>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">
-                    Tên cửa hàng
+                    {t.storeName}
                   </label>
                   <input
                     type="text"
@@ -277,7 +276,9 @@ export default function SettingsPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">Email</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      {t.email}
+                    </label>
                     <input
                       type="email"
                       name="store_email"
@@ -288,7 +289,7 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Điện thoại
+                      {t.phone}
                     </label>
                     <input
                       type="tel"
@@ -301,7 +302,9 @@ export default function SettingsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700 mb-1">Địa chỉ</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
+                    {t.address}
+                  </label>
                   <input
                     type="text"
                     name="store_address"
@@ -313,9 +316,7 @@ export default function SettingsPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Thành phố
-                    </label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">{t.city}</label>
                     <input
                       type="text"
                       name="store_city"
@@ -325,7 +326,9 @@ export default function SettingsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">Quốc gia</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      {t.country}
+                    </label>
                     <input
                       type="text"
                       name="store_country"
@@ -339,7 +342,7 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Giờ làm việc cửa hàng
+                      {t.workingHours}
                     </label>
                     <input
                       type="text"
@@ -352,14 +355,14 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Đường dẫn Logo (Logo URL)
+                      {t.logoUrl}
                     </label>
                     <input
                       type="text"
                       name="logo_url"
                       value={settings.logo_url || ''}
                       onChange={handleChange}
-                      placeholder="/icons/icon-512x512.png hoặc https://..."
+                      placeholder={t.logoPlaceholder}
                       className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                     />
                   </div>
@@ -367,43 +370,39 @@ export default function SettingsPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">
-                    Nội dung bản quyền (Copyright)
+                    {t.copyright}
                   </label>
                   <input
                     type="text"
                     name="copyright_text"
                     value={settings.copyright_text || ''}
                     onChange={handleChange}
-                    placeholder="© 2026 TOAN Store, Inc. Bảo lưu mọi quyền."
+                    placeholder={t.copyrightPlaceholder}
                     className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
-                  <p className="mt-1 text-xs text-zinc-500 italic">
-                    * Dòng chữ hiển thị ở cuối trang web (Footer).
-                  </p>
+                  <p className="mt-1 text-xs text-zinc-500 italic">{t.copyrightNote}</p>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">
-                    Nội dung bản quyền - Tiếng Anh (English Copyright)
+                    {t.copyrightEn}
                   </label>
                   <input
                     type="text"
                     name="copyright_text_en"
                     value={settings.copyright_text_en || ''}
                     onChange={handleChange}
-                    placeholder="© 2026 TOAN Store, Inc. All Rights Reserved."
+                    placeholder={t.copyrightEnPlaceholder}
                     className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
                   />
-                  <p className="mt-1 text-xs text-zinc-500 italic">
-                    * Hiển thị khi khách hàng chuyển sang ngôn ngữ Tiếng Anh.
-                  </p>
+                  <p className="mt-1 text-xs text-zinc-500 italic">{t.copyrightEnNote}</p>
                 </div>
               </div>
             </section>
 
             {/* Mạng xã hội */}
             <section className="border-t pt-6">
-              <h2 className="text-xl font-semibold mb-4">Mạng xã hội & Liên kết</h2>
+              <h2 className="text-xl font-semibold mb-4">{t.sectionSocial}</h2>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">Facebook</label>
@@ -456,12 +455,12 @@ export default function SettingsPage() {
 
             {/* Cấu hình Đơn hàng & Hiển thị */}
             <section className="border-t pt-6">
-              <h2 className="text-xl font-semibold mb-4">Cấu hình Đơn hàng & Hiển thị</h2>
+              <h2 className="text-xl font-semibold mb-4">{t.sectionOrder}</h2>
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Tiền tố mã đơn hàng (order_prefix)
+                      {t.orderPrefix}
                     </label>
                     <input
                       type="text"
@@ -474,7 +473,7 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Số sản phẩm mỗi trang (products_per_page)
+                      {t.productsPerPage}
                     </label>
                     <input
                       type="number"
@@ -491,12 +490,12 @@ export default function SettingsPage() {
 
             {/* Cài đặt Tiếp thị & Phân tích */}
             <section className="border-t pt-6">
-              <h2 className="text-xl font-semibold mb-4">Tiếp thị & Phân tích</h2>
+              <h2 className="text-xl font-semibold mb-4">{t.sectionMarketing}</h2>
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Facebook Pixel ID
+                      {t.pixelId}
                     </label>
                     <input
                       type="text"
@@ -509,7 +508,7 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Google Analytics ID
+                      {t.analyticsId}
                     </label>
                     <input
                       type="text"
@@ -526,11 +525,11 @@ export default function SettingsPage() {
 
             {/* Cài đặt tài chính */}
             <section className="border-t pt-6">
-              <h2 className="text-xl font-semibold mb-4">Cài đặt tài chính</h2>
+              <h2 className="text-xl font-semibold mb-4">{t.sectionFinance}</h2>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">
-                    Loại tiền tệ
+                    {t.currency}
                   </label>
                   <select
                     name="store_currency"
@@ -547,7 +546,7 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Thuế suất (%)
+                      {t.taxRate}
                     </label>
                     <input
                       type="number"
@@ -565,7 +564,7 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Chi phí vận chuyển trong nước
+                      {t.shippingCostDomestic}
                     </label>
                     <input
                       type="number"
@@ -579,7 +578,7 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Chi phí vận chuyển quốc tế
+                      {t.shippingCostInternational}
                     </label>
                     <input
                       type="number"
@@ -596,7 +595,7 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Phí vận chuyển mặc định (shipping_fee)
+                      {t.shippingFee}
                     </label>
                     <input
                       type="number"
@@ -610,7 +609,7 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Ngưỡng miễn phí vận chuyển (free_shipping_threshold)
+                      {t.freeShippingThreshold}
                     </label>
                     <input
                       type="number"
@@ -627,7 +626,7 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Phí gói quà
+                      {t.giftWrapFee}
                     </label>
                     <input
                       type="number"
@@ -645,7 +644,7 @@ export default function SettingsPage() {
 
             {/* Cài đặt hệ thống */}
             <section className="border-t pt-6">
-              <h2 className="text-xl font-semibold mb-4">Cài đặt hệ thống</h2>
+              <h2 className="text-xl font-semibold mb-4">{t.sectionSystem}</h2>
               <div className="flex items-center">
                 <input
                   type="checkbox"
@@ -655,45 +654,40 @@ export default function SettingsPage() {
                   className="w-4 h-4 border-zinc-200 rounded focus:ring-black"
                 />
                 <label className="ml-2 text-sm font-medium text-zinc-700">
-                  Bật chế độ bảo trì (khách hàng sẽ không thể truy cập)
+                  {t.maintenanceMode}
                 </label>
               </div>
             </section>
 
             {/* Cài đặt bảo mật */}
             <section className="border-t pt-6">
-              <h2 className="text-xl font-semibold mb-4 text-zinc-600">Bảo mật & Quản trị</h2>
+              <h2 className="text-xl font-semibold mb-4 text-zinc-600">{t.sectionSecurity}</h2>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-zinc-700 mb-1">
-                    IP Whitelist (Admin Panel)
+                    {t.ipWhitelist}
                   </label>
                   <input
                     type="text"
                     name="admin_ip_whitelist"
-                    placeholder="Ví dụ: 1.1.1.1, 8.8.8.8 (Để trống để bỏ qua check IP)"
+                    placeholder={t.ipWhitelistPlaceholder}
                     value={settings.admin_ip_whitelist}
                     onChange={handleChange}
                     className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-zinc-500 focus:border-transparent"
                   />
-                  <p className="mt-1 text-xs text-zinc-500 italic">
-                    * Các IP được phép truy cập vào trang Admin, cách nhau bởi dấu phẩy. Dùng * để
-                    cho phép tất cả.
-                  </p>
+                  <p className="mt-1 text-xs text-zinc-500 italic">{t.ipWhitelistNote}</p>
                 </div>
 
                 <div className="bg-gray-50 p-4 rounded-lg flex items-center justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold">Nhật ký hoạt động (Audit Logs)</h3>
-                    <p className="text-xs text-zinc-500">
-                      Xem lịch sử các thay đổi và đăng nhập của Admin.
-                    </p>
+                    <h3 className="text-sm font-semibold">{t.auditLogsTitle}</h3>
+                    <p className="text-xs text-zinc-500">{t.auditLogsDesc}</p>
                   </div>
                   <a
                     href="/admin/audit-logs"
                     className="text-xs font-bold text-black border border-black px-3 py-1 rounded hover:bg-black hover:text-white transition-colors"
                   >
-                    Xem log →
+                    {t.viewLogsBtn}
                   </a>
                 </div>
               </div>
@@ -705,9 +699,9 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
+                  className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 disabled:opacity-50 font-bold"
                 >
-                  {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
+                  {saving ? t.savingBtn : t.saveBtn}
                 </button>
               </HasPermission>
             </div>
@@ -718,9 +712,9 @@ export default function SettingsPage() {
       <AuditLogModal
         isOpen={logModal.isOpen}
         onClose={() => setLogModal({ isOpen: false })}
-        entityType="settings"
+        entityType="site_settings"
         entityId="global"
-        title="Lịch sử Cài đặt hệ thống"
+        title={t.modalHistoryTitle}
       />
     </AdminLayout>
   );

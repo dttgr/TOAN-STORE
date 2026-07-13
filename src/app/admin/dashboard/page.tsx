@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   LineChart,
   Line,
@@ -87,6 +88,7 @@ interface DashboardStats {
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
 
 export default function AdminDashboardPage() {
+  const { language } = useLanguage();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedDays, setSelectedDays] = useState(7);
@@ -221,18 +223,34 @@ export default function AdminDashboardPage() {
         <div className="bg-gradient-to-r from-zinc-900 to-zinc-800 rounded-3xl p-8 text-white shadow-2xl relative overflow-hidden">
           <div className="relative z-10">
             <h1 className="text-4xl font-black tracking-tight">
-              Chào mừng trở lại, Admin 👋 !! NEW VERSION !!
+              {language === 'en' ? 'Welcome back, Admin 👋' : 'Chào mừng trở lại, Admin 👋'}
             </h1>
             <p className="mt-2 text-zinc-400 font-medium max-w-xl">
-              Hệ thống đang hoạt động ổn định. Bạn có{' '}
-              <span className="text-white font-bold">{stats?.totalOrders} đơn hàng</span> đang chờ
-              xử lý và{' '}
-              <span
-                className={`font-bold ${(stats?.lowStockCount ?? 0) > 0 ? 'text-amber-400' : 'text-white'}`}
-              >
-                {stats?.lowStockCount} sản phẩm
-              </span>{' '}
-              sắp hết hàng.
+              {language === 'en' ? (
+                <>
+                  System is operating normally. You have{' '}
+                  <span className="text-white font-bold">{stats?.totalOrders} orders</span> pending
+                  processing and{' '}
+                  <span
+                    className={`font-bold ${(stats?.lowStockCount ?? 0) > 0 ? 'text-amber-400' : 'text-white'}`}
+                  >
+                    {stats?.lowStockCount} products
+                  </span>{' '}
+                  running low on stock.
+                </>
+              ) : (
+                <>
+                  Hệ thống đang hoạt động ổn định. Bạn có{' '}
+                  <span className="text-white font-bold">{stats?.totalOrders} đơn hàng</span> đang
+                  chờ xử lý và{' '}
+                  <span
+                    className={`font-bold ${(stats?.lowStockCount ?? 0) > 0 ? 'text-amber-400' : 'text-white'}`}
+                  >
+                    {stats?.lowStockCount} sản phẩm
+                  </span>{' '}
+                  sắp hết hàng.
+                </>
+              )}
             </p>
           </div>
           <div className="absolute top-0 right-0 w-64 h-64 bg-zinc-1000/10 rounded-full blur-3xl -mr-32 -mt-32" />
@@ -253,11 +271,11 @@ export default function AdminDashboardPage() {
                 <DollarSign className="w-6 h-6" />
               </div>
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-full">
-                Doanh thu
+                {language === 'en' ? 'Revenue' : 'Doanh thu'}
               </span>
             </div>
             <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">
-              Tổng doanh thu
+              {language === 'en' ? 'Total Revenue' : 'Tổng doanh thu'}
             </p>
             <h3 className="text-3xl font-black text-zinc-900 mt-1">
               {formatCurrency(stats?.totalRevenue).split(' ')[0]}
@@ -272,11 +290,11 @@ export default function AdminDashboardPage() {
                 <Package className="w-6 h-6" />
               </div>
               <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-1 rounded-full">
-                Đơn hàng
+                {language === 'en' ? 'Orders' : 'Đơn hàng'}
               </span>
             </div>
             <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">
-              Tổng đơn hàng
+              {language === 'en' ? 'Total Orders' : 'Tổng đơn hàng'}
             </p>
             <h3 className="text-3xl font-black text-zinc-900 mt-1">
               {stats?.totalOrders?.toLocaleString() || '0'}
@@ -290,7 +308,7 @@ export default function AdminDashboardPage() {
                 <TrendingUp className="w-6 h-6" />
               </div>
               <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-1 rounded-full">
-                Giá trị TB
+                {language === 'en' ? 'Avg Value' : 'Giá trị TB'}
               </span>
             </div>
             <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">AOV</p>
@@ -307,11 +325,11 @@ export default function AdminDashboardPage() {
                 <TrendingUp className="w-6 h-6" />
               </div>
               <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded-full">
-                Lợi nhuận
+                {language === 'en' ? 'Profit' : 'Lợi nhuận'}
               </span>
             </div>
             <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">
-              Lợi nhuận ròng
+              {language === 'en' ? 'Net Profit' : 'Lợi nhuận ròng'}
             </p>
             <div className="flex items-baseline gap-2 mt-1">
               <h3 className="text-3xl font-black text-zinc-900">
@@ -327,7 +345,9 @@ export default function AdminDashboardPage() {
         {/* Revenue Trend Chart */}
         <div className="bg-white rounded-[2.5rem] shadow-sm border border-zinc-100 p-8">
           <div className="flex items-center justify-between mb-8">
-            <h2 className="text-xl font-black text-zinc-900 tracking-tight">Biểu đồ doanh thu</h2>
+            <h2 className="text-xl font-black text-zinc-900 tracking-tight">
+              {language === 'en' ? 'Revenue & Profit Trend' : 'Biểu đồ doanh thu'}
+            </h2>
             <div className="flex gap-2">
               {[
                 { days: 7, label: '7 Days' },

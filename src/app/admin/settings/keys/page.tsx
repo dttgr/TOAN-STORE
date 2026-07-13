@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { toast, Toaster } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   Key,
   Eye,
@@ -37,7 +38,71 @@ interface ExternalKey {
   createdAt: string;
 }
 
+const KEY_DESCRIPTIONS: Record<string, { vi: string; en: string }> = {
+  GEMINI_API_KEY: {
+    vi: 'Khóa API Google Gemini. Hỗ trợ cấu hình nhiều API Key, phân cách bằng dấu phẩy (,) để tự động xoay vòng phòng tránh lỗi giới hạn quota 429.',
+    en: 'Google Gemini API Key. Supports configuring multiple API keys, separated by commas (,) for automatic key rotation to prevent 429 rate limit errors.',
+  },
+  CLOUDINARY_CLOUD_NAME: {
+    vi: 'Cloud Name của tài khoản Cloudinary dùng để lưu trữ ảnh sản phẩm.',
+    en: 'Cloud Name of the Cloudinary account used for storing product images.',
+  },
+  CLOUDINARY_API_KEY: {
+    vi: 'API Key kết nối Cloudinary.',
+    en: 'API Key to connect to Cloudinary.',
+  },
+  CLOUDINARY_API_SECRET: {
+    vi: 'API Secret kết nối bảo mật Cloudinary.',
+    en: 'API Secret for secure connection to Cloudinary.',
+  },
+  SEPAY_WEBHOOK_SECRET: {
+    vi: 'Mã bảo mật chữ ký webhook từ cổng SePay (tự động điền/kiểm tra).',
+    en: 'Webhook signature security key from SePay gateway (auto-filled/verified).',
+  },
+  CRON_SECRET: {
+    vi: 'Mã bảo mật Bearer token dùng để trigger các API Cron Jobs chạy ngầm của hệ thống.',
+    en: 'Security Bearer token used to trigger background Cron Jobs API.',
+  },
+  GOOGLE_CLIENT_ID: {
+    vi: 'Client ID đăng nhập bằng tài khoản Google (OAuth 2.0).',
+    en: 'Google Sign-In Client ID (OAuth 2.0).',
+  },
+  GOOGLE_CLIENT_SECRET: {
+    vi: 'Client Secret đăng nhập bằng tài khoản Google (OAuth 2.0).',
+    en: 'Google Sign-In Client Secret (OAuth 2.0).',
+  },
+  FACEBOOK_APP_ID: {
+    vi: 'App ID đăng nhập bằng tài khoản Facebook.',
+    en: 'Facebook Sign-In App ID.',
+  },
+  FACEBOOK_APP_SECRET: {
+    vi: 'App Secret đăng nhập bằng tài khoản Facebook.',
+    en: 'Facebook Sign-In App Secret.',
+  },
+};
+
+const AVAILABLE_SCOPES_LOC: Record<string, { vi: string; en: string }> = {
+  'read:products': { vi: 'Xem danh sách & chi tiết sản phẩm', en: 'View product list & details' },
+  'write:products': {
+    vi: 'Thêm mới/Cập nhật thông tin sản phẩm',
+    en: 'Add/Update product information',
+  },
+  'read:orders': { vi: 'Xem danh sách & chi tiết đơn hàng', en: 'View order list & details' },
+  'write:orders': {
+    vi: 'Cập nhật trạng thái & thông tin giao hàng',
+    en: 'Update order status & shipping details',
+  },
+  'read:inventory': { vi: 'Tra cứu thông tin tồn kho', en: 'Query inventory levels' },
+  admin: {
+    vi: 'Quyền quản trị toàn năng (Quản lý tất cả API)',
+    en: 'Full Administrator access (Manage all APIs)',
+  },
+};
+
 export default function ApiKeysPage() {
+  const { t: globalT, language } = useLanguage();
+  const t = globalT.admin.apiKeys;
+
   const [activeTab, setActiveTab] = useState<'system' | 'external'>('system');
   const [systemKeys, setSystemKeys] = useState<SystemKey[]>([]);
   const [externalKeys, setExternalKeys] = useState<ExternalKey[]>([]);
@@ -59,13 +124,28 @@ export default function ApiKeysPage() {
   );
   const [copied, setCopied] = useState(false);
 
-  // Available scopes to select
   const AVAILABLE_SCOPES = [
-    { name: 'read:products', desc: 'Xem danh sách & chi tiết sản phẩm' },
-    { name: 'write:products', desc: 'Thêm mới/Cập nhật thông tin sản phẩm' },
-    { name: 'read:orders', desc: 'Xem danh sách & chi tiết đơn hàng' },
-    { name: 'write:orders', desc: 'Cập nhật trạng thái & thông tin giao hàng' },
-    { name: 'read:inventory', desc: 'Tra cứu thông tin tồn kho' },
+    {
+      name: 'read:products',
+      desc: AVAILABLE_SCOPES_LOC['read:products'][language === 'en' ? 'en' : 'vi'],
+    },
+    {
+      name: 'write:products',
+      desc: AVAILABLE_SCOPES_LOC['write:products'][language === 'en' ? 'en' : 'vi'],
+    },
+    {
+      name: 'read:orders',
+      desc: AVAILABLE_SCOPES_LOC['read:orders'][language === 'en' ? 'en' : 'vi'],
+    },
+    {
+      name: 'write:orders',
+      desc: AVAILABLE_SCOPES_LOC['write:orders'][language === 'en' ? 'en' : 'vi'],
+    },
+    {
+      name: 'read:inventory',
+      desc: AVAILABLE_SCOPES_LOC['read:inventory'][language === 'en' ? 'en' : 'vi'],
+    },
+    { name: 'admin', desc: AVAILABLE_SCOPES_LOC['admin'][language === 'en' ? 'en' : 'vi'] },
   ];
 
   const fetchKeys = async () => {
@@ -77,11 +157,11 @@ export default function ApiKeysPage() {
         setSystemKeys(data.data.systemKeys || []);
         setExternalKeys(data.data.externalKeys || []);
       } else {
-        toast.error(data.message || 'Lỗi tải danh sách API Keys');
+        toast.error(data.message || t.connectFail);
       }
     } catch (err) {
       console.error(err);
-      toast.error('Lỗi kết nối máy chủ');
+      toast.error(t.connectFail);
     } finally {
       setLoading(false);
     }
@@ -104,16 +184,16 @@ export default function ApiKeysPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success(clear ? 'Đã gỡ bỏ ghi đè thành công' : 'Đã cập nhật cấu hình thành công');
+        toast.success(clear ? t.resetSuccess : t.saveSuccess);
         setEditingKey(null);
         setEditValue('');
         fetchKeys();
       } else {
-        toast.error(data.message || 'Cập nhật thất bại');
+        toast.error(data.message || t.saveFail);
       }
     } catch (err) {
       console.error(err);
-      toast.error('Lỗi khi lưu cấu hình');
+      toast.error(t.saveErr);
     } finally {
       setSavingKey(null);
     }
@@ -122,11 +202,11 @@ export default function ApiKeysPage() {
   const handleCreateExternalKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newKeyName.trim()) {
-      toast.error('Vui lòng nhập tên API Key');
+      toast.error(t.toastEmptyName);
       return;
     }
     if (selectedScopes.length === 0) {
-      toast.error('Vui lòng chọn ít nhất một scope');
+      toast.error(t.toastEmptyScopes);
       return;
     }
 
@@ -144,28 +224,24 @@ export default function ApiKeysPage() {
       const data = await res.json();
       if (data.success) {
         setNewlyCreatedKey(data.data);
-        toast.success('Đã sinh API Key mới thành công!');
+        toast.success(t.toastCreateSuccess);
         fetchKeys();
         setNewKeyName('');
         setSelectedScopes(['read:products']);
         setNewKeyExpiry('');
       } else {
-        toast.error(data.message || 'Tạo API Key thất bại');
+        toast.error(data.message || t.toastCreateFail);
       }
     } catch (err) {
       console.error(err);
-      toast.error('Lỗi kết nối máy chủ');
+      toast.error(t.connectFail);
     } finally {
       setCreatingKey(false);
     }
   };
 
   const handleRevokeKey = async (id: number) => {
-    if (
-      !confirm(
-        'Bạn có chắc chắn muốn thu hồi (vô hiệu hóa) API Key này không? Hành động này không thể hoàn tác.'
-      )
-    ) {
+    if (!confirm(t.revokeConfirm)) {
       return;
     }
 
@@ -175,21 +251,21 @@ export default function ApiKeysPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Đã thu hồi API Key thành công');
+        toast.success(t.revokeSuccess);
         fetchKeys();
       } else {
-        toast.error(data.message || 'Thu hồi thất bại');
+        toast.error(data.message || t.revokeFail);
       }
     } catch (err) {
       console.error(err);
-      toast.error('Lỗi khi thu hồi API Key');
+      toast.error(t.connectFail);
     }
   };
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
     setCopied(true);
-    toast.success('Đã sao chép vào bộ nhớ tạm!');
+    toast.success(t.toastCopySuccess);
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -210,11 +286,9 @@ export default function ApiKeysPage() {
           <div>
             <h1 className="text-3xl font-extrabold text-zinc-950 flex items-center gap-3">
               <Key className="w-8 h-8 text-black" />
-              <span>Quản lý API Keys & Cấu hình Env</span>
+              <span>{t.title}</span>
             </h1>
-            <p className="mt-2 text-sm text-zinc-500">
-              Quản lý khóa tích hợp đối tác ngoại vi và ghi đè các API Key của bên thứ ba động
-            </p>
+            <p className="mt-2 text-sm text-zinc-500">{t.subtitle}</p>
           </div>
         </div>
 
@@ -228,7 +302,7 @@ export default function ApiKeysPage() {
                 : 'border-transparent text-zinc-500 hover:text-black'
             }`}
           >
-            API Keys Hệ thống (Overrides)
+            {t.tabSystem}
           </button>
           <button
             onClick={() => setActiveTab('external')}
@@ -238,7 +312,7 @@ export default function ApiKeysPage() {
                 : 'border-transparent text-zinc-500 hover:text-black'
             }`}
           >
-            API Tích hợp Đối tác (Third-party)
+            {t.tabExternal}
           </button>
         </div>
 
@@ -246,7 +320,7 @@ export default function ApiKeysPage() {
           <div className="flex justify-center items-center h-64">
             <div className="text-center">
               <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-950"></div>
-              <p className="mt-2 text-zinc-500">Đang tải cấu hình...</p>
+              <p className="mt-2 text-zinc-500">{t.loading}</p>
             </div>
           </div>
         ) : activeTab === 'system' ? (
@@ -254,11 +328,8 @@ export default function ApiKeysPage() {
           <div className="bg-white rounded-xl border border-zinc-200 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-zinc-100 bg-zinc-50 flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-bold text-zinc-900">Ghi đè biến môi trường (.env)</h3>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Giá trị cấu hình lưu trong database sẽ ưu tiên chạy trước file .env tĩnh của
-                  Server. Sẽ hữu dụng khi cần đổi Key nhanh mà không restart container docker.
-                </p>
+                <h3 className="text-lg font-bold text-zinc-900">{t.overrideTitle}</h3>
+                <p className="text-xs text-zinc-500 mt-1">{t.overrideDesc}</p>
               </div>
               <ShieldAlert className="text-amber-500 w-5 h-5" />
             </div>
@@ -271,7 +342,12 @@ export default function ApiKeysPage() {
                 >
                   <div className="space-y-1">
                     <span className="text-sm font-mono font-bold text-zinc-800">{item.key}</span>
-                    <div className="flex items-center gap-2">
+                    <p className="text-xs text-zinc-500 max-w-sm mt-0.5">
+                      {KEY_DESCRIPTIONS[item.key]
+                        ? KEY_DESCRIPTIONS[item.key][language === 'en' ? 'en' : 'vi']
+                        : t.defaultDesc}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1.5">
                       <span
                         className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                           item.source === 'database'
@@ -279,12 +355,13 @@ export default function ApiKeysPage() {
                             : 'bg-zinc-100 text-zinc-700'
                         }`}
                       >
-                        Source: {item.source === 'database' ? 'Database override' : 'Default .env'}
+                        {t.source}:{' '}
+                        {item.source === 'database' ? 'Database override' : 'Default .env'}
                       </span>
                       {item.isConfigured ? (
-                        <span className="text-xs text-emerald-600 font-medium">● Hoạt động</span>
+                        <span className="text-xs text-emerald-600 font-medium">● {t.active}</span>
                       ) : (
-                        <span className="text-xs text-rose-500 font-medium">○ Chưa cấu hình</span>
+                        <span className="text-xs text-rose-500 font-medium">○ {t.inactive}</span>
                       )}
                     </div>
                   </div>
@@ -296,7 +373,7 @@ export default function ApiKeysPage() {
                           type="text"
                           value={editValue}
                           onChange={(e) => setEditValue(e.target.value)}
-                          placeholder="Nhập giá trị cấu hình mới..."
+                          placeholder={t.placeholder}
                           className="w-full text-xs font-mono px-3 py-2 border border-zinc-300 rounded-lg focus:ring-1 focus:ring-black focus:border-black outline-none"
                           autoFocus
                         />
@@ -304,7 +381,7 @@ export default function ApiKeysPage() {
                           onClick={() => handleUpdateSystemKey(item.key)}
                           disabled={savingKey === item.key}
                           className="p-2 bg-black text-white rounded-lg hover:bg-zinc-800 disabled:opacity-50 transition-colors"
-                          title="Lưu"
+                          title={t.saveTitle}
                         >
                           <Save size={16} />
                         </button>
@@ -314,7 +391,7 @@ export default function ApiKeysPage() {
                             setEditValue('');
                           }}
                           className="p-2 border border-zinc-300 text-zinc-700 rounded-lg hover:bg-zinc-50 transition-colors"
-                          title="Hủy"
+                          title={t.cancelTitle}
                         >
                           <EyeOff size={16} />
                         </button>
@@ -331,14 +408,14 @@ export default function ApiKeysPage() {
                               }}
                               className="px-2.5 py-1 bg-blue-50 text-blue-600 border border-blue-100 rounded-md hover:bg-blue-100 hover:text-blue-700 transition-colors font-semibold text-[11px] shadow-xs"
                             >
-                              Chỉnh sửa
+                              {t.edit}
                             </button>
                             {item.isOverride && (
                               <button
                                 onClick={() => handleUpdateSystemKey(item.key, true)}
                                 disabled={savingKey === item.key}
                                 className="p-1 bg-red-50 text-red-600 border border-red-100 rounded-md hover:bg-red-100 hover:text-red-700 transition-colors shadow-xs"
-                                title="Xóa cấu hình ghi đè trong DB, quay lại mặc định .env"
+                                title={t.resetDesc}
                               >
                                 <RotateCcw size={13} />
                               </button>
@@ -357,11 +434,8 @@ export default function ApiKeysPage() {
           <div className="space-y-6">
             <div className="flex justify-between items-center bg-white p-6 rounded-xl border border-zinc-200 shadow-sm">
               <div>
-                <h3 className="text-lg font-bold text-zinc-950">API Keys Bên Thứ Ba</h3>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Cấp quyền truy cập API an toàn cho hệ thống CRM, ERP, Đơn vị vận chuyển hoặc Đối
-                  tác đồng bộ dữ liệu.
-                </p>
+                <h3 className="text-lg font-bold text-zinc-950">{t.externalTitle}</h3>
+                <p className="text-xs text-zinc-500 mt-1">{t.externalDesc}</p>
               </div>
               <HasPermission do="write:settings">
                 <button
@@ -369,7 +443,7 @@ export default function ApiKeysPage() {
                   className="flex items-center gap-2 bg-black hover:bg-zinc-800 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors shadow-sm"
                 >
                   <Plus size={16} />
-                  <span>Tạo API Key đối tác</span>
+                  <span>{t.createBtn}</span>
                 </button>
               </HasPermission>
             </div>
@@ -379,23 +453,21 @@ export default function ApiKeysPage() {
               {externalKeys.length === 0 ? (
                 <div className="p-12 text-center text-zinc-500">
                   <Key className="w-12 h-12 mx-auto text-zinc-300 mb-3" />
-                  <p className="font-medium text-sm">Chưa có API Key đối tác nào được sinh ra</p>
-                  <p className="text-xs text-zinc-400 mt-1">
-                    Nhấp vào nút Tạo API Key để khởi động kết nối mới
-                  </p>
+                  <p className="font-medium text-sm">{t.emptyExternal}</p>
+                  <p className="text-xs text-zinc-400 mt-1">{t.emptyExternalDesc}</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
                       <tr className="bg-zinc-50 border-b border-zinc-200 text-zinc-700 font-bold">
-                        <th className="p-4">Tên Key / Đối tác</th>
-                        <th className="p-4">Prefix hiển thị</th>
-                        <th className="p-4">Scopes phân quyền</th>
-                        <th className="p-4">Thời hạn</th>
-                        <th className="p-4">Lần dùng cuối</th>
-                        <th className="p-4">Trạng thái</th>
-                        <th className="p-4 text-right">Thao tác</th>
+                        <th className="p-4">{t.tableName}</th>
+                        <th className="p-4">{t.tablePrefix}</th>
+                        <th className="p-4">{t.tableScopes}</th>
+                        <th className="p-4">{t.tableExpiry}</th>
+                        <th className="p-4">{t.tableLastUsed}</th>
+                        <th className="p-4">{t.tableStatus}</th>
+                        <th className="p-4 text-right">{t.tableActions}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-150">
@@ -421,13 +493,17 @@ export default function ApiKeysPage() {
                           </td>
                           <td className="p-4 text-xs text-zinc-600">
                             {key.expiresAt
-                              ? new Date(key.expiresAt).toLocaleDateString('vi-VN')
-                              : 'Vô thời hạn'}
+                              ? new Date(key.expiresAt).toLocaleDateString(
+                                  language === 'en' ? 'en-US' : 'vi-VN'
+                                )
+                              : t.unlimited}
                           </td>
                           <td className="p-4 text-xs text-zinc-600">
                             {key.lastUsedAt
-                              ? new Date(key.lastUsedAt).toLocaleString('vi-VN')
-                              : 'Chưa sử dụng'}
+                              ? new Date(key.lastUsedAt).toLocaleString(
+                                  language === 'en' ? 'en-US' : 'vi-VN'
+                                )
+                              : t.unused}
                           </td>
                           <td className="p-4">
                             <span
@@ -447,7 +523,7 @@ export default function ApiKeysPage() {
                                   onClick={() => handleRevokeKey(key.id)}
                                   className="px-3 py-1.5 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors text-xs font-semibold shadow-xs"
                                 >
-                                  Thu hồi (Revoke)
+                                  {t.revokeBtn}
                                 </button>
                               </HasPermission>
                             )}
@@ -467,7 +543,7 @@ export default function ApiKeysPage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
             <div className="bg-white rounded-xl max-w-2xl w-full border border-zinc-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
               <div className="p-6 border-b border-zinc-200 bg-zinc-50 flex justify-between items-center">
-                <h3 className="text-lg font-bold text-zinc-950">Khởi tạo API Key Đối tác mới</h3>
+                <h3 className="text-lg font-bold text-zinc-950">{t.modalTitle}</h3>
                 <button
                   onClick={() => {
                     setCreateModalOpen(false);
@@ -484,13 +560,13 @@ export default function ApiKeysPage() {
                 <form onSubmit={handleCreateExternalKey} className="p-6 space-y-6">
                   <div>
                     <label className="block text-sm font-bold text-zinc-800 mb-1">
-                      Tên định danh đối tác / mục đích sử dụng
+                      {t.modalLabelName}
                     </label>
                     <input
                       type="text"
                       value={newKeyName}
                       onChange={(e) => setNewKeyName(e.target.value)}
-                      placeholder="Ví dụ: Đơn vị Giao Hàng Nhanh (GHN), Sync Meilisearch..."
+                      placeholder={t.modalPlaceholderName}
                       className="w-full px-4 py-2 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent outline-none text-sm"
                       required
                     />
@@ -498,7 +574,7 @@ export default function ApiKeysPage() {
 
                   <div>
                     <label className="block text-sm font-bold text-zinc-800 mb-2">
-                      Phân quyền truy cập (Scopes)
+                      {t.modalLabelScopes}
                     </label>
                     <div className="space-y-2 border border-zinc-200 rounded-lg p-4 divide-y divide-zinc-100 max-h-56 overflow-y-auto">
                       {AVAILABLE_SCOPES.map((scope) => (
@@ -526,7 +602,7 @@ export default function ApiKeysPage() {
 
                   <div>
                     <label className="block text-sm font-bold text-zinc-800 mb-1">
-                      Thời hạn hết hạn (Bỏ trống nếu vô hạn)
+                      {t.modalLabelExpiry}
                     </label>
                     <input
                       type="date"
@@ -542,14 +618,14 @@ export default function ApiKeysPage() {
                       onClick={() => setCreateModalOpen(false)}
                       className="px-4 py-2 text-sm font-semibold border border-zinc-300 text-zinc-700 rounded-lg hover:bg-zinc-50 transition-colors"
                     >
-                      Hủy bỏ
+                      {t.modalCancel}
                     </button>
                     <button
                       type="submit"
                       disabled={creatingKey}
                       className="px-5 py-2 text-sm font-bold bg-black text-white rounded-lg hover:bg-zinc-800 disabled:opacity-50 transition-colors shadow-sm"
                     >
-                      {creatingKey ? 'Đang tạo key...' : 'Sinh API Key'}
+                      {creatingKey ? t.modalCreating : t.modalSubmit}
                     </button>
                   </div>
                 </form>
@@ -559,27 +635,21 @@ export default function ApiKeysPage() {
                   <div className="bg-amber-50 border border-amber-200 p-4 rounded-lg flex items-start gap-3">
                     <AlertTriangle className="text-amber-500 w-5 h-5 flex-shrink-0 mt-0.5" />
                     <div>
-                      <h4 className="text-sm font-bold text-amber-800">
-                        CẢNH BÁO AN TOÀN QUAN TRỌNG
-                      </h4>
-                      <p className="text-xs text-amber-700 mt-1">
-                        Hãy sao chép và lưu trữ API Key này ngay lập tức. Vì lý do bảo mật,{' '}
-                        <strong>bạn sẽ không thể xem lại khóa này một lần nào nữa</strong> sau khi
-                        đóng cửa sổ này.
-                      </p>
+                      <h4 className="text-sm font-bold text-amber-800">{t.safetyTitle}</h4>
+                      <p className="text-xs text-amber-700 mt-1">{t.safetyDesc}</p>
                     </div>
                   </div>
 
                   <div>
                     <span className="text-xs font-bold text-zinc-500 uppercase block mb-1">
-                      API Key của {newlyCreatedKey.name}:
+                      {t.newKeyLabel.replace('{name}', newlyCreatedKey.name)}
                     </span>
                     <div className="flex items-center gap-2 bg-zinc-900 text-zinc-50 p-4 rounded-lg font-mono text-sm break-all select-all relative overflow-hidden">
                       <span className="flex-1">{newlyCreatedKey.apiKey}</span>
                       <button
                         onClick={() => copyToClipboard(newlyCreatedKey.apiKey)}
                         className="p-2 bg-zinc-800 hover:bg-zinc-700 rounded-md transition-colors text-zinc-300 hover:text-white"
-                        title="Sao chép"
+                        title="Copy"
                       >
                         {copied ? (
                           <Check size={16} className="text-emerald-400" />
@@ -599,7 +669,7 @@ export default function ApiKeysPage() {
                       }}
                       className="px-6 py-2.5 bg-black hover:bg-zinc-800 text-white font-bold rounded-lg text-sm transition-colors shadow-sm"
                     >
-                      Tôi đã sao chép khóa, Đóng lại
+                      {t.modalClose}
                     </button>
                   </div>
                 </div>

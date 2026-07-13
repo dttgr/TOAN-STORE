@@ -4,8 +4,12 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminLayout from '@/components/admin/AdminLayout';
 import Link from 'next/link';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function NewGiftCardPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.giftCards;
+
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -39,11 +43,11 @@ export default function NewGiftCardPage() {
       if (response.ok) {
         router.push('/admin/gift-cards');
       } else {
-        setError('Failed to create gift card');
+        setError(t.newErrCreate);
       }
     } catch (err) {
       console.error('Error creating gift card:', err);
-      setError('Error creating gift card');
+      setError(t.newErrGeneral);
     } finally {
       setLoading(false);
     }
@@ -54,9 +58,9 @@ export default function NewGiftCardPage() {
       <div className="max-w-2xl">
         <div className="mb-6">
           <Link href="/admin/gift-cards" className="text-zinc-600 hover:text-zinc-900">
-            ← Quay lại
+            {t.newBackLink}
           </Link>
-          <h1 className="text-3xl font-bold text-zinc-900 mt-2">Tạo Gift Card Mới</h1>
+          <h1 className="text-3xl font-bold text-zinc-900 mt-2">{t.newTitle}</h1>
         </div>
 
         <div className="bg-white rounded-lg shadow p-6">
@@ -68,35 +72,41 @@ export default function NewGiftCardPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Số thẻ</label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">
+                {t.newLabelNumber}
+              </label>
               <input
                 type="text"
                 name="card_number"
                 value={formData.card_number}
                 onChange={handleChange}
                 maxLength={16}
-                placeholder="16 chữ số"
+                placeholder={t.newPlaceholderNumber}
                 required
                 className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">PIN</label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">
+                {t.newLabelPin}
+              </label>
               <input
                 type="text"
                 name="pin"
                 value={formData.pin}
                 onChange={handleChange}
                 maxLength={4}
-                placeholder="4 chữ số"
+                placeholder={t.newPlaceholderPin}
                 required
                 className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Giá trị</label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">
+                {t.newLabelValue}
+              </label>
               <input
                 type="number"
                 name="initial_balance"
@@ -110,7 +120,9 @@ export default function NewGiftCardPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Hết hạn</label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">
+                {t.newLabelExpires}
+              </label>
               <input
                 type="date"
                 name="expires_at"
@@ -125,7 +137,7 @@ export default function NewGiftCardPage() {
               disabled={loading}
               className="w-full bg-black text-white py-3 rounded-lg font-bold hover:bg-gray-900 transition disabled:bg-gray-400"
             >
-              {loading ? 'Đang xử lý...' : 'Tạo Thẻ'}
+              {loading ? t.newBtnProcessing : t.newBtnSubmit}
             </button>
           </form>
         </div>

@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
+import { invalidateCache } from '@/lib/redis/cache';
 
 /**
  * API Quản lý cấu hình toàn hệ thống (Site Settings) - Admin.
@@ -41,28 +42,30 @@ export async function POST(request: NextRequest) {
 
     if (existing) {
       await db.update(siteSettings).set({ value, description }).where(eq(siteSettings.key, key));
+      await invalidateCache('settings:' + key).catch(() => undefined);
 
       // Log action
       await logAdminAction(
         admin.userId,
         'UPDATE_SETTING',
         'site_settings',
-        key,
-        existing.value,
-        value,
+        existing.id,
+        { [key]: existing.value },
+        { [key]: value },
         request
       );
     } else {
-      await db.insert(siteSettings).values({ key, value, description });
+      const [insertResult] = await db.insert(siteSettings).values({ key, value, description });
+      await invalidateCache('settings:' + key).catch(() => undefined);
 
       // Log action
       await logAdminAction(
         admin.userId,
         'CREATE_SETTING',
         'site_settings',
-        key,
+        insertResult.insertId,
         null,
-        value,
+        { [key]: value },
         request
       );
     }
@@ -92,27 +95,29 @@ export async function PUT(request: NextRequest) {
         // Only log and update if value changed
         if (JSON.stringify(existing.value) !== JSON.stringify(value)) {
           await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key));
+          await invalidateCache('settings:' + key).catch(() => undefined);
 
           await logAdminAction(
             admin.userId,
             'UPDATE_SETTING',
             'site_settings',
-            key,
-            existing.value,
-            value,
+            existing.id,
+            { [key]: existing.value },
+            { [key]: value },
             request
           );
         }
       } else {
-        await db.insert(siteSettings).values({ key, value });
+        const [insertResult] = await db.insert(siteSettings).values({ key, value });
+        await invalidateCache('settings:' + key).catch(() => undefined);
 
         await logAdminAction(
           admin.userId,
           'CREATE_SETTING',
           'site_settings',
-          key,
+          insertResult.insertId,
           null,
-          value,
+          { [key]: value },
           request
         );
       }

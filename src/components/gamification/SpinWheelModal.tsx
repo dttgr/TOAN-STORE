@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Gift, X, Sparkles, Trophy, LogIn } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -21,6 +21,7 @@ export default function SpinWheelModal() {
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [prizeResult, setPrizeResult] = useState<any>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     // Show modal once per session after 3 seconds
@@ -32,6 +33,72 @@ export default function SpinWheelModal() {
       return () => clearTimeout(timer);
     }
   }, []);
+
+  // Draw the wheel segments on canvas
+  useEffect(() => {
+    if (!isOpen) return;
+
+    // Wait a brief tick for the DOM/canvas to be fully mounted
+    const timer = setTimeout(() => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const width = canvas.width;
+      const height = canvas.height;
+      const radius = width / 2;
+      const centerX = width / 2;
+      const centerY = height / 2;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const numSegments = PRIZES.length;
+      const anglePerSegment = (2 * Math.PI) / numSegments;
+
+      for (let i = 0; i < numSegments; i++) {
+        // Start angle is aligned so segment 0 is centered at 12 o'clock
+        const startAngle = i * anglePerSegment - Math.PI / 2 - anglePerSegment / 2;
+        const endAngle = startAngle + anglePerSegment;
+
+        // Draw slice
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = COLORS[i % COLORS.length];
+        ctx.fill();
+
+        // Draw inner border/divider
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.2)'; // amber border line
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Draw text
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        const textAngle = startAngle + anglePerSegment / 2;
+        ctx.rotate(textAngle);
+
+        // Style text
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 16px "Outfit", "Inter", "Helvetica Neue", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        // Shadow for premium legibility
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetX = 1;
+        ctx.shadowOffsetY = 1;
+
+        ctx.fillText(PRIZES[i], radius - 20, 0);
+        ctx.restore();
+      }
+    }, 50);
+
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
   const handleClose = () => {
     sessionStorage.setItem('toan_store_spin_wheel_seen', 'true');
@@ -52,7 +119,11 @@ export default function SpinWheelModal() {
         const targetIdx = json.data.prizeIndex;
         // Calculate degrees: 360 / 6 segments = 60 deg per segment
         const segmentDeg = 360 / PRIZES.length;
-        const targetDeg = 360 * 5 + (PRIZES.length - targetIdx) * segmentDeg - segmentDeg / 2;
+
+        // Accumulate rotation so multiple spins spin forward instead of resetting
+        const currentRotationBase = Math.floor(rotation / 360) * 360;
+        const targetDeg =
+          currentRotationBase + 360 * 5 + (PRIZES.length - targetIdx) * segmentDeg - segmentDeg / 2;
 
         setRotation(targetDeg);
 
@@ -94,28 +165,26 @@ export default function SpinWheelModal() {
 
           {/* Canvas Wheel Container */}
           <div
-            className="w-full h-full rounded-full border-4 border-amber-400 shadow-2xl relative overflow-hidden transition-transform ease-out"
+            onClick={user && !spinning && !prizeResult ? handleSpin : undefined}
+            className={`w-full h-full rounded-full border-4 border-amber-400 shadow-2xl relative overflow-hidden ${user && !spinning && !prizeResult ? 'cursor-pointer hover:brightness-110 active:scale-[0.99] transition-all' : ''}`}
             style={{
               transform: `rotate(${rotation}deg)`,
-              transitionDuration: spinning ? '4s' : '0s',
+              transition: spinning ? 'transform 4s cubic-bezier(0.15, 0.85, 0.25, 1)' : 'none',
+              willChange: 'transform',
             }}
           >
-            {PRIZES.map((prize, idx) => {
-              const deg = (360 / PRIZES.length) * idx;
-              return (
-                <div
-                  key={idx}
-                  className="absolute w-full h-full top-0 left-0 origin-center flex items-start justify-center pt-3 text-xs font-bold text-white uppercase tracking-tighter"
-                  style={{
-                    transform: `rotate(${deg}deg)`,
-                    backgroundColor: COLORS[idx % COLORS.length],
-                    clipPath: 'polygon(50% 50%, 21.13% 0, 78.87% 0)',
-                  }}
-                >
-                  <span className="mt-2 text-[10px] drop-shadow-md">{prize}</span>
-                </div>
-              );
-            })}
+            <canvas ref={canvasRef} width={512} height={512} className="w-full h-full" />
+          </div>
+
+          {/* Center Hub */}
+          <div
+            onClick={user && !spinning && !prizeResult ? handleSpin : undefined}
+            className={`absolute z-30 w-12 h-12 bg-gradient-to-b from-amber-300 to-amber-500 rounded-full border-4 border-zinc-950 flex flex-col items-center justify-center shadow-lg transition-transform ${user && !spinning && !prizeResult ? 'cursor-pointer hover:scale-110 active:scale-95' : ''}`}
+          >
+            <span className="text-[8px] font-black text-black leading-none uppercase tracking-tighter">
+              SPIN
+            </span>
+            <div className="w-1.5 h-1.5 bg-zinc-950 rounded-full mt-0.5 animate-pulse"></div>
           </div>
         </div>
 

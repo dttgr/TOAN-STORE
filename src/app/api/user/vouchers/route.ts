@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { vouchers as vouchersTable } from '@/lib/db/schema';
-import { eq, and, sql, isNull, desc } from 'drizzle-orm';
+import { eq, and, isNull, desc, or, lte, gt } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
@@ -29,8 +29,8 @@ export async function GET(request: NextRequest) {
         and(
           eq(vouchersTable.recipientUserId, Number(auth.userId)),
           eq(vouchersTable.status, 'active'),
-          sql`(${vouchersTable.validFrom} IS NULL OR ${vouchersTable.validFrom} <= NOW())`,
-          sql`(${vouchersTable.validUntil} IS NULL OR ${vouchersTable.validUntil} > NOW())`,
+          or(isNull(vouchersTable.validFrom), lte(vouchersTable.validFrom, new Date())),
+          or(isNull(vouchersTable.validUntil), gt(vouchersTable.validUntil, new Date())),
           isNull(vouchersTable.deletedAt)
         )
       )

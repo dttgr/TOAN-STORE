@@ -7,6 +7,7 @@ import { Order } from '@/types/auth'; // Ensure this type exists or adjust impor
 import { Button } from '@/components/ui/Button';
 import { CheckCircle, Facebook, Twitter, CreditCard, Printer } from 'lucide-react';
 import { formatCurrency, formatDate } from '@/lib/utils/date-utils';
+import PaymentQRCode from '@/components/checkout/PaymentQRCode';
 
 function OrderSuccessContent() {
   const searchParams = useSearchParams();
@@ -18,6 +19,8 @@ function OrderSuccessContent() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [siteSettings, setSiteSettings] = useState<any>(null);
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
 
   useEffect(() => {
     fetch('/api/site-data')
@@ -42,18 +45,20 @@ function OrderSuccessContent() {
           return;
         }
 
-        let phone = searchParams?.get('phone') || '';
-        let email = searchParams?.get('email') || '';
+        let phoneVal = searchParams?.get('phone') || '';
+        let emailVal = searchParams?.get('email') || '';
         if (typeof window !== 'undefined') {
-          if (!phone && orderNumber)
-            phone = sessionStorage.getItem(`guest_order_phone_${orderNumber}`) || '';
-          if (!email && orderNumber)
-            email = sessionStorage.getItem(`guest_order_email_${orderNumber}`) || '';
+          if (!phoneVal && orderNumber)
+            phoneVal = sessionStorage.getItem(`guest_order_phone_${orderNumber}`) || '';
+          if (!emailVal && orderNumber)
+            emailVal = sessionStorage.getItem(`guest_order_email_${orderNumber}`) || '';
         }
+        setPhone(phoneVal);
+        setEmail(emailVal);
 
         const queryParams = new URLSearchParams();
-        if (phone) queryParams.set('phone', phone);
-        if (email) queryParams.set('email', email);
+        if (phoneVal) queryParams.set('phone', phoneVal);
+        if (emailVal) queryParams.set('email', emailVal);
 
         const fetchUrl = `/api/orders/${orderNumber}${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
         let response = await fetch(fetchUrl);
@@ -352,55 +357,77 @@ function OrderSuccessContent() {
 
           {/* Bank transfer auto-confirmation */}
           {isBankTransferPayment && (
-            <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6 mb-8">
+            <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-6 mb-8 text-left">
               <h3 className="font-helvetica-medium text-lg mb-3 flex items-center gap-2">
                 <CreditCard className="w-5 h-5" />
-                Chờ SePay Tự Xác Nhận
+                Thông tin thanh toán chuyển khoản
               </h3>
               <p className="text-sm text-gray-700 mb-4">
-                Bạn không cần gửi bill hay nhập số tiền đã chuyển. SePay sẽ tự đối soát giao dịch
-                theo mã đơn hàng trong nội dung chuyển khoản và cập nhật trạng thái khi ngân hàng
-                ghi nhận tiền.
+                Bạn không cần gửi bill hay nhập số tiền đã chuyển. Quét mã QR dưới đây hoặc chuyển
+                khoản theo thông tin. SePay sẽ tự động đối soát giao dịch và cập nhật trạng thái khi
+                ngân hàng ghi nhận tiền.
               </p>
-              <Link href={`/orders/${orderNumber}`}>
-                <Button variant="outline" className="rounded-full border-gray-300 text-gray-700">
-                  Xem trạng thái thanh toán
-                </Button>
-              </Link>
+
+              <div className="mb-6 max-w-sm mx-auto bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+                <PaymentQRCode amount={orderData.totalAmount} description={orderData.orderNumber} />
+              </div>
+
+              <div className="flex justify-center">
+                <Link href={`/orders/${orderNumber}`}>
+                  <Button variant="outline" className="rounded-full border-gray-300 text-gray-700">
+                    Xem trạng thái thanh toán
+                  </Button>
+                </Link>
+              </div>
             </div>
           )}
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row justify-center gap-4 mb-8">
-            <Link href={`/orders/${orderNumber}`}>
-              <Button className="rounded-full">Xem chi tiết đơn hàng</Button>
-            </Link>
-            <Link href="/orders">
-              <Button
-                variant="outline"
-                className="rounded-full border-gray-300 text-gray-700 hover:bg-gray-50"
-              >
-                Xem tất cả đơn hàng
-              </Button>
-            </Link>
-            <Link href={`/orders/${orderNumber}`}>
-              <Button
-                variant="outline"
-                className="rounded-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center gap-2"
-              >
-                <Printer className="w-4 h-4" />
-                In hóa đơn
-              </Button>
-            </Link>
-            <Link href="/">
-              <Button
-                variant="outline"
-                className="rounded-full border-gray-300 text-gray-700 hover:bg-gray-50"
-              >
-                Tiếp tục mua sắm
-              </Button>
-            </Link>
-          </div>
+          {(() => {
+            const detailsParams = new URLSearchParams();
+            if (phone) detailsParams.set('phone', phone);
+            if (email) detailsParams.set('email', email);
+            const detailsUrl = `/orders/${orderNumber}${detailsParams.toString() ? `?${detailsParams.toString()}` : ''}`;
+
+            const printParams = new URLSearchParams();
+            printParams.set('print', 'true');
+            if (phone) printParams.set('phone', phone);
+            if (email) printParams.set('email', email);
+            const printUrl = `/orders/${orderNumber}?${printParams.toString()}`;
+
+            return (
+              <div className="flex flex-col sm:flex-row justify-center items-center gap-4 mb-8 max-w-lg mx-auto w-full px-4">
+                <Link href={detailsUrl} className="w-full sm:w-auto">
+                  <Button className="w-full rounded-full">Xem chi tiết đơn hàng</Button>
+                </Link>
+                <Link href="/orders" className="w-full sm:w-auto">
+                  <Button
+                    variant="outline"
+                    className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-50"
+                  >
+                    Xem tất cả đơn hàng
+                  </Button>
+                </Link>
+                <Link href={printUrl} className="w-full sm:w-auto">
+                  <Button
+                    variant="outline"
+                    className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-2"
+                  >
+                    <Printer className="w-4 h-4" />
+                    In hóa đơn
+                  </Button>
+                </Link>
+                <Link href="/" className="w-full sm:w-auto">
+                  <Button
+                    variant="outline"
+                    className="w-full rounded-full border-gray-300 text-gray-700 hover:bg-gray-50"
+                  >
+                    Tiếp tục mua sắm
+                  </Button>
+                </Link>
+              </div>
+            );
+          })()}
 
           {/* Additional Info */}
           <div className="bg-zinc-50 rounded-lg p-6">
@@ -415,7 +442,8 @@ function OrderSuccessContent() {
                 </span>
                 {siteSettings ? (
                   <span className="font-medium text-zinc-950">
-                    {siteSettings.store_phone} ({siteSettings.store_working_hours})
+                    {siteSettings.store_phone} (
+                    {siteSettings.store_working_hours || 'Thứ 2 - Chủ Nhật: 8:00 - 22:00'})
                   </span>
                 ) : (
                   <span className="inline-block h-3.5 bg-gray-200 rounded w-52 animate-pulse" />

@@ -4,7 +4,7 @@ import { pointTransactions, users } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
-import { eq, desc, sql } from 'drizzle-orm';
+import { eq, desc, sql, or, and, like } from 'drizzle-orm';
 
 async function ensureTableExist() {
   try {
@@ -35,6 +35,12 @@ export async function GET(req: NextRequest) {
     const mode = searchParams.get('mode');
 
     if (mode === 'users') {
+      const search = searchParams.get('search');
+      const filters = [];
+      if (search) {
+        filters.push(or(like(users.fullName, `%${search}%`), like(users.email, `%${search}%`))!);
+      }
+
       const customerList = await db
         .select({
           id: users.id,
@@ -46,6 +52,7 @@ export async function GET(req: NextRequest) {
           membershipTier: users.membershipTier,
         })
         .from(users)
+        .where(filters.length > 0 ? and(...filters) : undefined)
         .limit(100);
       return ResponseWrapper.success(customerList);
     }

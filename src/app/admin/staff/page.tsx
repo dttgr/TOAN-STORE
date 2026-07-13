@@ -7,6 +7,7 @@ import AuditLogModal from '@/components/admin/AuditLogModal';
 import { History, UserPlus, ToggleLeft, ToggleRight, Plus, Eye, Edit, Trash2 } from 'lucide-react';
 import TableSkeleton from '@/components/admin/TableSkeleton';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface AdminUser {
   id: number;
@@ -27,6 +28,9 @@ interface Role {
 }
 
 export default function AdminsPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.staff;
+
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
@@ -98,15 +102,15 @@ export default function AdminsPage() {
 
       const data = await response.json();
       if (response.ok) {
-        toast.success(editingAdmin ? 'Cập nhật nhân viên thành công' : 'Đã tạo nhân viên mới');
+        toast.success(editingAdmin ? t.toastUpdateSuccess : t.toastCreateSuccess);
         handleCloseModal();
         fetchData();
       } else {
-        toast.error(data.message || 'Lỗi khi lưu');
+        toast.error(data.message || t.toastSaveFail);
       }
     } catch (error) {
       console.error('Error saving admin:', error);
-      toast.error('Lỗi khi kết nối');
+      toast.error(t.toastConnFail);
     }
   };
 
@@ -121,7 +125,7 @@ export default function AdminsPage() {
       if (response.ok) {
         fetchData();
       } else {
-        alert('Lỗi khi cập nhật nhân viên');
+        alert(t.toastUpdateFail);
       }
     } catch (error) {
       console.error('Error updating admin:', error);
@@ -133,8 +137,8 @@ export default function AdminsPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Nhân viên</h1>
-            <p className="mt-1 text-sm text-zinc-500">Phân quyền và quản lý tài khoản quản trị</p>
+            <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
+            <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
           </div>
           <HasPermission do="write:staff">
             <button
@@ -142,7 +146,7 @@ export default function AdminsPage() {
               className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
             >
               <UserPlus className="w-5 h-5" />
-              Thêm nhân viên mới
+              {t.btnAddNew}
             </button>
           </HasPermission>
         </div>
@@ -155,22 +159,22 @@ export default function AdminsPage() {
               <thead className="bg-zinc-50/50">
                 <tr>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Nhân viên
+                    {t.colStaff}
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Username
+                    {t.colUsername}
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Vai trò
+                    {t.colRole}
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    2FA
+                    {t.col2fa}
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Trạng thái
+                    {t.colStatus}
                   </th>
                   <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    Hành động
+                    {t.colActions}
                   </th>
                 </tr>
               </thead>
@@ -187,7 +191,11 @@ export default function AdminsPage() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <HasPermission
                         do="write:staff"
-                        fallback={<span className="text-sm text-gray-600">{admin.roleName}</span>}
+                        fallback={
+                          <span className="text-sm text-gray-600">
+                            {admin.roleName || t.statusNotAssigned}
+                          </span>
+                        }
                       >
                         <select
                           value={admin.roleId || ''}
@@ -196,7 +204,7 @@ export default function AdminsPage() {
                           }
                           className="text-sm border border-zinc-200 rounded px-2 py-1 outline-none focus:ring-2 focus:ring-black"
                         >
-                          <option value="">Chưa gán</option>
+                          <option value="">{t.statusNotAssigned}</option>
                           {roles.map((role) => (
                             <option key={role.id} value={role.id}>
                               {role.name}
@@ -233,7 +241,7 @@ export default function AdminsPage() {
                               : 'bg-zinc-50 text-zinc-700 border-zinc-200'
                           }`}
                         >
-                          {admin.isActive ? 'Hoạt động' : 'Tạm khóa'}
+                          {admin.isActive ? t.statusActive : t.statusSuspended}
                         </button>
                       </HasPermission>
                     </td>
@@ -261,7 +269,7 @@ export default function AdminsPage() {
                                   ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
                                   : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                               }`}
-                              title={admin.isActive ? 'Tạm khóa' : 'Kích hoạt'}
+                              title={t.tooltipToggleStatus}
                             >
                               {admin.isActive ? (
                                 <ToggleRight className="w-4 h-4" />
@@ -275,7 +283,7 @@ export default function AdminsPage() {
                             <button
                               onClick={() => openLogs(admin.id, admin.fullName)}
                               className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                              title="Nhật ký thay đổi"
+                              title={t.tooltipHistory}
                             >
                               <History className="w-4 h-4" />
                             </button>
@@ -285,7 +293,7 @@ export default function AdminsPage() {
                             <button
                               onClick={() => setShowAddModal(true)}
                               className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
-                              title="Tạo nhân viên mới"
+                              title={t.tooltipAddNew}
                             >
                               <Plus className="w-4 h-4" />
                             </button>
@@ -297,11 +305,15 @@ export default function AdminsPage() {
                           <button
                             onClick={() => {
                               toast.success(
-                                `Họ tên: ${admin.fullName}\nEmail: ${admin.email}\nUsername: ${admin.username}\nVai trò: ${admin.roleName || 'Chưa gán'}`
+                                t.detailToastText
+                                  .replace('{fullName}', admin.fullName)
+                                  .replace('{email}', admin.email)
+                                  .replace('{username}', admin.username)
+                                  .replace('{roleName}', admin.roleName || t.statusNotAssigned)
                               );
                             }}
                             className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
-                            title="Xem chi tiết"
+                            title={t.tooltipDetails}
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -320,7 +332,7 @@ export default function AdminsPage() {
                                 setShowAddModal(true);
                               }}
                               className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
-                              title="Chỉnh sửa"
+                              title={t.tooltipEdit}
                             >
                               <Edit className="w-4 h-4" />
                             </button>
@@ -329,17 +341,17 @@ export default function AdminsPage() {
                           <HasPermission do="delete:staff">
                             <button
                               onClick={async () => {
-                                if (!confirm('Xóa nhân viên này?')) return;
+                                if (!confirm(t.toastConfirmDelete)) return;
                                 try {
                                   await fetch(`/api/admin/staff/${admin.id}`, { method: 'DELETE' });
                                   fetchData();
                                 } catch (error) {
                                   console.error('Error deleting admin:', error);
-                                  toast.error('Lỗi khi xóa');
+                                  toast.error(t.toastDeleteFail);
                                 }
                               }}
                               className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
-                              title="Xóa nhân viên"
+                              title={t.tooltipDelete}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -360,41 +372,47 @@ export default function AdminsPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
             <h2 className="text-xl font-bold mb-4">
-              {editingAdmin ? 'Chỉnh sửa tài khoản Nhân viên' : 'Tạo tài khoản Nhân viên'}
+              {editingAdmin ? t.modalEditTitle : t.modalAddTitle}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-1">Họ tên</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-1">
+                  {t.labelFullName}
+                </label>
                 <input
                   type="text"
                   required
                   value={newAdmin.fullName}
                   onChange={(e) => setNewAdmin({ ...newAdmin, fullName: e.target.value })}
                   className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all"
-                  placeholder="Nguyễn Văn A"
+                  placeholder={t.placeholderFullName}
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700 mb-1">Username</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
+                    {t.labelUsername}
+                  </label>
                   <input
                     type="text"
                     required
                     value={newAdmin.username}
                     onChange={(e) => setNewAdmin({ ...newAdmin, username: e.target.value })}
                     className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all"
-                    placeholder="admin_pro"
+                    placeholder={t.placeholderUsername}
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700 mb-1">Vai trò</label>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
+                    {t.labelRole}
+                  </label>
                   <select
                     required
                     value={newAdmin.roleId}
                     onChange={(e) => setNewAdmin({ ...newAdmin, roleId: e.target.value })}
                     className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all"
                   >
-                    <option value="">Chọn vai trò</option>
+                    <option value="">{t.placeholderRole}</option>
                     {roles.map((role) => (
                       <option key={role.id} value={role.id}>
                         {role.name}
@@ -404,19 +422,21 @@ export default function AdminsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-1">Email</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-1">
+                  {t.labelEmail}
+                </label>
                 <input
                   type="email"
                   required
                   value={newAdmin.email}
                   onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })}
                   className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all"
-                  placeholder="admin@toanstore.com"
+                  placeholder={t.placeholderEmail}
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-1">
-                  Mật khẩu {editingAdmin && '(để trống nếu không đổi)'}
+                  {t.labelPassword} {editingAdmin && t.labelPasswordHint}
                 </label>
                 <input
                   type="password"
@@ -424,7 +444,7 @@ export default function AdminsPage() {
                   value={newAdmin.password}
                   onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
                   className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all"
-                  placeholder={editingAdmin ? '••••••••' : 'Nhập mật khẩu'}
+                  placeholder={editingAdmin ? t.placeholderPasswordEdit : t.placeholderPassword}
                 />
               </div>
               <div className="flex gap-3 pt-4">
@@ -433,13 +453,13 @@ export default function AdminsPage() {
                   onClick={handleCloseModal}
                   className="flex-1 px-6 py-3 border border-zinc-200 rounded-xl font-bold text-zinc-600 hover:bg-zinc-50 transition-colors"
                 >
-                  Hủy
+                  {t.btnCancel}
                 </button>
                 <button
                   type="submit"
                   className="flex-1 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
                 >
-                  {editingAdmin ? 'Lưu thay đổi' : 'Tạo tài khoản'}
+                  {editingAdmin ? t.btnSubmitSave : t.btnSubmitCreate}
                 </button>
               </div>
             </form>
@@ -452,7 +472,7 @@ export default function AdminsPage() {
         onClose={() => setLogModal({ ...logModal, isOpen: false })}
         entityType="admin_users"
         entityId={logModal.staffId || ''}
-        title={`Lịch sử nhân viên: ${logModal.staffName}`}
+        title={t.tooltipHistory + ': ' + logModal.staffName}
       />
     </AdminLayout>
   );

@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface PurchaseOrder {
   id: number;
@@ -29,6 +30,9 @@ interface PurchaseOrder {
 }
 
 export default function PurchaseOrdersPage() {
+  const { t: globalT } = useLanguage();
+  const t = globalT.admin.purchaseOrders;
+
   const [list, setList] = useState<PurchaseOrder[]>([]);
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [productsList, setProductsList] = useState<any[]>([]);
@@ -59,7 +63,7 @@ export default function PurchaseOrdersPage() {
       const data = await res.json();
       if (data.success) setList(data.data || []);
     } catch (err) {
-      toast.error('Lỗi tải danh sách đơn nhập hàng');
+      toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
     }
@@ -111,11 +115,11 @@ export default function PurchaseOrdersPage() {
 
   const handleSavePO = async () => {
     if (!supplierId) {
-      toast.error('Vui lòng chọn Nhà cung cấp');
+      toast.error(t.toastSelectSupplier);
       return;
     }
     if (items.length === 0) {
-      toast.error('Vui lòng thêm ít nhất 1 sản phẩm nhập');
+      toast.error(t.toastAddProduct);
       return;
     }
 
@@ -131,22 +135,20 @@ export default function PurchaseOrdersPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Tạo đơn nhập hàng thành công!');
+        toast.success(t.toastCreateSuccess);
         setShowModal(false);
         fetchList();
       } else {
-        toast.error(data.message || 'Lỗi tạo đơn');
+        toast.error(data.message || t.toastCreateFail);
       }
     } catch (err) {
-      toast.error('Lỗi kết nối');
+      toast.error(t.toastConnectFail);
     }
   };
 
   const handleUpdateStatus = async (id: number, status: string) => {
     const isReceive = status === 'received';
-    const msg = isReceive
-      ? 'XÁC NHẬN NHẬP KHO: Số lượng hàng trong đơn sẽ được TỰ ĐỘNG CỘNG VÀO KHO HÀNG (Inventory). Bạn có chắc chắn không?'
-      : `Chuyển trạng thái đơn nhập sang "${status}"?`;
+    const msg = isReceive ? t.confirmReceive : t.confirmStatusChange.replace('{status}', status);
 
     if (!confirm(msg)) return;
 
@@ -158,17 +160,13 @@ export default function PurchaseOrdersPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success(
-          isReceive
-            ? '🎉 Đã xác nhận nhập kho và cộng số lượng tồn kho thành công!'
-            : 'Cập nhật trạng thái thành công'
-        );
+        toast.success(isReceive ? t.toastReceiveSuccess : t.toastStatusUpdateSuccess);
         fetchList();
       } else {
-        toast.error(data.message || 'Lỗi cập nhật');
+        toast.error(data.message || t.toastUpdateFail);
       }
     } catch (err) {
-      toast.error('Lỗi máy chủ');
+      toast.error(t.toastServerErr);
     }
   };
 
@@ -185,20 +183,15 @@ export default function PurchaseOrdersPage() {
               <ShoppingBag className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-zinc-900">
-                Quản Lý Đơn Nhập Hàng (Purchase Orders)
-              </h1>
-              <p className="text-xs text-zinc-500 mt-0.5">
-                Theo dõi quá trình nhập kho hàng hóa từ Nhà cung cấp. Tự động cộng kho khi nhận
-                hàng.
-              </p>
+              <h1 className="text-xl font-bold text-zinc-900">{t.title}</h1>
+              <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>
           <button
             onClick={handleOpenCreate}
             className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
           >
-            <Plus className="w-4 h-4" /> Tạo Đơn Nhập Hàng Mới
+            <Plus className="w-4 h-4" /> {t.createPo}
           </button>
         </div>
 
@@ -209,19 +202,17 @@ export default function PurchaseOrdersPage() {
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-black" />
             </div>
           ) : list.length === 0 ? (
-            <div className="text-center py-16 text-zinc-400 italic text-sm">
-              Chưa có đơn nhập hàng nào. Bấm nút phía trên để tạo đơn mới!
-            </div>
+            <div className="text-center py-16 text-zinc-400 italic text-sm">{t.noData}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-zinc-50 border-b border-zinc-100 text-xs font-bold text-zinc-500 uppercase tracking-wider">
                   <tr>
-                    <th className="p-4">Mã PO / Ngày tạo</th>
-                    <th className="p-4">Nhà cung cấp</th>
-                    <th className="p-4">Tổng tiền nhập</th>
-                    <th className="p-4">Trạng thái</th>
-                    <th className="p-4 text-right">Hành động</th>
+                    <th className="p-4">{t.colPoNumberDate}</th>
+                    <th className="p-4">{t.colSupplier}</th>
+                    <th className="p-4">{t.colTotal}</th>
+                    <th className="p-4">{t.colStatus}</th>
+                    <th className="p-4 text-right">{t.colActions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
@@ -236,7 +227,7 @@ export default function PurchaseOrdersPage() {
                         </span>
                       </td>
                       <td className="p-4 font-bold text-zinc-800">
-                        {item.supplierName || `Suppler #${item.supplierId}`}
+                        {item.supplierName || `Supplier #${item.supplierId}`}
                       </td>
                       <td className="p-4 font-black text-emerald-600">
                         {formatCurrency(Number(item.totalAmount))}
@@ -255,16 +246,16 @@ export default function PurchaseOrdersPage() {
                         >
                           {item.status === 'received' ? (
                             <>
-                              <PackageCheck className="w-3.5 h-3.5" /> Đã Nhập Kho
+                              <PackageCheck className="w-3.5 h-3.5" /> {t.statusReceived}
                             </>
                           ) : item.status === 'shipping' ? (
                             <>
-                              <Clock className="w-3.5 h-3.5" /> Đang Giao Hàng
+                              <Clock className="w-3.5 h-3.5" /> {t.statusShipping}
                             </>
                           ) : item.status === 'cancelled' ? (
-                            'Đã Hủy'
+                            t.statusCancelled
                           ) : (
-                            'Đơn Nháp / Đã Gửi'
+                            t.statusDraftSent
                           )}
                         </span>
                       </td>
@@ -275,7 +266,7 @@ export default function PurchaseOrdersPage() {
                               onClick={() => handleUpdateStatus(item.id, 'received')}
                               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1 transition-all"
                             >
-                              <CheckCircle className="w-3.5 h-3.5" /> Nhập Kho
+                              <CheckCircle className="w-3.5 h-3.5" /> {t.btnReceive}
                             </button>
                           )}
                           <button
@@ -284,7 +275,7 @@ export default function PurchaseOrdersPage() {
                               setAuditOpen(true);
                             }}
                             className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 transition-all"
-                            title="Nhật ký"
+                            title={t.historyTooltip}
                           >
                             <History className="w-4 h-4" />
                           </button>
@@ -303,7 +294,7 @@ export default function PurchaseOrdersPage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
             <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center border-b pb-3">
-                <h2 className="text-lg font-bold text-zinc-900">Tạo Đơn Nhập Hàng Mới (PO)</h2>
+                <h2 className="text-lg font-bold text-zinc-900">{t.modalCreateTitle}</h2>
                 <button
                   onClick={() => setShowModal(false)}
                   className="text-zinc-400 hover:text-zinc-600"
@@ -314,7 +305,7 @@ export default function PurchaseOrdersPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Chọn Nhà Cung Cấp *
+                  {t.modalSelectSupplier}
                 </label>
                 <select
                   value={supplierId}
@@ -333,13 +324,13 @@ export default function PurchaseOrdersPage() {
               <div>
                 <div className="flex justify-between items-center mb-2">
                   <label className="block text-xs font-bold uppercase text-zinc-600">
-                    Danh sách sản phẩm nhập
+                    {t.modalProductList}
                   </label>
                   <button
                     onClick={handleAddItem}
                     className="text-xs text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1"
                   >
-                    <Plus className="w-3 h-3" /> Thêm dòng
+                    <Plus className="w-3 h-3" /> {t.modalAddRow}
                   </button>
                 </div>
 
@@ -347,9 +338,9 @@ export default function PurchaseOrdersPage() {
                   <table className="w-full text-left">
                     <thead className="bg-zinc-100 font-bold text-zinc-700 border-b border-zinc-200">
                       <tr>
-                        <th className="p-2.5">Sản phẩm / Variant</th>
-                        <th className="p-2.5 w-24">Số lượng</th>
-                        <th className="p-2.5 w-32">Giá vốn nhập (VND)</th>
+                        <th className="p-2.5">{t.tableProductVariant}</th>
+                        <th className="p-2.5 w-24">{t.tableQuantity}</th>
+                        <th className="p-2.5 w-32">{t.tableUnitCost}</th>
                         <th className="p-2.5 w-10"></th>
                       </tr>
                     </thead>
@@ -408,13 +399,13 @@ export default function PurchaseOrdersPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase text-zinc-600 mb-1">
-                  Ghi chú đơn nhập
+                  {t.modalNotes}
                 </label>
                 <textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   rows={2}
-                  placeholder="VD: Hàng về đợt 1 mùa thu..."
+                  placeholder={t.modalNotesPlaceholder}
                   className="w-full text-sm border border-zinc-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-black/10"
                 />
               </div>
@@ -424,13 +415,13 @@ export default function PurchaseOrdersPage() {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 border border-zinc-200 rounded-xl text-xs font-medium hover:bg-zinc-50"
                 >
-                  Hủy
+                  {t.btnCancel}
                 </button>
                 <button
                   onClick={handleSavePO}
                   className="px-5 py-2 bg-black text-white rounded-xl text-xs font-bold hover:bg-zinc-800"
                 >
-                  Xác Nhận Tạo PO
+                  {t.btnConfirm}
                 </button>
               </div>
             </div>
