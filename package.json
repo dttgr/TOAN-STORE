@@ -12,6 +12,7 @@
     "backup": "node scripts/backup-db.js",
     "migrate": "node scripts/migrate.js",
     "db:seed": "npx tsx scripts/seed.ts",
+    "db:setup": "node scripts/migrate.js && npx tsx src/scripts/seed-admin.ts && npx tsx scripts/seed.ts",
     "deploy": "node scripts/deploy.js",
     "format": "prettier --write .",
     "prepare": "husky",

@@ -8,9 +8,19 @@ import { getRedisConnection } from './redis';
 const CACHE_PREFIX = 'toan:';
 const DEFAULT_TTL = 3600; // 1 hour in seconds
 
+interface LocalCacheEntry {
+  value: any;
+  expiresAt: number;
+}
+const localCache = new Map<string, LocalCacheEntry>();
+
 function isCacheReady(): ReturnType<typeof getRedisConnection> | null {
-  const redis = getRedisConnection();
-  return redis.status === 'ready' ? redis : null;
+  try {
+    const redis = getRedisConnection();
+    return redis && redis.status === 'ready' ? redis : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -20,7 +30,16 @@ function isCacheReady(): ReturnType<typeof getRedisConnection> | null {
 export async function getCache<T>(key: string): Promise<T | null> {
   try {
     const redis = isCacheReady();
-    if (!redis) return null;
+    if (!redis) {
+      const entry = localCache.get(key);
+      if (entry) {
+        if (entry.expiresAt > Date.now()) {
+          return entry.value as T;
+        }
+        localCache.delete(key); // Hết hạn
+      }
+      return null;
+    }
 
     const data = await redis.get(CACHE_PREFIX + key);
     if (!data) return null;
@@ -41,7 +60,13 @@ export async function setCache(
 ): Promise<void> {
   try {
     const redis = isCacheReady();
-    if (!redis) return;
+    if (!redis) {
+      localCache.set(key, {
+        value: data,
+        expiresAt: Date.now() + ttlSeconds * 1000,
+      });
+      return;
+    }
 
     await redis.set(CACHE_PREFIX + key, JSON.stringify(data), 'EX', ttlSeconds);
   } catch (error) {
@@ -55,7 +80,10 @@ export async function setCache(
 export async function invalidateCache(key: string): Promise<void> {
   try {
     const redis = isCacheReady();
-    if (!redis) return;
+    if (!redis) {
+      localCache.delete(key);
+      return;
+    }
 
     await redis.del(CACHE_PREFIX + key);
   } catch (error) {
@@ -70,7 +98,15 @@ export async function invalidateCache(key: string): Promise<void> {
 export async function invalidateCachePattern(pattern: string): Promise<void> {
   try {
     const redis = isCacheReady();
-    if (!redis) return;
+    if (!redis) {
+      const regexPattern = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
+      for (const k of localCache.keys()) {
+        if (regexPattern.test(k)) {
+          localCache.delete(k);
+        }
+      }
+      return;
+    }
 
     const keys = await redis.keys(CACHE_PREFIX + pattern);
     if (keys.length > 0) {
@@ -80,6 +116,7 @@ export async function invalidateCachePattern(pattern: string): Promise<void> {
     console.error(`Cache Invalidate Pattern Error [${pattern}]:`, error);
   }
 }
+
 /**
  * Xóa Cache liên quan đến một Sản phẩm cụ thể.
  * Tự động xóa: Detail, List và Search Result.

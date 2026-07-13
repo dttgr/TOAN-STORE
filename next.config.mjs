@@ -82,6 +82,10 @@ const nextConfig = {
             value: 'DENY',
           },
           {
+            key: 'Content-Security-Policy',
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: res.cloudinary.com *.unsplash.com static.nike.com ext.same-assets.com ugc.same-assets.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' wss: ws: https://api.vnpayment.vn https://api.momo.vn; frame-src 'self'; object-src 'none';",
+          },
+          {
             key: 'X-Content-Type-Options',
             value: 'nosniff',
           },
