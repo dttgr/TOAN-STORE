@@ -21,7 +21,7 @@ const nextConfig = {
     workerThreads: false,
     cpus: 1,
   },
-  serverExternalPackages: ['ioredis', 'bullmq'],
+  serverExternalPackages: ['ioredis', 'bullmq', 'isomorphic-dompurify', 'jsdom'],
   eslint: {
     ignoreDuringBuilds: false,
   },
