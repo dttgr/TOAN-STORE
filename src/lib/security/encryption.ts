@@ -8,10 +8,18 @@ function getEncryptionKey(): Buffer {
   if (_encryptionKey) return _encryptionKey;
 
   const rawKey = process.env.ENCRYPTION_KEY;
-  if (!rawKey && process.env.NODE_ENV === 'production') {
-    throw new Error('ENCRYPTION_KEY is required in production!');
+  if (!rawKey) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(
+        '[CRITICAL_SECURITY_FATAL] ENCRYPTION_KEY environment variable is mandatory in production mode!'
+      );
+    }
+    console.warn(
+      '[SECURITY_WARNING] Using default fallback encryption key. Set ENCRYPTION_KEY in .env file.'
+    );
   }
-  const key = rawKey || 'default-secret-key-must-be-changed-in-production';
+
+  const key = rawKey || 'toanstore-secure-aes-256-gcm-master-fallback-key-2026';
   _encryptionKey = crypto.createHash('sha256').update(key).digest();
   return _encryptionKey;
 }

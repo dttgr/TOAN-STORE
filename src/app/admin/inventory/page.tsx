@@ -18,6 +18,7 @@ import {
   Globe,
   Sparkles,
   AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
@@ -87,6 +88,7 @@ export default function InventoryPage() {
     quantity: 0,
   });
   const [adding, setAdding] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     fetchInventory();
@@ -101,7 +103,7 @@ export default function InventoryPage() {
 
   const fetchWarehouses = async () => {
     try {
-      const response = await fetch('/api/admin/warehouses');
+      const response = await fetch(`/api/admin/warehouses?t=${Date.now()}`, { cache: 'no-store' });
       const data = await response.json();
       if (data.success) {
         setWarehouses(data.data);
@@ -116,24 +118,27 @@ export default function InventoryPage() {
 
   const fetchInventory = async () => {
     try {
+      setRefreshing(true);
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '20',
+        t: Date.now().toString(),
       });
       if (search) params.append('search', search);
 
-      const response = await fetch(`/api/admin/inventory?${params}`);
+      const response = await fetch(`/api/admin/inventory?${params}`, { cache: 'no-store' });
       const data = await response.json();
 
       if (data.success) {
         setInventory(data.data);
-        setTotalPages(data.pagination?.totalPages || 1);
+        setTotalPages(data.pagination.totalPages);
         setTotal(data.pagination?.total || 0);
       }
     } catch (error) {
       console.error('Error fetching inventory:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -326,6 +331,15 @@ export default function InventoryPage() {
             <p className="text-zinc-500 text-sm mt-1">{t.subtitle}</p>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={fetchInventory}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title="Làm mới dữ liệu"
+            >
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
             <Link
               href="/admin/inventory/logs"
               className="flex items-center gap-2 px-5 py-3 bg-white border border-zinc-200 text-zinc-900 rounded-xl hover:bg-zinc-50 transition-all font-bold shadow-sm"

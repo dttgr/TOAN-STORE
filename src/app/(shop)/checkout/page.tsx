@@ -388,12 +388,17 @@ export default function CheckoutPage() {
       const draft = JSON.parse(savedDraft) as {
         promoCode?: string;
         giftCardNumber?: string;
+        giftWrapping?: boolean;
       };
       if (draft.promoCode) {
         setVoucherCode(draft.promoCode);
       }
       if (draft.giftCardNumber) {
         setGiftCardNumber(draft.giftCardNumber);
+      }
+      // Restore gift wrapping selection from cart page (#10 fix)
+      if (draft.giftWrapping !== undefined) {
+        setGiftWrapping(draft.giftWrapping);
       }
     } catch {
       // Checkout can continue normally if the cart draft is unavailable.
@@ -576,7 +581,7 @@ export default function CheckoutPage() {
     }`;
 
   const onSubmit = async (values: z.infer<typeof checkoutSchema>) => {
-    if (!user) return toast.error('Vui lòng đăng nhập để đặt hàng');
+    if (loading) return;
     if (cartItems.length === 0) return toast.error('Giỏ hàng trống');
     if (!isPaymentMethodAvailable(values.paymentMethod as CheckoutPaymentMethod)) {
       form.setValue('paymentMethod', 'cod');
@@ -589,7 +594,7 @@ export default function CheckoutPage() {
       // 1. Create Order FIRST for Bank Transfer to get Order Number for SePay
       if (values.paymentMethod === 'bank' && !isPaid && !createdOrderNumber) {
         const orderData = {
-          userId: user.id,
+          userId: user ? user.id : null,
           items: cartItems.map((item) => ({
             productId: item.productId,
             productName: item.name,
@@ -665,7 +670,7 @@ export default function CheckoutPage() {
         initialPaymentStatus = 'pending_payment';
 
       const orderData = {
-        userId: user.id,
+        userId: user ? user.id : null,
         items: cartItems.map((item) => ({
           productId: item.productId,
           productName: item.name,

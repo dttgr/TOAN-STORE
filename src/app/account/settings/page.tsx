@@ -473,6 +473,18 @@ export default function AccountSettings() {
       const data = await response.json();
 
       if (response.ok) {
+        // Also synchronize to user_notification_preferences table
+        fetch('/api/user/notification-preferences', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            emailNotifications,
+            promoNotifications,
+            orderNotifications,
+            smsNotifications,
+            pushNotifications,
+          }),
+        }).catch(() => {});
         toast.success('Đã lưu thay đổi cài đặt');
         setMessage('Cập nhật cài đặt thành công!');
         setTimeout(() => {

@@ -717,6 +717,240 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Success' }
 
+  /api/admin/size-charts:
+    get:
+      tags: [Admin]
+      summary: List all size charts
+      security: [{ adminCookieAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+    post:
+      tags: [Admin]
+      summary: Create or update a size chart
+      security: [{ adminCookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [brand, chartData]
+              properties:
+                id: { type: integer, description: "Specify only to update" }
+                brand: { type: string }
+                category: { type: string, default: "shoes" }
+                gender: { type: string, enum: [men, women, unisex, kids], default: unisex }
+                chartData: { type: object }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '201': { description: Created }
+    delete:
+      tags: [Admin]
+      summary: Delete a size chart
+      security: [{ adminCookieAuth: [] }]
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+
+  /api/admin/suppliers:
+    get:
+      tags: [Admin]
+      summary: List all suppliers
+      security: [{ adminCookieAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+    post:
+      tags: [Admin]
+      summary: Create or update a supplier
+      security: [{ adminCookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, code]
+              properties:
+                id: { type: integer, description: "Specify only to update" }
+                name: { type: string }
+                code: { type: string }
+                contactName: { type: string }
+                email: { type: string }
+                phone: { type: string }
+                address: { type: string }
+                status: { type: string, enum: [active, inactive], default: active }
+                notes: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '201': { description: Created }
+    delete:
+      tags: [Admin]
+      summary: Delete a supplier
+      security: [{ adminCookieAuth: [] }]
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+
+  /api/admin/purchase-orders:
+    get:
+      tags: [Admin]
+      summary: List all purchase orders
+      security: [{ adminCookieAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+    post:
+      tags: [Admin]
+      summary: Create or update a purchase order
+      security: [{ adminCookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: integer, description: "Specify to update PO status" }
+                status: { type: string, enum: [draft, sent, shipping, received, cancelled] }
+                supplierId: { type: integer, description: "Required for create" }
+                expectedDelivery: { type: string, format: date-time }
+                notes: { type: string }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [productVariantId, quantity, unitCost]
+                    properties:
+                      productVariantId: { type: integer }
+                      quantity: { type: integer }
+                      unitCost: { type: number }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '201': { description: Created }
+    delete:
+      tags: [Admin]
+      summary: Delete a purchase order
+      security: [{ adminCookieAuth: [] }]
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+
+  /api/admin/loyalty:
+    get:
+      tags: [Admin]
+      summary: List points history or users points distribution
+      security: [{ adminCookieAuth: [] }]
+      parameters:
+        - { name: mode, in: query, schema: { type: string, enum: [users] } }
+        - { name: search, in: query, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+    post:
+      tags: [Admin]
+      summary: Manually adjust user points
+      security: [{ adminCookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, points]
+              properties:
+                userId: { type: integer }
+                points: { type: integer, description: "Points to add or subtract" }
+                type: { type: string, enum: [earn, redeem, bonus, adjust, expire] }
+                description: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+    delete:
+      tags: [Admin]
+      summary: Delete points transaction record
+      security: [{ adminCookieAuth: [] }]
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+
+  /api/admin/shipping/carriers:
+    get:
+      tags: [Admin]
+      summary: List all shipping carriers
+      security: [{ adminCookieAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+    post:
+      tags: [Admin]
+      summary: Create or update a shipping carrier
+      security: [{ adminCookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, code]
+              properties:
+                id: { type: integer, description: "Specify only to update" }
+                name: { type: string }
+                code: { type: string }
+                baseFee: { type: number }
+                freeShippingThreshold: { type: number }
+                estimatedDays: { type: string }
+                isActive: { type: boolean }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+        '201': { description: Created }
+    delete:
+      tags: [Admin]
+      summary: Delete a shipping carrier
+      security: [{ adminCookieAuth: [] }]
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200': { $ref: '#/components/responses/Success' }
+
+  /api/admin/shipments:
+    post:
+      tags: [Admin]
+      summary: Create shipment (Fulfillment)
+      security: [{ adminCookieAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId, items]
+              properties:
+                orderId: { type: integer }
+                warehouseId: { type: integer }
+                trackingCode: { type: string }
+                carrier: { type: string }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [orderItemId, quantity]
+                    properties:
+                      orderItemId: { type: integer }
+                      quantity: { type: integer }
+      responses:
+        '201':
+          description: Shipment created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    properties:
+                      shipmentId: { type: integer }
+
 # ═══════════════════════════════════════════
 # COMPONENTS
 # ═══════════════════════════════════════════

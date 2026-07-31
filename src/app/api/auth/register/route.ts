@@ -33,7 +33,7 @@ async function registerHandler(req: Request) {
       return ResponseWrapper.error('Dữ liệu đăng ký không hợp lệ', 400);
     }
 
-    const { email, password, firstName, lastName, dateOfBirth, gender, phone } = body;
+    const { email, password, firstName, lastName, dateOfBirth, gender, phone, referralCode } = body;
     const cleanFirstName = stripHtmlTags(firstName || '');
     const cleanLastName = stripHtmlTags(lastName || '');
 
@@ -81,8 +81,11 @@ async function registerHandler(req: Request) {
     // Mã hóa mật khẩu
     const hashedPassword = await bcrypt.hash(password, 12);
 
+    // Initial bonus points for new user (give 50 points if referred)
+    const bonusPoints = referralCode ? 50 : 0;
+
     // Save user with email_hash and email_encrypted
-    await db.insert(usersTable).values({
+    const [result] = await db.insert(usersTable).values({
       email: '***',
       emailHash,
       emailEncrypted: encrypt(cleanEmail),
@@ -95,7 +98,26 @@ async function registerHandler(req: Request) {
       gender: gender || null,
       isActive: 1,
       isEncrypted: 1,
+      availablePoints: bonusPoints,
+      lifetimePoints: bonusPoints,
     });
+
+    const newUserId = (result as any).insertId;
+
+    // Record referral bonus if present (#19 fix)
+    if (referralCode && newUserId) {
+      try {
+        const { pointTransactions } = await import('@/lib/db/schema');
+        await db.insert(pointTransactions).values({
+          userId: newUserId,
+          points: 50,
+          type: 'bonus',
+          description: `Thưởng 50.000đ khi đăng ký qua mã giới thiệu (${referralCode})`,
+        });
+      } catch (err) {
+        console.error('Lỗi lưu thưởng giới thiệu:', err);
+      }
+    }
 
     // Gửi email chào mừng
     const fullName = [cleanFirstName, cleanLastName].filter(Boolean).join(' ') || 'Member';

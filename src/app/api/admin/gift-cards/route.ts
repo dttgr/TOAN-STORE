@@ -1,20 +1,17 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { giftCards, giftCardTransactions } from '@/lib/db/schema';
-import { eq, desc, count, isNull } from 'drizzle-orm';
+import { eq, desc, count, isNull, like, or, and } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { encrypt, hashGiftCard } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Quản lý thẻ quà tặng (Gift Cards) - Admin.
- * Chức năng:
- * - GET: Liệt kê danh sách thẻ kèm Decrypted PIN phục vụ hỗ trợ khách hàng.
- * - POST: Phát hành thẻ mới (Mã hóa PIN và tạo log giao dịch khởi tạo).
- * Bảo mật: Yêu cầu quyền Admin cao cấp.
  */
-
 export async function GET(request: NextRequest) {
   try {
     const admin = await requirePermission('read:gift_cards');
@@ -25,12 +22,20 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const page = parseInt(searchParams.get('page') || '1');
     const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100);
+    const search = searchParams.get('search')?.trim();
     const offset = (page - 1) * limit;
+
+    const filters = [isNull(giftCards.deletedAt)];
+    if (search) {
+      filters.push(
+        or(like(giftCards.cardNumberLast4, `%${search}%`), like(giftCards.status, `%${search}%`))!
+      );
+    }
 
     const cards = await db
       .select()
       .from(giftCards)
-      .where(isNull(giftCards.deletedAt))
+      .where(and(...filters))
       .orderBy(desc(giftCards.createdAt))
       .limit(limit)
       .offset(offset);
@@ -49,7 +54,7 @@ export async function GET(request: NextRequest) {
     const [{ total }] = await db
       .select({ total: count() })
       .from(giftCards)
-      .where(isNull(giftCards.deletedAt));
+      .where(and(...filters));
 
     const pagination = {
       page,
@@ -81,7 +86,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const hashedPinEncoded = encrypt(pin); // Variable 'pin' is sensitive
+    const hashedPinEncoded = encrypt(pin);
     const cardNumberHash = hashGiftCard(card_number);
     const cardNumberLast4 = card_number.slice(-4);
 

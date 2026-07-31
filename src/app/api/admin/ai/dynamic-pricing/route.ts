@@ -27,12 +27,13 @@ async function dynamicPricingHandler(request: NextRequest) {
       return ResponseWrapper.error('Mã sản phẩm không hợp lệ', 400);
     }
 
-    // 2. Truy vấn chi tiết sản phẩm
+    // 2. Truy vấn chi tiết sản phẩm bao gồm cả giá vốn
     const [product] = await db
       .select({
         id: products.id,
         name: products.name,
         price: products.priceCache,
+        costPrice: products.costPrice,
       })
       .from(products)
       .where(eq(products.id, productId))
@@ -41,6 +42,9 @@ async function dynamicPricingHandler(request: NextRequest) {
     if (!product) {
       return ResponseWrapper.notFound('Không tìm thấy sản phẩm');
     }
+
+    const currentPrice = parseFloat(String(product.price || 0));
+    const costPrice = parseFloat(String(product.costPrice || 0));
 
     // 3. Tính tổng tồn kho của sản phẩm này
     const [stockResult] = await db
@@ -64,13 +68,27 @@ async function dynamicPricingHandler(request: NextRequest) {
       );
     const salesCountLast30Days = Number(salesResult?.totalSales || 0);
 
-    // 5. Gọi AI Gemini đề xuất giá bán động
+    // 5. Gọi AI Gemini đề xuất giá bán động với ràng buộc giá vốn
     const dynamicPriceProposal = await suggestDynamicPricing(
       product.name,
-      parseFloat(String(product.price || 0)),
+      currentPrice,
+      costPrice,
       stockLevel,
       salesCountLast30Days
     );
+
+    // 6. Ràng buộc an toàn: Không cho phép đề xuất giá thấp hơn giá vốn + 5% biên lợi nhuận tối thiểu
+    const minimumSafePrice = Math.round(costPrice * 1.05);
+    if (dynamicPriceProposal.recommendedPrice < minimumSafePrice) {
+      console.warn(
+        `[DynamicPricing] Đề xuất giá từ AI (${dynamicPriceProposal.recommendedPrice}) quá thấp so với giá vốn (${costPrice}). Áp dụng giá sàn an toàn: ${minimumSafePrice}`
+      );
+      dynamicPriceProposal.recommendedPrice = minimumSafePrice;
+      dynamicPriceProposal.priceChangePercent = Math.round(
+        ((minimumSafePrice - currentPrice) / currentPrice) * 100
+      );
+      dynamicPriceProposal.reason = `${dynamicPriceProposal.reason} (Lưu ý: Giá đã được điều chỉnh về mức an toàn tối thiểu trên giá vốn để bảo toàn biên lợi nhuận).`;
+    }
 
     return ResponseWrapper.success(dynamicPriceProposal);
   } catch (error: any) {

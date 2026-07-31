@@ -269,7 +269,7 @@ async function chatHandler(req: NextRequest) {
       'gemini-2.0-flash-lite',
       'gemini-flash-latest',
       'gemini-pro-latest',
-      'gemini-3.5-flash',
+      'gemini-2.5-flash', // fallback cuối: model stable và được xác nhận tồn tại
     ];
     let finalResponseText = '';
     let toolData = null;

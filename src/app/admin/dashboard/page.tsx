@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import {
   LineChart,
   Line,
@@ -89,9 +90,13 @@ const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
 
 export default function AdminDashboardPage() {
   const { language } = useLanguage();
+  const { admin } = useAdminAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedDays, setSelectedDays] = useState(7);
+  const [aiForecast, setAiForecast] = useState<any[] | null>(null);
+  const [aiForecastLoading, setAiForecastLoading] = useState(false);
 
   useEffect(() => {
     fetchDashboardStats(selectedDays);
@@ -149,9 +154,10 @@ export default function AdminDashboardPage() {
 
   const fetchDashboardStats = async (days: number) => {
     try {
+      setRefreshing(true);
       const [dashboardResponse, wishlistResponse] = await Promise.all([
-        fetch(`/api/admin/dashboard?days=${days}`),
-        fetch('/api/admin/wishlist?limit=5'),
+        fetch(`/api/admin/dashboard?days=${days}&t=${Date.now()}`, { cache: 'no-store' }),
+        fetch(`/api/admin/wishlist?limit=5&t=${Date.now()}`, { cache: 'no-store' }),
       ]);
 
       const dashboardResponseData = await dashboardResponse.json();
@@ -168,6 +174,7 @@ export default function AdminDashboardPage() {
       console.error('Error fetching dashboard stats:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -223,7 +230,9 @@ export default function AdminDashboardPage() {
         <div className="bg-gradient-to-r from-zinc-900 to-zinc-800 rounded-3xl p-8 text-white shadow-2xl relative overflow-hidden">
           <div className="relative z-10">
             <h1 className="text-4xl font-black tracking-tight">
-              {language === 'en' ? 'Welcome back, Admin 👋' : 'Chào mừng trở lại, Admin 👋'}
+              {language === 'en'
+                ? `Welcome back, ${admin?.fullName || admin?.username || 'Admin'} 👋`
+                : `Chào mừng trở lại, ${admin?.fullName || admin?.username || 'Admin'} 👋`}
             </h1>
             <p className="mt-2 text-zinc-400 font-medium max-w-xl">
               {language === 'en' ? (
@@ -252,6 +261,17 @@ export default function AdminDashboardPage() {
                 </>
               )}
             </p>
+          </div>
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+            <button
+              onClick={() => fetchDashboardStats(selectedDays)}
+              disabled={refreshing}
+              className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-all font-semibold text-sm backdrop-blur-sm disabled:opacity-50"
+              title={language === 'en' ? 'Refresh Dashboard' : 'Làm mới dữ liệu'}
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              {language === 'en' ? 'Refresh' : 'Làm mới'}
+            </button>
           </div>
           <div className="absolute top-0 right-0 w-64 h-64 bg-zinc-1000/10 rounded-full blur-3xl -mr-32 -mt-32" />
           <div className="absolute bottom-0 left-0 w-48 h-48 bg-zinc-500/10 rounded-full blur-2xl -ml-24 -mb-24" />
@@ -350,11 +370,11 @@ export default function AdminDashboardPage() {
             </h2>
             <div className="flex gap-2">
               {[
-                { days: 7, label: '7 Days' },
-                { days: 30, label: '30 Days' },
-                { days: 90, label: '90 Days' },
-                { days: 180, label: '180 Days' },
-                { days: 365, label: '1 Year' },
+                { days: 7, label: language === 'en' ? '7 Days' : '7 ngày' },
+                { days: 30, label: language === 'en' ? '30 Days' : '30 ngày' },
+                { days: 90, label: language === 'en' ? '90 Days' : '90 ngày' },
+                { days: 180, label: language === 'en' ? '180 Days' : '180 ngày' },
+                { days: 365, label: language === 'en' ? '1 Year' : '1 năm' },
               ].map((option) => (
                 <button
                   key={option.days}
@@ -389,19 +409,21 @@ export default function AdminDashboardPage() {
                   dataKey="revenue"
                   stroke="#10b981"
                   strokeWidth={2}
-                  name="Revenue"
+                  name={language === 'en' ? 'Revenue' : 'Doanh thu'}
                 />
                 <Line
                   type="monotone"
                   dataKey="profit"
                   stroke="#8b5cf6"
                   strokeWidth={2}
-                  name="Profit"
+                  name={language === 'en' ? 'Profit' : 'Lợi nhuận'}
                 />
               </LineChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-zinc-500 text-center py-8">No revenue data available</p>
+            <p className="text-zinc-500 text-center py-8">
+              {language === 'en' ? 'No revenue data available' : 'Không có dữ liệu doanh thu'}
+            </p>
           )}
         </div>
 
@@ -410,10 +432,12 @@ export default function AdminDashboardPage() {
           <div className="flex items-center justify-between mb-8">
             <h2 className="text-xl font-black text-zinc-900 tracking-tight flex items-center gap-2">
               <Eye className="w-6 h-6 text-zinc-800" />
-              Biểu đồ lượng truy cập hàng ngày
+              {language === 'en' ? 'Daily Traffic Chart' : 'Biểu đồ lượng truy cập hàng ngày'}
             </h2>
             <div className="text-xs font-bold text-zinc-400">
-              Chỉ số lượt truy cập độc lập & lượt xem trang
+              {language === 'en'
+                ? 'Unique visitors & page views metrics'
+                : 'Chỉ số lượt truy cập độc lập & lượt xem trang'}
             </div>
           </div>
           {stats?.revenueTrend && stats.revenueTrend.length > 0 ? (
@@ -444,7 +468,7 @@ export default function AdminDashboardPage() {
                 />
                 <Tooltip
                   formatter={(value: unknown, name: unknown) => [
-                    `${Number(value).toLocaleString()} lượt`,
+                    `${Number(value).toLocaleString()} ${language === 'en' ? 'views' : 'lượt'}`,
                     String(name),
                   ]}
                   labelFormatter={(label) => formatDate(String(label))}
@@ -463,7 +487,7 @@ export default function AdminDashboardPage() {
                   strokeWidth={2}
                   fillOpacity={1}
                   fill="url(#colorPageviews)"
-                  name="Lượt xem trang (Page Views)"
+                  name={language === 'en' ? 'Page Views' : 'Lượt xem trang (Page Views)'}
                 />
                 <Area
                   type="monotone"
@@ -472,12 +496,18 @@ export default function AdminDashboardPage() {
                   strokeWidth={2}
                   fillOpacity={1}
                   fill="url(#colorVisitors)"
-                  name="Lượt truy cập độc lập (Unique Visitors)"
+                  name={
+                    language === 'en'
+                      ? 'Unique Visitors'
+                      : 'Lượt truy cập độc lập (Unique Visitors)'
+                  }
                 />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-zinc-500 text-center py-8">Không có dữ liệu truy cập</p>
+            <p className="text-zinc-500 text-center py-8">
+              {language === 'en' ? 'No traffic data available' : 'Không có dữ liệu truy cập'}
+            </p>
           )}
         </div>
 
@@ -707,6 +737,113 @@ export default function AdminDashboardPage() {
             </div>
           ) : (
             <p className="text-zinc-500 text-center py-8">All products well-stocked!</p>
+          )}
+        </div>
+
+        {/* AI Inventory Stock-Out Predictor */}
+        <div className="bg-gradient-to-r from-indigo-950 via-purple-950 to-zinc-900 text-white rounded-3xl p-6 shadow-xl">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
+            <div>
+              <div className="flex items-center gap-2 text-purple-300 font-extrabold text-xs uppercase tracking-widest mb-1">
+                <TrendingUp className="w-4 h-4" />
+                AI Inventory Stock-Out Predictor
+              </div>
+              <h3 className="text-lg font-black text-white">
+                {language === 'en' ? 'AI Inventory Forecast' : 'Dự Báo Hết Hàng Bằng AI'}
+              </h3>
+            </div>
+            <button
+              onClick={async () => {
+                setAiForecastLoading(true);
+                try {
+                  const res = await fetch('/api/admin/ai/inventory-forecast', {
+                    cache: 'no-store',
+                  });
+                  const json = await res.json();
+                  if (json.success) setAiForecast(json.data);
+                } catch (e) {
+                  console.error(e);
+                } finally {
+                  setAiForecastLoading(false);
+                }
+              }}
+              disabled={aiForecastLoading}
+              className="flex items-center gap-2 px-5 py-2.5 bg-purple-500 hover:bg-purple-600 disabled:opacity-60 rounded-xl font-bold text-sm transition-all shadow-md whitespace-nowrap"
+            >
+              <TrendingUp className={`w-4 h-4 ${aiForecastLoading ? 'animate-spin' : ''}`} />
+              {aiForecastLoading
+                ? language === 'en'
+                  ? 'Analyzing...'
+                  : 'Đang phân tích...'
+                : language === 'en'
+                  ? 'Run AI Analysis'
+                  : 'Chạy phân tích AI'}
+            </button>
+          </div>
+
+          {!aiForecast && !aiForecastLoading && (
+            <div className="text-center py-8 text-purple-300/70 text-sm">
+              {language === 'en'
+                ? 'Click "Run AI Analysis" to predict stock-out risks based on 30-day sales data.'
+                : 'Nhấn "Chạy phân tích AI" để dự báo rủi ro hết hàng dựa trên dữ liệu 30 ngày bán ra.'}
+            </div>
+          )}
+
+          {aiForecastLoading && (
+            <div className="text-center py-8">
+              <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-purple-400 mb-2" />
+              <p className="text-purple-300 text-sm">
+                {language === 'en'
+                  ? 'Gemini AI is analyzing inventory data...'
+                  : 'Gemini AI đang phân tích dữ liệu tồn kho...'}
+              </p>
+            </div>
+          )}
+
+          {aiForecast && aiForecast.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {aiForecast.slice(0, 6).map((item: any, i: number) => (
+                <div
+                  key={i}
+                  className={`rounded-2xl p-4 border ${
+                    item.riskStatus === 'Critical'
+                      ? 'bg-red-950/60 border-red-500/40'
+                      : item.riskStatus === 'Warning'
+                        ? 'bg-amber-950/60 border-amber-500/40'
+                        : 'bg-zinc-800/60 border-zinc-700'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <p className="font-bold text-sm text-white leading-snug line-clamp-2">
+                      {item.productName}
+                    </p>
+                    <span
+                      className={`shrink-0 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
+                        item.riskStatus === 'Critical'
+                          ? 'bg-red-500 text-white'
+                          : item.riskStatus === 'Warning'
+                            ? 'bg-amber-500 text-black'
+                            : 'bg-zinc-600 text-zinc-200'
+                      }`}
+                    >
+                      {item.riskStatus}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-300">
+                    {item.size && `Size: ${item.size} • `}Tồn: <strong>{item.currentStock}</strong>
+                  </p>
+                  <p className="text-xs text-purple-300 mt-1">{item.advice}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {aiForecast && aiForecast.length === 0 && (
+            <p className="text-center py-6 text-emerald-300 font-semibold">
+              {language === 'en'
+                ? 'No stock-out risks detected — inventory is healthy!'
+                : 'Không có rủi ro hết hàng — Tồn kho ổn định!'}
+            </p>
           )}
         </div>
 

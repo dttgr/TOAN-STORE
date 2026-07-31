@@ -6,6 +6,8 @@ import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 const REVENUE_STATUS_FILTER = sql`${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`;
 
 /**

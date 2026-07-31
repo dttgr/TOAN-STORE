@@ -35,9 +35,29 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const updates: Partial<typeof dataRequests.$inferInsert> = {};
     const newValues: Record<string, unknown> = {};
 
+    const [oldRequest] = await db
+      .select()
+      .from(dataRequests)
+      .where(eq(dataRequests.id, id))
+      .limit(1);
+
+    if (!oldRequest) {
+      return ResponseWrapper.notFound('Không tìm thấy yêu cầu dữ liệu');
+    }
+
     if (status !== undefined) {
       if (!REQUEST_STATUSES.includes(status)) {
         return ResponseWrapper.badRequest('Trạng thái yêu cầu dữ liệu không hợp lệ');
+      }
+
+      // Terminal state check: completed or rejected cannot change status
+      if (
+        (oldRequest.status === 'completed' || oldRequest.status === 'rejected') &&
+        status !== oldRequest.status
+      ) {
+        return ResponseWrapper.badRequest(
+          `Yêu cầu đã ${oldRequest.status === 'completed' ? 'Hoàn tất' : 'bị Từ chối'}, không thể chuyển về trạng thái khác`
+        );
       }
 
       updates.status = status as DataRequestStatus;
@@ -58,16 +78,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     updates.updatedAt = new Date();
-
-    const [oldRequest] = await db
-      .select()
-      .from(dataRequests)
-      .where(eq(dataRequests.id, id))
-      .limit(1);
-
-    if (!oldRequest) {
-      return ResponseWrapper.notFound('Không tìm thấy yêu cầu dữ liệu');
-    }
 
     const [result] = await db.update(dataRequests).set(updates).where(eq(dataRequests.id, id));
 

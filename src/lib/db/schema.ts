@@ -71,6 +71,7 @@ export const users = mysqlTable(
   },
   (table) => ({
     emailIdx: index('idx_email').on(table.email),
+    emailHashIdx: index('idx_email_hash').on(table.emailHash), // Index cho email hash (lookups nhanh khi tìm kiếm)
     isBannedIdx: index('idx_is_banned').on(table.isBanned),
     deletedAtIdx: index('idx_deleted_at').on(table.deletedAt),
     isEncryptedIdx: index('idx_is_encrypted').on(table.isEncrypted),
@@ -243,6 +244,7 @@ export const brands = mysqlTable('brands', {
   slug: varchar('slug', { length: 255 }).unique(),
   description: text('description'),
   createdAt: timestamp('created_at').defaultNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 // --- PRODUCTS & INVENTORY ---
@@ -468,6 +470,7 @@ export const warehouses = mysqlTable('warehouses', {
   address: text('address'),
   isActive: tinyint('is_active').default(1),
   createdAt: timestamp('created_at').defaultNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 export const inventoryTransfers = mysqlTable('inventory_transfers', {
@@ -766,6 +769,7 @@ export const banners = mysqlTable(
     impressionCount: int('impression_count').default(0),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
   },
   (table) => ({
     positionIdx: index('idx_banner_position').on(table.position),
@@ -934,6 +938,7 @@ export const faqs = mysqlTable(
     helpfulCount: int('helpful_count').default(0),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
   },
   (table) => ({
     categoryIdx: index('idx_faq_category').on(table.categoryId),
@@ -968,6 +973,7 @@ export const news = mysqlTable(
     views: int('views').default(0),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
   },
   (table) => ({
     slugIdx: unique('slug').on(table.slug),
@@ -1108,30 +1114,46 @@ export const newsletterSubscriptions = mysqlTable(
   })
 );
 
-export const adminActivityLogs = mysqlTable('admin_activity_logs', {
-  id: serial('id').primaryKey(),
-  adminUserId: bigint('admin_user_id', { mode: 'number', unsigned: true }),
-  action: varchar('action', { length: 100 }).notNull(),
-  entityType: varchar('entity_type', { length: 100 }),
-  entityId: varchar('entity_id', { length: 100 }),
-  oldValues: json('old_values'),
-  newValues: json('new_values'),
-  ipAddress: varchar('ip_address', { length: 45 }),
-  userAgent: text('user_agent'),
-  createdAt: timestamp('created_at').defaultNow(),
-});
+export const adminActivityLogs = mysqlTable(
+  'admin_activity_logs',
+  {
+    id: serial('id').primaryKey(),
+    adminUserId: bigint('admin_user_id', { mode: 'number', unsigned: true }),
+    action: varchar('action', { length: 100 }).notNull(),
+    entityType: varchar('entity_type', { length: 100 }),
+    entityId: varchar('entity_id', { length: 100 }),
+    oldValues: json('old_values'),
+    newValues: json('new_values'),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    createdAtIdx: index('idx_aal_created_at').on(table.createdAt),
+    adminUserIdx: index('idx_aal_admin_user').on(table.adminUserId),
+    entityTypeIdx: index('idx_aal_entity_type').on(table.entityType),
+    actionIdx: index('idx_aal_action').on(table.action),
+  })
+);
 
-export const securityLogs = mysqlTable('security_logs', {
-  id: serial('id').primaryKey(),
-  userId: bigint('user_id', { mode: 'number', unsigned: true }),
-  adminId: bigint('admin_id', { mode: 'number', unsigned: true }),
-  eventType: varchar('event_type', { length: 100 }).notNull(),
-  ipAddress: varchar('ip_address', { length: 45 }),
-  userAgent: text('user_agent'),
-  details: json('details'),
-  status: varchar('status', { length: 50 }),
-  createdAt: timestamp('created_at').defaultNow(),
-});
+export const securityLogs = mysqlTable(
+  'security_logs',
+  {
+    id: serial('id').primaryKey(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }),
+    adminId: bigint('admin_id', { mode: 'number', unsigned: true }),
+    eventType: varchar('event_type', { length: 100 }).notNull(),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    details: json('details'),
+    status: varchar('status', { length: 50 }),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    createdAtIdx: index('idx_sec_created_at').on(table.createdAt),
+    eventTypeIdx: index('idx_sec_event_type').on(table.eventType),
+  })
+);
 
 // --- SUPPORT CHAT ---
 
@@ -1181,6 +1203,23 @@ export const notifications = mysqlTable(
   (table) => ({
     userIdIdx: index('user_id').on(table.userId),
     isReadIdx: index('idx_notif_read').on(table.isRead),
+  })
+);
+
+export const userNotificationPreferences = mysqlTable(
+  'user_notification_preferences',
+  {
+    id: serial('id').primaryKey(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }).notNull(),
+    emailNotifications: tinyint('email_notifications').default(1),
+    smsNotifications: tinyint('sms_notifications').default(0),
+    pushNotifications: tinyint('push_notifications').default(1),
+    promoNotifications: tinyint('promo_notifications').default(1),
+    orderNotifications: tinyint('order_notifications').default(1),
+    updatedAt: timestamp('updated_at').defaultNow(),
+  },
+  (table) => ({
+    userIdIdx: index('idx_user_notif_pref').on(table.userId),
   })
 );
 
@@ -1264,6 +1303,7 @@ export const stores = mysqlTable(
     openingDate: date('opening_date'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
   },
   (table) => ({
     cityIdx: index('idx_store_city').on(table.city),
@@ -1380,6 +1420,7 @@ export const refunds = mysqlTable(
   (table) => ({
     orderIdx: index('order_id').on(table.orderId),
     requestIdx: index('request_id').on(table.requestId),
+    createdAtIdx: index('idx_refunds_created_at').on(table.createdAt),
   })
 );
 
@@ -1768,6 +1809,7 @@ export const jobPositions = mysqlTable(
     requirements: text('requirements'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
   },
   (table) => ({
     deptIdx: index('idx_jp_dept').on(table.department),
@@ -1828,6 +1870,7 @@ export const suppliers = mysqlTable(
     notes: text('notes'),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
   },
   (table) => ({
     codeIdx: index('idx_sup_code').on(table.code),
@@ -1851,6 +1894,7 @@ export const purchaseOrders = mysqlTable(
     createdByAdminId: bigint('created_by_admin_id', { mode: 'number', unsigned: true }),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
   },
   (table) => ({
     supplierIdx: index('idx_po_supplier').on(table.supplierId),
@@ -1887,3 +1931,192 @@ export const shippingCarriers = mysqlTable('shipping_carriers', {
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FEATURE: RETURNS & EXCHANGES (RMA)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const returnExchangeRequests = mysqlTable(
+  'return_exchange_requests',
+  {
+    id: serial('id').primaryKey(),
+    requestCode: varchar('request_code', { length: 50 }).notNull().unique(), // e.g. RMA-100234
+    orderId: bigint('order_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => orders.id),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id),
+    type: mysqlEnum('type', [
+      'return_refund',
+      'exchange_size',
+      'exchange_color',
+      'warranty',
+    ]).notNull(),
+    status: mysqlEnum('status', [
+      'pending',
+      'approved',
+      'received_original',
+      'processing',
+      'shipped_replacement',
+      'completed',
+      'rejected',
+    ]).default('pending'),
+    reason: text('reason').notNull(),
+    images: text('images'), // JSON array of image URLs
+    adminResponse: text('admin_response'),
+    adminNotes: text('admin_notes'),
+    processedByAdminId: bigint('processed_by_admin_id', { mode: 'number', unsigned: true }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    orderIdx: index('idx_rma_order').on(table.orderId),
+    userIdx: index('idx_rma_user').on(table.userId),
+    statusIdx: index('idx_rma_status').on(table.status),
+    codeIdx: index('idx_rma_code').on(table.requestCode),
+  })
+);
+
+export const returnExchangeItems = mysqlTable(
+  'return_exchange_items',
+  {
+    id: serial('id').primaryKey(),
+    requestId: bigint('request_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => returnExchangeRequests.id),
+    originalVariantId: bigint('original_variant_id', { mode: 'number', unsigned: true }).notNull(),
+    quantity: int('quantity').notNull().default(1),
+    replacementVariantId: bigint('replacement_variant_id', { mode: 'number', unsigned: true }),
+    itemCondition: mysqlEnum('item_condition', ['good', 'damaged', 'dirty', 'used']).default(
+      'good'
+    ),
+  },
+  (table) => ({
+    requestIdx: index('idx_rei_request').on(table.requestId),
+  })
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FEATURE: PRODUCT COMBOS & BUNDLES
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const combos = mysqlTable(
+  'combos',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name', { length: 255 }).notNull(),
+    nameEn: varchar('name_en', { length: 255 }),
+    description: text('description'),
+    descriptionEn: text('description_en'),
+    slug: varchar('slug', { length: 255 }).unique(),
+    discountType: mysqlEnum('discount_type', [
+      'fixed_price',
+      'percentage',
+      'fixed_discount',
+    ]).notNull(),
+    discountValue: decimal('discount_value', { precision: 12, scale: 2 }).notNull(),
+    minQuantity: int('min_quantity').default(1),
+    isActive: tinyint('is_active').default(1),
+    startDate: timestamp('start_date'),
+    endDate: timestamp('end_date'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+    deletedAt: timestamp('deleted_at'),
+  },
+  (table) => ({
+    activeIdx: index('idx_combo_active').on(table.isActive),
+    dateIdx: index('idx_combo_dates').on(table.startDate, table.endDate),
+  })
+);
+
+export const comboItems = mysqlTable(
+  'combo_items',
+  {
+    id: serial('id').primaryKey(),
+    comboId: bigint('combo_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => combos.id, { onDelete: 'cascade' }),
+    productId: bigint('product_id', { mode: 'number', unsigned: true }).notNull(),
+    isRequired: tinyint('is_required').default(1), // 1 = required, 0 = optional upsell
+    specialPrice: decimal('special_price', { precision: 12, scale: 2 }), // Price of this item inside the combo
+    quantity: int('quantity').default(1),
+    sortOrder: int('sort_order').default(0),
+  },
+  (table) => ({
+    comboIdx: index('idx_ci_combo').on(table.comboId),
+    productIdx: index('idx_ci_product').on(table.productId),
+  })
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FEATURE: AI CHATBOT KNOWLEDGE BASE & CONVERSATION MONITOR
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const aiKnowledgeDocs = mysqlTable(
+  'ai_knowledge_docs',
+  {
+    id: serial('id').primaryKey(),
+    title: varchar('title', { length: 255 }).notNull(),
+    titleEn: varchar('title_en', { length: 255 }),
+    content: longtext('content').notNull(),
+    contentType: mysqlEnum('content_type', [
+      'policy',
+      'faq',
+      'product_guide',
+      'size_guide',
+      'promotion',
+      'custom',
+    ]).default('custom'),
+    isActive: tinyint('is_active').default(1),
+    uploadedByAdminId: bigint('uploaded_by_admin_id', { mode: 'number', unsigned: true }),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    activeIdx: index('idx_akd_active').on(table.isActive),
+    typeIdx: index('idx_akd_type').on(table.contentType),
+  })
+);
+
+export const chatSessions = mysqlTable(
+  'chat_sessions',
+  {
+    id: serial('id').primaryKey(),
+    sessionId: varchar('session_id', { length: 100 }).notNull().unique(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }).references(() => users.id),
+    guestName: varchar('guest_name', { length: 100 }),
+    status: mysqlEnum('status', ['active', 'closed', 'taken_over']).default('active'),
+    takenOverByAdminId: bigint('taken_over_by_admin_id', { mode: 'number', unsigned: true }),
+    takenOverAt: timestamp('taken_over_at'),
+    satisfactionScore: int('satisfaction_score'), // 1-5 rating
+    totalMessages: int('total_messages').default(0),
+    lastMessageAt: timestamp('last_message_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    sessionIdx: index('idx_cs_session').on(table.sessionId),
+    userIdx: index('idx_cs_user').on(table.userId),
+    statusIdx: index('idx_cs_status').on(table.status),
+    lastMsgIdx: index('idx_cs_last_msg').on(table.lastMessageAt),
+  })
+);
+
+export const chatMessages = mysqlTable(
+  'chat_messages',
+  {
+    id: serial('id').primaryKey(),
+    sessionId: bigint('session_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => chatSessions.id, { onDelete: 'cascade' }),
+    role: mysqlEnum('role', ['user', 'assistant', 'admin']).notNull(),
+    content: text('content').notNull(),
+    isRead: tinyint('is_read').default(0),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    sessionIdx: index('idx_cm_session').on(table.sessionId),
+    roleIdx: index('idx_cm_role').on(table.role),
+  })
+);

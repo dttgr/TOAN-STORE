@@ -288,6 +288,8 @@ export async function getAdminChats(filters: {
       accessToken: supportChats.accessToken,
       assignedAdminId: supportChats.assignedAdminId,
       lastMessageAt: supportChats.lastMessageAt,
+      last_message_at: supportChats.lastMessageAt,
+      first_response_at: supportChats.firstResponseAt,
       createdAt: supportChats.createdAt,
       user_email: users.email,
       user_first_name: users.firstName,

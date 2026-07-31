@@ -6,6 +6,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   History,
   Edit,
@@ -23,8 +24,10 @@ import {
   Download,
   ArrowDownUp,
   Globe,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import * as Lucide from 'lucide-react';
 
 interface Category {
   id: number;
@@ -36,9 +39,46 @@ interface Category {
   isActive: number;
 }
 
+const renderCategoryIcon = (imageUrl: string | undefined) => {
+  if (!imageUrl) return null;
+  if (
+    imageUrl.startsWith('http://') ||
+    imageUrl.startsWith('https://') ||
+    imageUrl.startsWith('/') ||
+    imageUrl.startsWith('data:')
+  ) {
+    return (
+      <img
+        src={imageUrl}
+        alt=""
+        className="w-8 h-8 rounded-lg object-cover border border-zinc-100 shadow-sm"
+      />
+    );
+  }
+  // Try to load as Lucide Icon
+  const IconComponent = (Lucide as any)[imageUrl];
+  if (IconComponent) {
+    return (
+      <div className="w-8 h-8 rounded-lg bg-zinc-50 border border-zinc-100 flex items-center justify-center text-zinc-600 shadow-sm">
+        <IconComponent className="w-4 h-4" />
+      </div>
+    );
+  }
+  // Otherwise try to render as CSS Class (like FontAwesome or RemixIcon class)
+  return (
+    <div className="w-8 h-8 rounded-lg bg-zinc-50 border border-zinc-100 flex items-center justify-center text-zinc-600 shadow-sm">
+      <i className={imageUrl} />
+    </div>
+  );
+};
+
 export default function CategoriesPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newCategory, setNewCategory] = useState({
     name: '',
@@ -78,9 +118,9 @@ export default function CategoriesPage() {
 
   const fetchCategories = async () => {
     try {
-      const response = await fetch('/api/admin/categories');
+      setRefreshing(true);
+      const response = await fetch(`/api/admin/categories?t=${Date.now()}`, { cache: 'no-store' });
       const data = await response.json();
-
       if (data.success) {
         const sorted = (data.data || []).sort(
           (a: Category, b: Category) => a.position - b.position
@@ -264,16 +304,29 @@ export default function CategoriesPage() {
         {/* Header */}
         <div className="flex justify-between items-end">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Danh mục</h1>
+            <h1 className="text-3xl font-bold text-zinc-900">
+              {isEn ? 'Categories Management' : 'Quản lý Danh mục'}
+            </h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Thêm, sửa, xóa và kéo thả sắp xếp danh mục sản phẩm
+              {isEn
+                ? 'Add, edit, delete and drag-and-drop sort product categories'
+                : 'Thêm, sửa, xóa và kéo thả sắp xếp danh mục sản phẩm'}
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={fetchCategories}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={isEn ? 'Refresh Data' : 'Làm mới dữ liệu'}
+            >
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {isEn ? 'Refresh' : 'Làm mới'}
+            </button>
             {saving && (
               <span className="text-sm text-zinc-600 font-bold flex items-center gap-2 bg-zinc-50 px-3 py-2 rounded-lg">
                 <span className="animate-spin h-4 w-4 border-2 border-zinc-600 border-t-transparent rounded-full" />
-                Đang lưu thứ tự...
+                {isEn ? 'Saving order...' : 'Đang lưu thứ tự...'}
               </span>
             )}
 
@@ -357,7 +410,7 @@ export default function CategoriesPage() {
                 onClick={() => handleBulkAction('delete')}
                 className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
               >
-                <Trash2 className="w-4 h-4" /> Xóa tất cả
+                <Trash2 className="w-4 h-4" /> {isEn ? 'Delete all' : 'Xóa tất cả'}
               </button>
             </div>
             <button
@@ -372,25 +425,26 @@ export default function CategoriesPage() {
         {/* Drag hint */}
         <div className="bg-zinc-50 border border-zinc-200 rounded-lg px-4 py-3 text-sm text-zinc-700 flex items-center gap-2">
           <ArrowDownUp className="w-5 h-5 flex-shrink-0" />
-          Kéo thả các hàng trong bảng bên dưới để sắp xếp thứ tự danh mục. Thay đổi được lưu tự
-          động.
+          {isEn
+            ? 'Drag and drop rows below to sort categories. Changes are saved automatically.'
+            : 'Kéo thả các hàng trong bảng bên dưới để sắp xếp thứ tự danh mục. Thay đổi được lưu tự động.'}
         </div>
 
         {/* Form Thêm */}
         <HasPermission do="write:categories">
           <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-8">
             <h2 className="text-lg font-black text-zinc-900 mb-6 tracking-tight">
-              Thêm danh mục mới
+              {isEn ? 'Add new category' : 'Thêm danh mục mới'}
             </h2>
             <form onSubmit={handleAdd} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest ml-1">
-                    Tên danh mục *
+                    {isEn ? 'Category Name *' : 'Tên danh mục *'}
                   </label>
                   <input
                     type="text"
-                    placeholder="VD: Giày Nam"
+                    placeholder={isEn ? 'e.g. Men Shoes' : 'VD: Giày Nam'}
                     value={newCategory.name}
                     onChange={(e) => setNewCategory({ ...newCategory, name: e.target.value })}
                     required
@@ -403,7 +457,7 @@ export default function CategoriesPage() {
                   </label>
                   <input
                     type="text"
-                    placeholder="VD: giay-nam"
+                    placeholder={isEn ? 'e.g. men-shoes' : 'VD: giay-nam'}
                     value={newCategory.slug}
                     onChange={(e) => setNewCategory({ ...newCategory, slug: e.target.value })}
                     required
@@ -413,10 +467,12 @@ export default function CategoriesPage() {
               </div>
               <div className="space-y-1">
                 <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest ml-1">
-                  Mô tả
+                  {isEn ? 'Description' : 'Mô tả'}
                 </label>
                 <textarea
-                  placeholder="Nhập mô tả cho danh mục..."
+                  placeholder={
+                    isEn ? 'Enter category description...' : 'Nhập mô tả cho danh mục...'
+                  }
                   value={newCategory.description}
                   onChange={(e) => setNewCategory({ ...newCategory, description: e.target.value })}
                   rows={2}
@@ -426,11 +482,17 @@ export default function CategoriesPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest ml-1">
-                    URL Hình ảnh
+                    {isEn
+                      ? 'Image URL / Icon Class / Lucide Name'
+                      : 'URL Hình ảnh / Icon Class / Tên Icon Lucide'}
                   </label>
                   <input
                     type="text"
-                    placeholder="https://..."
+                    placeholder={
+                      isEn
+                        ? 'e.g. https://... or ri-shirt-line or Shirt'
+                        : 'VD: https://... hoặc ri-shirt-line hoặc Shirt'
+                    }
                     value={newCategory.imageUrl}
                     onChange={(e) => setNewCategory({ ...newCategory, imageUrl: e.target.value })}
                     className="w-full px-5 py-3 bg-zinc-50 border border-zinc-200 rounded-2xl focus:ring-2 focus:ring-black outline-none focus:bg-white transition-all font-medium"
@@ -438,7 +500,7 @@ export default function CategoriesPage() {
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest ml-1">
-                    Vị trí (Thứ tự)
+                    {isEn ? 'Order (Position)' : 'Vị trí (Thứ tự)'}
                   </label>
                   <input
                     type="number"
@@ -455,7 +517,7 @@ export default function CategoriesPage() {
                 className="w-full flex items-center justify-center gap-2 px-6 py-4 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200 mt-2"
               >
                 <Plus className="w-5 h-5" />
-                Tạo danh mục mới
+                {isEn ? 'Create New Category' : 'Tạo danh mục mới'}
               </button>
             </form>
           </div>
@@ -485,19 +547,19 @@ export default function CategoriesPage() {
                       </button>
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Tên danh mục
+                      {isEn ? 'Category Name' : 'Tên danh mục'}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
                       Slug
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Trạng thái
+                      {isEn ? 'Status' : 'Trạng thái'}
                     </th>
                     <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-24">
-                      Thứ tự
+                      {isEn ? 'Order' : 'Thứ tự'}
                     </th>
                     <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Hành động
+                      {isEn ? 'Actions' : 'Hành động'}
                     </th>
                   </tr>
                 </thead>
@@ -554,13 +616,7 @@ export default function CategoriesPage() {
                                   />
                                 ) : (
                                   <div className="flex items-center gap-3">
-                                    {cat.imageUrl && (
-                                      <img
-                                        src={cat.imageUrl}
-                                        alt=""
-                                        className="w-8 h-8 rounded-lg object-cover border border-zinc-100 shadow-sm"
-                                      />
-                                    )}
+                                    {renderCategoryIcon(cat.imageUrl)}
                                     <span className="text-sm font-bold text-zinc-900">
                                       {cat.name}
                                     </span>
@@ -647,7 +703,13 @@ export default function CategoriesPage() {
                                                 : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                                             }`}
                                             title={
-                                              cat.isActive === 1 ? 'Ẩn danh mục' : 'Hiện danh mục'
+                                              isEn
+                                                ? cat.isActive === 1
+                                                  ? 'Hide category'
+                                                  : 'Show category'
+                                                : cat.isActive === 1
+                                                  ? 'Ẩn danh mục'
+                                                  : 'Hiện danh mục'
                                             }
                                           >
                                             {cat.isActive === 1 ? (
@@ -668,7 +730,7 @@ export default function CategoriesPage() {
                                               });
                                             }}
                                             className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                                            title="Lịch sử"
+                                            title={isEn ? 'History' : 'Lịch sử'}
                                           >
                                             <History className="w-4 h-4" />
                                           </button>
@@ -677,7 +739,7 @@ export default function CategoriesPage() {
                                         <Link
                                           href={`/admin/products?category=${cat.id}`}
                                           className="p-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all"
-                                          title="Sản phẩm"
+                                          title={isEn ? 'Products' : 'Sản phẩm'}
                                         >
                                           <Package className="w-4 h-4" />
                                         </Link>
@@ -689,7 +751,7 @@ export default function CategoriesPage() {
                                           href={`/category/${cat.slug}`}
                                           target="_blank"
                                           className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
-                                          title="Xem trên Web"
+                                          title={isEn ? 'View on Web' : 'Xem trên Web'}
                                         >
                                           <Globe className="w-4 h-4" />
                                         </a>
@@ -698,7 +760,7 @@ export default function CategoriesPage() {
                                           <button
                                             onClick={() => handleEdit(cat)}
                                             className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
-                                            title="Chỉnh sửa"
+                                            title={isEn ? 'Edit' : 'Chỉnh sửa'}
                                           >
                                             <Edit className="w-4 h-4" />
                                           </button>
@@ -708,7 +770,7 @@ export default function CategoriesPage() {
                                           <button
                                             onClick={() => handleDelete(cat.id)}
                                             className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
-                                            title="Xóa"
+                                            title={isEn ? 'Delete' : 'Xóa'}
                                           >
                                             <Trash2 className="w-4 h-4" />
                                           </button>

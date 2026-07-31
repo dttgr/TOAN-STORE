@@ -1,6 +1,15 @@
 import { db } from '../drizzle';
-import { carts, cartItems, productVariants, products, productImages, inventory } from '../schema';
-import { eq, and, sql, desc, or } from 'drizzle-orm';
+import {
+  carts,
+  cartItems,
+  productVariants,
+  products,
+  productImages,
+  inventory,
+  flashSales,
+  flashSaleItems,
+} from '../schema';
+import { eq, and, sql, desc, or, lte, gte, isNull } from 'drizzle-orm';
 
 /** Tổng số lượng tối đa trong một giỏ hàng */
 const MAX_CART_TOTAL_QUANTITY = 5;
@@ -146,6 +155,25 @@ export async function getCart(userId: number) {
     .groupBy(inventory.productVariantId)
     .as('i');
 
+  const now = new Date();
+  const activeFlashSubquery = db
+    .select({
+      productId: flashSaleItems.productId,
+      flashPrice: flashSaleItems.flashPrice,
+    })
+    .from(flashSaleItems)
+    .innerJoin(flashSales, eq(flashSaleItems.flashSaleId, flashSales.id))
+    .where(
+      and(
+        eq(flashSales.isActive, 1),
+        lte(flashSales.startTime, now),
+        gte(flashSales.endTime, now),
+        isNull(flashSales.deletedAt),
+        sql`(${flashSaleItems.quantityLimit} IS NULL OR ${flashSaleItems.quantityLimit} = 0 OR ${flashSaleItems.quantitySold} < ${flashSaleItems.quantityLimit})`
+      )
+    )
+    .as('fsi');
+
   return await db
     .select({
       id: cartItems.id,
@@ -153,7 +181,7 @@ export async function getCart(userId: number) {
       productId: products.id,
       slug: products.slug,
       name: products.name,
-      price: products.priceCache,
+      price: sql<string>`COALESCE(fsi.flash_price, ${products.priceCache})`,
       salePrice: products.msrpPrice,
       imageUrl: sql<string>`(SELECT url FROM ${productImages} WHERE product_id = ${products.id} AND is_main = 1 LIMIT 1)`,
       size: cartItems.size,
@@ -171,6 +199,7 @@ export async function getCart(userId: number) {
     .innerJoin(products, eq(cartItems.productId, products.id))
     .leftJoin(productVariants, eq(cartItems.productVariantId, productVariants.id))
     .leftJoin(inventorySubquery, eq(cartItems.productVariantId, inventorySubquery.productVariantId))
+    .leftJoin(activeFlashSubquery, eq(products.id, activeFlashSubquery.productId))
     .where(eq(carts.userId, userId))
     .orderBy(desc(cartItems.addedAt));
 }

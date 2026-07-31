@@ -7,6 +7,8 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { getRedisConnection } from '@/lib/redis/redis';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const admin = await requirePermission('read:staff');

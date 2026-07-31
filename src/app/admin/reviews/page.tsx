@@ -17,6 +17,7 @@ import {
   Check,
   Sparkles,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -43,6 +44,7 @@ interface Review {
 export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState('pending');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -78,6 +80,7 @@ export default function AdminReviewsPage() {
 
   const fetchReviews = async () => {
     setLoading(true);
+    setRefreshing(true);
     try {
       const params = new URLSearchParams({
         status: statusFilter,
@@ -85,7 +88,7 @@ export default function AdminReviewsPage() {
         limit: '20',
       });
 
-      const response = await fetch(`/api/reviews?${params}`);
+      const response = await fetch(`/api/reviews?${params}`, { cache: 'no-store' });
       const data = await response.json();
 
       if (data.success) {
@@ -98,6 +101,7 @@ export default function AdminReviewsPage() {
       console.error('Error fetching reviews:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -223,7 +227,17 @@ export default function AdminReviewsPage() {
         {/* Header */}
         <div className="flex justify-between items-end">
           <div>
-            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">Reviews</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-black text-zinc-900 tracking-tight">Reviews</h1>
+              <button
+                onClick={() => fetchReviews()}
+                disabled={refreshing}
+                className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            </div>
             <p className="mt-1 text-sm font-medium text-zinc-500">Moderate product reviews</p>
           </div>
           <div className="text-sm font-bold bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl shadow-sm border border-zinc-200">

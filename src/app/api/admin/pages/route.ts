@@ -7,6 +7,8 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Quản lý các trang nội dung (Policies, CMS Pages) - Admin.
  */

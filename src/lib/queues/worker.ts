@@ -3,6 +3,7 @@ import redisConfiguration from '../redis/redis';
 import { sendEmail } from '../mail/mail';
 import { EmailJobData } from './queue';
 import '@/workers/eventWorker'; // Import to start the Event Worker
+import '@/workers/orderTimeoutWorker'; // Import to start the Order Timeout Worker
 
 /**
  * Worker to process email jobs

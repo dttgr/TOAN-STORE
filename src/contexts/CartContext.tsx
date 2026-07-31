@@ -246,28 +246,39 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   /**
    * Xóa 1 sản phẩm khỏi giỏ hàng
    */
-  const removeItem = useCallback(async (itemId: number): Promise<boolean> => {
-    try {
-      const response = await fetch(`/api/cart/${itemId}`, {
-        method: 'DELETE',
-      });
+  const removeItem = useCallback(
+    async (itemId: number): Promise<boolean> => {
+      // 1. Save current state for rollback
+      const previousItems = [...cartItems];
 
-      const data = await response.json();
+      // 2. Optimistic Update: Filter out the item immediately
+      setCartItems((prev) => prev.filter((item) => item.id !== itemId));
 
-      if (data.success) {
-        // Lọc bỏ item đã xóa khỏi state hiện tại
-        setCartItems((prev) => prev.filter((item) => item.id !== itemId));
+      try {
+        const response = await fetch(`/api/cart/${itemId}`, {
+          method: 'DELETE',
+        });
+
+        const data = await response.json();
+
+        if (!data.success) {
+          // 3. Rollback if server returns error
+          setCartItems(previousItems);
+          toast.error(data.message || 'Lỗi khi xóa sản phẩm');
+          return false;
+        }
+
         return true;
-      } else {
-        toast.error(data.message || 'Lỗi khi xóa sản phẩm');
+      } catch (error) {
+        // 3. Rollback on connection/network error
+        setCartItems(previousItems);
+        console.error('Lỗi khi xóa sản phẩm:', error);
+        toast.error('Lỗi khi xóa sản phẩm');
         return false;
       }
-    } catch (error) {
-      console.error('Lỗi khi xóa sản phẩm:', error);
-      toast.error('Lỗi khi xóa sản phẩm');
-      return false;
-    }
-  }, []);
+    },
+    [cartItems]
+  );
 
   /**
    * Làm trống toàn bộ giỏ hàng (Thường dùng sau khi thanh toán thành công)

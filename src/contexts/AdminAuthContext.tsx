@@ -62,7 +62,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   const hasPermission = (permission: string): boolean => {
     if (!admin) return false;
-    if (permissions.includes('*')) return true; // Super admin bypass
+    if (permissions.includes('*') || permissions.includes('all')) return true; // Full access / Wildcard bypass
     return permissions.includes(permission);
   };
 

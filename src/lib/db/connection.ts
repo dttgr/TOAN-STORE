@@ -67,8 +67,14 @@ export async function testConnection() {
  */
 export async function executeQuery<T = unknown[]>(query: string, params: any[] = []): Promise<T> {
   try {
-    const [rows] = await pool.query(query, params);
-    return rows as T;
+    const hasArrayParam = params.some((param) => Array.isArray(param));
+    if (hasArrayParam) {
+      const [rows] = await pool.query(query, params);
+      return rows as T;
+    } else {
+      const [rows] = await pool.execute(query, params);
+      return rows as T;
+    }
   } catch (error) {
     console.error('Lỗi thực thi truy vấn:', error);
     throw error;

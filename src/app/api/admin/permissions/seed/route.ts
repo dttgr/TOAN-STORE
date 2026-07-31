@@ -150,8 +150,33 @@ export async function POST() {
       { name: 'write:automation', description: 'Quản lý tác vụ tự động hóa' },
       { name: 'read:audit_logs', description: 'Xem nhật ký hoạt động' },
       { name: 'view:audit_logs', description: 'Xem lịch sử thay đổi' },
+      // Reports
       { name: 'read:reports', description: 'Xem báo cáo và phân tích hệ thống' },
       { name: 'write:reports', description: 'Kích hoạt hoặc cập nhật dữ liệu báo cáo' },
+
+      // ── NEW FEATURES ────────────────────────────────────────────────────────
+
+      // Returns & Exchanges (RMA)
+      { name: 'read:returns_exchanges', description: 'Xem danh sách yêu cầu đổi/trả hàng (RMA)' },
+      {
+        name: 'write:returns_exchanges',
+        description: 'Duyệt, xử lý và cập nhật trạng thái yêu cầu đổi/trả hàng',
+      },
+
+      // Combos & Bundles
+      { name: 'read:combos', description: 'Xem danh sách combo và gói sản phẩm' },
+      { name: 'write:combos', description: 'Tạo/Sửa combo và gói sản phẩm' },
+      { name: 'delete:combos', description: 'Xóa combo và gói sản phẩm' },
+
+      // AI Chatbot Knowledge Base & Monitor
+      {
+        name: 'read:ai_knowledge',
+        description: 'Xem tài liệu huấn luyện AI và lịch sử hội thoại chatbot',
+      },
+      {
+        name: 'write:ai_knowledge',
+        description: 'Thêm/Sửa/Xóa tài liệu huấn luyện AI và tiếp quản hội thoại',
+      },
     ];
 
     // Chèn hàng loạt (Bỏ qua nếu đã tồn tại name trùng)

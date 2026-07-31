@@ -7,6 +7,8 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { stripHtmlTags } from '@/lib/security/sanitize';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Phản hồi (Admin Reply) cho các đánh giá sản phẩm từ khách hàng.
  * Bảo mật: Yêu cầu quyền Admin.

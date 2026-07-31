@@ -6,6 +6,8 @@ import { checkAdminAuth } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { eq, desc, sql, or, and, like } from 'drizzle-orm';
 
+export const dynamic = 'force-dynamic';
+
 async function ensureTableExist() {
   try {
     await db.execute(sql`
@@ -122,9 +124,9 @@ export async function POST(req: NextRequest) {
       const newLifetime = numPoints > 0 ? currentLife + numPoints : currentLife;
 
       let newTier: 'bronze' | 'silver' | 'gold' | 'platinum' = 'bronze';
-      if (newLifetime >= 5000) newTier = 'platinum';
-      else if (newLifetime >= 2000) newTier = 'gold';
-      else if (newLifetime >= 500) newTier = 'silver';
+      if (newLifetime >= 10000) newTier = 'platinum';
+      else if (newLifetime >= 5000) newTier = 'gold';
+      else if (newLifetime >= 1000) newTier = 'silver';
 
       await db
         .update(users)

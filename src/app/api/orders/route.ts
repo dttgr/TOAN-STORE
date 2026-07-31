@@ -331,6 +331,7 @@ async function createOrderHandler(request: NextRequest) {
         .where(
           and(
             eq(coupons.code, voucherCode),
+            isNull(coupons.deletedAt),
             or(isNull(coupons.endsAt), gt(coupons.endsAt, new Date()))!,
             or(isNull(coupons.startsAt), lte(coupons.startsAt, new Date()))!
           )
@@ -366,6 +367,8 @@ async function createOrderHandler(request: NextRequest) {
             and(
               eq(vouchers.code, voucherCode),
               eq(vouchers.status, 'active'),
+              isNull(vouchers.deletedAt),
+              sql`(${vouchers.validFrom} IS NULL OR ${vouchers.validFrom} <= NOW())`,
               sql`(${vouchers.validUntil} IS NULL OR ${vouchers.validUntil} > NOW())`
             )
           )

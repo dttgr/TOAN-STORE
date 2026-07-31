@@ -26,7 +26,7 @@ export default function AdminSecurityPage() {
 
   const fetchCurrent2FAStatus = async () => {
     try {
-      const res = await fetch('/api/admin/staff/me');
+      const res = await fetch('/api/admin/staff/me', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setCurrent2FA({

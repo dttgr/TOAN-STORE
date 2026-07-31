@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import {
@@ -18,8 +18,15 @@ import {
   History,
   ToggleLeft,
   ToggleRight,
+  Search,
+  AlertTriangle,
+  PlayCircle,
+  PauseCircle,
+  CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface BulkDiscount {
   id: number;
@@ -33,6 +40,9 @@ interface BulkDiscount {
 }
 
 export default function BulkDiscountPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [discounts, setDiscounts] = useState<BulkDiscount[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +50,12 @@ export default function BulkDiscountPage() {
   const [saving, setSaving] = useState(false);
   const [editingDiscount, setEditingDiscount] = useState<BulkDiscount | null>(null);
   const [now, setNow] = useState(new Date());
+
+  // Filter & Search states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'scheduled' | 'paused_ended'>(
+    'all'
+  );
 
   // Audit Log State
   const [auditOpen, setAuditOpen] = useState(false);
@@ -60,7 +76,7 @@ export default function BulkDiscountPage() {
 
     const timer = setInterval(() => {
       setNow(new Date());
-    }, 5000);
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -69,19 +85,23 @@ export default function BulkDiscountPage() {
       setLoading(true);
       const res = await fetch('/api/admin/marketing/bulk-discounts');
       const data = await res.json();
-      if (data.success) setDiscounts(data.data);
+      if (data.success) setDiscounts(data.data || []);
     } catch (error) {
       console.error('Error fetching discounts:', error);
-      toast.error('Lỗi khi tải dữ liệu');
+      toast.error(isEn ? 'Error loading data' : 'Lỗi khi tải dữ liệu');
     } finally {
       setLoading(false);
     }
   };
 
   const fetchCategories = async () => {
-    const res = await fetch('/api/admin/categories');
-    const data = await res.json();
-    if (data.success) setCategories(data.data);
+    try {
+      const res = await fetch('/api/admin/categories');
+      const data = await res.json();
+      if (data.success) setCategories(data.data || []);
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const handleCloseModal = () => {
@@ -111,16 +131,22 @@ export default function BulkDiscountPage() {
       const data = await res.json();
       if (data.success) {
         toast.success(
-          editingDiscount ? 'Đã cập nhật chiến dịch thành công' : 'Đã lên lịch chiến dịch mới'
+          editingDiscount
+            ? isEn
+              ? 'Campaign updated successfully'
+              : 'Đã cập nhật chiến dịch thành công'
+            : isEn
+              ? 'New campaign scheduled successfully'
+              : 'Đã lên lịch chiến dịch mới'
         );
         handleCloseModal();
         fetchDiscounts();
       } else {
-        toast.error(data.message || 'Lỗi khi lưu');
+        toast.error(data.message || (isEn ? 'Failed to save' : 'Lỗi khi lưu'));
       }
     } catch (error) {
       console.error('Error saving discount:', error);
-      toast.error('Lỗi khi lưu');
+      toast.error(isEn ? 'Error saving campaign' : 'Lỗi khi lưu chiến dịch');
     } finally {
       setSaving(false);
     }
@@ -131,62 +157,236 @@ export default function BulkDiscountPage() {
 
   const getStatus = (discount: BulkDiscount) => {
     if (discount.isActive === 0)
-      return { label: 'Tạm dừng', color: 'bg-rose-50 text-rose-700 border border-rose-100/60' };
+      return {
+        key: 'paused',
+        label: isEn ? 'Paused' : 'Tạm dừng',
+        color: 'bg-rose-50 text-rose-700 border border-rose-100/60',
+      };
     if (isExpired(discount.endTime))
-      return { label: 'Đã kết thúc', color: 'bg-zinc-100 text-zinc-600 border border-zinc-200/60' };
+      return {
+        key: 'ended',
+        label: isEn ? 'Ended' : 'Đã kết thúc',
+        color: 'bg-zinc-100 text-zinc-600 border border-zinc-200/60',
+      };
     if (!isStarted(discount.startTime))
       return {
-        label: 'Chờ bắt đầu',
+        key: 'scheduled',
+        label: isEn ? 'Scheduled' : 'Chờ bắt đầu',
         color: 'bg-amber-50 text-amber-700 border border-amber-100/60',
       };
     return {
-      label: 'Đang chạy',
+      key: 'active',
+      label: isEn ? 'Active' : 'Đang chạy',
       color: 'bg-emerald-50 text-emerald-700 border border-emerald-100/60',
     };
+  };
+
+  // KPI Calculations
+  const stats = useMemo(() => {
+    let activeCount = 0;
+    let scheduledCount = 0;
+    let pausedEndedCount = 0;
+
+    discounts.forEach((d) => {
+      const st = getStatus(d);
+      if (st.key === 'active') activeCount++;
+      else if (st.key === 'scheduled') scheduledCount++;
+      else pausedEndedCount++;
+    });
+
+    return {
+      total: discounts.length,
+      active: activeCount,
+      scheduled: scheduledCount,
+      pausedEnded: pausedEndedCount,
+    };
+  }, [discounts, now]);
+
+  // Filtered Discounts
+  const filteredDiscounts = useMemo(() => {
+    return discounts.filter((d) => {
+      const matchesSearch =
+        d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (d.categoryName && d.categoryName.toLowerCase().includes(searchQuery.toLowerCase()));
+
+      const st = getStatus(d);
+      let matchesStatus = true;
+      if (statusFilter === 'active') matchesStatus = st.key === 'active';
+      else if (statusFilter === 'scheduled') matchesStatus = st.key === 'scheduled';
+      else if (statusFilter === 'paused_ended')
+        matchesStatus = st.key === 'paused' || st.key === 'ended';
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [discounts, searchQuery, statusFilter, now]);
+
+  // Format remaining time for active campaign
+  const formatRemainingTime = (endTimeStr: string) => {
+    const diff = new Date(endTimeStr).getTime() - now.getTime();
+    if (diff <= 0) return isEn ? 'Ended' : 'Đã kết thúc';
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+    return `${hours}h ${minutes}m ${seconds}s`;
   };
 
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <div className="flex justify-between items-end">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-2">
               <Percent className="w-6 h-6 text-zinc-600" />
-              Chiến dịch Giảm giá (Bulk Discount)
+              {isEn ? 'Bulk Discount Campaigns' : 'Chiến dịch Giảm giá (Bulk Discount)'}
             </h1>
             <p className="text-zinc-500 text-sm mt-1">
-              Lên lịch giảm giá hàng loạt cho toàn bộ danh mục sản phẩm
+              {isEn
+                ? 'Schedule and manage bulk discounts for product categories'
+                : 'Lên lịch và quản lý giảm giá hàng loạt cho toàn bộ danh mục sản phẩm'}
             </p>
           </div>
           <button
             onClick={() => setShowModal(true)}
-            className="px-4 py-2 bg-black text-white rounded-lg flex items-center gap-2 text-sm font-bold shadow-sm hover:translate-y-[-1px] transition-all"
+            className="px-4 py-2.5 bg-black text-white rounded-xl flex items-center gap-2 text-sm font-bold shadow-sm hover:bg-zinc-800 transition-all"
           >
-            <Plus size={18} /> Lên lịch chiến dịch
+            <Plus size={18} /> {isEn ? 'Schedule Campaign' : 'Lên lịch chiến dịch'}
           </button>
         </div>
 
+        {/* KPI Stats Header */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+                {isEn ? 'Total' : 'Tổng số'}
+              </p>
+              <p className="text-2xl font-bold text-zinc-900 mt-1">{stats.total}</p>
+            </div>
+            <div className="p-3 bg-zinc-50 text-zinc-600 rounded-xl">
+              <Tag size={20} />
+            </div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">
+                {isEn ? 'Active' : 'Đang chạy'}
+              </p>
+              <p className="text-2xl font-bold text-emerald-600 mt-1">{stats.active}</p>
+            </div>
+            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+              <PlayCircle size={20} />
+            </div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-amber-600 uppercase tracking-wider">
+                {isEn ? 'Scheduled' : 'Chờ chạy'}
+              </p>
+              <p className="text-2xl font-bold text-amber-600 mt-1">{stats.scheduled}</p>
+            </div>
+            <div className="p-3 bg-amber-50 text-amber-600 rounded-xl">
+              <Clock size={20} />
+            </div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+                {isEn ? 'Paused / Ended' : 'Tạm dừng / Kết thúc'}
+              </p>
+              <p className="text-2xl font-bold text-zinc-600 mt-1">{stats.pausedEnded}</p>
+            </div>
+            <div className="p-3 bg-zinc-100 text-zinc-500 rounded-xl">
+              <PauseCircle size={20} />
+            </div>
+          </div>
+        </div>
+
+        {/* Filter & Search Bar */}
+        <div className="bg-white p-4 rounded-2xl border border-zinc-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={
+                isEn ? 'Search campaign or category...' : 'Tìm theo tên hoặc danh mục...'
+              }
+              className="w-full pl-9 pr-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs outline-none focus:border-black transition-colors"
+            />
+          </div>
+
+          <div className="flex items-center gap-1 bg-zinc-100 p-1 rounded-xl w-full sm:w-auto text-xs font-bold">
+            <button
+              onClick={() => setStatusFilter('all')}
+              className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'all'
+                  ? 'bg-white text-black shadow-sm'
+                  : 'text-zinc-500 hover:text-black'
+              }`}
+            >
+              {isEn ? 'All' : 'Tất cả'} ({discounts.length})
+            </button>
+            <button
+              onClick={() => setStatusFilter('active')}
+              className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'active'
+                  ? 'bg-white text-emerald-700 shadow-sm'
+                  : 'text-zinc-500 hover:text-emerald-700'
+              }`}
+            >
+              {isEn ? 'Active' : 'Đang chạy'} ({stats.active})
+            </button>
+            <button
+              onClick={() => setStatusFilter('scheduled')}
+              className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'scheduled'
+                  ? 'bg-white text-amber-700 shadow-sm'
+                  : 'text-zinc-500 hover:text-amber-700'
+              }`}
+            >
+              {isEn ? 'Scheduled' : 'Chờ chạy'} ({stats.scheduled})
+            </button>
+            <button
+              onClick={() => setStatusFilter('paused_ended')}
+              className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'paused_ended'
+                  ? 'bg-white text-zinc-800 shadow-sm'
+                  : 'text-zinc-500 hover:text-zinc-800'
+              }`}
+            >
+              {isEn ? 'Paused/Ended' : 'Khác'} ({stats.pausedEnded})
+            </button>
+          </div>
+        </div>
+
+        {/* Campaign Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {loading ? (
             <div className="col-span-full py-20 text-center">
               <Loader2 className="w-10 h-10 animate-spin mx-auto text-zinc-500 mb-2" />
-              <p className="text-gray-400">Đang đồng bộ chiến dịch...</p>
+              <p className="text-gray-400">
+                {isEn ? 'Syncing campaigns...' : 'Đang đồng bộ chiến dịch...'}
+              </p>
             </div>
-          ) : discounts.length === 0 ? (
+          ) : filteredDiscounts.length === 0 ? (
             <div className="col-span-full py-20 text-center bg-white rounded-2xl border border-dashed border-zinc-200">
               <Tag className="w-12 h-12 mx-auto text-gray-200 mb-4" />
               <p className="text-zinc-500 font-medium">
-                Chưa có chiến dịch giảm giá nào được lên lịch
+                {isEn
+                  ? 'No bulk discount campaigns found'
+                  : 'Chưa tìm thấy chiến dịch giảm giá phù hợp'}
               </p>
               <button
                 onClick={() => setShowModal(true)}
                 className="text-zinc-500 text-sm font-bold mt-2 hover:underline"
               >
-                Tạo chiến dịch ngay
+                {isEn ? 'Create campaign now' : 'Tạo chiến dịch ngay'}
               </button>
             </div>
           ) : (
-            discounts.map((discount) => {
+            filteredDiscounts.map((discount) => {
               const status = getStatus(discount);
               return (
                 <div
@@ -211,21 +411,39 @@ export default function BulkDiscountPage() {
                       </h3>
                       <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1 font-medium">
                         <Tag size={12} className="text-gray-400" />
-                        Áp dụng:{' '}
-                        <span className="text-zinc-600">
-                          {discount.categoryName || 'Tất cả sản phẩm'}
+                        {isEn ? 'Applies to:' : 'Áp dụng:'}{' '}
+                        <span className="text-zinc-600 font-bold">
+                          {discount.categoryName || (isEn ? 'All Products' : 'Tất cả sản phẩm')}
                         </span>
                       </p>
                     </div>
 
+                    {status.key === 'active' && (
+                      <div className="px-3 py-2 bg-emerald-50/70 border border-emerald-100 rounded-xl flex items-center justify-between text-xs text-emerald-800 font-semibold">
+                        <span className="flex items-center gap-1 text-[11px]">
+                          <Sparkles className="w-3.5 h-3.5 text-emerald-600 animate-spin" />
+                          {isEn ? 'Time Left:' : 'Còn lại:'}
+                        </span>
+                        <span className="font-mono font-bold text-emerald-900">
+                          {formatRemainingTime(discount.endTime)}
+                        </span>
+                      </div>
+                    )}
+
                     <div className="pt-2 space-y-2 border-t border-gray-50">
                       <div className="flex items-center gap-2 text-[10px] text-zinc-500">
                         <Calendar size={12} />
-                        <span>Từ: {new Date(discount.startTime).toLocaleString('vi-VN')}</span>
+                        <span>
+                          {isEn ? 'From:' : 'Từ:'}{' '}
+                          {new Date(discount.startTime).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+                        </span>
                       </div>
                       <div className="flex items-center gap-2 text-[10px] text-zinc-500">
                         <Clock size={12} />
-                        <span>Đến: {new Date(discount.endTime).toLocaleString('vi-VN')}</span>
+                        <span>
+                          {isEn ? 'To:' : 'Đến:'}{' '}
+                          {new Date(discount.endTime).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -241,10 +459,11 @@ export default function BulkDiscountPage() {
                               isActive: discount.isActive === 1 ? 0 : 1,
                             }),
                           });
+                          toast.success(isEn ? 'Updated status' : 'Đã cập nhật trạng thái');
                           fetchDiscounts();
                         } catch (e) {
                           console.error('Error toggling discount:', e);
-                          toast.error('Lỗi cập nhật');
+                          toast.error(isEn ? 'Update failed' : 'Lỗi cập nhật');
                         }
                       }}
                       className={`p-2 border rounded-lg transition-all ${
@@ -252,7 +471,15 @@ export default function BulkDiscountPage() {
                           ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
                           : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                       }`}
-                      title={discount.isActive === 1 ? 'Tạm dừng chiến dịch' : 'Kích hoạt lại'}
+                      title={
+                        discount.isActive === 1
+                          ? isEn
+                            ? 'Pause Campaign'
+                            : 'Tạm dừng chiến dịch'
+                          : isEn
+                            ? 'Activate Campaign'
+                            : 'Kích hoạt lại'
+                      }
                     >
                       {discount.isActive === 1 ? (
                         <ToggleLeft size={18} />
@@ -266,22 +493,29 @@ export default function BulkDiscountPage() {
                         setAuditOpen(true);
                       }}
                       className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                      title="Lịch sử"
+                      title={isEn ? 'Logs' : 'Lịch sử'}
                     >
                       <History size={16} />
                     </button>
                     <button
                       onClick={() => {
-                        const categoriesText = discount.categoryName || 'Tất cả sản phẩm';
+                        const categoriesText =
+                          discount.categoryName || (isEn ? 'All Products' : 'Tất cả sản phẩm');
                         const activeText =
-                          discount.isActive === 1 ? 'Đang kích hoạt' : 'Đang tạm dừng';
+                          discount.isActive === 1
+                            ? isEn
+                              ? 'Active'
+                              : 'Đang kích hoạt'
+                            : isEn
+                              ? 'Paused'
+                              : 'Đang tạm dừng';
                         toast.success(
-                          `Chiến dịch: ${discount.name}\nGiảm: -${discount.discountPercentage}%\nÁp dụng: ${categoriesText}\nTrạng thái: ${activeText}`,
+                          `${isEn ? 'Campaign:' : 'Chiến dịch:'} ${discount.name}\n${isEn ? 'Discount:' : 'Giảm:'} -${discount.discountPercentage}%\n${isEn ? 'Applies:' : 'Áp dụng:'} ${categoriesText}\n${isEn ? 'Status:' : 'Trạng thái:'} ${activeText}`,
                           { duration: 4000 }
                         );
                       }}
                       className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-all"
-                      title="Xem chi tiết"
+                      title={isEn ? 'View Details' : 'Xem chi tiết'}
                     >
                       <Eye size={16} />
                     </button>
@@ -305,7 +539,7 @@ export default function BulkDiscountPage() {
                         setShowModal(true);
                       }}
                       className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-all"
-                      title="Cài đặt"
+                      title={isEn ? 'Edit' : 'Cài đặt'}
                     >
                       <Settings size={16} />
                     </button>
@@ -313,7 +547,9 @@ export default function BulkDiscountPage() {
                       onClick={async () => {
                         if (
                           window.confirm(
-                            `Bạn có chắc chắn muốn xóa chiến dịch giảm giá "${discount.name}" không?`
+                            isEn
+                              ? `Are you sure you want to delete campaign "${discount.name}"?`
+                              : `Bạn có chắc chắn muốn xóa chiến dịch giảm giá "${discount.name}" không?`
                           )
                         ) {
                           try {
@@ -325,19 +561,21 @@ export default function BulkDiscountPage() {
                             );
                             const data = await res.json();
                             if (data.success) {
-                              toast.success('Đã xóa chiến dịch thành công');
+                              toast.success(
+                                isEn ? 'Campaign deleted' : 'Đã xóa chiến dịch thành công'
+                              );
                               fetchDiscounts();
                             } else {
-                              toast.error(data.message || 'Lỗi khi xóa');
+                              toast.error(data.message || (isEn ? 'Delete failed' : 'Lỗi khi xóa'));
                             }
                           } catch (e) {
                             console.error('Error deleting discount:', e);
-                            toast.error('Lỗi khi kết nối server');
+                            toast.error(isEn ? 'Connection error' : 'Lỗi khi kết nối server');
                           }
                         }
                       }}
                       className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-all"
-                      title="Xóa"
+                      title={isEn ? 'Delete' : 'Xóa'}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -359,7 +597,13 @@ export default function BulkDiscountPage() {
           <div className="relative bg-white w-full max-w-lg rounded-2xl shadow-2xl flex flex-col overflow-hidden">
             <div className="p-6 border-b border-gray-50 flex items-center justify-between">
               <h3 className="text-xl font-bold text-zinc-900">
-                {editingDiscount ? 'Cập Nhật Chiến Dịch Giảm Giá' : 'Chiến dịch Marketing Mới'}
+                {editingDiscount
+                  ? isEn
+                    ? 'Update Bulk Discount Campaign'
+                    : 'Cập Nhật Chiến Dịch Giảm Giá'
+                  : isEn
+                    ? 'New Marketing Campaign'
+                    : 'Chiến dịch Marketing Mới'}
               </h3>
               <button onClick={handleCloseModal}>
                 <XCircle className="text-gray-400 pointer hover:text-gray-600" />
@@ -368,21 +612,21 @@ export default function BulkDiscountPage() {
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
-                  Tên chiến dịch
+                  {isEn ? 'Campaign Name' : 'Tên chiến dịch'}
                 </label>
                 <input
                   type="text"
                   required
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="VD: Flash Sale Cuối Tuần"
+                  placeholder={isEn ? 'e.g. Weekend Super Sale' : 'VD: Flash Sale Cuối Tuần'}
                   className="w-full px-4 py-2 bg-gray-50 border-none rounded-lg text-sm focus:ring-1 focus:ring-black outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
-                    Mức giảm (%)
+                    {isEn ? 'Discount (% )' : 'Mức giảm (%)'}
                   </label>
                   <input
                     type="number"
@@ -398,14 +642,14 @@ export default function BulkDiscountPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
-                    Danh mục áp dụng
+                    {isEn ? 'Category' : 'Danh mục áp dụng'}
                   </label>
                   <select
                     value={formData.categoryId}
                     onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
                     className="w-full px-4 py-2 bg-gray-50 border-none rounded-lg text-sm focus:ring-1 focus:ring-black outline-none"
                   >
-                    <option value="">Tất cả danh mục</option>
+                    <option value="">{isEn ? 'All Categories' : 'Tất cả danh mục'}</option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -417,7 +661,7 @@ export default function BulkDiscountPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
-                    Thời gian bắt đầu
+                    {isEn ? 'Start Time' : 'Thời gian bắt đầu'}
                   </label>
                   <input
                     type="datetime-local"
@@ -429,7 +673,7 @@ export default function BulkDiscountPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
-                    Thời gian kết thúc
+                    {isEn ? 'End Time' : 'Thời gian kết thúc'}
                   </label>
                   <input
                     type="datetime-local"
@@ -446,7 +690,7 @@ export default function BulkDiscountPage() {
                   onClick={handleCloseModal}
                   className="flex-1 px-4 py-3 border border-gray-100 text-gray-600 rounded-xl text-sm font-bold hover:bg-gray-50"
                 >
-                  Huỷ bỏ
+                  {isEn ? 'Cancel' : 'Huỷ bỏ'}
                 </button>
                 <button
                   type="submit"
@@ -458,7 +702,13 @@ export default function BulkDiscountPage() {
                   ) : (
                     <CheckCircle className="w-4 h-4" />
                   )}
-                  {editingDiscount ? 'Cập nhật chiến dịch' : 'Kích hoạt chiến dịch'}
+                  {editingDiscount
+                    ? isEn
+                      ? 'Update Campaign'
+                      : 'Cập nhật chiến dịch'
+                    : isEn
+                      ? 'Activate Campaign'
+                      : 'Kích hoạt chiến dịch'}
                 </button>
               </div>
             </form>

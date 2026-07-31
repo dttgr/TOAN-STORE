@@ -6,6 +6,8 @@ import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Quản lý danh mục điều hướng (Menu Items) - Admin.
  */

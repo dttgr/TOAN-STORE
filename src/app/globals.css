@@ -288,6 +288,17 @@ html.high-contrast
   color: #fff !important;
 }
 
+/* Override text color to black for active elements (with white/light background) inside dark containers in high-contrast mode */
+html.high-contrast
+  :is(.bg-zinc-950, .bg-zinc-900, .bg-zinc-800)
+  :is(.bg-white, .bg-zinc-100, .bg-gray-100, .bg-zinc-50),
+html.high-contrast
+  :is(.bg-zinc-950, .bg-zinc-900, .bg-zinc-800)
+  :is(.bg-white, .bg-zinc-100, .bg-gray-100, .bg-zinc-50)
+  * {
+  color: #000 !important;
+}
+
 html.high-contrast .text-gray-400:not(.bg-black .text-gray-400):not(footer .text-gray-400),
 html.high-contrast .text-gray-500:not(.bg-black .text-gray-500):not(footer .text-gray-500),
 html.high-contrast .text-gray-600:not(.bg-black .text-gray-600):not(footer .text-gray-600) {

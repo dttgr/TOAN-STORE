@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   Package,
   Download,
@@ -13,6 +14,7 @@ import {
   ToggleLeft,
   ToggleRight,
   Globe,
+  RefreshCw,
 } from 'lucide-react';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 
@@ -28,9 +30,13 @@ interface FAQ {
 }
 
 export default function AdminFAQsPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [faqs, setFaqs] = useState<FAQ[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [showForm, setShowForm] = useState(false);
@@ -78,7 +84,10 @@ export default function AdminFAQsPage() {
   const fetchFAQs = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/admin/faqs?page=${page}&limit=20`);
+      setRefreshing(true);
+      const response = await fetch(`/api/admin/faqs?page=${page}&limit=20&t=${Date.now()}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
 
       if (data.success) {
@@ -89,6 +98,7 @@ export default function AdminFAQsPage() {
       console.error('Error fetching FAQs:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -186,10 +196,23 @@ export default function AdminFAQsPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">Quản lý FAQs</h1>
-            <p className="mt-1 text-sm font-medium text-zinc-500">Quản lý các câu hỏi thường gặp</p>
+            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">
+              {isEn ? 'FAQs Management' : 'Quản lý FAQs'}
+            </h1>
+            <p className="mt-1 text-sm font-medium text-zinc-500">
+              {isEn ? 'Manage frequently asked questions' : 'Quản lý các câu hỏi thường gặp'}
+            </p>
           </div>
-          <div className="flex gap-3 items-center">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchFAQs}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={isEn ? 'Refresh Data' : 'Làm mới dữ liệu'}
+            >
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {isEn ? 'Refresh' : 'Làm mới'}
+            </button>
             <input
               type="file"
               id="import-csv"

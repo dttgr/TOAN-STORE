@@ -9,10 +9,22 @@ import {
   vouchers as vouchersSchema,
   flashSales as flashSalesSchema,
   giftCards as giftCardsSchema,
+  news as newsSchema,
+  productReviews as productReviewsSchema,
+  banners as bannersSchema,
+  combos as combosSchema,
+  faqs as faqsSchema,
+  suppliers as suppliersSchema,
+  jobPositions as jobPositionsSchema,
+  stores as storesSchema,
+  warehouses as warehousesSchema,
+  brands as brandsSchema,
 } from '@/lib/db/schema';
 import { isNotNull, desc } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
@@ -121,6 +133,112 @@ export async function GET(request: NextRequest) {
         name: `Thẻ quà tặng **** ${r.name}`,
         deletedAt: r.deletedAt,
       }));
+    } else if (type === 'news') {
+      data = await db
+        .select({
+          id: newsSchema.id,
+          name: newsSchema.title,
+          deletedAt: newsSchema.deletedAt,
+        })
+        .from(newsSchema)
+        .where(isNotNull(newsSchema.deletedAt))
+        .orderBy(desc(newsSchema.deletedAt));
+    } else if (type === 'reviews') {
+      const rows = await db
+        .select({
+          id: productReviewsSchema.id,
+          name: productReviewsSchema.title,
+          authorName: productReviewsSchema.authorName,
+          deletedAt: productReviewsSchema.deletedAt,
+        })
+        .from(productReviewsSchema)
+        .where(isNotNull(productReviewsSchema.deletedAt))
+        .orderBy(desc(productReviewsSchema.deletedAt));
+      data = rows.map((r) => ({
+        id: r.id,
+        name: r.name || `Đánh giá của ${r.authorName || 'Khách hàng'}`,
+        deletedAt: r.deletedAt,
+      }));
+    } else if (type === 'banners') {
+      data = await db
+        .select({
+          id: bannersSchema.id,
+          name: bannersSchema.title,
+          deletedAt: bannersSchema.deletedAt,
+        })
+        .from(bannersSchema)
+        .where(isNotNull(bannersSchema.deletedAt))
+        .orderBy(desc(bannersSchema.deletedAt));
+    } else if (type === 'combos') {
+      data = await db
+        .select({
+          id: combosSchema.id,
+          name: combosSchema.name,
+          deletedAt: combosSchema.deletedAt,
+        })
+        .from(combosSchema)
+        .where(isNotNull(combosSchema.deletedAt))
+        .orderBy(desc(combosSchema.deletedAt));
+    } else if (type === 'faqs') {
+      data = await db
+        .select({
+          id: faqsSchema.id,
+          name: faqsSchema.question,
+          deletedAt: faqsSchema.deletedAt,
+        })
+        .from(faqsSchema)
+        .where(isNotNull(faqsSchema.deletedAt))
+        .orderBy(desc(faqsSchema.deletedAt));
+    } else if (type === 'suppliers') {
+      data = await db
+        .select({
+          id: suppliersSchema.id,
+          name: suppliersSchema.name,
+          deletedAt: suppliersSchema.deletedAt,
+        })
+        .from(suppliersSchema)
+        .where(isNotNull(suppliersSchema.deletedAt))
+        .orderBy(desc(suppliersSchema.deletedAt));
+    } else if (type === 'careers') {
+      data = await db
+        .select({
+          id: jobPositionsSchema.id,
+          name: jobPositionsSchema.title,
+          deletedAt: jobPositionsSchema.deletedAt,
+        })
+        .from(jobPositionsSchema)
+        .where(isNotNull(jobPositionsSchema.deletedAt))
+        .orderBy(desc(jobPositionsSchema.deletedAt));
+    } else if (type === 'stores') {
+      data = await db
+        .select({
+          id: storesSchema.id,
+          name: storesSchema.name,
+          deletedAt: storesSchema.deletedAt,
+        })
+        .from(storesSchema)
+        .where(isNotNull(storesSchema.deletedAt))
+        .orderBy(desc(storesSchema.deletedAt));
+    } else if (type === 'warehouses') {
+      data = await db
+        .select({
+          id: warehousesSchema.id,
+          name: warehousesSchema.name,
+          deletedAt: warehousesSchema.deletedAt,
+        })
+        .from(warehousesSchema)
+        .where(isNotNull(warehousesSchema.deletedAt))
+        .orderBy(desc(warehousesSchema.deletedAt));
+    } else if (type === 'brands') {
+      data = await db
+        .select({
+          id: brandsSchema.id,
+          name: brandsSchema.name,
+          deletedAt: brandsSchema.deletedAt,
+        })
+        .from(brandsSchema)
+        .where(isNotNull(brandsSchema.deletedAt))
+        .orderBy(desc(brandsSchema.deletedAt));
     }
 
     return NextResponse.json({ success: true, data });

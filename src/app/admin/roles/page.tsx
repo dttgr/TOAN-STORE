@@ -2,7 +2,17 @@
 
 import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
-import { Shield, Key, Plus, Edit, Trash2, CheckCircle2, XCircle, History } from 'lucide-react';
+import {
+  Shield,
+  Key,
+  Plus,
+  Edit,
+  Trash2,
+  CheckCircle2,
+  XCircle,
+  History,
+  RefreshCw,
+} from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
@@ -28,6 +38,7 @@ export default function RolesManagementPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [permissions, setPermissions] = useState<Permission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Modal states
   const [showModal, setShowModal] = useState(false);
@@ -60,9 +71,10 @@ export default function RolesManagementPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
+      setRefreshing(true);
       const [rolesRes, permRes] = await Promise.all([
-        fetch('/api/admin/roles'),
-        fetch('/api/admin/permissions'),
+        fetch('/api/admin/roles', { cache: 'no-store' }),
+        fetch('/api/admin/permissions', { cache: 'no-store' }),
       ]);
 
       const rolesData = await rolesRes.json();
@@ -75,6 +87,7 @@ export default function RolesManagementPage() {
       toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -155,15 +168,25 @@ export default function RolesManagementPage() {
             <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">{t.title}</h1>
             <p className="text-zinc-500 mt-1">{t.subtitle}</p>
           </div>
-          <HasPermission do="write:roles">
+          <div className="flex items-center gap-3">
             <button
-              onClick={() => handleOpenModal()}
-              className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+              onClick={() => fetchData()}
+              disabled={refreshing}
+              className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
             >
-              <Plus className="w-5 h-5" />
-              {t.btnAddNew}
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              Làm mới
             </button>
-          </HasPermission>
+            <HasPermission do="write:roles">
+              <button
+                onClick={() => handleOpenModal()}
+                className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+              >
+                <Plus className="w-5 h-5" />
+                {t.btnAddNew}
+              </button>
+            </HasPermission>
+          </div>
         </div>
 
         {/* Roles List */}

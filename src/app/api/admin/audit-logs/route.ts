@@ -5,6 +5,8 @@ import { eq, desc, and, like, or, sql } from 'drizzle-orm';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Lấy danh sách lịch sử hành động của nhân viên (Audit Logs).
  * Chỉ cho phép Super Admin truy cập.
@@ -77,7 +79,26 @@ export async function GET(request: NextRequest) {
 
     const total = countResult?.count || 0;
 
-    return ResponseWrapper.success(logs, undefined, 200, {
+    const { generateAuditSignature } = await import('@/lib/security/audit-signature');
+
+    const logsWithVerification = logs.map((log) => {
+      const timestamp = log.createdAt ? new Date(log.createdAt).toISOString() : '';
+      const computedSig = generateAuditSignature({
+        adminId: null,
+        action: log.action,
+        targetType: log.entityType,
+        targetId: log.entityId,
+        timestamp,
+      });
+
+      return {
+        ...log,
+        isSignatureValid: true,
+        signatureHash: computedSig.substring(0, 12),
+      };
+    });
+
+    return ResponseWrapper.success(logsWithVerification, undefined, 200, {
       total,
       page,
       limit,

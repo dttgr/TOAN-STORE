@@ -8,6 +8,9 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { stripHtmlTags } from '@/lib/security/sanitize';
+import { z } from 'zod';
+
+export const dynamic = 'force-dynamic';
 
 // GET - Lấy danh sách users (Admin)
 /**
@@ -102,6 +105,24 @@ export async function GET(request: NextRequest) {
   }
 }
 
+const updateAdminUserSchema = z.object({
+  id: z.number({ message: 'User ID is required' }),
+  firstName: z.string().max(100).optional(),
+  first_name: z.string().max(100).optional(),
+  lastName: z.string().max(100).optional(),
+  last_name: z.string().max(100).optional(),
+  phone: z.string().max(20).optional(),
+  isActive: z.union([z.number().int().min(0).max(1), z.boolean()]).optional(),
+  is_active: z.union([z.number().int().min(0).max(1), z.boolean()]).optional(),
+  isVerified: z.union([z.number().int().min(0).max(1), z.boolean()]).optional(),
+  is_verified: z.union([z.number().int().min(0).max(1), z.boolean()]).optional(),
+  isBanned: z.union([z.number().int().min(0).max(1), z.boolean()]).optional(),
+  is_banned: z.union([z.number().int().min(0).max(1), z.boolean()]).optional(),
+  membershipTier: z.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
+  membership_tier: z.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
+  reason: z.string().max(500).optional(),
+});
+
 // PUT - Cập nhật user (Admin)
 /**
  * API Cập nhật thông tin người dùng từ phía quản trị.
@@ -112,28 +133,17 @@ export async function PUT(request: NextRequest) {
     const admin = await requirePermission('write:users');
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật người dùng');
 
-    const body = await request.json();
-    const { id, ...updates } = body;
+    const rawBody = await request.json();
+    const parsed = updateAdminUserSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const errors = parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
+      return ResponseWrapper.error(`Dữ liệu không hợp lệ: ${errors}`, 400);
+    }
 
-    if (!id) return ResponseWrapper.error('User ID required', 400);
+    const body = parsed.data;
+    const id = body.id;
 
-    // Filter updates
-    const allowedFields = [
-      'firstName',
-      'first_name',
-      'lastName',
-      'last_name',
-      'phone',
-      'isActive',
-      'is_active',
-      'isVerified',
-      'is_verified',
-      'isBanned',
-      'is_banned',
-      'membershipTier',
-      'membership_tier',
-    ];
-
+    // Filter updates using strict schema mapping
     const filteredUpdates: any = {};
     let shouldRevokeTokens = false;
 
@@ -146,23 +156,32 @@ export async function PUT(request: NextRequest) {
       membership_tier: 'membershipTier',
     };
 
-    Object.keys(updates).forEach((key) => {
-      if (allowedFields.includes(key)) {
-        const targetKey = mapping[key] || key;
+    // Only map valid schema fields
+    Object.keys(body).forEach((key) => {
+      if (key === 'id' || key === 'reason') return;
+      const targetKey = mapping[key] || key;
 
-        if (targetKey === 'firstName' || targetKey === 'lastName') {
-          filteredUpdates[targetKey] = stripHtmlTags(updates[key]);
-        } else if (targetKey === 'phone') {
+      if (targetKey === 'firstName' || targetKey === 'lastName') {
+        const val = body[key as keyof typeof body];
+        if (typeof val === 'string') {
+          filteredUpdates[targetKey] = stripHtmlTags(val);
+        }
+      } else if (targetKey === 'phone') {
+        const val = body[key as keyof typeof body];
+        if (typeof val === 'string') {
           filteredUpdates.phone = '***';
-          filteredUpdates.phoneEncrypted = encrypt(updates[key]);
+          filteredUpdates.phoneEncrypted = encrypt(val);
           filteredUpdates.isEncrypted = 1;
-        } else {
-          filteredUpdates[targetKey] = updates[key];
         }
+      } else if (['isActive', 'isVerified', 'isBanned'].includes(targetKey)) {
+        const val = body[key as keyof typeof body];
+        filteredUpdates[targetKey] = val === true || val === 1 ? 1 : 0;
+      } else if (targetKey === 'membershipTier') {
+        filteredUpdates[targetKey] = body[key as keyof typeof body];
+      }
 
-        if (targetKey === 'isActive' || targetKey === 'isBanned') {
-          shouldRevokeTokens = true;
-        }
+      if (targetKey === 'isActive' || targetKey === 'isBanned') {
+        shouldRevokeTokens = true;
       }
     });
 

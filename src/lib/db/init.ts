@@ -1798,6 +1798,44 @@ export async function initDb() {
     // PHASE 21: SECURITY HARDENING & TRIGGERS
     // ═══════════════════════════════════════════
 
+    // Tạo bảng combos
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS combos (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        name_en VARCHAR(255) NULL,
+        description TEXT NULL,
+        description_en TEXT NULL,
+        slug VARCHAR(255) UNIQUE NULL,
+        discount_type ENUM('fixed_price', 'percentage', 'fixed_discount') NOT NULL,
+        discount_value DECIMAL(12, 2) NOT NULL,
+        min_quantity INT DEFAULT 1,
+        is_active TINYINT(1) DEFAULT 1,
+        start_date TIMESTAMP NULL,
+        end_date TIMESTAMP NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_combo_active (is_active),
+        INDEX idx_combo_dates (start_date, end_date)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    // Tạo bảng combo_items
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS combo_items (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        combo_id BIGINT UNSIGNED NOT NULL,
+        product_id BIGINT UNSIGNED NOT NULL,
+        is_required TINYINT(1) DEFAULT 1,
+        special_price DECIMAL(12, 2) NULL,
+        quantity INT DEFAULT 1,
+        sort_order INT DEFAULT 0,
+        FOREIGN KEY (combo_id) REFERENCES combos(id) ON DELETE CASCADE,
+        INDEX idx_ci_combo (combo_id),
+        INDEX idx_ci_product (product_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
     // 1. Restore Inventory Triggers (Prevent negative stock)
     await connection.query(`
       DROP TRIGGER IF EXISTS trg_inventory_before_update;

@@ -65,6 +65,7 @@ type RegisterData = {
   lastName: string;
   dateOfBirth: string;
   gender: string;
+  referralCode?: string;
 };
 
 // Khởi tạo Context

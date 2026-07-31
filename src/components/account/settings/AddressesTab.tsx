@@ -75,13 +75,13 @@ export default function AddressesTab({
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div className="flex items-center gap-4">
-          <h2 className="text-2xl font-bold">{t.common.addresses}</h2>
+          <h2 className="text-2xl font-bold">{t?.common?.addresses || 'Địa chỉ giao hàng'}</h2>
           {returnUrl && (
             <button
               onClick={() => router.push(returnUrl)}
               className="px-4 py-2 text-xs border border-zinc-200 text-zinc-600 rounded-full font-bold hover:bg-zinc-50 transition-all active:scale-95"
             >
-              {t.address.back_to_checkout}
+              {t?.address?.back_to_checkout || '← Quay lại thanh toán'}
             </button>
           )}
         </div>
@@ -106,14 +106,18 @@ export default function AddressesTab({
             className="flex items-center justify-center gap-2 px-6 py-3 bg-black text-white rounded-full font-bold hover:bg-gray-800 transition-all active:scale-95 shadow-lg shadow-gray-200 disabled:bg-gray-300 disabled:text-gray-600 disabled:shadow-none disabled:cursor-not-allowed"
           >
             <Plus size={20} />
-            <span>{reachedAddressLimit ? t.address.limit_reached : t.common.add_address}</span>
+            <span>
+              {reachedAddressLimit
+                ? t?.address?.limit_reached || 'Đã đạt giới hạn'
+                : t?.common?.add_address || 'Thêm địa chỉ'}
+            </span>
           </button>
         )}
       </div>
 
       {reachedAddressLimit && !showAddressForm && (
         <div className="mb-6 rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-sm font-medium text-zinc-800">
-          {t.address.limit_msg}
+          {t?.address?.limit_msg || 'Bạn đã tạo tối đa 10 địa chỉ.'}
         </div>
       )}
 
@@ -130,20 +134,24 @@ export default function AddressesTab({
               <div className="p-2 bg-black text-white rounded-lg scale-75">
                 <MapPin size={20} />
               </div>
-              <span>{editingAddress ? t.address.update_title : t.address.add_title}</span>
+              <span>
+                {editingAddress
+                  ? t?.address?.update_title || 'Cập nhật địa chỉ'
+                  : t?.address?.add_title || 'Thêm địa chỉ mới'}
+              </span>
             </h3>
 
             <form onSubmit={handleAddressSubmit} className="space-y-5" autoComplete="off">
               <div className="group">
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 ml-1 group-focus-within:text-black transition-colors">
-                  {t.address.label}
+                  {t?.address?.label || 'Nhãn địa chỉ'}
                 </label>
                 <input
                   type="text"
                   name="label"
                   value={addressForm.label}
                   onChange={handleAddressFormChange}
-                  placeholder={t.address.label_placeholder}
+                  placeholder={t?.address?.label_placeholder || 'VD: Nhà riêng, Công ty...'}
                   className="w-full bg-white border border-gray-200 rounded-2xl px-5 py-4 focus:border-black focus:ring-1 focus:ring-black outline-none transition-all shadow-sm"
                 />
               </div>
@@ -151,7 +159,7 @@ export default function AddressesTab({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="group">
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 ml-1 group-focus-within:text-black transition-colors">
-                    {t.address.full_name}
+                    {t?.address?.full_name || 'Họ và tên người nhận'}
                   </label>
                   <input
                     type="text"
@@ -164,7 +172,7 @@ export default function AddressesTab({
                 </div>
                 <div className="group">
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 ml-1 group-focus-within:text-black transition-colors">
-                    {t.address.phone}
+                    {t?.address?.phone || 'Số điện thoại'}
                   </label>
                   <input
                     type="tel"
@@ -179,7 +187,7 @@ export default function AddressesTab({
 
               <div className="group">
                 <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 ml-1 group-focus-within:text-black transition-colors">
-                  {t.address.detailed_address}
+                  {t?.address?.detailed_address || 'Địa chỉ chi tiết'}
                 </label>
                 <input
                   type="text"
@@ -187,7 +195,7 @@ export default function AddressesTab({
                   value={addressForm.address_line}
                   onChange={handleAddressFormChange}
                   required
-                  placeholder={t.address.detailed_placeholder}
+                  placeholder={t?.address?.detailed_placeholder || 'Số nhà, tên đường...'}
                   className="w-full bg-white border border-gray-200 rounded-2xl px-5 py-4 focus:border-black focus:ring-1 focus:ring-black outline-none transition-all shadow-sm"
                 />
               </div>
@@ -195,7 +203,7 @@ export default function AddressesTab({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <div className="group">
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 ml-1 group-focus-within:text-black transition-colors">
-                    {t.address.city}
+                    {t?.address?.city || 'Tỉnh / Thành phố'}
                   </label>
                   <input
                     type="text"
@@ -208,7 +216,7 @@ export default function AddressesTab({
                 </div>
                 <div className="group">
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 ml-1 group-focus-within:text-black transition-colors">
-                    {t.address.district}
+                    {t?.address?.district || 'Quận / Huyện'}
                   </label>
                   <input
                     type="text"
@@ -220,7 +228,7 @@ export default function AddressesTab({
                 </div>
                 <div className="group">
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2 ml-1 group-focus-within:text-black transition-colors">
-                    {t.address.postal_code}
+                    {t?.address?.postal_code || 'Mã bưu chính'}
                   </label>
                   <input
                     type="text"
@@ -233,7 +241,9 @@ export default function AddressesTab({
               </div>
 
               <div className="flex items-center justify-between p-4 bg-white rounded-2xl border border-gray-100 shadow-sm">
-                <span className="text-sm font-bold text-gray-600">{t.address.set_default}</span>
+                <span className="text-sm font-bold text-gray-600">
+                  {t?.address?.set_default || 'Đặt làm mặc định'}
+                </span>
                 <Switch
                   checked={addressForm.is_default}
                   onChange={(val) => setAddressForm({ ...addressForm, is_default: val })}
@@ -247,10 +257,10 @@ export default function AddressesTab({
                   className="flex-1 py-4 bg-black text-white rounded-full font-bold hover:bg-gray-800 transition-all active:scale-95 disabled:bg-gray-400"
                 >
                   {loading
-                    ? t.common.loading
+                    ? t?.common?.loading || 'Đang tải...'
                     : editingAddress
-                      ? t.address.save_changes
-                      : t.address.add_btn}
+                      ? t?.address?.save_changes || 'Lưu thay đổi'
+                      : t?.address?.add_btn || 'Thêm địa chỉ'}
                 </button>
                 <button
                   type="button"
@@ -260,7 +270,7 @@ export default function AddressesTab({
                   }}
                   className="flex-1 py-4 border-2 border-gray-200 rounded-full font-bold hover:bg-gray-50 transition-all active:scale-95"
                 >
-                  {t.address.cancel}
+                  {t?.address?.cancel || 'Hủy'}
                 </button>
               </div>
             </form>
@@ -299,7 +309,7 @@ export default function AddressesTab({
                 <MapPin size={20} />
               </div>
               <p className="text-gray-400 font-bold uppercase tracking-wider text-xs">
-                {t.address.no_addresses}
+                {t?.address?.no_addresses || 'Bạn chưa lưu địa chỉ nào'}
               </p>
             </motion.div>
           ) : (
@@ -322,11 +332,11 @@ export default function AddressesTab({
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-bold text-lg">
-                          {address.label || t.address.address_fallback}
+                          {address.label || t?.address?.address_fallback || 'Địa chỉ giao hàng'}
                         </span>
                         {address.is_default === 1 && (
                           <span className="text-[10px] bg-black text-white px-3 py-1 rounded-full font-bold uppercase tracking-tighter">
-                            {t.address.default_badge}
+                            {t?.address?.default_badge || 'Mặc định'}
                           </span>
                         )}
                       </div>
@@ -337,14 +347,14 @@ export default function AddressesTab({
                     <button
                       onClick={() => handleEditAddress(address)}
                       className="flex-1 sm:flex-none p-2 rounded-xl bg-gray-50 text-gray-400 hover:bg-black hover:text-white transition-all active:scale-95"
-                      title={t.address.edit}
+                      title={t?.address?.edit || 'Sửa'}
                     >
                       <Edit size={16} />
                     </button>
                     <button
                       onClick={() => handleDeleteAddress(address.id)}
                       className="flex-1 sm:flex-none p-2 rounded-xl bg-red-50 text-red-500 hover:bg-red-600 hover:text-white transition-all active:scale-95"
-                      title={t.address.delete}
+                      title={t?.address?.delete || 'Xóa'}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -368,7 +378,7 @@ export default function AddressesTab({
                       onClick={() => handleSetDefaultAddress(address.id)}
                       className="text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-black transition-colors border-b-2 border-transparent hover:border-black py-0.5"
                     >
-                      {t.address.set_default_link}
+                      {t?.address?.set_default_link || 'Đặt làm mặc định'}
                     </button>
                   </div>
                 )}

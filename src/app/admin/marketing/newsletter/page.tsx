@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Campaign {
   id: number;
@@ -30,6 +31,9 @@ interface Campaign {
 }
 
 export default function NewsletterMarketingPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [total, setTotal] = useState(0);
@@ -160,7 +164,9 @@ export default function NewsletterMarketingPage() {
               Newsletter Campaign
             </h1>
             <p className="text-zinc-500 text-sm mt-1 font-medium">
-              Xây dựng và gửi chiến dịch marketing qua email
+              {isEn
+                ? 'Build and send email marketing campaigns'
+                : 'Xây dựng và gửi chiến dịch marketing qua email'}
             </p>
           </div>
 
@@ -172,7 +178,7 @@ export default function NewsletterMarketingPage() {
                   Target Audience
                 </div>
                 <div className="text-sm font-bold text-zinc-900">
-                  {total.toLocaleString()} Active Subscribers
+                  {total.toLocaleString()} {isEn ? 'Active Subscribers' : 'Người đăng ký hoạt động'}
                 </div>
               </div>
             </div>
@@ -194,7 +200,8 @@ export default function NewsletterMarketingPage() {
                 <div className="lg:w-1/2 p-6 space-y-6">
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                      <Layout className="w-5 h-5 text-zinc-500" /> Cấu hình Nội dung
+                      <Layout className="w-5 h-5 text-zinc-500" />{' '}
+                      {isEn ? 'Content Configuration' : 'Cấu hình Nội dung'}
                     </h2>
                     <div className="flex items-center gap-2">
                       <button
@@ -203,7 +210,7 @@ export default function NewsletterMarketingPage() {
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-black hover:bg-zinc-800 text-white rounded-lg text-xs font-bold transition-all shadow-sm active:scale-95"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        Viết bằng AI
+                        {isEn ? 'Write with AI' : 'Viết bằng AI'}
                       </button>
                       <span className="px-2 py-1 bg-zinc-100 text-zinc-700 text-[10px] font-bold uppercase rounded">
                         Editor

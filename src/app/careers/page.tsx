@@ -348,7 +348,9 @@ export default function CareersPage() {
               <div>
                 <h4 className="font-bold text-black uppercase text-xs tracking-wider mb-2 flex items-center gap-1.5">
                   <Award className="w-4 h-4 text-amber-500" />
-                  <span>Yêu cầu ứng viên & Quyền lợi</span>
+                  <span>
+                    {t.careers?.modal_requirements_title || 'Yêu cầu ứng viên & Quyền lợi'}
+                  </span>
                 </h4>
                 <div className="whitespace-pre-line bg-gray-50 p-4 rounded-xl border border-gray-100 leading-relaxed text-gray-700">
                   {selectedJob.requirements ||
@@ -361,7 +363,7 @@ export default function CareersPage() {
                 onClick={() => setSelectedJob(null)}
                 className="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50"
               >
-                Đóng
+                {t.careers?.modal_close || 'Đóng'}
               </button>
               <button
                 onClick={() => {
@@ -371,7 +373,8 @@ export default function CareersPage() {
                 }}
                 className="px-6 py-2.5 rounded-xl bg-black text-white text-sm font-bold hover:bg-zinc-800 inline-flex items-center gap-2"
               >
-                Ứng Tuyển Vị Trí Này <ArrowRight className="w-4 h-4" />
+                {t.careers?.modal_apply_btn || 'Ứng Tuyển Vị Trí Này'}{' '}
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -384,7 +387,9 @@ export default function CareersPage() {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-6 my-8">
             <div className="flex items-center justify-between border-b pb-4">
               <div>
-                <h3 className="text-xl font-bold text-gray-900">Nộp Hồ Sơ Ứng Tuyển</h3>
+                <h3 className="text-xl font-bold text-gray-900">
+                  {t.careers?.modal_title || 'Nộp Hồ Sơ Ứng Tuyển'}
+                </h3>
                 <p className="text-xs text-gray-500 truncate max-w-xs">{applyingJob.title}</p>
               </div>
               <button
@@ -401,22 +406,24 @@ export default function CareersPage() {
             {submitted ? (
               <div className="py-8 text-center space-y-3">
                 <CheckCircle2 className="w-16 h-16 text-emerald-500 mx-auto" />
-                <h4 className="text-lg font-bold text-gray-900">Gửi Hồ Sơ Thành Công!</h4>
+                <h4 className="text-lg font-bold text-gray-900">
+                  {t.careers?.modal_success_title || 'Gửi Hồ Sơ Thành Công!'}
+                </h4>
                 <p className="text-xs text-gray-500">
-                  Cảm ơn bạn đã quan tâm. Bộ phận HR TOAN Store sẽ liên hệ với bạn trong thời gian
-                  sớm nhất.
+                  {t.careers?.modal_success_desc ||
+                    'Cảm ơn bạn đã quan tâm. Bộ phận HR TOAN Store sẽ liên hệ với bạn trong thời gian sớm nhất.'}
                 </p>
               </div>
             ) : (
               <form onSubmit={handleApplySubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
-                    Họ và Tên *
+                    {t.careers?.modal_fullname || 'Họ và Tên *'}
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="Ví dụ: Nguyễn Văn A"
+                    placeholder={t.careers?.modal_fullname_placeholder || 'Ví dụ: Nguyễn Văn A'}
                     value={appForm.fullName}
                     onChange={(e) => setAppForm({ ...appForm, fullName: e.target.value })}
                     className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-black"
@@ -425,12 +432,12 @@ export default function CareersPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
-                      Email Liên Hệ *
+                      {t.careers?.modal_email || 'Email Liên Hệ *'}
                     </label>
                     <input
                       type="email"
                       required
-                      placeholder="example@gmail.com"
+                      placeholder={t.careers?.modal_email_placeholder || 'example@gmail.com'}
                       value={appForm.email}
                       onChange={(e) => setAppForm({ ...appForm, email: e.target.value })}
                       className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-black"
@@ -438,11 +445,11 @@ export default function CareersPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
-                      Số Điện Thoại
+                      {t.careers?.modal_phone || 'Số Điện Thoại'}
                     </label>
                     <input
                       type="tel"
-                      placeholder="0901234567"
+                      placeholder={t.careers?.modal_phone_placeholder || '0901234567'}
                       value={appForm.phone}
                       onChange={(e) => setAppForm({ ...appForm, phone: e.target.value })}
                       className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-black"
@@ -453,7 +460,7 @@ export default function CareersPage() {
                 {/* Upload File CV Section */}
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
-                    Hồ Sơ CV Đính Kèm (PDF, DOC, DOCX - Tối đa 10MB)
+                    {t.careers?.modal_cv || 'Hồ Sơ CV Đính Kèm (PDF, DOC, DOCX - Tối đa 10MB)'}
                   </label>
                   {cvFile ? (
                     <div className="flex items-center justify-between p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl">
@@ -479,10 +486,10 @@ export default function CareersPage() {
                     <label className="flex flex-col items-center justify-center p-6 border-2 border-dashed border-gray-300 hover:border-black rounded-xl bg-gray-50 hover:bg-gray-100 transition-all cursor-pointer group">
                       <Upload className="w-8 h-8 text-gray-400 group-hover:text-black transition-colors mb-2" />
                       <p className="text-xs font-bold text-gray-700 group-hover:text-black">
-                        Nhấp vào đây để tải lên CV của bạn
+                        {t.careers?.modal_cv_upload || 'Nhấp vào đây để tải lên CV của bạn'}
                       </p>
                       <p className="text-[10px] text-gray-400 mt-1">
-                        Hỗ trợ định dạng .pdf, .doc, .docx
+                        {t.careers?.modal_cv_hint || 'Hỗ trợ định dạng .pdf, .doc, .docx'}
                       </p>
                       <input
                         type="file"
@@ -496,11 +503,14 @@ export default function CareersPage() {
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">
-                    Lời Giới Thiệu / Ghi Chú
+                    {t.careers?.modal_cover_letter || 'Lời Giới Thiệu / Ghi Chú'}
                   </label>
                   <textarea
                     rows={3}
-                    placeholder="Giới thiệu ngắn về bản thân hoặc gửi đường dẫn LinkedIn/Portfolio..."
+                    placeholder={
+                      t.careers?.modal_cover_letter_placeholder ||
+                      'Giới thiệu ngắn về bản thân hoặc gửi đường dẫn LinkedIn/Portfolio...'
+                    }
                     value={appForm.coverLetter}
                     onChange={(e) => setAppForm({ ...appForm, coverLetter: e.target.value })}
                     className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-black"
@@ -516,7 +526,7 @@ export default function CareersPage() {
                     }}
                     className="px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium hover:bg-gray-50"
                   >
-                    Hủy
+                    {t.careers?.modal_cancel || 'Hủy'}
                   </button>
                   <button
                     type="submit"
@@ -528,7 +538,9 @@ export default function CareersPage() {
                     ) : (
                       <Send className="w-4 h-4" />
                     )}
-                    Gửi Hồ Sơ
+                    {submitting
+                      ? t.careers?.modal_submitting || 'Đang gửi...'
+                      : t.careers?.modal_submit || 'Gửi Hồ Sơ'}
                   </button>
                 </div>
               </form>

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
-import { Shield, User, Lock, Smartphone, Check, Copy, X } from 'lucide-react';
+import { Shield, User, Lock, Smartphone, Check, Copy, X, RefreshCw } from 'lucide-react';
 import Image from 'next/image';
 import { toast } from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
@@ -15,6 +15,7 @@ export default function AdminProfilePage() {
 
   const [admin, setAdmin] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [fullName, setFullName] = useState('');
   const [passwords, setPasswords] = useState({
     current: '',
@@ -32,8 +33,9 @@ export default function AdminProfilePage() {
   }, []);
 
   const fetchProfile = async () => {
+    setRefreshing(true);
     try {
-      const res = await fetch('/api/admin/profile');
+      const res = await fetch('/api/admin/profile', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setAdmin(data.data);
@@ -43,6 +45,7 @@ export default function AdminProfilePage() {
       console.error('Failed to fetch profile:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -177,9 +180,19 @@ export default function AdminProfilePage() {
   return (
     <AdminLayout>
       <div className="max-w-5xl mx-auto space-y-8 pb-20">
-        <div>
-          <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">{t.title}</h1>
-          <p className="text-zinc-500 mt-1">{t.subtitle}</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">{t.title}</h1>
+            <p className="text-zinc-500 mt-1">{t.subtitle}</p>
+          </div>
+          <button
+            onClick={() => fetchProfile()}
+            disabled={refreshing}
+            className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            Làm mới
+          </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

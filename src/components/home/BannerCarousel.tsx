@@ -134,7 +134,7 @@ export default function BannerCarousel({
 
   return (
     <div
-      className="relative w-full h-[500px] overflow-hidden rounded-lg group"
+      className="relative w-full h-[350px] sm:h-[450px] md:h-[500px] overflow-hidden rounded-2xl group"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -173,12 +173,16 @@ export default function BannerCarousel({
           </picture>
 
           {/* Overlay */}
-          <div className="absolute inset-0 bg-gradient-to-r from-black/50 to-transparent">
-            <div className="max-w-7xl mx-auto px-4 h-full flex items-center">
+          <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent">
+            <div className="max-w-7xl mx-auto px-4 sm:px-8 h-full flex items-center">
               <div className="max-w-xl text-white">
-                <h2 className="text-5xl font-bold mb-4">{banner.title}</h2>
+                <h2 className="text-2xl sm:text-4xl md:text-5xl font-extrabold mb-2 sm:mb-4 leading-tight">
+                  {banner.title}
+                </h2>
                 {banner.description && (
-                  <p className="text-xl mb-6 opacity-90">{banner.description}</p>
+                  <p className="text-xs sm:text-base md:text-xl mb-4 sm:mb-6 opacity-90 line-clamp-2">
+                    {banner.description}
+                  </p>
                 )}
                 {(banner.linkUrl || banner.link_url) && (
                   <Link

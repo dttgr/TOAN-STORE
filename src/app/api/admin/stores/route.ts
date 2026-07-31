@@ -6,6 +6,8 @@ import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+export const dynamic = 'force-dynamic';
+
 // Slugify helper function
 function slugify(text: string): string {
   return text

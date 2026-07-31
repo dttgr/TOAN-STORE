@@ -15,6 +15,9 @@ import { eq, and, ne, gte, sql, desc, asc, isNull, count, sum, avg, gt, lt } fro
 import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { getSettings } from '@/lib/db/settings';
+import { getCache, setCache } from '@/lib/redis/cache';
+
+export const dynamic = 'force-dynamic';
 
 /**
  * API Tổng hợp Dữ liệu cho Dashboard Admin (Trang Quản Trị).
@@ -35,6 +38,12 @@ export async function GET(request: NextRequest) {
     }
     const searchParams = new URL(request.url).searchParams;
     const days = parseInt(searchParams.get('days') || '7');
+
+    const cacheKey = `admin:dashboard:${days}`;
+    const cachedData = await getCache<any>(cacheKey);
+    if (cachedData) {
+      return ResponseWrapper.success(cachedData);
+    }
 
     // Lấy ngưỡng cảnh báo tồn kho từ settings (mặc định 5)
     let lowStockThreshold = 5;
@@ -205,20 +214,28 @@ export async function GET(request: NextRequest) {
         .orderBy(desc(sum(orderItems.quantity)))
         .limit(10),
 
-      // 11. Today Revenue
+      // 11. Today Revenue (Sargable date range query using index)
       db
         .select({ revenue: sum(ordersTable.total) })
         .from(ordersTable)
         .where(
-          sql`DATE(${ordersTable.placedAt}) = CURDATE() AND ${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
+          and(
+            gte(ordersTable.placedAt, sql`CURDATE()`),
+            lt(ordersTable.placedAt, sql`DATE_ADD(CURDATE(), INTERVAL 1 DAY)`),
+            sql`${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
+          )
         ),
 
-      // 12. Yesterday Revenue
+      // 12. Yesterday Revenue (Sargable date range query using index)
       db
         .select({ revenue: sum(ordersTable.total) })
         .from(ordersTable)
         .where(
-          sql`DATE(${ordersTable.placedAt}) = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND ${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
+          and(
+            gte(ordersTable.placedAt, sql`DATE_SUB(CURDATE(), INTERVAL 1 DAY)`),
+            lt(ordersTable.placedAt, sql`CURDATE()`),
+            sql`${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered')`
+          )
         ),
     ]);
 
@@ -299,6 +316,8 @@ export async function GET(request: NextRequest) {
       })),
       topProducts: topProducts.map((p) => ({ ...p, sold: Number(p.sold) })),
     };
+
+    await setCache(cacheKey, result, 120); // Cache in Redis for 2 minutes
 
     return ResponseWrapper.success(result);
   } catch (error) {

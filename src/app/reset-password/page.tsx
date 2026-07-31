@@ -27,6 +27,7 @@ function ResetPasswordContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
 
     if (password.length < 6) {
       setError('Mật khẩu phải có ít nhất 6 ký tự');

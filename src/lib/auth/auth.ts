@@ -286,7 +286,9 @@ export async function hasPermission(
   try {
     const { rolePermissions, permissions: permissionsTable } = await import('../db/schema');
 
-    const permissionNames = Array.isArray(permissionName) ? permissionName : [permissionName];
+    const permissionNames = Array.isArray(permissionName)
+      ? [...permissionName, 'all', '*']
+      : [permissionName, 'all', '*'];
 
     const result = await db
       .select({ id: permissionsTable.id })

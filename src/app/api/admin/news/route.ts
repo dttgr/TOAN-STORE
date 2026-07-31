@@ -7,6 +7,8 @@ import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 // GET - List all news (admin)
 /**
  * API Lấy danh sách tin tức (Dành cho Admin).

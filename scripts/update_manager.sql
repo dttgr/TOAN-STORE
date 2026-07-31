@@ -1,0 +1,1 @@
+UPDATE admin_users SET email = 'manager@toanstore.com', email_hash = 'a5439cc3f1e33de363a076783955e06411c87e9a3ca8fe910f50e448ce594699', password = '$2b$10$4POhWF7N0TmZHoJKSRtX..ehTk6i2m5fsYyTjZ49d4hPF2qWg9weq', is_active = 1, failed_login_attempts = 0, lockout_until = NULL WHERE username = 'manager' OR id = 2;

@@ -15,10 +15,16 @@ async function visualSearchHandler(request: NextRequest) {
       return ResponseWrapper.error('Thiếu dữ liệu hình ảnh (base64)', 400);
     }
 
-    // Làm sạch và kiểm tra tiền tố base64 (nếu client gửi dạng data:image/jpeg;base64,...)
+    // Làm sạch và kiểm tra tiền tố base64, đồng thời phát hiện MIME type
     let base64Data = image;
+    let mimeTypeHint: string | undefined;
+
     if (image.includes(';base64,')) {
-      base64Data = image.split(';base64,')[1];
+      const parts = image.split(';base64,');
+      base64Data = parts[1];
+      // Trích xuất mime type từ data URI (vd: data:image/png;base64, ...)
+      const mimeMatch = parts[0].match(/data:([^;]+)/);
+      if (mimeMatch) mimeTypeHint = mimeMatch[1];
     }
 
     // Giới hạn kích thước ảnh base64 (tối đa 4MB để tránh quá tải payload)
@@ -53,7 +59,7 @@ async function visualSearchHandler(request: NextRequest) {
     }));
 
     // 2. Gọi AI Gemini Vision so khớp ảnh với danh sách sản phẩm
-    const matchResults = await searchProductsByImage(base64Data, formattedProducts);
+    const matchResults = await searchProductsByImage(base64Data, formattedProducts, mimeTypeHint);
 
     if (!matchResults || matchResults.length === 0) {
       return ResponseWrapper.success([]);

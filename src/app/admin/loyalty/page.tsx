@@ -12,6 +12,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   RefreshCw,
+  Crown,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -34,6 +35,7 @@ export default function LoyaltyPage() {
 
   const [list, setList] = useState<PointTx[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showModal, setShowModal] = useState(false);
 
   // Autocomplete customer search state
@@ -91,14 +93,16 @@ export default function LoyaltyPage() {
 
   const fetchList = async () => {
     setLoading(true);
+    setRefreshing(true);
     try {
-      const res = await fetch('/api/admin/loyalty');
+      const res = await fetch('/api/admin/loyalty', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) setList(data.data || []);
     } catch (err) {
       toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -140,12 +144,22 @@ export default function LoyaltyPage() {
               <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>
-          <button
-            onClick={openAdjustModal}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
-          >
-            <Plus className="w-4 h-4" /> {t.adjustPoints}
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => fetchList()}
+              disabled={refreshing}
+              className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+            <button
+              onClick={openAdjustModal}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
+            >
+              <Plus className="w-4 h-4" /> {t.adjustPoints}
+            </button>
+          </div>
         </div>
 
         {/* Overview Stats */}

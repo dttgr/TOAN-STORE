@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import Link from 'next/link';
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils/date-utils';
@@ -15,6 +15,12 @@ import {
   X,
   Loader2,
   ClipboardList,
+  CreditCard,
+  RefreshCw,
+  Search,
+  CheckCircle,
+  AlertOctagon,
+  DollarSign,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import AuditLogModal from '@/components/admin/AuditLogModal';
@@ -33,12 +39,14 @@ interface GiftCard {
 }
 
 export default function AdminGiftCardsPage() {
-  const { t: globalT } = useLanguage();
-  const t = globalT.admin.giftCards;
+  const { language } = useLanguage();
+  const isEn = language === 'en';
 
   const [giftCards, setGiftCards] = useState<GiftCard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'used' | 'locked'>('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -68,33 +76,47 @@ export default function AdminGiftCardsPage() {
 
   useEffect(() => {
     fetchGiftCards();
-  }, [page, search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page, search]);
 
   const fetchGiftCards = async () => {
+    setLoading(true);
+    setRefreshing(true);
     try {
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '20',
+        t: Date.now().toString(),
       });
       if (search) params.append('search', search);
 
-      const response = await fetch(`/api/admin/gift-cards?${params}`);
+      const response = await fetch(`/api/admin/gift-cards?${params}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
 
       if (data.success) {
-        setGiftCards(data.data);
+        setGiftCards(data.data || []);
         setTotalPages(data.pagination?.totalPages || 1);
         setTotal(data.pagination?.total || 0);
       }
     } catch (error) {
       console.error('Error fetching gift cards:', error);
+      toast.error(isEn ? 'Error loading gift cards' : 'Lỗi khi tải danh sách thẻ quà tặng');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm(t.toastDeleteConfirm)) return;
+    if (
+      !confirm(
+        isEn
+          ? 'Are you sure you want to delete this gift card?'
+          : 'Bạn có chắc chắn muốn xóa thẻ quà tặng này không?'
+      )
+    )
+      return;
 
     try {
       const response = await fetch(`/api/admin/gift-cards/${id}`, {
@@ -102,19 +124,19 @@ export default function AdminGiftCardsPage() {
       });
 
       if (response.ok) {
-        toast.success(t.toastDeleteSuccess);
+        toast.success(isEn ? 'Gift card deleted' : 'Đã xóa thẻ quà tặng thành công');
         fetchGiftCards();
       } else {
-        toast.error(t.toastDeleteFail);
+        toast.error(isEn ? 'Failed to delete gift card' : 'Xóa thẻ thất bại');
       }
     } catch (error) {
       console.error('Error deleting gift card:', error);
-      toast.error(t.toastConnFail);
+      toast.error(isEn ? 'Connection error' : 'Lỗi kết nối server');
     }
   };
 
   const handleUnlock = async (id: number) => {
-    if (!confirm(t.toastUnlockConfirm)) return;
+    if (!confirm(isEn ? 'Unlock this gift card?' : 'Xác nhận mở khóa thẻ quà tặng này?')) return;
 
     try {
       const response = await fetch(`/api/admin/gift-cards/${id}/unlock`, {
@@ -122,20 +144,20 @@ export default function AdminGiftCardsPage() {
       });
 
       if (response.ok) {
-        toast.success(t.toastUnlockSuccess);
+        toast.success(isEn ? 'Gift card unlocked' : 'Đã mở khóa thẻ thành công');
         fetchGiftCards();
       } else {
         const data = await response.json();
-        toast.error(data.message || t.toastUnlockFail);
+        toast.error(data.message || (isEn ? 'Failed to unlock' : 'Mở khóa thất bại'));
       }
     } catch (error) {
       console.error('Error unlocking gift card:', error);
-      toast.error(t.toastConnFail);
+      toast.error(isEn ? 'Connection error' : 'Lỗi kết nối');
     }
   };
 
   const handleLock = async (id: number) => {
-    if (!confirm(t.toastLockConfirm)) return;
+    if (!confirm(isEn ? 'Lock this gift card?' : 'Xác nhận khóa thẻ quà tặng này?')) return;
 
     try {
       const response = await fetch(`/api/admin/gift-cards/${id}/lock`, {
@@ -143,15 +165,15 @@ export default function AdminGiftCardsPage() {
       });
 
       if (response.ok) {
-        toast.success(t.toastLockSuccess);
+        toast.success(isEn ? 'Gift card locked' : 'Đã khóa thẻ thành công');
         fetchGiftCards();
       } else {
         const data = await response.json();
-        toast.error(data.message || t.toastLockFail);
+        toast.error(data.message || (isEn ? 'Failed to lock' : 'Khóa thẻ thất bại'));
       }
     } catch (error) {
       console.error('Error locking gift card:', error);
-      toast.error(t.toastConnFail);
+      toast.error(isEn ? 'Connection error' : 'Lỗi kết nối');
     }
   };
 
@@ -160,8 +182,8 @@ export default function AdminGiftCardsPage() {
     setDetailLoading(true);
     setDetailCard({
       id: card.id,
-      card_number: t.modalDetailDecrypting,
-      pin: t.modalDetailDecrypting,
+      card_number: isEn ? 'Decrypting...' : 'Đang giải mã...',
+      pin: isEn ? 'Decrypting...' : 'Đang giải mã...',
     });
     try {
       const response = await fetch(`/api/admin/gift-cards/${card.id}`);
@@ -169,12 +191,12 @@ export default function AdminGiftCardsPage() {
       if (data.success && data.data) {
         setDetailCard(data.data);
       } else {
-        toast.error(data.message || t.toastDetailFail);
+        toast.error(data.message || (isEn ? 'Failed to load details' : 'Lỗi tải chi tiết'));
         setDetailCard(null);
       }
     } catch (err) {
       console.error(err);
-      toast.error(t.toastDetailLoadFail);
+      toast.error(isEn ? 'Failed to load details' : 'Lỗi tải chi tiết thẻ');
       setDetailCard(null);
     } finally {
       setDetailLoading(false);
@@ -192,11 +214,11 @@ export default function AdminGiftCardsPage() {
       if (data.success && data.data) {
         setHistoryTxs(data.data);
       } else {
-        toast.error(t.toastHistoryFail);
+        toast.error(isEn ? 'Failed to load transactions' : 'Lỗi tải lịch sử giao dịch');
       }
     } catch (err) {
       console.error(err);
-      toast.error(t.toastConnFail);
+      toast.error(isEn ? 'Connection error' : 'Lỗi kết nối');
     } finally {
       setHistoryLoading(false);
     }
@@ -209,7 +231,7 @@ export default function AdminGiftCardsPage() {
 
     const amountNum = parseFloat(adjustAmount);
     if (isNaN(amountNum) || amountNum <= 0) {
-      toast.error(t.toastAdjustInvalidAmount);
+      toast.error(isEn ? 'Invalid amount' : 'Số tiền không hợp lệ');
       return;
     }
 
@@ -229,136 +251,294 @@ export default function AdminGiftCardsPage() {
 
       const data = await response.json();
       if (response.ok && data.success) {
-        toast.success(t.toastAdjustSuccess);
+        toast.success(
+          isEn ? 'Balance adjusted successfully' : 'Đã điều chỉnh số dư thẻ thành công'
+        );
         setAdjustCard(null);
         setAdjustAmount('');
         setAdjustReason('');
         fetchGiftCards();
       } else {
-        toast.error(data.message || t.toastAdjustFail);
+        toast.error(data.message || (isEn ? 'Adjustment failed' : 'Điều chỉnh thất bại'));
       }
     } catch (err) {
       console.error(err);
-      toast.error(t.toastConnFail);
+      toast.error(isEn ? 'Connection error' : 'Lỗi kết nối');
     } finally {
       setAdjustSaving(false);
     }
   };
 
+  // KPI Calculations
+  const stats = useMemo(() => {
+    let activeCount = 0;
+    let lockedCount = 0;
+    let totalValue = 0;
+
+    giftCards.forEach((c) => {
+      if (c.status === 'active') activeCount++;
+      else if (c.status === 'locked') lockedCount++;
+      totalValue += Number(c.current_balance || 0);
+    });
+
+    return {
+      total: giftCards.length,
+      active: activeCount,
+      locked: lockedCount,
+      totalValue,
+    };
+  }, [giftCards]);
+
+  // Filtered Cards
+  const filteredCards = useMemo(() => {
+    return giftCards.filter((card) => {
+      let matchesStatus = true;
+      if (statusFilter === 'active') matchesStatus = card.status === 'active';
+      else if (statusFilter === 'used') matchesStatus = card.status === 'used';
+      else if (statusFilter === 'locked') matchesStatus = card.status === 'locked';
+
+      return matchesStatus;
+    });
+  }, [giftCards, statusFilter]);
+
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <div className="flex justify-between items-center">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
-            <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
+            <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-2">
+              <CreditCard className="w-6 h-6 text-indigo-600" />
+              {isEn ? 'Gift Cards Management' : 'Quản lý Thẻ Quà Tặng'}
+            </h1>
+            <p className="mt-1 text-sm text-zinc-500">
+              {isEn
+                ? 'Issue, track balances, lock/unlock & audit gift cards'
+                : 'Phát hành, quản lý số dư, khóa/mở khóa & tra cứu lịch sử thẻ quà tặng'}
+            </p>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="text-sm font-medium bg-gray-100 px-4 py-2 rounded-full">
-              {t.totalCards.replace('{count}', String(total))}
-            </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchGiftCards}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={isEn ? 'Refresh Live Data' : 'Làm mới dữ liệu'}
+            >
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {isEn ? 'Refresh' : 'Làm mới'}
+            </button>
             <Link
               href="/admin/gift-cards/new"
-              className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors font-bold text-sm"
+              className="px-5 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold text-sm shadow-md flex items-center gap-2"
             >
-              {t.btnCreate}
+              <Plus className="w-4 h-4" />
+              {isEn ? 'Issue New Card' : 'Phát hành thẻ mới'}
             </Link>
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-6">
-          <input
-            type="text"
-            placeholder={t.searchPlaceholder}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent outline-none"
-          />
+        {/* KPI Stats Header */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+                {isEn ? 'Total Cards' : 'Tổng số thẻ'}
+              </p>
+              <p className="text-2xl font-bold text-zinc-900 mt-1">{total}</p>
+            </div>
+            <div className="p-3 bg-zinc-50 text-zinc-600 rounded-xl">
+              <CreditCard size={20} />
+            </div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-emerald-600 uppercase tracking-wider">
+                {isEn ? 'Active Cards' : 'Đang hoạt động'}
+              </p>
+              <p className="text-2xl font-bold text-emerald-600 mt-1">{stats.active}</p>
+            </div>
+            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+              <CheckCircle size={20} />
+            </div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+                {isEn ? 'Active Balance Value' : 'Tổng số dư khả dụng'}
+              </p>
+              <p className="text-lg font-bold text-indigo-600 mt-1">
+                {formatCurrency(stats.totalValue)}
+              </p>
+            </div>
+            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
+              <DollarSign size={20} />
+            </div>
+          </div>
+          <div className="bg-white p-5 rounded-2xl border border-zinc-100 shadow-sm flex items-center justify-between">
+            <div>
+              <p className="text-xs font-semibold text-rose-600 uppercase tracking-wider">
+                {isEn ? 'Locked Cards' : 'Đang bị khóa'}
+              </p>
+              <p className="text-2xl font-bold text-rose-600 mt-1">{stats.locked}</p>
+            </div>
+            <div className="p-3 bg-rose-50 text-rose-600 rounded-xl">
+              <AlertOctagon size={20} />
+            </div>
+          </div>
         </div>
 
+        {/* Filter & Search Bar */}
+        <div className="bg-white p-4 rounded-2xl border border-zinc-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              placeholder={isEn ? 'Search by last 4 digits...' : 'Tìm kiếm theo 4 số cuối...'}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              className="w-full pl-9 pr-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs outline-none focus:border-black transition-colors"
+            />
+          </div>
+
+          <div className="flex items-center gap-1 bg-zinc-100 p-1 rounded-xl w-full sm:w-auto text-xs font-bold">
+            <button
+              onClick={() => setStatusFilter('all')}
+              className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'all'
+                  ? 'bg-white text-black shadow-sm'
+                  : 'text-zinc-500 hover:text-black'
+              }`}
+            >
+              {isEn ? 'All' : 'Tất cả'} ({giftCards.length})
+            </button>
+            <button
+              onClick={() => setStatusFilter('active')}
+              className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'active'
+                  ? 'bg-white text-emerald-700 shadow-sm'
+                  : 'text-zinc-500 hover:text-emerald-700'
+              }`}
+            >
+              {isEn ? 'Active' : 'Hoạt động'}
+            </button>
+            <button
+              onClick={() => setStatusFilter('used')}
+              className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'used'
+                  ? 'bg-white text-sky-700 shadow-sm'
+                  : 'text-zinc-500 hover:text-sky-700'
+              }`}
+            >
+              {isEn ? 'Used' : 'Đã dùng'}
+            </button>
+            <button
+              onClick={() => setStatusFilter('locked')}
+              className={`flex-1 sm:flex-none px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'locked'
+                  ? 'bg-white text-rose-700 shadow-sm'
+                  : 'text-zinc-500 hover:text-rose-700'
+              }`}
+            >
+              {isEn ? 'Locked' : 'Bị khóa'}
+            </button>
+          </div>
+        </div>
+
+        {/* Cards Table */}
         <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-x-auto">
           {loading ? (
-            <div className="flex justify-center p-8">{t.loading}</div>
+            <div className="flex justify-center p-12">
+              <Loader2 className="w-8 h-8 animate-spin text-zinc-400" />
+            </div>
           ) : (
             <table className="min-w-full divide-y divide-zinc-100">
               <thead className="bg-zinc-50/50">
                 <tr>
                   <th className="px-6 py-3 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    {t.colCardNumber}
+                    {isEn ? 'Card Number' : 'Mã số thẻ'}
                   </th>
                   <th className="px-6 py-3 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    {t.colPin}
+                    PIN
                   </th>
                   <th className="px-6 py-3 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    {t.colOriginalVal}
+                    {isEn ? 'Original Value' : 'Mệnh giá ban đầu'}
                   </th>
                   <th className="px-6 py-3 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    {t.colBalance}
+                    {isEn ? 'Current Balance' : 'Số dư hiện tại'}
                   </th>
                   <th className="px-6 py-3 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    {t.colStatus}
+                    {isEn ? 'Status' : 'Trạng thái'}
                   </th>
                   <th className="px-6 py-3 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    {t.colExpires}
+                    {isEn ? 'Expires' : 'Hạn dùng'}
                   </th>
                   <th className="px-6 py-3 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    {t.colFailedAttempts}
+                    {isEn ? 'Failed Attempts' : 'Thử thất bại'}
                   </th>
                   <th className="px-6 py-3 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                    {t.colActions}
+                    {isEn ? 'Actions' : 'Hành động'}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 bg-white">
-                {giftCards.map((card) => (
-                  <tr key={card.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-zinc-900 select-all">
-                      {card.card_number}
+                {filteredCards.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-6 py-12 text-center text-zinc-400 italic">
+                      {isEn ? 'No gift cards found' : 'Chưa tìm thấy thẻ quà tặng nào'}
                     </td>
-                    <td className="px-6 py-4 text-sm font-mono text-gray-400 select-all">••••</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-900 font-medium">
-                      {formatCurrency(card.initial_balance)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-900 font-bold">
-                      {formatCurrency(card.current_balance)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <span
-                        className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border ${
-                          card.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-100/60'
-                            : card.status === 'used'
-                              ? 'bg-sky-50 text-sky-700 border-sky-100/60'
-                              : card.status === 'locked'
-                                ? 'bg-rose-50 text-rose-700 border-rose-100/60'
-                                : 'bg-zinc-100 text-zinc-600 border-zinc-200/60'
-                        }`}
-                      >
-                        {card.status}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-500">
-                      {card.expires_at ? formatDate(card.expires_at) : t.statusForever}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
-                      <span
-                        className={`font-semibold ${card.failed_attempts >= 5 ? 'text-red-600' : 'text-zinc-500'}`}
-                      >
-                        {card.failed_attempts || 0}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="flex flex-col items-end gap-2">
-                        {/* Row 1: Unlock/Status, History, Adjust */}
-                        <div className="flex items-center justify-end gap-2">
+                  </tr>
+                ) : (
+                  filteredCards.map((card) => (
+                    <tr key={card.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-mono text-zinc-900 select-all font-bold">
+                        {card.card_number}
+                      </td>
+                      <td className="px-6 py-4 text-sm font-mono text-gray-400 select-all">••••</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-900 font-medium">
+                        {formatCurrency(card.initial_balance)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-emerald-700 font-bold">
+                        {formatCurrency(card.current_balance)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <span
+                          className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border ${
+                            card.status === 'active'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-100/60'
+                              : card.status === 'used'
+                                ? 'bg-sky-50 text-sky-700 border-sky-100/60'
+                                : card.status === 'locked'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-100/60'
+                                  : 'bg-zinc-100 text-zinc-600 border-zinc-200/60'
+                          }`}
+                        >
+                          {card.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-zinc-500">
+                        {card.expires_at
+                          ? formatDate(card.expires_at)
+                          : isEn
+                            ? 'Forever'
+                            : 'Vĩnh viễn'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
+                        <span
+                          className={`font-semibold ${card.failed_attempts >= 5 ? 'text-red-600' : 'text-zinc-500'}`}
+                        >
+                          {card.failed_attempts || 0}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right">
+                        <div className="flex items-center justify-end gap-1.5">
                           {card.status === 'locked' ? (
                             <button
                               onClick={() => handleUnlock(card.id)}
                               className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
-                              title={t.tooltipUnlock}
+                              title={isEn ? 'Unlock Card' : 'Mở khóa thẻ'}
                             >
                               <Unlock className="w-4 h-4" />
                             </button>
@@ -366,7 +546,7 @@ export default function AdminGiftCardsPage() {
                             <button
                               onClick={() => handleLock(card.id)}
                               className="p-2 bg-amber-50 text-amber-600 border border-amber-100 rounded-xl hover:bg-amber-100 hover:text-amber-700 transition-all"
-                              title={t.tooltipLock}
+                              title={isEn ? 'Lock Card' : 'Khóa thẻ'}
                             >
                               <Lock className="w-4 h-4" />
                             </button>
@@ -379,7 +559,7 @@ export default function AdminGiftCardsPage() {
                           <button
                             onClick={() => openHistoryModal(card)}
                             className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                            title={t.tooltipHistory}
+                            title={isEn ? 'Transaction History' : 'Lịch sử giao dịch'}
                           >
                             <History className="w-4 h-4" />
                           </button>
@@ -391,28 +571,19 @@ export default function AdminGiftCardsPage() {
                               setAdjustReason('');
                             }}
                             className="p-2 bg-purple-50 text-purple-600 border border-purple-100 rounded-xl hover:bg-purple-100 hover:text-purple-700 transition-all"
-                            title={t.tooltipAdjust}
+                            title={isEn ? 'Adjust Balance' : 'Điều chỉnh số dư'}
                           >
                             <SlidersHorizontal className="w-4 h-4" />
                           </button>
-                        </div>
 
-                        {/* Row 2: Delete, View */}
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => handleDelete(card.id)}
-                            className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
-                            title={t.tooltipDelete}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
                           <button
                             onClick={() => openDetailModal(card)}
                             className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
-                            title={t.tooltipDetails}
+                            title={isEn ? 'View Credentials' : 'Xem thông tin chi tiết'}
                           >
                             <Eye className="w-4 h-4" />
                           </button>
+
                           <button
                             onClick={() => {
                               setAuditTarget({
@@ -422,15 +593,23 @@ export default function AdminGiftCardsPage() {
                               setAuditOpen(true);
                             }}
                             className="p-2 bg-zinc-50 text-zinc-600 border border-zinc-200 rounded-xl hover:bg-zinc-100 hover:text-zinc-700 transition-all"
-                            title={t.tooltipAudit}
+                            title={isEn ? 'Audit Logs' : 'Nhật ký Action'}
                           >
                             <ClipboardList className="w-4 h-4" />
                           </button>
+
+                          <button
+                            onClick={() => handleDelete(card.id)}
+                            className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
+                            title={isEn ? 'Delete' : 'Xóa'}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           )}
@@ -443,19 +622,17 @@ export default function AdminGiftCardsPage() {
               disabled={page === 1}
               className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
-              {t.btnPrev}
+              {isEn ? 'Previous' : 'Trang trước'}
             </button>
             <span className="px-4 py-2 text-sm text-zinc-600 font-bold">
-              {t.paginationText
-                .replace('{page}', String(page))
-                .replace('{totalPages}', String(totalPages))}
+              {page} / {totalPages}
             </span>
             <button
               onClick={() => setPage(Math.min(totalPages, page + 1))}
               disabled={page === totalPages}
               className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
-              {t.btnNext}
+              {isEn ? 'Next' : 'Trang sau'}
             </button>
           </div>
         )}
@@ -472,19 +649,23 @@ export default function AdminGiftCardsPage() {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-bold text-zinc-955 mb-4">{t.modalDetailTitle}</h3>
+            <h3 className="text-xl font-bold text-zinc-950 mb-4">
+              {isEn ? 'Gift Card Credentials' : 'Chi Tiết Thẻ Quà Tặng'}
+            </h3>
 
             {detailLoading ? (
               <div className="flex flex-col items-center justify-center py-10 gap-2">
                 <Loader2 className="w-8 h-8 animate-spin text-zinc-500" />
-                <span className="text-sm text-zinc-400">{t.modalDetailDecrypting}</span>
+                <span className="text-sm text-zinc-400">
+                  {isEn ? 'Decrypting credentials...' : 'Đang giải mã số thẻ & PIN...'}
+                </span>
               </div>
             ) : (
               <div className="space-y-4 text-zinc-900">
                 <div className="bg-zinc-50 p-4 rounded-2xl border border-zinc-100 space-y-3 font-mono">
                   <div>
                     <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
-                      {t.modalDetailLabelNumber}
+                      {isEn ? 'Card Number' : 'Mã số thẻ (16 số)'}
                     </span>
                     <span className="text-base font-bold text-zinc-900 select-all tracking-wider">
                       {detailCard.card_number}
@@ -493,7 +674,7 @@ export default function AdminGiftCardsPage() {
                   <div className="h-px bg-zinc-200/50" />
                   <div>
                     <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
-                      {t.modalDetailLabelPin}
+                      PIN
                     </span>
                     <span className="text-base font-bold text-zinc-900 select-all tracking-widest">
                       {detailCard.pin}
@@ -504,15 +685,15 @@ export default function AdminGiftCardsPage() {
                 <div className="grid grid-cols-2 gap-4 text-sm font-medium">
                   <div>
                     <span className="text-[10px] font-bold text-zinc-400 uppercase block">
-                      {t.modalDetailLabelCurrent}
+                      {isEn ? 'Current Balance' : 'Số dư hiện tại'}
                     </span>
-                    <span className="text-zinc-900 font-bold">
+                    <span className="text-emerald-600 font-bold">
                       {formatCurrency(detailCard.current_balance)}
                     </span>
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-zinc-400 uppercase block">
-                      {t.modalDetailLabelOriginal}
+                      {isEn ? 'Original Value' : 'Mệnh giá ban đầu'}
                     </span>
                     <span className="text-zinc-500">
                       {formatCurrency(detailCard.initial_balance)}
@@ -520,16 +701,20 @@ export default function AdminGiftCardsPage() {
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-zinc-400 uppercase block">
-                      {t.modalDetailLabelStatus}
+                      {isEn ? 'Status' : 'Trạng thái'}
                     </span>
-                    <span className="capitalize">{detailCard.status}</span>
+                    <span className="capitalize font-bold text-zinc-800">{detailCard.status}</span>
                   </div>
                   <div>
                     <span className="text-[10px] font-bold text-zinc-400 uppercase block">
-                      {t.modalDetailLabelExpires}
+                      {isEn ? 'Expires' : 'Hạn dùng'}
                     </span>
                     <span>
-                      {detailCard.expires_at ? formatDate(detailCard.expires_at) : t.statusForever}
+                      {detailCard.expires_at
+                        ? formatDate(detailCard.expires_at)
+                        : isEn
+                          ? 'Forever'
+                          : 'Vĩnh viễn'}
                     </span>
                   </div>
                 </div>
@@ -540,7 +725,7 @@ export default function AdminGiftCardsPage() {
                 onClick={() => setDetailCard(null)}
                 className="px-5 py-2.5 bg-zinc-900 text-white rounded-xl hover:bg-zinc-800 transition-colors font-bold text-sm"
               >
-                {t.btnClose}
+                {isEn ? 'Close' : 'Đóng'}
               </button>
             </div>
           </div>
@@ -558,9 +743,11 @@ export default function AdminGiftCardsPage() {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-bold text-zinc-900 mb-2">{t.modalHistoryTitle}</h3>
+            <h3 className="text-xl font-bold text-zinc-900 mb-2">
+              {isEn ? 'Transaction History' : 'Lịch Sử Giao Dịch Thẻ'}
+            </h3>
             <p className="text-xs text-zinc-400 font-mono mb-4">
-              {t.modalHistorySub.replace('{number}', historyCard.card_number)}
+              {isEn ? `Card: ${historyCard.card_number}` : `Thẻ: ${historyCard.card_number}`}
             </p>
 
             <div className="flex-1 overflow-y-auto min-h-[300px]">
@@ -570,26 +757,26 @@ export default function AdminGiftCardsPage() {
                 </div>
               ) : historyTxs.length === 0 ? (
                 <div className="flex items-center justify-center h-60 text-zinc-400">
-                  {t.modalHistoryEmpty}
+                  {isEn ? 'No transaction logs found' : 'Chưa có lịch sử giao dịch nào'}
                 </div>
               ) : (
                 <table className="min-w-full divide-y divide-zinc-100 text-sm">
                   <thead className="bg-zinc-50">
                     <tr>
                       <th className="px-4 py-2.5 text-left text-xs font-bold text-zinc-500 uppercase">
-                        {t.colHistoryTime}
+                        {isEn ? 'Time' : 'Thời gian'}
                       </th>
                       <th className="px-4 py-2.5 text-left text-xs font-bold text-zinc-500 uppercase">
-                        {t.colHistoryType}
+                        {isEn ? 'Type' : 'Loại'}
                       </th>
                       <th className="px-4 py-2.5 text-right text-xs font-bold text-zinc-500 uppercase">
-                        {t.colHistoryDelta}
+                        {isEn ? 'Amount' : 'Số tiền'}
                       </th>
                       <th className="px-4 py-2.5 text-right text-xs font-bold text-zinc-500 uppercase">
-                        {t.colHistoryBalance}
+                        {isEn ? 'Balance After' : 'Số dư sau GD'}
                       </th>
                       <th className="px-4 py-2.5 text-left text-xs font-bold text-zinc-500 uppercase">
-                        {t.colHistoryDesc}
+                        {isEn ? 'Note' : 'Ghi chú'}
                       </th>
                     </tr>
                   </thead>
@@ -629,7 +816,7 @@ export default function AdminGiftCardsPage() {
                 onClick={() => setHistoryCard(null)}
                 className="px-5 py-2.5 bg-zinc-900 text-white rounded-xl hover:bg-zinc-800 transition-colors font-bold text-sm"
               >
-                {t.btnClose}
+                {isEn ? 'Close' : 'Đóng'}
               </button>
             </div>
           </div>
@@ -647,13 +834,13 @@ export default function AdminGiftCardsPage() {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-bold text-zinc-900 mb-2 font-helvetica">
-              {t.modalAdjustTitle}
+            <h3 className="text-xl font-bold text-zinc-900 mb-2">
+              {isEn ? 'Adjust Card Balance' : 'Điều Chỉnh Số Dư Thẻ'}
             </h3>
             <p className="text-xs text-zinc-400 font-mono mb-4">
-              {t.modalAdjustSub
-                .replace('{number}', adjustCard.card_number)
-                .replace('{balance}', formatCurrency(adjustCard.current_balance))}
+              {isEn
+                ? `Card: ${adjustCard.card_number} | Balance: ${formatCurrency(adjustCard.current_balance)}`
+                : `Thẻ: ${adjustCard.card_number} | Số dư: ${formatCurrency(adjustCard.current_balance)}`}
             </p>
 
             <form onSubmit={handleAdjustBalanceSubmit} className="space-y-4">
@@ -667,7 +854,7 @@ export default function AdminGiftCardsPage() {
                       : 'text-zinc-500 hover:text-zinc-900'
                   }`}
                 >
-                  {t.btnAdjustAdd}
+                  {isEn ? '+ Add Funds' : '+ Cộng thêm tiền'}
                 </button>
                 <button
                   type="button"
@@ -678,17 +865,17 @@ export default function AdminGiftCardsPage() {
                       : 'text-zinc-500 hover:text-zinc-900'
                   }`}
                 >
-                  {t.btnAdjustSubtract}
+                  {isEn ? '- Subtract Funds' : '- Trừ bớt tiền'}
                 </button>
               </div>
 
               <div className="space-y-1">
                 <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
-                  {t.labelAdjustAmount}
+                  {isEn ? 'Adjustment Amount (VND)' : 'Số tiền điều chỉnh (VND)'}
                 </label>
                 <input
                   type="number"
-                  placeholder={t.placeholderAdjustAmount}
+                  placeholder="VD: 500000"
                   required
                   value={adjustAmount}
                   onChange={(e) => setAdjustAmount(e.target.value)}
@@ -698,10 +885,14 @@ export default function AdminGiftCardsPage() {
 
               <div className="space-y-1">
                 <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
-                  {t.labelAdjustReason}
+                  {isEn ? 'Reason / Notes' : 'Lý do điều chỉnh'}
                 </label>
                 <textarea
-                  placeholder={t.placeholderAdjustReason}
+                  placeholder={
+                    isEn
+                      ? 'e.g. Compensation / Order refund'
+                      : 'VD: Đổi trả đơn hàng / Đền bù sự cố'
+                  }
                   required
                   value={adjustReason}
                   onChange={(e) => setAdjustReason(e.target.value)}
@@ -716,7 +907,7 @@ export default function AdminGiftCardsPage() {
                   onClick={() => setAdjustCard(null)}
                   className="px-5 py-2.5 border rounded-xl hover:bg-zinc-50 transition-colors font-bold text-sm text-zinc-600"
                 >
-                  {t.btnCancel}
+                  {isEn ? 'Cancel' : 'Hủy bỏ'}
                 </button>
                 <button
                   type="submit"
@@ -724,7 +915,7 @@ export default function AdminGiftCardsPage() {
                   className="px-5 py-2.5 bg-black text-white rounded-xl hover:bg-gray-800 transition-colors font-bold text-sm disabled:opacity-50 flex items-center gap-2"
                 >
                   {adjustSaving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {t.btnConfirm}
+                  {isEn ? 'Confirm' : 'Xác nhận'}
                 </button>
               </div>
             </form>
@@ -738,7 +929,7 @@ export default function AdminGiftCardsPage() {
         onClose={() => setAuditOpen(false)}
         entityType="gift_cards"
         entityId={auditTarget.id}
-        title={t.title + ': ' + auditTarget.name}
+        title={(isEn ? 'Gift Card Log: ' : 'Nhật ký thẻ: ') + auditTarget.name}
       />
     </AdminLayout>
   );

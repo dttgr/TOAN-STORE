@@ -16,6 +16,8 @@ import { getSettings } from '@/lib/db/settings';
 import { notifyLowStock } from '@/lib/utils/telegram';
 import { invalidateCachePattern, invalidateCache } from '@/lib/redis/cache';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Lấy danh sách tồn kho tại các chi nhánh/kho hàng.
  */
@@ -243,7 +245,10 @@ export async function POST(request: Request) {
               .then((r) => r[0]);
 
             if (product) {
-              const { wishlists, wishlistItems, users } = await import('@/lib/db/schema');
+              const { wishlists, wishlistItems, users, backInStockSubscriptions } =
+                await import('@/lib/db/schema');
+
+              // 1. Notify wishlist users
               const interestedUsers = await tx
                 .select({
                   email: users.email,
@@ -264,6 +269,39 @@ export async function POST(request: Request) {
                     product.id
                   ).catch(logger.error);
                 });
+              }
+
+              // 2. Notify back-in-stock subscribers (FIX #20: was missing entirely)
+              const backInStockSubs = await tx
+                .select({ id: backInStockSubscriptions.id, email: backInStockSubscriptions.email })
+                .from(backInStockSubscriptions)
+                .where(
+                  and(
+                    eq(backInStockSubscriptions.productId, product.id),
+                    eq(backInStockSubscriptions.status, 'pending'),
+                    size ? eq(backInStockSubscriptions.size, size) : sql`1=1`
+                  )
+                );
+
+              if (backInStockSubs.length > 0) {
+                const { sendWishlistRestockEmail } = await import('@/lib/mail/email-templates');
+                backInStockSubs.forEach((sub) => {
+                  sendWishlistRestockEmail(sub.email, 'Customer', product.name, product.id).catch(
+                    logger.error
+                  );
+                });
+
+                // Mark subscriptions as notified
+                const subIds = backInStockSubs.map((s) => s.id);
+                await tx
+                  .update(backInStockSubscriptions)
+                  .set({ status: 'notified', notifiedAt: new Date() })
+                  .where(
+                    and(
+                      eq(backInStockSubscriptions.productId, product.id),
+                      eq(backInStockSubscriptions.status, 'pending')
+                    )
+                  );
               }
             }
           } catch (e) {

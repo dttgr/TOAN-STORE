@@ -9,6 +9,8 @@ import { eq, and, like, or, sql, desc } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
 
+export const dynamic = 'force-dynamic';
+
 // GET - Lấy danh sách sản phẩm (Admin)
 /**
  * API Lấy danh sách sản phẩm phục vụ trang Quản lý (Admin).

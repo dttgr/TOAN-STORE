@@ -3,6 +3,17 @@ import { getSystemSetting } from '@/lib/config-helper';
 
 let currentKeyIndex = 0;
 
+export function sanitizeAIPromptInput(input: string): string {
+  if (!input) return '';
+  // Strip common prompt injection attack patterns
+  return input
+    .replace(/ignore\s+(all\s+)?(previous\s+)?instructions/gi, '[filtered]')
+    .replace(/override\s+system\s+prompt/gi, '[filtered]')
+    .replace(/you\s+are\s+now\s+a/gi, '[filtered]')
+    .replace(/system:\s*/gi, '')
+    .trim();
+}
+
 export async function getGenAI(): Promise<GoogleGenerativeAI> {
   const dbApiKey = await getSystemSetting('GEMINI_API_KEY');
   const keysString = dbApiKey || process.env.GEMINI_API_KEY || '';
@@ -84,35 +95,71 @@ export async function generateProductDescription(
 /**
  * Tóm tắt phản hồi của khách hàng.
  */
-export async function summarizeReviews(reviews: string[]) {
+export async function summarizeReviews(
+  reviews: { comment: string; rating: number }[],
+  productName: string = 'sản phẩm'
+): Promise<{ pros: string[]; cons: string[]; summary: string }> {
+  const fallback = {
+    pros: ['Không thể tải ưu điểm lúc này.'],
+    cons: ['Không thể tải nhược điểm lúc này.'],
+    summary: 'Không thể tổng hợp đánh giá lúc này. Vui lòng thử lại sau.',
+  };
+
   try {
     const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
-    const prompt = `
-      Dưới đây là danh sách các đánh giá của khách hàng về một sản phẩm. 
-      Hãy tóm tắt ngắn gọn các ưu điểm và nhược điểm chính mà khách hàng đề cập:
-      
-      Reviews:
-      ${reviews.map((r, i) => `${i + 1}. ${r}`).join('\n')}
+    // Sắp xếp: đánh giá tiêu cực lên đầu để AI chú ý hơn
+    const sorted = [...reviews].sort((a, b) => a.rating - b.rating);
+    const reviewText = sorted.map((r, i) => `${i + 1}. [${r.rating}★] ${r.comment}`).join('\n');
 
-      Yêu cầu: 
-      - Xuất ra 2 danh sách: Ưu điểm và Nhược điểm.
-      - Ngôn ngữ: Tiếng Việt.
+    const prompt = `
+      Bạn là chuyên gia phân tích phản hồi khách hàng của TOAN Store (Nike Authorized Dealer).
+      Dưới đây là ${reviews.length} đánh giá của khách hàng về sản phẩm "${productName}":
+
+      ${reviewText}
+
+      Hãy phân tích và tổng hợp một cách khách quan. Đánh giá có số sao cao (4-5★) phản ánh ưu điểm, số sao thấp (1-3★) phản ánh nhược điểm.
+
+      Yêu cầu trả về JSON hợp lệ, KHÔNG thêm text ngoài JSON:
+      {
+        "pros": ["Ưu điểm 1 (trích từ đánh giá thực tế)", "Ưu điểm 2", "Ưu điểm 3"],
+        "cons": ["Nhược điểm 1 (trích từ đánh giá thực tế)", "Nhược điểm 2"],
+        "summary": "Tóm tắt tổng thể ngắn gọn 1-2 câu bằng tiếng Việt về sản phẩm này dựa trên phản hồi của khách hàng"
+      }
+
+      Lưu ý:
+      - pros và cons mỗi mảng tối đa 5 điểm, mỗi điểm không quá 100 ký tự
+      - Nếu không có nhược điểm rõ ràng, cons có thể là mảng rỗng []
+      - Ngôn ngữ: Tiếng Việt
     `.trim();
 
     const result = await model.generateContent(prompt);
     const response = await result.response;
-
-    // Kiểm tra an toàn trước khi lấy text
     const text = safeGetResponseText(response);
+
     if (!text) {
       console.warn('[Gemini] summarizeReviews: empty response, using fallback');
-      return 'Không thể tổng hợp đánh giá lúc này. Vui lòng thử lại sau.';
+      return fallback;
     }
-    return text;
+
+    // Làm sạch markdown block nếu có
+    let cleanJson = text.trim();
+    if (cleanJson.startsWith('```')) {
+      cleanJson = cleanJson
+        .replace(/^```json\s*/i, '')
+        .replace(/```\s*$/, '')
+        .trim();
+    }
+
+    const parsed = JSON.parse(cleanJson);
+    return {
+      pros: Array.isArray(parsed.pros) ? parsed.pros.slice(0, 5) : [],
+      cons: Array.isArray(parsed.cons) ? parsed.cons.slice(0, 5) : [],
+      summary: typeof parsed.summary === 'string' ? parsed.summary : fallback.summary,
+    };
   } catch (error) {
     console.error('Gemini Summarize Error:', error);
-    throw error;
+    return fallback;
   }
 }
 
@@ -189,21 +236,33 @@ export async function generateNewsletterContent(
 /**
  * AI gợi ý phản hồi đánh giá khách hàng dựa trên bình luận và số sao đánh giá.
  */
-export async function generateReviewReply(rating: number, comment: string): Promise<string> {
+export async function generateReviewReply(
+  rating: number,
+  comment: string,
+  productName: string = '',
+  customerName: string = ''
+): Promise<string> {
   try {
     const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+
+    const productContext = productName ? `\n      - Sản phẩm được đánh giá: "${productName}"` : '';
+    const customerContext = customerName
+      ? `\n      - Tên khách hàng: ${customerName} (dùng để xưng hô thân thiện)`
+      : '';
 
     const prompt = `
       Bạn là nhân viên hỗ trợ khách hàng của cửa hàng giày thể thao TOAN Store (Nike Authorized Dealer).
       Hãy viết một câu phản hồi (reply) lịch sự, khéo léo và chuyên nghiệp cho đánh giá sau của khách hàng:
-      - Số sao đánh giá: ${rating} / 5 sao
+      - Số sao đánh giá: ${rating} / 5 sao${productContext}${customerContext}
       - Nội dung đánh giá của khách: "${comment}"
 
       Yêu cầu:
       1. Ngôn ngữ: Tiếng Việt, sử dụng giọng điệu nhã nhặn, tôn trọng và thân thiện.
-      2. Nếu đánh giá tích cực (4-5 sao): Hãy cảm ơn khách hàng chân thành, thể hiện niềm vui và chúc khách hàng có trải nghiệm tốt với sản phẩm.
-      3. Nếu đánh giá tiêu cực (1-3 sao): Hãy xin lỗi chân thành vì trải nghiệm không tốt, đề xuất họ liên hệ hotline hoặc gửi inbox để shop hỗ trợ đổi trả hoặc giải quyết khiếu nại.
-      4. Chỉ trả về nội dung câu trả lời, không bao gồm các lời dẫn giải hay dấu nháy kép bên ngoài.
+      2. Nếu biết tên khách hàng, hãy xưng hô trực tiếp (ví dụ: "Dạ cảm ơn anh/chị [Tên]...").
+      3. Nếu biết tên sản phẩm, hãy đề cập cụ thể sản phẩm đó khi phù hợp.
+      4. Nếu đánh giá tích cực (4-5 sao): Hãy cảm ơn chân thành, thể hiện niềm vui và chúc khách có trải nghiệm tốt với sản phẩm.
+      5. Nếu đánh giá tiêu cực (1-3 sao): Hãy xin lỗi chân thành vì trải nghiệm chưa tốt, đề xuất liên hệ hotline hoặc inbox để shop hỗ trợ đổi trả/giải quyết khiếu nại.
+      6. Chỉ trả về nội dung câu trả lời, không bao gồm lời dẫn giải hay dấu nháy kép bên ngoài.
     `.trim();
 
     const result = await model.generateContent(prompt);
@@ -217,10 +276,11 @@ export async function generateReviewReply(rating: number, comment: string): Prom
     return text.trim();
   } catch (error) {
     console.error('Gemini generateReviewReply Error:', error);
+    const nameGreeting = customerName ? `anh/chị ${customerName}` : 'bạn';
     if (rating >= 4) {
-      return 'Dạ TOAN Store xin chân thành cảm ơn bạn đã tin tưởng và đánh giá sản phẩm. Chúc bạn có những trải nghiệm tuyệt vời cùng đôi giày mới nhé! Hy vọng được phục vụ bạn trong các lần mua sắm tiếp theo ạ. 😊';
+      return `Dạ TOAN Store xin chân thành cảm ơn ${nameGreeting} đã tin tưởng và đánh giá sản phẩm. Chúc ${nameGreeting} có những trải nghiệm tuyệt vời cùng đôi giày mới nhé! Hy vọng được phục vụ ${nameGreeting} trong các lần mua sắm tiếp theo ạ. 😊`;
     } else {
-      return 'Dạ TOAN Store thành thật xin lỗi bạn vì trải nghiệm mua sắm chưa được trọn vẹn lần này. Shop đã nhận được thông tin phản hồi của bạn và rất mong được hỗ trợ xử lý đổi trả/bảo hành. Bạn vui lòng liên hệ hotline hoặc nhắn tin trực tiếp để nhân viên hỗ trợ bạn ngay lập tức nhé ạ! 🙏';
+      return `Dạ TOAN Store thành thật xin lỗi ${nameGreeting} vì trải nghiệm mua sắm chưa được trọn vẹn lần này. Shop đã nhận được thông tin phản hồi và rất mong được hỗ trợ xử lý. Bạn vui lòng liên hệ hotline hoặc nhắn tin trực tiếp để nhân viên hỗ trợ ngay lập tức nhé ạ! 🙏`;
     }
   }
 }
@@ -237,6 +297,8 @@ export async function assessOrderRisk(orderData: {
   deliveryPhone: string;
   deliveryAddress: string;
   deliveryCity: string;
+  deliveryDistrict?: string;
+  deliveryWard?: string;
   notes?: string | null;
   userEmail?: string;
   historyOrderCount?: number;
@@ -253,6 +315,14 @@ export async function assessOrderRisk(orderData: {
   try {
     const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
 
+    const fullAddressParts = [
+      orderData.deliveryAddress,
+      orderData.deliveryWard ? `Phường/Xã ${orderData.deliveryWard}` : '',
+      orderData.deliveryDistrict ? `Quận/Huyện ${orderData.deliveryDistrict}` : '',
+      orderData.deliveryCity,
+    ].filter(Boolean);
+    const formattedAddress = fullAddressParts.join(', ');
+
     const prompt = `
       Bạn là chuyên gia phân tích rủi ro và phòng chống gian lận trong thương mại điện tử.
       Hãy phân tích đơn hàng sau để đánh giá nguy cơ bùng hàng (đặc biệt đối với đơn COD), đơn hàng ảo, hoặc thông tin giao hàng không nhất quán:
@@ -263,17 +333,18 @@ export async function assessOrderRisk(orderData: {
       - Phương thức thanh toán: ${orderData.paymentMethod}
       - Tên người nhận: ${orderData.deliveryName}
       - Số điện thoại người nhận: ${orderData.deliveryPhone}
-      - Địa chỉ giao hàng: ${orderData.deliveryAddress}, ${orderData.deliveryCity}
+      - Địa chỉ giao hàng đầy đủ: ${formattedAddress}
       - Ghi chú từ khách: "${orderData.notes || 'Không có'}"
       - Số đơn hàng đã mua thành công trước đây của khách này: ${orderData.historyOrderCount ?? 0}
       - Số đơn hàng đã bị hủy trước đây của khách này: ${orderData.historyCancelledCount ?? 0}
 
       Các tiêu chí đánh giá gợi ý:
       1. Tên người nhận có hợp lệ không (ví dụ tên rác, ký tự vô nghĩa).
-      2. Địa chỉ giao hàng có đầy đủ chi tiết không hay quá chung chung (thiếu số nhà, ngõ ngách).
-      3. Số điện thoại có định dạng hợp lệ không.
-      4. Giá trị đơn hàng lớn bằng COD sẽ có rủi ro cao hơn đơn đã thanh toán trước (VNPay/MoMo).
-      5. Lịch sử mua hàng: Khách hàng mới (0 đơn thành công) có mức độ rủi ro cao hơn khách quen. Tỷ lệ hủy đơn cao là dấu hiệu rủi ro.
+      2. Địa chỉ giao hàng: Địa chỉ có đầy đủ số nhà/tên đường không hay quá chung chung?
+      3. RỦI RO ĐỊA LÝ (Geo-risk): Đánh giá xem địa chỉ có thuộc vùng sâu, vùng xa, hải đảo (như Trường Sa, Hoàng Sa, các huyện đảo) khó giao hàng không? Hoặc có sự mâu thuẫn giữa địa chỉ nhà với tỉnh thành phố không?
+      4. Số điện thoại có định dạng hợp lệ không.
+      5. Giá trị đơn hàng lớn bằng COD sẽ có rủi ro cao hơn đơn đã thanh toán trước (VNPay/MoMo).
+      6. Lịch sử mua hàng: Khách hàng mới (0 đơn thành công) có mức độ rủi ro cao hơn khách quen. Tỷ lệ hủy đơn cao là dấu hiệu rủi ro.
 
       Yêu cầu đầu ra:
       Trả về kết quả dưới dạng JSON hợp lệ, KHÔNG bao gồm markdown block hay lời dẫn giải nào khác.
@@ -472,16 +543,33 @@ export async function recommendShoeSize(
  */
 export async function searchProductsByImage(
   imageBase64: string,
-  productsList: Array<{ id: number; name: string; category: string; description: string }>
+  productsList: Array<{ id: number; name: string; category: string; description: string }>,
+  mimeTypeHint?: string
 ): Promise<Array<{ productId: number; matchScore: number; reason: string }>> {
   try {
     const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+
+    // Tự động phát hiện MIME type từ header của base64 (nếu client gửi kèm data URI)
+    // Hỗ trợ: image/jpeg, image/png, image/webp, image/gif
+    const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    let detectedMimeType: string = mimeTypeHint || 'image/jpeg';
+
+    if (mimeTypeHint && ALLOWED_MIME_TYPES.includes(mimeTypeHint)) {
+      detectedMimeType = mimeTypeHint;
+    } else {
+      // Phát hiện qua magic bytes đầu base64
+      const prefix = imageBase64.substring(0, 12);
+      if (prefix.startsWith('/9j/')) detectedMimeType = 'image/jpeg';
+      else if (prefix.startsWith('iVBOR')) detectedMimeType = 'image/png';
+      else if (prefix.startsWith('UklGR')) detectedMimeType = 'image/webp';
+      else if (prefix.startsWith('R0lGO')) detectedMimeType = 'image/gif';
+    }
 
     // Định dạng ảnh base64 cho Gemini Multimodal Input
     const imagePart = {
       inlineData: {
         data: imageBase64,
-        mimeType: 'image/jpeg',
+        mimeType: detectedMimeType,
       },
     };
 
@@ -631,6 +719,7 @@ export async function forecastInventory(
 export async function suggestDynamicPricing(
   productName: string,
   basePrice: number,
+  costPrice: number,
   stockLevel: number,
   salesCountLast30Days: number
 ): Promise<{
@@ -647,20 +736,22 @@ export async function suggestDynamicPricing(
       Hãy tối ưu hóa giá bán của sản phẩm sau để đạt doanh thu hoặc lợi nhuận cao nhất:
       - Tên sản phẩm: "${productName}"
       - Giá bán hiện tại: ${basePrice.toLocaleString('vi-VN')} VND
+      - Giá vốn nhập khẩu (Wholesale cost): ${costPrice.toLocaleString('vi-VN')} VND
       - Số lượng tồn kho hiện tại: ${stockLevel} đôi
       - Số lượng đã bán trong 30 ngày qua: ${salesCountLast30Days} đôi
 
       Quy tắc gợi ý định giá:
-      1. Nếu hàng tồn kho còn quá nhiều (stockLevel lớn) mà doanh số bán ra thấp (salesCountLast30Days ít): Đề xuất giảm giá (khuyến mãi) từ 5% - 20% hoặc đề xuất tặng voucher đi kèm để xả hàng.
-      2. Nếu hàng bán rất chạy (salesCountLast30Days lớn) mà tồn kho sắp hết (stockLevel ít): Có thể giữ nguyên giá hoặc đề xuất tăng nhẹ giá (1% - 5%) hoặc giảm khuyến mãi để tối đa lợi nhuận.
-      3. Nếu tồn kho và sức mua ở trạng thái cân bằng: Giữ nguyên giá.
+      1. RÀNG BUỘC QUAN TRỌNG NHẤT: Tuyệt đối KHÔNG bao giờ đề xuất giá bán (recommendedPrice) thấp hơn giá vốn (costPrice). Biên lợi nhuận đề xuất phải dương (khuyến nghị có lời ít nhất 5% trên giá vốn).
+      2. Nếu hàng tồn kho còn quá nhiều (stockLevel lớn) mà doanh số bán ra thấp (salesCountLast30Days ít): Đề xuất giảm giá (khuyến mãi) từ 5% - 20% trên giá bán hiện tại, nhưng tuyệt đối không giảm sâu hơn giá vốn. Nếu đã cận giá vốn, hãy đề xuất giữ giá kèm quà tặng thay vì giảm giá.
+      3. Nếu hàng bán rất chạy (salesCountLast30Days lớn) mà tồn kho sắp hết (stockLevel ít): Có thể giữ nguyên giá hoặc đề xuất tăng nhẹ giá (1% - 5%) hoặc giảm khuyến mãi để tối đa lợi nhuận.
+      4. Nếu tồn kho và sức mua ở trạng thái cân bằng: Giữ nguyên giá.
 
       Trả về kết quả dưới dạng cấu trúc JSON hợp lệ, KHÔNG bao gồm markdown block hay giải thích bên ngoài.
       Cấu trúc JSON:
       {
-        "recommendedPrice": (Giá bán đề xuất mới, kiểu số nguyên),
+        "recommendedPrice": (Giá bán đề xuất mới, kiểu số nguyên, phải >= giá vốn),
         "priceChangePercent": (Phần trăm thay đổi giá, ví dụ -10 cho giảm 10%, 5 cho tăng 5%, 0 cho giữ nguyên),
-        "reason": "Lý do chi tiết cho đề xuất thay đổi giá này",
+        "reason": "Lý do chi tiết cho đề xuất thay đổi giá này (có phân tích biên lợi nhuận so với giá vốn)",
         "campaignIdea": "Ý tưởng chương trình khuyến mãi đi kèm (ví dụ: Giảm giá giờ vàng, Flash Sale cuối tuần, Mua kèm tất Nike...)"
       }
     `.trim();

@@ -41,16 +41,16 @@ async function runRetention() {
     console.error('❌ Lỗi khi xóa security_logs:', error);
   }
 
-  // 3. Xóa audit_logs > 365 ngày
+  // 3. Xóa admin_activity_logs > 365 ngày
   try {
     const auditResult = await db.execute(
-      sql`DELETE FROM audit_logs WHERE created_at < DATE_SUB(NOW(), INTERVAL 365 DAY)`
+      sql`DELETE FROM admin_activity_logs WHERE created_at < DATE_SUB(NOW(), INTERVAL 365 DAY)`
     );
     console.log(
-      `✅ audit_logs: Đã xóa ${(auditResult as any)[0]?.affectedRows || 0} bản ghi cũ hơn 365 ngày`
+      `✅ admin_activity_logs: Đã xóa ${(auditResult as any)[0]?.affectedRows || 0} bản ghi cũ hơn 365 ngày`
     );
   } catch (error) {
-    console.error('❌ Lỗi khi xóa audit_logs:', error);
+    console.error('❌ Lỗi khi xóa admin_activity_logs:', error);
   }
 
   // 4. Xóa expired stock reservations
@@ -68,7 +68,7 @@ async function runRetention() {
   // 5. Xóa ip_blocklist entries đã hết hạn
   try {
     const blocklistResult = await db.execute(
-      sql`DELETE FROM ip_blocklist WHERE expires_at IS NOT NULL AND expires_at < NOW()`
+      sql`DELETE FROM ip_blocklist WHERE blocked_until IS NOT NULL AND blocked_until < NOW()`
     );
     console.log(
       `✅ ip_blocklist: Đã xóa ${(blocklistResult as any)[0]?.affectedRows || 0} IP block hết hạn`

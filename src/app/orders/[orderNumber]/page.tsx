@@ -235,6 +235,7 @@ export default function OrderDetailPage() {
             order.items?.map((item: any) => ({
               id: item.id.toString(),
               product_id: item.product_id, // Ensure we pass it for handleReorder
+              productVariantId: item.productVariantId,
               name: item.product_name || item.name,
               image: item.image || '/placeholder-product.png',
               unit_price: parseFloat(item.unit_price || 0),

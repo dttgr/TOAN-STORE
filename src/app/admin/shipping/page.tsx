@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   XCircle,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -33,6 +34,7 @@ export default function ShippingPage() {
 
   const [list, setList] = useState<Carrier[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState<Carrier | null>(null);
 
@@ -54,14 +56,16 @@ export default function ShippingPage() {
 
   const fetchList = async () => {
     setLoading(true);
+    setRefreshing(true);
     try {
-      const res = await fetch('/api/admin/shipping/carriers');
+      const res = await fetch('/api/admin/shipping/carriers', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) setList(data.data || []);
     } catch (err) {
       toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -148,7 +152,17 @@ export default function ShippingPage() {
               <Truck className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-zinc-900">{t.title}</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-xl font-bold text-zinc-900">{t.title}</h1>
+                <button
+                  onClick={() => fetchList()}
+                  disabled={refreshing}
+                  className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                  Làm mới
+                </button>
+              </div>
               <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>

@@ -8,14 +8,11 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { parseVietnamDateTime } from '@/lib/utils/date-utils';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Quản lý chương trình Flash Sale (Admin).
- * Chức năng:
- * - GET: Liệt kê danh sách tất cả các đợt Flash Sale (đã tạo, chưa xóa).
- * - POST: Tạo mới một chương trình Flash Sale với thời gian bắt đầu/kết thúc cụ thể.
- * Bảo mật: Yêu cầu quyền Admin.
  */
-
 export async function GET(request: NextRequest) {
   try {
     const admin = await requirePermission('read:flash_sales');
@@ -84,7 +81,7 @@ export async function POST(request: NextRequest) {
     // Log audit
     await logAdminAction(
       admin.userId,
-      'create_flash_sale',
+      'CREATE_FLASH_SALE',
       'flash_sales',
       insertId,
       null,

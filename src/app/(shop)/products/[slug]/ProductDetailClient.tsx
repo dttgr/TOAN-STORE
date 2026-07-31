@@ -1,7 +1,8 @@
 'use client';
 import { notFound } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import { toast } from 'react-hot-toast';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -20,6 +21,7 @@ import {
   ThumbsUp,
   Sparkles,
   Loader2,
+  Zap,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils/date-utils';
 import { useWishlist } from '@/contexts/WishlistContext';
@@ -28,6 +30,7 @@ import { useModal } from '@/contexts/ModalContext';
 import { useRouter } from 'next/navigation';
 import ReviewMediaUpload from '@/components/reviews/ReviewMediaUpload';
 import ProductRecommendations from '@/components/ui/products/ProductRecommendations';
+import ShopTheLook from '@/components/product/ShopTheLook';
 import RecentlyViewed from '@/components/ui/products/RecentlyViewed';
 import SizeGuide from '@/components/ui/products/SizeGuide';
 import SocialShare from '@/components/ui/products/SocialShare';
@@ -38,6 +41,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSocket } from '@/hooks/useSocket';
 import AISizeRecommenderModal from '@/components/products/AISizeRecommenderModal';
 import BackInStockModal from '@/components/products/BackInStockModal';
+import { Languages } from 'lucide-react';
 
 interface ProductSize {
   size: string;
@@ -157,6 +161,7 @@ export default function ProductDetailClient({
   const inCompare = isInCompare(initialProductId);
   const inWishlist = isInWishlist(initialProductId);
   const [wishlistLoading, setWishlistLoading] = useState(false);
+  const [buyingNow, setBuyingNow] = useState(false);
 
   const [reviewMediaFiles, setReviewMediaFiles] = useState<File[]>([]);
 
@@ -198,6 +203,32 @@ export default function ProductDetailClient({
   const [footLength, setFootLength] = useState(25);
   const [footWidth, setFootWidth] = useState(10);
   const [aiSizeLoading, setAiSizeLoading] = useState(false);
+  const sizeSectionRef = useRef<HTMLDivElement>(null);
+  const [sizeHighlight, setSizeHighlight] = useState(false);
+
+  const handleBuyNow = async () => {
+    if (!activeProduct) return;
+    const numericId =
+      typeof activeProduct.id === 'number'
+        ? activeProduct.id
+        : parseInt(activeProduct.id as string);
+    if (!selectedSize && sizes.length > 0) {
+      toast.error('Vui lòng chọn Size trước khi Mua Ngay!');
+      setSizeHighlight(true);
+      sizeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => setSizeHighlight(false), 2500);
+      return;
+    }
+    setBuyingNow(true);
+    try {
+      await addToCart(numericId, 1, selectedSize || undefined);
+      router.push('/checkout');
+    } catch {
+      toast.error('Có lỗi xảy ra khi xử lý mua hàng');
+    } finally {
+      setBuyingNow(false);
+    }
+  };
   const [aiSizeResult, setAiSizeResult] = useState<{
     recommendedSize: string;
     confidence: 'High' | 'Medium' | 'Low';
@@ -239,6 +270,39 @@ export default function ProductDetailClient({
 
   // Helpful toggle state
   const [likedReviews, setLikedReviews] = useState<number[]>([]);
+
+  // Auto-translate reviews state (Feature #24)
+  const [translatedReviews, setTranslatedReviews] = useState<Record<number, string>>({});
+  const [translatingReviews, setTranslatingReviews] = useState<Record<number, boolean>>({});
+
+  const translateReview = async (reviewId: number, comment: string) => {
+    if (translatedReviews[reviewId]) {
+      // Toggle off: show original
+      setTranslatedReviews((prev) => {
+        const n = { ...prev };
+        delete n[reviewId];
+        return n;
+      });
+      return;
+    }
+    setTranslatingReviews((prev) => ({ ...prev, [reviewId]: true }));
+    try {
+      const targetLang = language === 'vi' ? 'en' : 'vi';
+      const res = await fetch('/api/ai/translate-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: comment, targetLang }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setTranslatedReviews((prev) => ({ ...prev, [reviewId]: json.data.translatedText }));
+      }
+    } catch {
+      toast.error(language === 'vi' ? 'Không thể dịch đánh giá này' : 'Failed to translate review');
+    } finally {
+      setTranslatingReviews((prev) => ({ ...prev, [reviewId]: false }));
+    }
+  };
 
   useEffect(() => {
     // Load liked reviews from localStorage on mount
@@ -737,14 +801,14 @@ export default function ProductDetailClient({
         <div className="flex flex-col lg:flex-row gap-8">
           <div className="w-full lg:w-1/2">
             {/* Image Gallery - Sticky on desktop */}
-            <div className="flex gap-4 lg:sticky lg:top-4">
+            <div className="flex flex-col-reverse lg:flex-row gap-4 lg:sticky lg:top-4">
               {/* Thumbnail List */}
-              <div className="flex flex-col gap-2 w-20">
+              <div className="flex flex-row lg:flex-col gap-2 overflow-x-auto w-full lg:w-20 shrink-0 pb-2 lg:pb-0">
                 {productImages.map((media, index) => (
                   <button
                     key={`${index}-${media.url}`}
                     onClick={() => setCurrentImageIndex(index)}
-                    className={`relative aspect-square overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-800 border-2 transition-all ${
+                    className={`relative w-16 h-16 lg:w-auto lg:h-auto shrink-0 aspect-square overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-800 border-2 transition-all ${
                       currentImageIndex === index
                         ? 'border-black dark:border-white'
                         : 'border-transparent hover:border-gray-300 dark:hover:border-zinc-700'
@@ -878,7 +942,14 @@ export default function ProductDetailClient({
                 )}
               </div>
 
-              <div className="border-t pt-6">
+              <div
+                ref={sizeSectionRef}
+                className={`border-t pt-6 transition-all rounded-2xl p-2.5 ${
+                  sizeHighlight
+                    ? 'ring-2 ring-red-500 bg-red-50/50 dark:bg-red-950/20 shadow-lg animate-pulse'
+                    : ''
+                }`}
+              >
                 <div className="flex justify-between items-center mb-4">
                   <h3 className="text-lg font-semibold">{t.product.select_size}</h3>
                   <div className="flex items-center gap-3">
@@ -903,7 +974,7 @@ export default function ProductDetailClient({
                     </button>
                   </div>
                 </div>
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
                   {sizes.map((sizeObj, idx) => (
                     <button
                       key={`size-${sizeObj.size}-${idx}`}
@@ -988,18 +1059,29 @@ export default function ProductDetailClient({
               )}
 
               <div className="border-t pt-6 space-y-4">
-                <AddToCartButton
-                  productId={
-                    typeof activeProduct.id === 'number'
-                      ? activeProduct.id
-                      : parseInt(activeProduct.id as string)
-                  }
-                  size={selectedSize || ''}
-                  disabled={!selectedSize}
-                  className="w-full"
-                >
-                  {t.product.add_to_cart}
-                </AddToCartButton>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <AddToCartButton
+                    productId={
+                      typeof activeProduct.id === 'number'
+                        ? activeProduct.id
+                        : parseInt(activeProduct.id as string)
+                    }
+                    size={selectedSize || ''}
+                    disabled={!selectedSize && sizes.length > 0}
+                    className="flex-1"
+                  >
+                    {t.product.add_to_cart}
+                  </AddToCartButton>
+
+                  <button
+                    onClick={handleBuyNow}
+                    disabled={(!selectedSize && sizes.length > 0) || buyingNow}
+                    className="flex-1 py-4 px-6 rounded-full bg-gradient-to-r from-red-600 to-amber-600 hover:from-red-700 hover:to-amber-700 active:scale-[0.98] text-white font-bold flex items-center justify-center gap-2 transition-all duration-200 shadow-lg shadow-red-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Zap className="w-5 h-5 fill-current text-yellow-300" />
+                    {buyingNow ? 'Đang xử lý...' : language === 'en' ? 'Buy Now' : 'Mua Ngay'}
+                  </button>
+                </div>
 
                 <div className="flex flex-col sm:flex-row gap-4 mb-4">
                   <button
@@ -1342,7 +1424,36 @@ export default function ProductDetailClient({
 
                       {review.title && <h4 className="font-medium mb-2">{review.title}</h4>}
 
-                      <p className="text-gray-700 mb-3">{review.comment}</p>
+                      <p className="text-gray-700 mb-2">
+                        {translatedReviews[review.id] || review.comment}
+                      </p>
+                      {/* AI Auto-Translation Button */}
+                      <button
+                        onClick={() => translateReview(review.id, review.comment)}
+                        disabled={translatingReviews[review.id]}
+                        className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-indigo-600 transition-colors mb-3 disabled:opacity-50"
+                        title={
+                          language === 'vi'
+                            ? 'Dịch sang tiếng Anh bằng AI'
+                            : 'Translate to Vietnamese with AI'
+                        }
+                      >
+                        <Languages
+                          size={12}
+                          className={translatingReviews[review.id] ? 'animate-spin' : ''}
+                        />
+                        {translatingReviews[review.id]
+                          ? language === 'vi'
+                            ? 'Đang dịch...'
+                            : 'Translating...'
+                          : translatedReviews[review.id]
+                            ? language === 'vi'
+                              ? 'Xem gốc'
+                              : 'Show original'
+                            : language === 'vi'
+                              ? 'Dịch sang EN'
+                              : 'Translate to VI'}
+                      </button>
 
                       {/* Review Media */}
                       {review.media && review.media.length > 0 && (
@@ -1403,9 +1514,18 @@ export default function ProductDetailClient({
           </div>
         </div>
 
-        {/* Related & Recently Viewed */}
+        {/* Related & Recently Viewed & Shop The Look */}
         {activeProduct && (
-          <div className="mt-16 space-y-8 no-print">
+          <div className="mt-12 space-y-8 no-print">
+            <ShopTheLook
+              currentProduct={{
+                id: Number(activeProduct.id),
+                name: activeProduct.name,
+                price: Number(activeProduct.price_cache || activeProduct.price || 0),
+                image: activeProduct.image_url || activeProduct.imageUrl || '/placeholder.png',
+                category: activeProduct.category || 'Giày',
+              }}
+            />
             <ProductRecommendations currentProductId={Number(activeProduct.id)} />
             <RecentlyViewed />
           </div>

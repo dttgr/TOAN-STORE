@@ -6,6 +6,8 @@ import { checkAdminAuth } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { eq, desc, sql } from 'drizzle-orm';
 
+export const dynamic = 'force-dynamic';
+
 async function ensureTableExist() {
   try {
     await db.execute(sql`

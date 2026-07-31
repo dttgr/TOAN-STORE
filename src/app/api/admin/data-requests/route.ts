@@ -5,6 +5,8 @@ import { dataRequests, users } from '@/lib/db/schema';
 import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+export const dynamic = 'force-dynamic';
+
 const ADMIN_HANDLED_REQUEST_TYPES = ['delete', 'modify'] as const;
 const REQUEST_STATUSES = ['pending', 'processing', 'completed', 'rejected'] as const;
 

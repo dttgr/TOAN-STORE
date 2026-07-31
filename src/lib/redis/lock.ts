@@ -62,3 +62,37 @@ export class RedisLock {
     }
   }
 }
+
+/**
+ * Execute an action under a distributed lock with automatic retry and release.
+ */
+export async function withLock<T>(
+  resource: string,
+  ttlMs: number = 5000,
+  maxRetries: number = 3,
+  retryDelayMs: number = 200,
+  action: () => Promise<T>
+): Promise<T> {
+  let lockId: string | null = null;
+  let retries = 0;
+
+  while (retries <= maxRetries) {
+    lockId = await RedisLock.acquire(resource, ttlMs);
+    if (lockId) break;
+
+    retries++;
+    if (retries <= maxRetries) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+  }
+
+  if (!lockId) {
+    throw new Error(`Hệ thống đang bận xử lý dữ liệu (${resource}). Vui lòng thử lại sau ít phút.`);
+  }
+
+  try {
+    return await action();
+  } finally {
+    await RedisLock.release(resource, lockId);
+  }
+}

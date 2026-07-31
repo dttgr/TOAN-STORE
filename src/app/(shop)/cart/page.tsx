@@ -65,6 +65,8 @@ export default function CartPage() {
   const [giftCardPin, setGiftCardPin] = useState('');
   const [giftCardLoading, setGiftCardLoading] = useState(false);
   const [appliedGiftCard, setAppliedGiftCard] = useState<AppliedGiftCard | null>(null);
+  const [giftWrapping, setGiftWrapping] = useState(false);
+  const [giftMessage, setGiftMessage] = useState('');
 
   const savedForLaterKey = user ? `toan_store_save_for_later_${user.id}` : null;
 
@@ -93,6 +95,8 @@ export default function CartPage() {
     promoCode?: string;
     giftCardNumber?: string;
     giftCardPin?: string;
+    giftWrapping?: boolean;
+    giftMessage?: string;
   }) => {
     try {
       const nextDraft = {
@@ -102,6 +106,8 @@ export default function CartPage() {
             ? draft.giftCardNumber
             : appliedGiftCard?.cardNumber || '',
         giftCardPin: draft.giftCardPin !== undefined ? draft.giftCardPin : giftCardPin || '',
+        giftWrapping: draft.giftWrapping !== undefined ? draft.giftWrapping : giftWrapping,
+        giftMessage: draft.giftMessage !== undefined ? draft.giftMessage : giftMessage,
       };
       sessionStorage.setItem('toan_store_checkout_discount_draft', JSON.stringify(nextDraft));
     } catch {
@@ -265,12 +271,19 @@ export default function CartPage() {
   const freeShippingRemaining = Math.max(freeShippingThreshold - subtotal, 0);
   const freeShippingProgress = Math.min((subtotal / freeShippingThreshold) * 100, 100);
   const tax = Math.round(subtotal * 0.1); // VAT 10%
-  const promoDiscount = Math.min(appliedPromo?.discountAmount || 0, subtotal + shippingFee + tax);
+  const giftFee = giftWrapping ? 30000 : 0;
+  const promoDiscount = Math.min(
+    appliedPromo?.discountAmount || 0,
+    subtotal + shippingFee + tax + giftFee
+  );
   const giftCardDiscount = Math.min(
     appliedGiftCard?.balance || 0,
-    Math.max(subtotal + shippingFee + tax - promoDiscount, 0)
+    Math.max(subtotal + shippingFee + tax + giftFee - promoDiscount, 0)
   );
-  const total = Math.max(subtotal + shippingFee + tax - promoDiscount - giftCardDiscount, 0);
+  const total = Math.max(
+    subtotal + shippingFee + tax + giftFee - promoDiscount - giftCardDiscount,
+    0
+  );
 
   const handleApplyPromo = async () => {
     const code = promoCode.trim().toUpperCase();
@@ -432,6 +445,66 @@ export default function CartPage() {
         ) : (
           // Cart with Items
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            {/* Free Shipping Progress Banner */}
+            <div className="lg:col-span-3 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-blue-500/10 border border-emerald-500/20 rounded-2xl p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-4 mb-2">
+                <div className="flex items-center gap-2 text-emerald-700 font-semibold text-sm">
+                  <Truck className="w-5 h-5 animate-bounce text-emerald-600" />
+                  {freeShippingRemaining > 0 ? (
+                    <span>
+                      Mua thêm{' '}
+                      <strong className="text-emerald-800 font-bold">
+                        {formatCurrency(freeShippingRemaining)}
+                      </strong>{' '}
+                      để được{' '}
+                      <span className="bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full text-xs font-extrabold uppercase">
+                        MIỄN PHÍ VẬN CHUYỂN
+                      </span>
+                      !
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
+                      Bạn đã đạt đủ điều kiện{' '}
+                      <span className="bg-emerald-600 text-white px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase shadow-sm">
+                        MIỄN PHÍ VẬN CHUYỂN
+                      </span>
+                      !
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs font-bold text-emerald-700">
+                  {Math.round(freeShippingProgress)}%
+                </span>
+              </div>
+              <div className="w-full bg-emerald-100 rounded-full h-2.5 overflow-hidden">
+                <div
+                  className="bg-gradient-to-r from-emerald-500 to-teal-500 h-2.5 rounded-full transition-all duration-500 ease-out shadow-sm"
+                  style={{ width: `${freeShippingProgress}%` }}
+                />
+              </div>
+            </div>
+
+            {/* 15-Min FOMO Flash Discount Banner */}
+            <div className="lg:col-span-3 bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 text-white rounded-2xl p-4 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-md">
+                  <Clock className="w-6 h-6 text-yellow-300 animate-spin" />
+                </div>
+                <div>
+                  <span className="bg-yellow-400 text-black text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
+                    ƯU ĐÃI ĐẶC BIỆT DÀNH RIÊNG CHO BẠN
+                  </span>
+                  <h3 className="font-extrabold text-sm sm:text-base mt-0.5">
+                    Hoàn tất thanh toán trong 15 phút tới để được GIẢM THÊM 5% ĐƠN HÀNG!
+                  </h3>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 font-mono text-xl font-black bg-black/40 px-4 py-2 rounded-xl border border-white/20 shadow-inner">
+                <span className="text-yellow-300">14</span>:
+                <span className="text-yellow-300">59</span>
+              </div>
+            </div>
+
             {/* Cart Items */}
             <div className="lg:col-span-2">
               <div className="bg-white rounded-lg shadow-sm border">
@@ -809,6 +882,36 @@ export default function CartPage() {
                       </div>
                     </div>
                   )}
+
+                  {/* Gift Wrapping & Messaging Option */}
+                  <div className="rounded-xl border border-pink-200 bg-pink-50/50 p-4 space-y-3">
+                    <label className="flex items-center gap-2 cursor-pointer font-semibold text-sm text-pink-900">
+                      <input
+                        type="checkbox"
+                        checked={giftWrapping}
+                        onChange={(e) => setGiftWrapping(e.target.checked)}
+                        className="w-4 h-4 accent-pink-600 rounded"
+                      />
+                      <Gift className="w-4 h-4 text-pink-600" />
+                      <span>Gói quà tặng & Thiệp chúc mừng (+30.000 ₫)</span>
+                    </label>
+
+                    {giftWrapping && (
+                      <div className="pt-2 space-y-2">
+                        <textarea
+                          value={giftMessage}
+                          onChange={(e) => setGiftMessage(e.target.value)}
+                          placeholder="Nhập lời chúc muốn in lên thiệp tặng người thân..."
+                          rows={2}
+                          maxLength={200}
+                          className="w-full text-xs p-2.5 rounded-lg border border-pink-200 focus:ring-1 focus:ring-pink-500 focus:outline-none bg-white"
+                        />
+                        <p className="text-[10px] text-pink-600 text-right">
+                          {giftMessage.length}/200 ký tự
+                        </p>
+                      </div>
+                    )}
+                  </div>
 
                   <div className="rounded-lg border border-gray-200 p-4 space-y-4">
                     <div>

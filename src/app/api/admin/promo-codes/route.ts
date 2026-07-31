@@ -8,6 +8,8 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { parseVietnamDateTime } from '@/lib/utils/date-utils';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * GET - Lấy danh sách coupons (cho admin).
  * Chức năng:

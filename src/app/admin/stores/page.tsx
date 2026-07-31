@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   Edit,
   Trash2,
@@ -15,6 +16,7 @@ import {
   Search,
   Globe,
   History,
+  RefreshCw,
 } from 'lucide-react';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
@@ -49,18 +51,22 @@ interface Store {
 }
 
 const DAYS_OF_WEEK = [
-  { value: 1, label: 'Thứ Hai' },
-  { value: 2, label: 'Thứ Ba' },
-  { value: 3, label: 'Thứ Tư' },
-  { value: 4, label: 'Thứ Năm' },
-  { value: 5, label: 'Thứ Sáu' },
-  { value: 6, label: 'Thứ Bảy' },
-  { value: 0, label: 'Chủ Nhật' },
+  { value: 1, label: 'Thứ Hai', labelEn: 'Monday' },
+  { value: 2, label: 'Thứ Ba', labelEn: 'Tuesday' },
+  { value: 3, label: 'Thứ Tư', labelEn: 'Wednesday' },
+  { value: 4, label: 'Thứ Năm', labelEn: 'Thursday' },
+  { value: 5, label: 'Thứ Sáu', labelEn: 'Friday' },
+  { value: 6, label: 'Thứ Bảy', labelEn: 'Saturday' },
+  { value: 0, label: 'Chủ Nhật', labelEn: 'Sunday' },
 ];
 
 export default function StoresAdminPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -104,7 +110,8 @@ export default function StoresAdminPage() {
   const fetchStores = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/admin/stores');
+      setRefreshing(true);
+      const res = await fetch('/api/admin/stores', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setStores(data.data);
@@ -116,6 +123,7 @@ export default function StoresAdminPage() {
       toast.error('Lỗi kết nối server');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -307,21 +315,39 @@ export default function StoresAdminPage() {
       <div className="p-6">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Cửa hàng</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-zinc-900">
+                {isEn ? 'Store Locator Management' : 'Quản lý Cửa hàng'}
+              </h1>
+              <button
+                onClick={() => fetchStores()}
+                disabled={refreshing}
+                className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            </div>
             <p className="text-zinc-500 mt-1">
-              Quản lý vị trí địa lý, giờ mở cửa và thông tin các cửa hàng bán lẻ (Store Locator).
+              {isEn
+                ? 'Manage geographic locations, opening hours and retail store locator info.'
+                : 'Quản lý vị trí địa lý, giờ mở cửa và thông tin các cửa hàng bán lẻ (Store Locator).'}
             </p>
           </div>
           <div className="flex items-center gap-3">
             <HasPermission do="view:audit_logs">
               <button
                 onClick={() =>
-                  setLogModal({ isOpen: true, id: undefined, title: 'Tất cả cửa hàng' })
+                  setLogModal({
+                    isOpen: true,
+                    id: undefined,
+                    title: isEn ? 'All Stores' : 'Tất cả cửa hàng',
+                  })
                 }
                 className="flex items-center gap-2 px-4 py-3 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-50 transition-all text-sm font-bold shadow-xs"
               >
                 <History className="w-4 h-4" />
-                <span>Lịch sử thay đổi</span>
+                <span>{isEn ? 'View Logs' : 'Lịch sử thay đổi'}</span>
               </button>
             </HasPermission>
             <HasPermission do="write:stores">
@@ -330,7 +356,7 @@ export default function StoresAdminPage() {
                 className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
               >
                 <Plus className="w-5 h-5" />
-                Thêm Cửa Hàng Mới
+                {isEn ? 'Add New Store' : 'Thêm Cửa Hàng Mới'}
               </button>
             </HasPermission>
           </div>
@@ -461,7 +487,13 @@ export default function StoresAdminPage() {
               {/* Header */}
               <div className="flex justify-between items-center px-6 py-4 border-b">
                 <h3 className="text-lg font-bold text-zinc-900">
-                  {editingId ? 'Chỉnh Sửa Cửa Hàng' : 'Thêm Cửa Hàng Mới'}
+                  {editingId
+                    ? isEn
+                      ? 'Edit Store'
+                      : 'Chỉnh Sửa Cửa Hàng'
+                    : isEn
+                      ? 'Add New Store'
+                      : 'Thêm Cửa Hàng Mới'}
                 </h3>
                 <button
                   onClick={closeModal}
@@ -477,7 +509,7 @@ export default function StoresAdminPage() {
                   {/* Tên cửa hàng */}
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Tên Cửa Hàng *
+                      {isEn ? 'Store Name *' : 'Tên Cửa Hàng *'}
                     </label>
                     <input
                       type="text"
@@ -492,7 +524,7 @@ export default function StoresAdminPage() {
                   {/* Mã cửa hàng */}
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Mã Cửa Hàng
+                      {isEn ? 'Store Code' : 'Mã Cửa Hàng'}
                     </label>
                     <input
                       type="text"
@@ -506,7 +538,7 @@ export default function StoresAdminPage() {
                   {/* Địa chỉ */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Địa Chỉ Chi Tiết *
+                      {isEn ? 'Detailed Address *' : 'Địa Chỉ Chi Tiết *'}
                     </label>
                     <input
                       type="text"
@@ -521,7 +553,7 @@ export default function StoresAdminPage() {
                   {/* Thành phố */}
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Thành Phố / Tỉnh *
+                      {isEn ? 'City / Province *' : 'Thành Phố / Tỉnh *'}
                     </label>
                     <input
                       type="text"
@@ -535,7 +567,9 @@ export default function StoresAdminPage() {
 
                   {/* Bang */}
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">Bang</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      {isEn ? 'State / District' : 'Bang'}
+                    </label>
                     <input
                       type="text"
                       value={formData.state}
@@ -547,7 +581,9 @@ export default function StoresAdminPage() {
 
                   {/* Quốc gia */}
                   <div>
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">Quốc Gia</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      {isEn ? 'Country' : 'Quốc Gia'}
+                    </label>
                     <input
                       type="text"
                       value={formData.country}
@@ -560,7 +596,7 @@ export default function StoresAdminPage() {
                   {/* Mã bưu chính */}
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Mã Bưu Chính
+                      {isEn ? 'Postal Code' : 'Mã Bưu Chính'}
                     </label>
                     <input
                       type="text"
@@ -574,7 +610,7 @@ export default function StoresAdminPage() {
                   {/* Số điện thoại */}
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Điện Thoại
+                      {isEn ? 'Phone Number' : 'Điện Thoại'}
                     </label>
                     <input
                       type="text"
@@ -600,7 +636,7 @@ export default function StoresAdminPage() {
                   {/* Tọa độ Vĩ độ */}
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Vĩ Độ (Latitude)
+                      {isEn ? 'Latitude' : 'Vĩ Độ (Latitude)'}
                     </label>
                     <input
                       type="number"
@@ -615,7 +651,7 @@ export default function StoresAdminPage() {
                   {/* Tọa độ Kinh độ */}
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Kinh Độ (Longitude)
+                      {isEn ? 'Longitude' : 'Kinh Độ (Longitude)'}
                     </label>
                     <input
                       type="number"
@@ -630,21 +666,27 @@ export default function StoresAdminPage() {
                   {/* Tiện ích / Features */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Đặc điểm nổi bật / Tiện ích (Ngăn cách bởi dấu phẩy)
+                      {isEn
+                        ? 'Highlights / Utilities (Comma separated)'
+                        : 'Đặc điểm nổi bật / Tiện ích (Ngăn cách bởi dấu phẩy)'}
                     </label>
                     <input
                       type="text"
                       value={formData.featuresInput}
                       onChange={(e) => setFormData({ ...formData, featuresInput: e.target.value })}
                       className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-black focus:border-transparent text-sm"
-                      placeholder="Nike Fit (Đo chân), Wifi miễn phí, Đỗ xe ô tô, Đổi trả tại quầy"
+                      placeholder={
+                        isEn
+                          ? 'e.g. Nike Fit, Free Wifi, Parking, Return in store'
+                          : 'Nike Fit (Đo chân), Wifi miễn phí, Đỗ xe ô tô, Đổi trả tại quầy'
+                      }
                     />
                   </div>
 
                   {/* Ảnh đại diện cửa hàng */}
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Đường dẫn ảnh (Image URL)
+                      {isEn ? 'Image URL' : 'Đường dẫn ảnh (Image URL)'}
                     </label>
                     <input
                       type="text"
@@ -658,7 +700,7 @@ export default function StoresAdminPage() {
                   {/* Ngày khai trương */}
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
-                      Ngày khai trương
+                      {isEn ? 'Opening Date' : 'Ngày khai trương'}
                     </label>
                     <input
                       type="date"
@@ -670,13 +712,19 @@ export default function StoresAdminPage() {
 
                   {/* Mô tả cửa hàng */}
                   <div className="md:col-span-2">
-                    <label className="block text-sm font-medium text-zinc-700 mb-1">Mô tả</label>
+                    <label className="block text-sm font-medium text-zinc-700 mb-1">
+                      {isEn ? 'Description' : 'Mô tả'}
+                    </label>
                     <textarea
                       value={formData.description}
                       onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                       rows={3}
                       className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-black focus:border-transparent text-sm"
-                      placeholder="Giới thiệu khái quát về cửa hàng, điểm nhấn..."
+                      placeholder={
+                        isEn
+                          ? 'General introduction of the store, highlights...'
+                          : 'Giới thiệu khái quát về cửa hàng, điểm nhấn...'
+                      }
                     ></textarea>
                   </div>
                 </div>
@@ -696,7 +744,9 @@ export default function StoresAdminPage() {
                     <div className="border border-zinc-100 rounded-xl p-4 bg-zinc-50">
                       <h4 className="text-sm font-bold text-zinc-800 mb-2 flex items-center gap-1.5">
                         <MapPin className="w-4 h-4 text-red-500" />
-                        Xem trước bản đồ nhúng (Google Maps Preview)
+                        {isEn
+                          ? 'Google Maps Preview'
+                          : 'Xem trước bản đồ nhúng (Google Maps Preview)'}
                       </h4>
                       <div className="w-full h-48 rounded-lg overflow-hidden border bg-white">
                         <iframe
@@ -704,10 +754,10 @@ export default function StoresAdminPage() {
                           height="100%"
                           frameBorder="0"
                           style={{ border: 0 }}
-                          src={`https://maps.google.com/maps?q=${encodeURIComponent(previewQuery)}&hl=vi&z=15&output=embed`}
+                          src={`https://maps.google.com/maps?q=${encodeURIComponent(previewQuery)}&hl=${isEn ? 'en' : 'vi'}&z=15&output=embed`}
                           allowFullScreen
                           loading="lazy"
-                          title="Bản đồ xem trước"
+                          title="Google Maps Preview"
                         ></iframe>
                       </div>
                     </div>
@@ -718,11 +768,12 @@ export default function StoresAdminPage() {
                 <div className="border border-zinc-100 rounded-xl p-4 bg-zinc-50">
                   <h4 className="text-sm font-bold text-zinc-800 mb-3 flex items-center gap-1.5">
                     <Clock className="w-4.5 h-4.5 text-zinc-500" />
-                    Cấu hình Giờ mở cửa
+                    {isEn ? 'Opening Hours Configuration' : 'Cấu hình Giờ mở cửa'}
                   </h4>
                   <div className="space-y-3">
                     {formData.hours.map((h) => {
-                      const dayLabel = DAYS_OF_WEEK.find((d) => d.value === h.dayOfWeek)?.label;
+                      const dayLabelObj = DAYS_OF_WEEK.find((d) => d.value === h.dayOfWeek);
+                      const dayLabel = isEn ? dayLabelObj?.labelEn : dayLabelObj?.label;
                       return (
                         <div
                           key={h.dayOfWeek}
@@ -738,7 +789,7 @@ export default function StoresAdminPage() {
                               }
                               className="h-4 w-4 border-zinc-300 rounded focus:ring-black"
                             />
-                            Đóng cửa
+                            {isEn ? 'Closed' : 'Đóng cửa'}
                           </label>
 
                           {h.isClosed === 0 && (
@@ -775,13 +826,13 @@ export default function StoresAdminPage() {
                     onClick={closeModal}
                     className="px-5 py-2.5 border rounded-xl hover:bg-zinc-50 transition-colors text-sm font-bold"
                   >
-                    Hủy bỏ
+                    {isEn ? 'Cancel' : 'Hủy bỏ'}
                   </button>
                   <button
                     type="submit"
                     className="px-5 py-2.5 bg-black hover:bg-zinc-800 text-white rounded-xl transition-all text-sm font-bold shadow-md shadow-zinc-200"
                   >
-                    {editingId ? 'Cập nhật' : 'Thêm mới'}
+                    {editingId ? (isEn ? 'Update' : 'Cập nhật') : isEn ? 'Create' : 'Thêm mới'}
                   </button>
                 </div>
               </form>

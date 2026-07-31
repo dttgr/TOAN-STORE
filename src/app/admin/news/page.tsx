@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate } from '@/lib/utils/date-utils';
 import { HasPermission } from '@/contexts/AdminAuthContext';
@@ -20,8 +19,10 @@ import {
   Upload,
   Loader2,
   Newspaper,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface News {
   id: number;
@@ -60,8 +61,12 @@ function NewsThumbnail({ src, alt }: { src?: string; alt: string }) {
 }
 
 export default function AdminNewsPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [news, setNews] = useState<News[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [publishedFilter, setPublishedFilter] = useState('');
@@ -108,15 +113,16 @@ export default function AdminNewsPage() {
         body: data,
       });
 
-      const result = await res.json();
-      if (result.success && result.data?.url) {
-        setFormData((prev) => ({ ...prev, image_url: result.data.url }));
-        toast.success('Tải ảnh lên thành công!');
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setFormData((prev) => ({ ...prev, image_url: json.data?.url || json.url || '' }));
+        toast.success(isEn ? 'Image uploaded!' : 'Đã tải ảnh lên!');
       } else {
-        toast.error(result.message || result.error || 'Tải ảnh thất bại');
+        toast.error(json.message || (isEn ? 'Failed to upload image' : 'Lỗi tải ảnh'));
       }
-    } catch {
-      toast.error('Lỗi kết nối khi tải ảnh');
+    } catch (err) {
+      console.error('Error uploading image:', err);
+      toast.error(isEn ? 'Upload failed' : 'Tải ảnh thất bại');
     } finally {
       setUploadingImage(false);
     }
@@ -129,12 +135,16 @@ export default function AdminNewsPage() {
   const fetchNews = async () => {
     try {
       setLoading(true);
+      setRefreshing(true);
       const params = new URLSearchParams();
       if (search) params.append('search', search);
       if (categoryFilter) params.append('category', categoryFilter);
       if (publishedFilter) params.append('published', publishedFilter);
+      params.append('t', Date.now().toString());
 
-      const response = await fetch(`/api/admin/news?${params.toString()}`);
+      const response = await fetch(`/api/admin/news?${params.toString()}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
       if (data.success) {
         setNews(data.data || []);
@@ -143,6 +153,7 @@ export default function AdminNewsPage() {
       console.error('Error fetching news:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -162,29 +173,44 @@ export default function AdminNewsPage() {
       const result = await response.json();
 
       if (result.success) {
-        toast.success(editingNews ? 'Cập nhật thành công!' : 'Tạo mới thành công!');
+        toast.success(
+          editingNews
+            ? isEn
+              ? 'Updated successfully!'
+              : 'Cập nhật thành công!'
+            : isEn
+              ? 'Created successfully!'
+              : 'Tạo mới thành công!'
+        );
         setShowForm(false);
         setEditingNews(null);
         resetForm();
         fetchNews();
       } else {
-        toast.error(result.message || 'Có lỗi xảy ra');
+        toast.error(result.message || (isEn ? 'An error occurred' : 'Có lỗi xảy ra'));
       }
     } catch (error) {
       console.error('Error saving news:', error);
-      toast.error('Lỗi khi lưu tin tức');
+      toast.error(isEn ? 'Error saving news' : 'Lỗi khi lưu tin tức');
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bạn có chắc muốn xóa tin tức này?')) return;
+    if (
+      !confirm(
+        isEn
+          ? 'Are you sure you want to delete this news article?'
+          : 'Bạn có chắc muốn xóa tin tức này?'
+      )
+    )
+      return;
 
     try {
       const response = await fetch(`/api/admin/news/${id}`, { method: 'DELETE' });
       const result = await response.json();
 
       if (result.success) {
-        toast.success('Xóa thành công!');
+        toast.success(isEn ? 'Deleted successfully!' : 'Xóa thành công!');
         fetchNews();
       } else {
         toast.error(result.message);
@@ -202,17 +228,24 @@ export default function AdminNewsPage() {
         body: JSON.stringify({ isPublished: currentStatus === 1 ? 0 : 1 }),
       });
       if (response.ok) {
-        toast.success('Đã cập nhật trạng thái');
+        toast.success(isEn ? 'Status updated' : 'Đã cập nhật trạng thái');
         fetchNews();
       }
     } catch (error) {
       console.error('Error toggling status:', error);
-      toast.error('Lỗi khi cập nhật trạng thái');
+      toast.error(isEn ? 'Error updating status' : 'Lỗi khi cập nhật trạng thái');
     }
   };
 
   const handleBulkAction = async (action: 'delete' | 'status', value?: any) => {
-    if (action === 'delete' && !confirm(`Bạn có chắc muốn xóa ${selectedIds.length} bài viết?`))
+    if (
+      action === 'delete' &&
+      !confirm(
+        isEn
+          ? `Are you sure you want to delete ${selectedIds.length} articles?`
+          : `Bạn có chắc muốn xóa ${selectedIds.length} bài viết?`
+      )
+    )
       return;
 
     try {
@@ -222,13 +255,13 @@ export default function AdminNewsPage() {
         body: JSON.stringify({ ids: selectedIds, action, value }),
       });
       if (response.ok) {
-        toast.success('Thực hiện thành công');
+        toast.success(isEn ? 'Successfully executed' : 'Thực hiện thành công');
         setSelectedIds([]);
         fetchNews();
       }
     } catch (error) {
       console.error('Error in bulk action:', error);
-      toast.error('Lỗi khi thực hiện hành động hàng loạt');
+      toast.error(isEn ? 'Error executing bulk action' : 'Lỗi khi thực hiện hành động hàng loạt');
     }
   };
 
@@ -272,25 +305,34 @@ export default function AdminNewsPage() {
     });
   };
 
-  // formatDate removed
-
   return (
     <AdminLayout>
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-3xl font-bold">Quản Lý Tin Tức</h1>
-          <HasPermission do="write:news">
+          <h1 className="text-3xl font-bold">{isEn ? 'News Management' : 'Quản Lý Tin Tức'}</h1>
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => {
-                setEditingNews(null);
-                resetForm();
-                setShowForm(!showForm);
-              }}
-              className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+              onClick={fetchNews}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={isEn ? 'Refresh Data' : 'Làm mới dữ liệu'}
             >
-              {showForm ? 'Hủy bỏ' : 'Tạo Tin Mới'}
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {isEn ? 'Refresh' : 'Làm mới'}
             </button>
-          </HasPermission>
+            <HasPermission do="write:news">
+              <button
+                onClick={() => {
+                  setEditingNews(null);
+                  resetForm();
+                  setShowForm(!showForm);
+                }}
+                className="flex items-center gap-2 px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200 text-sm"
+              >
+                {showForm ? (isEn ? 'Cancel' : 'Hủy bỏ') : isEn ? 'Create New Post' : 'Tạo Tin Mới'}
+              </button>
+            </HasPermission>
+          </div>
         </div>
 
         {/* Bulk Action Bar */}
@@ -298,26 +340,26 @@ export default function AdminNewsPage() {
           <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
             <div className="flex items-center gap-4">
               <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
-                {selectedIds.length} bài viết đã chọn
+                {selectedIds.length} {isEn ? 'articles selected' : 'bài viết đã chọn'}
               </span>
               <div className="h-4 w-px bg-zinc-700" />
               <button
                 onClick={() => handleBulkAction('status', true)}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                <CheckSquare className="w-4 h-4" /> Xuất bản
+                <CheckSquare className="w-4 h-4" /> {isEn ? 'Publish' : 'Xuất bản'}
               </button>
               <button
                 onClick={() => handleBulkAction('status', false)}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                <Square className="w-4 h-4" /> Gỡ xuống
+                <Square className="w-4 h-4" /> {isEn ? 'Draft' : 'Gỡ xuống'}
               </button>
               <button
                 onClick={() => handleBulkAction('delete')}
                 className="text-sm font-bold text-red-400 hover:text-red-300 transition-colors flex items-center gap-2"
               >
-                <Trash2 className="w-4 h-4" /> Xóa tất cả
+                <Trash2 className="w-4 h-4" /> {isEn ? 'Delete selected' : 'Xóa tất cả'}
               </button>
             </div>
             <button
@@ -333,54 +375,72 @@ export default function AdminNewsPage() {
         {showForm && (
           <div className="bg-white rounded-lg p-6 shadow-sm">
             <h2 className="text-xl font-bold mb-4">
-              {editingNews ? 'Chỉnh Sửa Tin Tức' : 'Tạo Tin Tức Mới'}
+              {editingNews
+                ? isEn
+                  ? 'Edit News Article'
+                  : 'Chỉnh Sửa Tin Tức'
+                : isEn
+                  ? 'Create New Post'
+                  : 'Tạo Tin Tức Mới'}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-2">Tiêu đề *</label>
+                <label className="block text-sm font-medium mb-2">
+                  {isEn ? 'Title *' : 'Tiêu đề *'}
+                </label>
                 <input
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   required
                   className="w-full border border-zinc-200 rounded-lg px-3 py-2"
-                  placeholder="Nhập tiêu đề tin tức"
+                  placeholder={isEn ? 'Enter article title...' : 'Nhập tiêu đề tin tức'}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">Mô tả ngắn</label>
+                <label className="block text-sm font-medium mb-2">
+                  {isEn ? 'Short Description' : 'Mô tả ngắn'}
+                </label>
                 <textarea
                   value={formData.excerpt}
                   onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
                   rows={2}
                   className="w-full border border-zinc-200 rounded-lg px-3 py-2"
-                  placeholder="Mô tả ngắn gọn về tin tức"
+                  placeholder={
+                    isEn ? 'Brief description about the post...' : 'Mô tả ngắn gọn về tin tức'
+                  }
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium mb-2">Nội dung *</label>
+                <label className="block text-sm font-medium mb-2">
+                  {isEn ? 'Content *' : 'Nội dung *'}
+                </label>
                 <textarea
                   value={formData.content}
                   onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                   required
                   rows={8}
                   className="w-full border border-zinc-200 rounded-lg px-3 py-2"
-                  placeholder="Nội dung chi tiết của tin tức"
+                  placeholder={
+                    isEn ? 'Detailed article content...' : 'Nội dung chi tiết của tin tức'
+                  }
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-2">Hình ảnh tin tức</label>
+                  <label className="block text-sm font-medium mb-2">
+                    {isEn ? 'Article Thumbnail' : 'Hình ảnh tin tức'}
+                  </label>
                   <div className="flex gap-2 items-center">
                     <input
                       type="text"
                       value={formData.image_url}
                       onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
                       className="flex-1 border border-zinc-200 rounded-lg px-3 py-2 text-sm"
-                      placeholder="URL ảnh hoặc tải lên..."
+                      placeholder={isEn ? 'Image URL or upload...' : 'URL ảnh hoặc tải lên...'}
                     />
                     <label className="cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-white px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-1 shrink-0">
                       {uploadingImage ? (
@@ -388,7 +448,7 @@ export default function AdminNewsPage() {
                       ) : (
                         <Upload className="w-4 h-4" />
                       )}
-                      <span>Tải ảnh</span>
+                      <span>{isEn ? 'Upload' : 'Tải ảnh'}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -400,17 +460,21 @@ export default function AdminNewsPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-2">Danh mục</label>
+                  <label className="block text-sm font-medium mb-2">
+                    {isEn ? 'Category' : 'Danh mục'}
+                  </label>
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     className="w-full border border-zinc-200 rounded-lg px-3 py-2"
                   >
-                    <option value="">-- Chọn danh mục --</option>
-                    <option value="Sản Phẩm">Sản Phẩm</option>
-                    <option value="Thể Thao">Thể Thao</option>
-                    <option value="Bền Vững">Bền Vững</option>
-                    <option value="Công Ty">Công Ty</option>
+                    <option value="">
+                      {isEn ? '-- Select Category --' : '-- Chọn danh mục --'}
+                    </option>
+                    <option value="Sản Phẩm">{isEn ? 'Products' : 'Sản Phẩm'}</option>
+                    <option value="Thể Thao">{isEn ? 'Sports' : 'Thể Thao'}</option>
+                    <option value="Bền Vững">{isEn ? 'Sustainability' : 'Bền Vững'}</option>
+                    <option value="Công Ty">{isEn ? 'Company' : 'Công Ty'}</option>
                   </select>
                 </div>
               </div>
@@ -424,7 +488,7 @@ export default function AdminNewsPage() {
                   className="mr-2"
                 />
                 <label htmlFor="is_published" className="text-sm font-medium">
-                  Xuất bản ngay
+                  {isEn ? 'Publish immediately' : 'Xuất bản ngay'}
                 </label>
               </div>
 
@@ -433,7 +497,7 @@ export default function AdminNewsPage() {
                   type="submit"
                   className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800"
                 >
-                  {editingNews ? 'Cập Nhật' : 'Tạo Mới'}
+                  {editingNews ? (isEn ? 'Update' : 'Cập Nhật') : isEn ? 'Create' : 'Tạo Mới'}
                 </button>
                 <button
                   type="button"
@@ -444,7 +508,7 @@ export default function AdminNewsPage() {
                   }}
                   className="px-6 py-2 border border-zinc-200 rounded-lg hover:bg-gray-50"
                 >
-                  Hủy
+                  {isEn ? 'Cancel' : 'Hủy'}
                 </button>
               </div>
             </form>
@@ -456,7 +520,7 @@ export default function AdminNewsPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <input
               type="text"
-              placeholder="Tìm kiếm tiêu đề..."
+              placeholder={isEn ? 'Search title...' : 'Tìm kiếm tiêu đề...'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="border border-zinc-200 rounded-lg px-3 py-2"
@@ -466,20 +530,20 @@ export default function AdminNewsPage() {
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="border border-zinc-200 rounded-lg px-3 py-2"
             >
-              <option value="">Tất cả danh mục</option>
-              <option value="Sản Phẩm">Sản Phẩm</option>
-              <option value="Thể Thao">Thể Thao</option>
-              <option value="Bền Vững">Bền Vững</option>
-              <option value="Công Ty">Công Ty</option>
+              <option value="">{isEn ? 'All Categories' : 'Tất cả danh mục'}</option>
+              <option value="Sản Phẩm">{isEn ? 'Products' : 'Sản Phẩm'}</option>
+              <option value="Thể Thao">{isEn ? 'Sports' : 'Thể Thao'}</option>
+              <option value="Bền Vững">{isEn ? 'Sustainability' : 'Bền Vững'}</option>
+              <option value="Công Ty">{isEn ? 'Company' : 'Công Ty'}</option>
             </select>
             <select
               value={publishedFilter}
               onChange={(e) => setPublishedFilter(e.target.value)}
               className="border border-zinc-200 rounded-lg px-3 py-2"
             >
-              <option value="">Tất cả trạng thái</option>
-              <option value="published">Đã xuất bản</option>
-              <option value="draft">Bản nháp</option>
+              <option value="">{isEn ? 'All Statuses' : 'Tất cả trạng thái'}</option>
+              <option value="published">{isEn ? 'Published' : 'Đã xuất bản'}</option>
+              <option value="draft">{isEn ? 'Draft' : 'Bản nháp'}</option>
             </select>
           </div>
         </div>
@@ -502,39 +566,39 @@ export default function AdminNewsPage() {
                   </button>
                 </th>
                 <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Tiêu đề
+                  {isEn ? 'Title' : 'Tiêu đề'}
                 </th>
                 <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Danh mục
+                  {isEn ? 'Category' : 'Danh mục'}
                 </th>
                 <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Tác giả
+                  {isEn ? 'Author' : 'Tác giả'}
                 </th>
                 <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Trạng thái
+                  {isEn ? 'Status' : 'Trạng thái'}
                 </th>
                 <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Lượt xem
+                  {isEn ? 'Views' : 'Lượt xem'}
                 </th>
                 <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Ngày tạo
+                  {isEn ? 'Created At' : 'Ngày tạo'}
                 </th>
                 <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                  Hành động
+                  {isEn ? 'Actions' : 'Hành động'}
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
-                    Đang tải...
+                  <td colSpan={8} className="px-4 py-8 text-center text-zinc-500">
+                    {isEn ? 'Loading...' : 'Đang tải...'}
                   </td>
                 </tr>
               ) : !news || news.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
-                    Không có tin tức nào
+                  <td colSpan={8} className="px-4 py-8 text-center text-zinc-500">
+                    {isEn ? 'No news articles found' : 'Không có tin tức nào'}
                   </td>
                 </tr>
               ) : (
@@ -577,11 +641,11 @@ export default function AdminNewsPage() {
                       >
                         {item.is_published === 1 ? (
                           <>
-                            <ToggleRight className="w-4 h-4" /> Đã xuất bản
+                            <ToggleRight className="w-4 h-4" /> {isEn ? 'Published' : 'Đã xuất bản'}
                           </>
                         ) : (
                           <>
-                            <ToggleLeft className="w-4 h-4" /> Bản nháp
+                            <ToggleLeft className="w-4 h-4" /> {isEn ? 'Draft' : 'Bản nháp'}
                           </>
                         )}
                       </button>
@@ -599,7 +663,15 @@ export default function AdminNewsPage() {
                                 ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
                                 : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
                             }`}
-                            title={item.is_published === 1 ? 'Gỡ bài viết' : 'Xuất bản bài viết'}
+                            title={
+                              item.is_published === 1
+                                ? isEn
+                                  ? 'Depublish article'
+                                  : 'Gỡ bài viết'
+                                : isEn
+                                  ? 'Publish article'
+                                  : 'Xuất bản bài viết'
+                            }
                           >
                             {item.is_published === 1 ? (
                               <ToggleRight className="w-4 h-4" />
@@ -612,7 +684,7 @@ export default function AdminNewsPage() {
                             <button
                               onClick={() => openLogs(item.id, item.title)}
                               className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                              title="Nhật ký thay đổi"
+                              title={isEn ? 'Change history log' : 'Nhật ký thay đổi'}
                             >
                               <History className="w-4 h-4" />
                             </button>
@@ -625,7 +697,7 @@ export default function AdminNewsPage() {
                               setShowForm(true);
                             }}
                             className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
-                            title="Thêm mới bài viết"
+                            title={isEn ? 'Create new post' : 'Thêm mới bài viết'}
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -637,7 +709,7 @@ export default function AdminNewsPage() {
                             href={`/news/${item.slug}`}
                             target="_blank"
                             className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
-                            title="Xem trên website"
+                            title={isEn ? 'View on website' : 'Xem trên website'}
                           >
                             <Eye className="w-4 h-4" />
                           </a>
@@ -646,7 +718,7 @@ export default function AdminNewsPage() {
                             <button
                               onClick={() => handleEdit(item)}
                               className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
-                              title="Chỉnh sửa"
+                              title={isEn ? 'Edit' : 'Chỉnh sửa'}
                             >
                               <Edit className="w-4 h-4" />
                             </button>
@@ -656,7 +728,7 @@ export default function AdminNewsPage() {
                             <button
                               onClick={() => handleDelete(item.id)}
                               className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
-                              title="Xóa"
+                              title={isEn ? 'Delete' : 'Xóa'}
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>

@@ -1,6 +1,7 @@
 'use client';
 
 import DynamicLandingPage from '@/components/pages/DynamicLandingPage';
+import { LinksSection } from '@/components/home';
 
 export default function WomenPage() {
   return (
@@ -11,6 +12,7 @@ export default function WomenPage() {
         showFeatured={true}
         showAthletes={true}
       />
+      <LinksSection />
     </div>
   );
 }

@@ -7,6 +7,8 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { invalidateCachePattern } from '@/lib/redis/cache';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 const PAGE_CACHE_PREFIX = 'page-sections:';
 
 /**

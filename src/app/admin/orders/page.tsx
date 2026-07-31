@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Printer,
   XCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -36,6 +37,7 @@ export default function AdminOrdersPage() {
   const { language } = useLanguage();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -63,6 +65,7 @@ export default function AdminOrdersPage() {
 
   const fetchOrders = async () => {
     try {
+      setRefreshing(true);
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '20',
@@ -70,7 +73,7 @@ export default function AdminOrdersPage() {
 
       if (statusFilter !== 'all') params.append('status', statusFilter);
 
-      const response = await fetch(`/api/admin/orders?${params}`);
+      const response = await fetch(`/api/admin/orders?${params}`, { cache: 'no-store' });
       const data = await response.json();
 
       if (data.success) {
@@ -82,6 +85,7 @@ export default function AdminOrdersPage() {
       console.error('Error fetching orders:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -186,7 +190,7 @@ export default function AdminOrdersPage() {
     <AdminLayout>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex justify-between items-end">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black text-zinc-900 tracking-tight">
               {language === 'en' ? 'Orders' : 'Đơn hàng'}
@@ -211,14 +215,14 @@ export default function AdminOrdersPage() {
 
         {/* Bulk Action Bar */}
         {selectedIds.length > 0 && (
-          <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between animate-in fade-in slide-in-from-top-4 duration-300">
-            <div className="flex items-center gap-4">
+          <div className="sticky top-4 z-40 bg-zinc-900 text-white p-4 rounded-2xl shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
+            <div className="flex flex-wrap items-center gap-4">
               <span className="bg-zinc-800 px-3 py-1 rounded-lg text-sm font-bold text-zinc-400">
                 {language === 'en'
                   ? `${selectedIds.length} orders selected`
                   : `${selectedIds.length} đơn hàng đã chọn`}
               </span>
-              <div className="h-4 w-px bg-zinc-700" />
+              <div className="h-4 w-px bg-zinc-700 hidden sm:block" />
               <button
                 onClick={() => handleBulkAction('status', 'processing')}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
@@ -242,7 +246,7 @@ export default function AdminOrdersPage() {
             </div>
             <button
               onClick={() => setSelectedIds([])}
-              className="text-zinc-400 hover:text-white transition-colors"
+              className="text-zinc-400 hover:text-white transition-colors self-end sm:self-auto"
             >
               <X className="w-5 h-5" />
             </button>
@@ -250,7 +254,7 @@ export default function AdminOrdersPage() {
         )}
 
         <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-6">
-          <div className="flex items-center gap-6">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
             <label className="text-sm font-bold text-zinc-700 uppercase tracking-wide">
               {language === 'en' ? 'Filter by Status:' : 'Lọc theo trạng thái:'}
             </label>

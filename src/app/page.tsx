@@ -10,6 +10,7 @@ import FeaturedSection from '@/components/home/FeaturedSection';
 import ClassicsCarousel from '@/components/home/ClassicsCarousel';
 import CategoriesSection from '@/components/home/CategoriesSection';
 import LinksSection from '@/components/home/LinksSection';
+import PersonalizedSection from '@/components/home/PersonalizedSection';
 
 export default async function Home() {
   // Check if there are active sections configured for the home page in DB
@@ -29,6 +30,8 @@ export default async function Home() {
     return (
       <div>
         <DynamicLandingPage pageSlug="home" />
+        {/* ML Personalized section based on user history */}
+        <PersonalizedSection />
         <LinksSection />
       </div>
     );
@@ -44,6 +47,8 @@ export default async function Home() {
       <div className="mt-8">
         <FeaturedSection />
       </div>
+      {/* ML Personalized section based on user browsing history */}
+      <PersonalizedSection />
       <ClassicsCarousel />
       <CategoriesSection />
       <LinksSection />

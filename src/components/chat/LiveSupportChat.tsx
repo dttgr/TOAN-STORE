@@ -109,7 +109,7 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) return null;
     const recognition = new SpeechRecognition();
-    recognition.lang = 'vi-VN';
+    recognition.lang = language === 'en' ? 'en-US' : 'vi-VN';
     recognition.continuous = false;
     recognition.interimResults = true;
 

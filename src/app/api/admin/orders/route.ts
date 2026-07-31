@@ -7,6 +7,8 @@ import { eq, and, or, like, sql, desc, countDistinct } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
 
+export const dynamic = 'force-dynamic';
+
 // GET - Lấy danh sách đơn hàng (Admin)
 /**
  * API Lấy danh sách toàn bộ đơn hàng (Dành cho Admin).

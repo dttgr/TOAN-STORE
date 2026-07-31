@@ -215,11 +215,13 @@ export async function cleanupExpiredReservations(): Promise<void> {
     // Delete expired reservation items
     if (expiredReservationIds.size > 0) {
       const ids = Array.from(expiredReservationIds);
-      await connection.execute(`DELETE FROM stock_reservation_items WHERE reservation_id IN (?)`, [
-        ids,
-      ]);
+      const placeholders = ids.map(() => '?').join(',');
+      await connection.execute(
+        `DELETE FROM stock_reservation_items WHERE reservation_id IN (${placeholders})`,
+        ids
+      );
       // Delete expired reservations
-      await connection.execute(`DELETE FROM stock_reservations WHERE id IN (?)`, [ids]);
+      await connection.execute(`DELETE FROM stock_reservations WHERE id IN (${placeholders})`, ids);
     }
 
     await connection.commit();

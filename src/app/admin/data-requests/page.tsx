@@ -5,7 +5,8 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import { formatDate } from '@/lib/utils/date-utils';
-import { ClipboardList, History, Save } from 'lucide-react';
+import { ClipboardList, History, Save, RefreshCw } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 type RequestType = 'export' | 'delete' | 'modify';
 type RequestStatus = 'pending' | 'processing' | 'completed' | 'rejected';
@@ -26,22 +27,13 @@ interface DataRequest {
   userLastName?: string | null;
 }
 
-const requestTypeLabels: Record<RequestType, string> = {
-  export: 'Xuất dữ liệu',
-  delete: 'Xóa dữ liệu',
-  modify: 'Chỉnh sửa dữ liệu',
-};
-
-const statusLabels: Record<RequestStatus, string> = {
-  pending: 'Chờ xử lý',
-  processing: 'Đang xử lý',
-  completed: 'Hoàn tất',
-  rejected: 'Từ chối',
-};
-
 export default function AdminDataRequestsPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [requests, setRequests] = useState<DataRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [requestType, setRequestType] = useState('all');
@@ -60,12 +52,26 @@ export default function AdminDataRequestsPage() {
     title: '',
   });
 
+  const requestTypeLabels: Record<RequestType, string> = {
+    export: isEn ? 'Export Data' : 'Xuất dữ liệu',
+    delete: isEn ? 'Delete Data' : 'Xóa dữ liệu',
+    modify: isEn ? 'Modify Data' : 'Chỉnh sửa dữ liệu',
+  };
+
+  const statusLabels: Record<RequestStatus, string> = {
+    pending: isEn ? 'Pending' : 'Chờ xử lý',
+    processing: isEn ? 'Processing' : 'Đang xử lý',
+    completed: isEn ? 'Completed' : 'Hoàn tất',
+    rejected: isEn ? 'Rejected' : 'Từ chối',
+  };
+
   useEffect(() => {
     fetchRequests();
   }, [page, search, status, requestType]);
 
   const fetchRequests = async () => {
     setLoading(true);
+    setRefreshing(true);
     try {
       const params = new URLSearchParams({
         page: String(page),
@@ -75,20 +81,25 @@ export default function AdminDataRequestsPage() {
       if (status !== 'all') params.set('status', status);
       if (requestType !== 'all') params.set('type', requestType);
 
-      const response = await fetch(`/api/admin/data-requests?${params}`);
+      const response = await fetch(`/api/admin/data-requests?${params}`, { cache: 'no-store' });
       const data = await response.json();
 
       if (data.success) {
         setRequests(data.data || []);
         setTotalPages(data.pagination?.totalPages || 1);
       } else {
-        alert(data.error || data.message || 'Không thể tải yêu cầu dữ liệu');
+        alert(
+          data.error ||
+            data.message ||
+            (isEn ? 'Failed to fetch requests' : 'Không thể tải yêu cầu dữ liệu')
+        );
       }
     } catch (error) {
       console.error('Error fetching data requests:', error);
-      alert('Lỗi khi tải yêu cầu dữ liệu');
+      alert(isEn ? 'Failed to fetch requests' : 'Lỗi khi tải yêu cầu dữ liệu');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -103,14 +114,18 @@ export default function AdminDataRequestsPage() {
       const data = await response.json().catch(() => null);
 
       if (!response.ok || !data?.success) {
-        alert(data?.error || data?.message || 'Không thể cập nhật yêu cầu dữ liệu');
+        alert(
+          data?.error ||
+            data?.message ||
+            (isEn ? 'Failed to update request' : 'Không thể cập nhật yêu cầu dữ liệu')
+        );
         return;
       }
 
       await fetchRequests();
     } catch (error) {
       console.error('Error updating data request:', error);
-      alert('Lỗi khi cập nhật yêu cầu dữ liệu');
+      alert(isEn ? 'Failed to update request' : 'Lỗi khi cập nhật yêu cầu dữ liệu');
     } finally {
       setUpdatingId(null);
     }
@@ -159,10 +174,13 @@ export default function AdminDataRequestsPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-zinc-900">Yêu cầu dữ liệu cá nhân</h1>
+          <h1 className="text-3xl font-bold text-zinc-900">
+            {isEn ? 'Personal Data Requests' : 'Yêu cầu dữ liệu cá nhân'}
+          </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            Tiếp nhận và xử lý các yêu cầu xóa hoặc chỉnh sửa dữ liệu từ khách hàng. Xuất dữ liệu cá
-            nhân đã được khách tự tải trong phần tài khoản.
+            {isEn
+              ? 'Receive and process deletion or modification requests of customer data. Export personal data downloaded by users in their accounts.'
+              : 'Tiếp nhận và xử lý các yêu cầu xóa hoặc chỉnh sửa dữ liệu từ khách hàng. Xuất dữ liệu cá nhân đã được khách tự tải trong phần tài khoản.'}
           </p>
         </div>
 
@@ -170,7 +188,7 @@ export default function AdminDataRequestsPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <input
               type="text"
-              placeholder="Tìm tên, email, lý do..."
+              placeholder={isEn ? 'Search name, email, reason...' : 'Tìm tên, email, lý do...'}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -186,9 +204,10 @@ export default function AdminDataRequestsPage() {
               }}
               className="w-full px-4 py-2 border border-zinc-200 rounded-lg"
             >
-              <option value="all">Tất cả loại yêu cầu</option>
-              <option value="delete">Xóa dữ liệu</option>
-              <option value="modify">Chỉnh sửa dữ liệu</option>
+              <option value="all">{isEn ? 'All request types' : 'Tất cả loại yêu cầu'}</option>
+              <option value="export">{isEn ? 'Export Data' : 'Xuất dữ liệu'}</option>
+              <option value="delete">{isEn ? 'Delete Data' : 'Xóa dữ liệu'}</option>
+              <option value="modify">{isEn ? 'Modify Data' : 'Chỉnh sửa dữ liệu'}</option>
             </select>
             <select
               value={status}
@@ -198,22 +217,22 @@ export default function AdminDataRequestsPage() {
               }}
               className="w-full px-4 py-2 border border-zinc-200 rounded-lg"
             >
-              <option value="all">Tất cả trạng thái</option>
-              <option value="pending">Chờ xử lý</option>
-              <option value="processing">Đang xử lý</option>
-              <option value="completed">Hoàn tất</option>
-              <option value="rejected">Từ chối</option>
+              <option value="all">{isEn ? 'All statuses' : 'Tất cả trạng thái'}</option>
+              <option value="pending">{isEn ? 'Pending' : 'Chờ xử lý'}</option>
+              <option value="processing">{isEn ? 'Processing' : 'Đang xử lý'}</option>
+              <option value="completed">{isEn ? 'Completed' : 'Hoàn tất'}</option>
+              <option value="rejected">{isEn ? 'Rejected' : 'Từ chối'}</option>
             </select>
           </div>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 overflow-hidden">
           {loading ? (
-            <div className="flex justify-center p-8">Đang tải...</div>
+            <div className="flex justify-center p-8">{isEn ? 'Loading...' : 'Đang tải...'}</div>
           ) : requests.length === 0 ? (
             <div className="p-10 text-center text-zinc-500">
               <ClipboardList className="w-10 h-10 mx-auto mb-3 text-zinc-300" />
-              Chưa có yêu cầu dữ liệu phù hợp.
+              {isEn ? 'No matching data requests found.' : 'Chưa có yêu cầu dữ liệu phù hợp.'}
             </div>
           ) : (
             <div className="divide-y divide-zinc-100">
@@ -246,9 +265,10 @@ export default function AdminDataRequestsPage() {
                       </h2>
                       <p className="text-sm text-zinc-500">{request.userEmail}</p>
                       <p className="mt-1 text-xs text-zinc-400">
-                        Gửi lúc {request.createdAt ? formatDate(request.createdAt) : 'N/A'}
+                        {isEn ? 'Submitted at' : 'Gửi lúc'}{' '}
+                        {request.createdAt ? formatDate(request.createdAt) : 'N/A'}
                         {request.completedAt
-                          ? ` · Hoàn tất lúc ${formatDate(request.completedAt)}`
+                          ? ` · ${isEn ? 'Completed at' : 'Hoàn tất lúc'} ${formatDate(request.completedAt)}`
                           : ''}
                       </p>
                     </div>
@@ -261,7 +281,7 @@ export default function AdminDataRequestsPage() {
                         <button
                           onClick={() => openLogs(request)}
                           className="p-2 hover:bg-zinc-100 rounded-lg text-zinc-400 hover:text-zinc-600 transition-colors"
-                          title="Lịch sử xử lý"
+                          title={isEn ? 'Audit history' : 'Lịch sử xử lý'}
                         >
                           <History className="w-4 h-4" />
                         </button>
@@ -277,17 +297,30 @@ export default function AdminDataRequestsPage() {
                           </span>
                         }
                       >
-                        <select
-                          value={request.status}
-                          disabled={updatingId === request.id}
-                          onChange={(e) => updateRequest(request.id, { status: e.target.value })}
-                          className={`px-3 py-2 border rounded-lg text-xs font-bold ${getStatusClass(request.status)}`}
-                        >
-                          <option value="pending">Chờ xử lý</option>
-                          <option value="processing">Đang xử lý</option>
-                          <option value="completed">Hoàn tất</option>
-                          <option value="rejected">Từ chối</option>
-                        </select>
+                        {['completed', 'rejected'].includes(request.status) ? (
+                          <span
+                            className={`px-3 py-2 border rounded-lg text-xs font-bold ${getStatusClass(request.status)}`}
+                            title={
+                              isEn
+                                ? 'Terminal status - cannot be modified'
+                                : 'Trạng thái cuối - không thể thay đổi'
+                            }
+                          >
+                            {statusLabels[request.status]}
+                          </span>
+                        ) : (
+                          <select
+                            value={request.status}
+                            disabled={updatingId === request.id}
+                            onChange={(e) => updateRequest(request.id, { status: e.target.value })}
+                            className={`px-3 py-2 border rounded-lg text-xs font-bold ${getStatusClass(request.status)}`}
+                          >
+                            <option value="pending">{isEn ? 'Pending' : 'Chờ xử lý'}</option>
+                            <option value="processing">{isEn ? 'Processing' : 'Đang xử lý'}</option>
+                            <option value="completed">{isEn ? 'Completed' : 'Hoàn tất'}</option>
+                            <option value="rejected">{isEn ? 'Rejected' : 'Từ chối'}</option>
+                          </select>
+                        )}
                       </HasPermission>
                     </div>
                   </div>
@@ -296,17 +329,18 @@ export default function AdminDataRequestsPage() {
                     <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-4 border-t border-zinc-100 pt-5">
                       <div>
                         <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                          Lý do từ khách hàng
+                          {isEn ? 'Reason from customer' : 'Lý do từ khách hàng'}
                         </p>
                         <div className="mt-2 min-h-28 rounded-xl border border-zinc-100 bg-zinc-50 p-4 text-sm text-zinc-700 whitespace-pre-wrap">
-                          {request.reason || 'Không có ghi chú từ khách hàng.'}
+                          {request.reason ||
+                            (isEn ? 'No notes from customer.' : 'Không có ghi chú từ khách hàng.')}
                         </div>
                       </div>
 
                       <div>
                         <div className="flex items-center justify-between gap-3">
                           <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                            Ghi chú admin
+                            {isEn ? 'Admin notes' : 'Ghi chú admin'}
                           </p>
                           <HasPermission do="write:data_requests">
                             <button
@@ -319,7 +353,7 @@ export default function AdminDataRequestsPage() {
                               className="inline-flex items-center gap-2 px-3 py-1.5 bg-black text-white rounded-lg text-xs font-bold hover:bg-zinc-800 disabled:bg-zinc-400 transition-colors"
                             >
                               <Save className="w-3.5 h-3.5" />
-                              Lưu ghi chú
+                              {isEn ? 'Save Notes' : 'Lưu ghi chú'}
                             </button>
                           </HasPermission>
                         </div>
@@ -333,7 +367,11 @@ export default function AdminDataRequestsPage() {
                           }
                           rows={5}
                           className="mt-2 w-full rounded-xl border border-zinc-200 p-4 text-sm focus:ring-2 focus:ring-black focus:border-transparent"
-                          placeholder="Nhập ghi chú xử lý cho yêu cầu này..."
+                          placeholder={
+                            isEn
+                              ? 'Enter processing notes for this request...'
+                              : 'Nhập ghi chú xử lý cho yêu cầu này...'
+                          }
                         />
                       </div>
                     </div>
@@ -351,17 +389,17 @@ export default function AdminDataRequestsPage() {
               disabled={page === 1}
               className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
-              Trước
+              {isEn ? 'Previous' : 'Trước'}
             </button>
             <span className="px-4 py-2 text-sm text-zinc-600">
-              Trang {page} / {totalPages}
+              {isEn ? 'Page' : 'Trang'} {page} / {totalPages}
             </span>
             <button
               onClick={() => setPage(Math.min(totalPages, page + 1))}
               disabled={page === totalPages}
               className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
             >
-              Sau
+              {isEn ? 'Next' : 'Sau'}
             </button>
           </div>
         )}

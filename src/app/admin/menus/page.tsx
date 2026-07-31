@@ -5,7 +5,8 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import TableSkeleton from '@/components/admin/TableSkeleton';
-import { Edit, Trash2, History, ToggleLeft, ToggleRight, Plus, Eye } from 'lucide-react';
+import { Edit, Trash2, History, ToggleLeft, ToggleRight, Plus, Eye, RefreshCw } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface MenuItem {
   id: number;
@@ -21,17 +22,25 @@ interface MenuItem {
 }
 
 const LOCATIONS = [
-  { id: 'header', name: 'Thanh điều hướng (Header)' },
-  { id: 'footer_main', name: 'Chân trang - Cột chính (Link lớn)' },
-  { id: 'footer_help', name: 'Chân trang - Cột Trợ giúp' },
-  { id: 'footer_company', name: 'Chân trang - Cột Công ty' },
-  { id: 'footer_promos', name: 'Chân trang - Cột Khuyến mãi' },
-  { id: 'footer_bottom', name: 'Chân trang - Dưới cùng' },
+  { id: 'header', name: 'Thanh điều hướng (Header)', nameEn: 'Navigation Bar (Header)' },
+  {
+    id: 'footer_main',
+    name: 'Chân trang - Cột chính (Link lớn)',
+    nameEn: 'Footer - Main Column (Large Links)',
+  },
+  { id: 'footer_help', name: 'Chân trang - Cột Trợ giúp', nameEn: 'Footer - Help Column' },
+  { id: 'footer_company', name: 'Chân trang - Cột Công ty', nameEn: 'Footer - Company Column' },
+  { id: 'footer_promos', name: 'Chân trang - Cột Khuyến mãi', nameEn: 'Footer - Promos Column' },
+  { id: 'footer_bottom', name: 'Chân trang - Dưới cùng', nameEn: 'Footer - Bottom Bar' },
 ];
 
 export default function AdminMenuManager() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [menus, setMenus] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeLocation, setActiveLocation] = useState('header');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -68,7 +77,10 @@ export default function AdminMenuManager() {
   const fetchMenus = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`/api/admin/menus?location=${activeLocation}`);
+      setRefreshing(true);
+      const response = await fetch(`/api/admin/menus?location=${activeLocation}&t=${Date.now()}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
       if (data.success) {
         setMenus(data.data);
@@ -77,6 +89,7 @@ export default function AdminMenuManager() {
       console.error('Error fetching menus:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -148,21 +161,37 @@ export default function AdminMenuManager() {
       <div className="space-y-6 text-black">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold">Quản lý Menu</h1>
-            <p className="text-zinc-500">Quản lý các liên kết điều hướng trên Header và Footer</p>
+            <h1 className="text-3xl font-bold">{isEn ? 'Menu Management' : 'Quản lý Menu'}</h1>
+            <p className="text-zinc-500">
+              {isEn
+                ? 'Manage navigation links on Header and Footer'
+                : 'Quản lý các liên kết điều hướng trên Header và Footer'}
+            </p>
           </div>
-          <HasPermission do="write:menus">
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => {
-                resetForm();
-                setShowForm(true);
-                setFormData((f) => ({ ...f, location: activeLocation }));
-              }}
-              className="px-4 py-2 bg-black text-white rounded-lg"
+              onClick={fetchMenus}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={isEn ? 'Refresh Data' : 'Làm mới dữ liệu'}
             >
-              + Thêm mục mới
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {isEn ? 'Refresh' : 'Làm mới'}
             </button>
-          </HasPermission>
+            <HasPermission do="write:menus">
+              <button
+                onClick={() => {
+                  resetForm();
+                  setShowForm(true);
+                  setFormData((f) => ({ ...f, location: activeLocation }));
+                }}
+                className="flex items-center gap-2 px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold text-sm shadow-md"
+              >
+                <Plus className="w-5 h-5" />
+                {isEn ? 'Add New Item' : 'Thêm Mục Mới'}
+              </button>
+            </HasPermission>
+          </div>
         </div>
 
         <div className="flex gap-4 border-b">
@@ -172,7 +201,7 @@ export default function AdminMenuManager() {
               onClick={() => setActiveLocation(loc.id)}
               className={`pb-2 px-1 text-sm font-medium transition-colors ${activeLocation === loc.id ? 'border-b-2 border-black text-black' : 'text-gray-400 hover:text-black'}`}
             >
-              {loc.name}
+              {isEn ? loc.nameEn : loc.name}
             </button>
           ))}
         </div>

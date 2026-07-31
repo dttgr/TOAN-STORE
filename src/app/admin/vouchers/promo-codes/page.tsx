@@ -19,6 +19,7 @@ import {
   Package,
   Download,
   XCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -47,6 +48,7 @@ export default function AdminCouponsPage() {
 
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
   const [viewCoupon, setViewCoupon] = useState<Coupon | null>(null);
@@ -85,8 +87,12 @@ export default function AdminCouponsPage() {
   }, []);
 
   const fetchCoupons = async () => {
+    setLoading(true);
+    setRefreshing(true);
     try {
-      const response = await fetch('/api/admin/promo-codes');
+      const response = await fetch(`/api/admin/promo-codes?t=${Date.now()}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
 
       if (data.success) {
@@ -96,6 +102,7 @@ export default function AdminCouponsPage() {
       console.error('Error fetching coupons:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -276,6 +283,17 @@ export default function AdminCouponsPage() {
           </div>
           <HasPermission do="write:vouchers">
             <div className="flex items-center gap-2">
+              <button
+                onClick={fetchCoupons}
+                disabled={refreshing}
+                className="px-4 py-2 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+                title="Làm mới dữ liệu"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`}
+                />
+                Làm mới
+              </button>
               <input
                 type="file"
                 id="import-csv"

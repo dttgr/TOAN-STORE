@@ -38,8 +38,8 @@ export default function AISizeRecommenderModal({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          height,
-          weight,
+          height: Number(height),
+          weight: Number(weight),
           bodyType,
           gender,
           productName,

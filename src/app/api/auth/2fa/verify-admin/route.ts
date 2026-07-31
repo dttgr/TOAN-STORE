@@ -11,6 +11,7 @@ import { verifyTOTPToken } from '@/lib/auth/totp';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { getClientIp } from '@/lib/security/ip-utils';
+import { decrypt } from '@/lib/security/encryption';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,7 +55,7 @@ async function verifyAdmin2FAHandler(request: NextRequest) {
     if (user.twoFactorType === 'totp') {
       // 1. Verify TOTP (Authenticator App)
       if (user.twoFactorSecret) {
-        isTokenValid = verifyTOTPToken(otp, user.twoFactorSecret);
+        isTokenValid = verifyTOTPToken(otp, decrypt(user.twoFactorSecret));
       }
     } else {
       // 2. Verify Email OTP (Redis)

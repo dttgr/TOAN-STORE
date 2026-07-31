@@ -18,11 +18,26 @@ const emptyMenus = {
  */
 export async function GET(request: NextRequest) {
   try {
-    // 1. Fetch ALL Settings
+    // 1. Fetch Settings (excluding sensitive keys for client safety)
     const allSettings = await db.select().from(siteSettings);
     const settings: Record<string, any> = {};
     allSettings.forEach((s) => {
-      settings[s.key] = s.value;
+      const lowerKey = s.key.toLowerCase();
+
+      // Exclude credentials, passwords, whitelist, and secret keys
+      const isSensitive =
+        lowerKey.includes('secret') ||
+        lowerKey.includes('password') ||
+        lowerKey.includes('token') ||
+        lowerKey.includes('whitelist') ||
+        lowerKey.includes('credential') ||
+        (lowerKey.includes('key') &&
+          !lowerKey.includes('google_analytics') &&
+          !lowerKey.includes('facebook_pixel'));
+
+      if (!isSensitive) {
+        settings[s.key] = s.value;
+      }
     });
 
     // Provide a legacy 'socialLinks' for Footer.tsx

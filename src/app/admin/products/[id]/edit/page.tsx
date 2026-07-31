@@ -8,6 +8,8 @@ import AdminMediaUpload from '@/components/admin/AdminMediaUpload';
 import { Sparkles } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
+import { useLanguage } from '@/contexts/LanguageContext';
+
 interface ProductFormData {
   name: string;
   sku: string;
@@ -27,6 +29,8 @@ export default function EditProductPage() {
   const router = useRouter();
   const params = useParams();
   const productId = params?.id;
+  const { language } = useLanguage();
+  const isEn = language === 'en';
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -259,12 +263,16 @@ export default function EditProductPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Chỉnh sửa sản phẩm</h1>
-            <p className="mt-1 text-sm text-zinc-500">Cập nhật thông tin sản phẩm</p>
+            <h1 className="text-3xl font-bold text-zinc-900">
+              {isEn ? 'Edit Product' : 'Chỉnh sửa sản phẩm'}
+            </h1>
+            <p className="mt-1 text-sm text-zinc-500">
+              {isEn ? 'Update product details' : 'Cập nhật thông tin sản phẩm'}
+            </p>
           </div>
           <Link href="/admin/products">
             <button className="px-4 py-2 text-zinc-700 border border-zinc-200 rounded-lg hover:bg-gray-50">
-              Quay lại
+              {isEn ? 'Back' : 'Quay lại'}
             </button>
           </Link>
         </div>
@@ -280,7 +288,9 @@ export default function EditProductPage() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Tên sản phẩm */}
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Tên sản phẩm *</label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">
+                {isEn ? 'Product Name *' : 'Tên sản phẩm *'}
+              </label>
               <input
                 type="text"
                 name="name"
@@ -306,7 +316,9 @@ export default function EditProductPage() {
 
             {/* Mô tả */}
             <div>
-              <label className="block text-sm font-medium text-zinc-700 mb-1">Mô tả</label>
+              <label className="block text-sm font-medium text-zinc-700 mb-1">
+                {isEn ? 'Description' : 'Mô tả'}
+              </label>
               <textarea
                 name="description"
                 value={formData.description}
@@ -322,7 +334,9 @@ export default function EditProductPage() {
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-black animate-pulse" />
                   <span className="font-bold text-zinc-900 text-sm">
-                    Gợi ý Định giá & Khuyến mãi AI
+                    {isEn
+                      ? 'AI Pricing & Promotion Recommendation'
+                      : 'Gợi ý Định giá & Khuyến mãi AI'}
                   </span>
                 </div>
                 <button
@@ -331,7 +345,13 @@ export default function EditProductPage() {
                   disabled={loadingPricing}
                   className="px-4 py-2 bg-black hover:bg-zinc-800 text-white font-bold text-xs rounded-xl shadow-sm transition-all disabled:opacity-50"
                 >
-                  {loadingPricing ? 'AI đang tính toán...' : 'Phân tích & Đề xuất'}
+                  {loadingPricing
+                    ? isEn
+                      ? 'AI Calculating...'
+                      : 'AI đang tính toán...'
+                    : isEn
+                      ? 'Analyze & Suggest'
+                      : 'Phân tích & Đề xuất'}
                 </button>
               </div>
 
@@ -341,7 +361,7 @@ export default function EditProductPage() {
                   <span className="text-red-500 text-lg leading-none mt-0.5">⚠️</span>
                   <div>
                     <p className="text-xs font-bold text-red-700 mb-0.5">
-                      Không thể lấy đề xuất AI
+                      {isEn ? 'Failed to fetch AI suggestions' : 'Không thể lấy đề xuất AI'}
                     </p>
                     <p className="text-xs text-red-600 leading-relaxed">{pricingError}</p>
                   </div>
@@ -352,16 +372,20 @@ export default function EditProductPage() {
                 <div className="space-y-3 p-4 bg-white rounded-xl border border-zinc-200 animate-in fade-in slide-in-from-top-2 duration-300">
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <p className="text-[10px] uppercase font-bold text-zinc-400">Giá đề xuất</p>
+                      <p className="text-[10px] uppercase font-bold text-zinc-400">
+                        {isEn ? 'Suggested Price' : 'Giá đề xuất'}
+                      </p>
                       <p className="text-lg font-extrabold text-zinc-950">
-                        {new Intl.NumberFormat('vi-VN', {
+                        {new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN', {
                           style: 'currency',
                           currency: 'VND',
                         }).format(pricingSuggestion.recommendedPrice)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-[10px] uppercase font-bold text-zinc-400">Thay đổi</p>
+                      <p className="text-[10px] uppercase font-bold text-zinc-400">
+                        {isEn ? 'Change' : 'Thay đổi'}
+                      </p>
                       <p className="text-base font-extrabold flex items-center gap-1 text-zinc-900">
                         {pricingSuggestion.priceChangePercent > 0 ? '+' : ''}
                         {pricingSuggestion.priceChangePercent}%
@@ -369,14 +393,16 @@ export default function EditProductPage() {
                     </div>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase font-bold text-zinc-400">Lý do định giá</p>
+                    <p className="text-[10px] uppercase font-bold text-zinc-400">
+                      {isEn ? 'Pricing Reason' : 'Lý do định giá'}
+                    </p>
                     <p className="text-sm text-zinc-700 leading-relaxed mt-0.5">
                       {pricingSuggestion.reason}
                     </p>
                   </div>
                   <div>
                     <p className="text-[10px] uppercase font-bold text-zinc-400">
-                      Gợi ý Chiến dịch Marketing
+                      {isEn ? 'Marketing Campaign Suggestion' : 'Gợi ý Chiến dịch Marketing'}
                     </p>
                     <p className="text-xs text-zinc-700 bg-zinc-50 p-2 rounded-lg border border-zinc-200 mt-1 font-medium italic">
                       💡 {pricingSuggestion.campaignIdea}
@@ -387,7 +413,7 @@ export default function EditProductPage() {
                     onClick={applyRecommendedPrice}
                     className="w-full mt-2 py-2 bg-zinc-950 text-white rounded-lg hover:bg-zinc-800 transition-colors font-bold text-xs"
                   >
-                    Áp dụng giá đề xuất vào Form
+                    {isEn ? 'Apply suggested price to Form' : 'Áp dụng giá đề xuất vào Form'}
                   </button>
                 </div>
               )}
@@ -397,7 +423,7 @@ export default function EditProductPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-1">
-                  Giá bán (base price) *
+                  {isEn ? 'Price (base price) *' : 'Giá bán (base price) *'}
                 </label>
                 <input
                   type="number"
@@ -412,7 +438,7 @@ export default function EditProductPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-zinc-700 mb-1">
-                  Giá gốc (retail price)
+                  {isEn ? 'Retail Price (msrp)' : 'Giá gốc (retail price)'}
                 </label>
                 <input
                   type="number"
@@ -429,7 +455,9 @@ export default function EditProductPage() {
             {/* Danh mục và Brand */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-1">Danh mục *</label>
+                <label className="block text-sm font-medium text-zinc-700 mb-1">
+                  {isEn ? 'Category *' : 'Danh mục *'}
+                </label>
                 <select
                   name="category_id"
                   value={formData.category_id}
@@ -463,11 +491,13 @@ export default function EditProductPage() {
 
             {/* URL ảnh chính */}
             <div className="p-4 bg-gray-50 rounded-lg border border-zinc-200">
-              <h3 className="text-lg font-semibold mb-4">Hình ảnh sản phẩm</h3>
+              <h3 className="text-lg font-semibold mb-4">
+                {isEn ? 'Product Media' : 'Hình ảnh sản phẩm'}
+              </h3>
 
               <div className="mb-6">
                 <AdminMediaUpload
-                  label="Ảnh/Video chính *"
+                  label={isEn ? 'Main Image/Video *' : 'Ảnh/Video chính *'}
                   initialUrl={formData.image_url}
                   initialType={formData.main_media_type || 'image'}
                   onUploadComplete={(url, type) =>
@@ -483,14 +513,14 @@ export default function EditProductPage() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-sm font-medium text-zinc-700">
-                    Ảnh phụ (Gallery)
+                    {isEn ? 'Gallery Images' : 'Ảnh phụ (Gallery)'}
                   </label>
                   <button
                     type="button"
                     onClick={addGalleryImage}
                     className="text-sm text-zinc-600 hover:text-zinc-900 font-medium"
                   >
-                    + Thêm ảnh
+                    + {isEn ? 'Add Image' : 'Thêm ảnh'}
                   </button>
                 </div>
 
@@ -501,7 +531,7 @@ export default function EditProductPage() {
                       className="flex flex-col gap-2 p-3 bg-white rounded border border-zinc-200"
                     >
                       <AdminMediaUpload
-                        label={`Ảnh phụ ${index + 1}`}
+                        label={isEn ? `Gallery Image ${index + 1}` : `Ảnh phụ ${index + 1}`}
                         initialUrl={typeof item === 'string' ? item : item.url}
                         initialType={typeof item === 'string' ? 'image' : item.type}
                         onUploadComplete={(url, type) => handleGalleryUpdate(index, url, type)}
@@ -510,7 +540,9 @@ export default function EditProductPage() {
                     </div>
                   ))}
                   {formData.gallery_images.length === 0 && (
-                    <p className="text-sm text-gray-400 italic">Chưa có ảnh phụ nào</p>
+                    <p className="text-sm text-gray-400 italic">
+                      {isEn ? 'No gallery images yet' : 'Chưa có ảnh phụ nào'}
+                    </p>
                   )}
                 </div>
               </div>
@@ -526,7 +558,7 @@ export default function EditProductPage() {
                 className="w-4 h-4 border-zinc-200 rounded focus:ring-black"
               />
               <label className="ml-2 text-sm font-medium text-zinc-700">
-                Đánh dấu là sản phẩm mới
+                {isEn ? 'Mark as New Arrival' : 'Đánh dấu là sản phẩm mới'}
               </label>
             </div>
 
@@ -539,7 +571,7 @@ export default function EditProductPage() {
                 className="w-4 h-4 border-zinc-200 rounded focus:ring-black"
               />
               <label className="ml-2 text-sm font-medium text-zinc-700">
-                Đang kinh doanh (Active)
+                {isEn ? 'Active (In business)' : 'Đang kinh doanh (Active)'}
               </label>
             </div>
 
@@ -550,14 +582,20 @@ export default function EditProductPage() {
                 disabled={saving}
                 className="px-6 py-2 bg-black text-white rounded-lg hover:bg-gray-800 disabled:opacity-50"
               >
-                {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+                {saving
+                  ? isEn
+                    ? 'Saving...'
+                    : 'Đang lưu...'
+                  : isEn
+                    ? 'Save Changes'
+                    : 'Lưu thay đổi'}
               </button>
               <Link href="/admin/products">
                 <button
                   type="button"
                   className="px-6 py-2 text-zinc-700 border border-zinc-200 rounded-lg hover:bg-gray-50"
                 >
-                  Hủy
+                  {isEn ? 'Cancel' : 'Hủy'}
                 </button>
               </Link>
             </div>

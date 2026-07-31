@@ -108,9 +108,28 @@ export async function invalidateCachePattern(pattern: string): Promise<void> {
       return;
     }
 
-    const keys = await redis.keys(CACHE_PREFIX + pattern);
-    if (keys.length > 0) {
-      await redis.del(...keys);
+    let cursor = '0';
+    const keysToDelete: string[] = [];
+    do {
+      const [newCursor, foundKeys] = await redis.scan(
+        cursor,
+        'MATCH',
+        CACHE_PREFIX + pattern,
+        'COUNT',
+        250
+      );
+      cursor = newCursor;
+      if (foundKeys.length > 0) {
+        keysToDelete.push(...foundKeys);
+      }
+    } while (cursor !== '0');
+
+    if (keysToDelete.length > 0) {
+      const chunkSize = 100;
+      for (let i = 0; i < keysToDelete.length; i += chunkSize) {
+        const chunk = keysToDelete.slice(i, i + chunkSize);
+        await redis.del(...chunk);
+      }
     }
   } catch (error) {
     console.error(`Cache Invalidate Pattern Error [${pattern}]:`, error);

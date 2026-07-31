@@ -47,6 +47,7 @@ export default function OrderLookupPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     if (!orderNumber.trim() || !email.trim()) return;
 
     setIsLoading(true);

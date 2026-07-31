@@ -19,7 +19,7 @@ export default function CartIcon() {
         <ShoppingCart className="w-6 h-6" />
 
         {/* Badge hiển thị số lượng */}
-        {user && cartCount > 0 && (
+        {cartCount > 0 && (
           <div className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full w-4.5 h-4.5 flex items-center justify-center border-2 border-white z-20 min-w-[18px] px-1">
             {loading ? '...' : cartCount > 99 ? '99+' : cartCount}
           </div>

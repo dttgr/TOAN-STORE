@@ -8,6 +8,8 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
 import { invalidateCache } from '@/lib/redis/cache';
 
+export const dynamic = 'force-dynamic';
+
 const CATEGORIES_CACHE_KEY = 'global:categories';
 
 /**

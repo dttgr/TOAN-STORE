@@ -7,6 +7,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { generateSecret, generateURI, verify } from 'otplib';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import QRCode from 'qrcode';
+import { encrypt, decrypt } from '@/lib/security/encryption';
 
 /**
  * API Quản lý thiết lập 2FA cho tài khoản Admin hiện tại.
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
       await db
         .update(adminUsers)
         .set({
-          twoFactorSecret: secret,
+          twoFactorSecret: encrypt(secret),
           twoFactorEnabled: 1,
           twoFactorType: 'totp',
           tokenVersion: sql`${adminUsers.tokenVersion} + 1`,
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest) {
         return ResponseWrapper.error('Không tìm thấy secret 2FA', 400);
       }
 
-      const isValid = verify({ token: normalizedOtp, secret: admin.twoFactorSecret });
+      const isValid = verify({ token: normalizedOtp, secret: decrypt(admin.twoFactorSecret) });
       if (!isValid) {
         return ResponseWrapper.error('Mã OTP không chính xác', 400);
       }

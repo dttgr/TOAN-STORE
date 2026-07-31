@@ -4,7 +4,17 @@ import { useEffect } from 'react';
 // import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Heart, Menu, ChevronDown, User, Star, Zap, Crown, ShieldCheck } from 'lucide-react';
+import {
+  Heart,
+  Menu,
+  ChevronDown,
+  User,
+  Star,
+  Zap,
+  Crown,
+  ShieldCheck,
+  Search,
+} from 'lucide-react';
 import CartIcon from '@/components/ui/CartIcon';
 import SearchBar from '@/components/ui/SearchBar';
 import SearchOverlay from '@/components/search/SearchOverlay';
@@ -272,7 +282,7 @@ const Header = () => {
             </nav>
 
             {/* Khu vực Tìm kiếm & Các Icon (Yêu thích, Giỏ hàng) */}
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-1 md:space-x-4">
               {/* Thanh tìm kiếm (Mở SearchOverlay khi click) */}
               <div className="hidden md:block w-64" onClick={() => setIsSearchOpen(true)}>
                 <div className="pointer-events-none">
@@ -281,13 +291,22 @@ const Header = () => {
               </div>
               <SearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
 
-              {/* Các icon bên phải (Giấu trên mobile vì đã có Bottom Nav) */}
-              <div className="hidden md:flex items-center space-x-2">
-                {/* Nút Yêu thích (Wishlist) kèm số lượng (Badge) */}
+              {/* Mobile Search Icon */}
+              <button
+                onClick={() => setIsSearchOpen(true)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors text-black dark:text-white md:hidden"
+                aria-label="Search"
+              >
+                <Search className="w-6 h-6" />
+              </button>
+
+              {/* Các icon bên phải */}
+              <div className="flex items-center space-x-1 md:space-x-2">
+                {/* Nút Yêu thích (Wishlist) - Chỉ hiện trên desktop */}
                 <Link
                   href={wishlistHref}
                   prefetch={isAuthenticated}
-                  className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors group text-black"
+                  className="hidden md:relative md:block p-2 hover:bg-gray-100 rounded-lg transition-colors group text-black"
                   aria-label={t.common.wishlist}
                 >
                   <Heart
@@ -307,27 +326,20 @@ const Header = () => {
                 {/* Notification Bell */}
                 <NotificationBell />
 
-                {/* Nút Giỏ hàng (Tách thành Component riêng để quản lý state) */}
+                {/* Nút Giỏ hàng */}
                 <CartIcon />
               </div>
+
+              {/* Nút mở Menu trên nền tảng Mobile */}
+              <button
+                onClick={() => setIsMobileMenuOpen(true)}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors text-black dark:text-white md:hidden"
+                aria-label="Menu"
+              >
+                <Menu className="w-6 h-6" />
+              </button>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Nút mở Menu trên nền tảng Mobile (Chỉ hiện trên màn hình nhỏ) */}
-      <div className="md:hidden toan-container pb-2 flex items-center justify-between text-black">
-        <button
-          onClick={() => setIsMobileMenuOpen(true)}
-          className="flex items-center space-x-1 text-sm hover:opacity-70 transition-opacity"
-        >
-          <span>{t.common.menu}</span>
-          <Menu className="w-4 h-4" />
-        </button>
-
-        {/* Mobile Notification Bell */}
-        <div className="flex items-center">
-          <NotificationBell />
         </div>
       </div>
 

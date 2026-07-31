@@ -113,14 +113,27 @@ function HeroCarousel({ slides }: { slides: SectionItem[] }) {
               index === currentIndex ? 'opacity-100' : 'opacity-0'
             }`}
           >
-            {slide.image_url && (
-              <Image
-                src={slide.image_url}
-                alt={slide.title}
-                fill
-                className="object-cover"
-                priority={index === 0}
-              />
+            {(slide.image_url || slide.mobile_image_url) && (
+              <>
+                {/* Desktop Banner Image */}
+                <Image
+                  src={slide.image_url || slide.mobile_image_url!}
+                  alt={slide.title}
+                  fill
+                  className={`object-cover ${slide.mobile_image_url ? 'hidden md:block' : ''}`}
+                  priority={index === 0}
+                />
+                {/* Mobile Banner Image */}
+                {slide.mobile_image_url && (
+                  <Image
+                    src={slide.mobile_image_url}
+                    alt={slide.title}
+                    fill
+                    className="object-cover md:hidden"
+                    priority={index === 0}
+                  />
+                )}
+              </>
             )}
           </div>
         ))}
@@ -210,13 +223,25 @@ function FeaturedCollections({ collections }: { collections: SectionItem[] }) {
         {collections.map((col) => (
           <div key={col.id} className="group">
             <div className="relative h-[400px] w-full overflow-hidden rounded-lg">
-              {isMounted && col.image_url && (
-                <Image
-                  src={col.image_url}
-                  alt={col.title}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-700"
-                />
+              {isMounted && (col.image_url || col.mobile_image_url) && (
+                <>
+                  {/* Desktop Image */}
+                  <Image
+                    src={col.image_url || col.mobile_image_url!}
+                    alt={col.title}
+                    fill
+                    className={`object-cover group-hover:scale-105 transition-transform duration-700 ${col.mobile_image_url ? 'hidden md:block' : ''}`}
+                  />
+                  {/* Mobile Image */}
+                  {col.mobile_image_url && (
+                    <Image
+                      src={col.mobile_image_url}
+                      alt={col.title}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-700 md:hidden"
+                    />
+                  )}
+                </>
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
               <div className="absolute bottom-4 left-4 text-white">
@@ -258,13 +283,25 @@ function AthleteSection({ athletes }: { athletes: SectionItem[] }) {
         {athletes.map((athlete) => (
           <div key={athlete.id} className="relative group">
             <div className="relative h-[400px] w-full overflow-hidden rounded-lg">
-              {isMounted && athlete.image_url && (
-                <Image
-                  src={athlete.image_url}
-                  alt={`${athlete.title}'s ${athlete.subtitle}`}
-                  fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-700"
-                />
+              {isMounted && (athlete.image_url || athlete.mobile_image_url) && (
+                <>
+                  {/* Desktop Image */}
+                  <Image
+                    src={athlete.image_url || athlete.mobile_image_url!}
+                    alt={`${athlete.title}'s ${athlete.subtitle}`}
+                    fill
+                    className={`object-cover group-hover:scale-105 transition-transform duration-700 ${athlete.mobile_image_url ? 'hidden md:block' : ''}`}
+                  />
+                  {/* Mobile Image */}
+                  {athlete.mobile_image_url && (
+                    <Image
+                      src={athlete.mobile_image_url}
+                      alt={`${athlete.title}'s ${athlete.subtitle}`}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-700 md:hidden"
+                    />
+                  )}
+                </>
               )}
             </div>
             <div className="mt-4">

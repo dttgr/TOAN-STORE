@@ -61,7 +61,7 @@ export default function SecurityTab({
     visible: { opacity: 1, x: 0 },
   };
 
-  const isEn = t.securityTab.title === 'Security';
+  const isEn = t?.securityTab?.title === 'Security';
 
   return (
     <motion.div
@@ -70,7 +70,7 @@ export default function SecurityTab({
       variants={containerVariants}
       className="max-w-2xl"
     >
-      <h2 className="text-2xl font-bold mb-8">{t.securityTab.title}</h2>
+      <h2 className="text-2xl font-bold mb-8">{t?.securityTab?.title || 'Bảo mật & Mật khẩu'}</h2>
 
       <div className="space-y-6">
         {/* 2FA Section */}
@@ -83,7 +83,9 @@ export default function SecurityTab({
               <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
                 <Shield size={20} />
               </div>
-              <h3 className="text-lg font-bold">{t.securityTab.twoFactor}</h3>
+              <h3 className="text-lg font-bold">
+                {t?.securityTab?.twoFactor || 'Xác thực 2 yếu tố (2FA)'}
+              </h3>
             </div>
             <Switch
               checked={!!user?.two_factor_enabled}
@@ -96,13 +98,17 @@ export default function SecurityTab({
               disabled={loading}
             />
           </div>
-          <p className="text-sm text-gray-500 pr-12">{t.securityTab.twoFactorDesc}</p>
+          <p className="text-sm text-gray-500 pr-12">
+            {t?.securityTab?.twoFactorDesc || 'Tăng cường bảo mật bằng mã OTP.'}
+          </p>
           <div className="mt-4 flex items-center gap-2">
             <span
               className={`w-2 h-2 rounded-full ${user?.two_factor_enabled ? 'bg-zinc-500' : 'bg-gray-300'}`}
             />
             <span className="text-sm font-medium text-gray-600">
-              {user?.two_factor_enabled ? t.securityTab.active : t.securityTab.inactive}
+              {user?.two_factor_enabled
+                ? t?.securityTab?.active || 'Đang bật'
+                : t?.securityTab?.inactive || 'Đang tắt'}
             </span>
           </div>
         </motion.div>
@@ -116,12 +122,14 @@ export default function SecurityTab({
             <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
               <Lock size={20} />
             </div>
-            <h3 className="text-lg font-bold">{t.securityTab.password}</h3>
+            <h3 className="text-lg font-bold">{t?.securityTab?.password || 'Mật khẩu'}</h3>
           </div>
-          <p className="text-sm text-gray-500 mb-6">{t.securityTab.passwordDesc}</p>
+          <p className="text-sm text-gray-500 mb-6">
+            {t?.securityTab?.passwordDesc || 'Đổi mật khẩu định kỳ để bảo vệ tài khoản.'}
+          </p>
           <Link href="/account/change-password">
             <button className="px-8 py-3 border-2 border-black rounded-full font-bold hover:bg-black hover:text-white transition-all active:scale-95">
-              {t.securityTab.btnChangePassword}
+              {t?.securityTab?.btnChangePassword || 'Đổi mật khẩu'}
             </button>
           </Link>
         </motion.div>
@@ -136,13 +144,15 @@ export default function SecurityTab({
               <div className="p-2.5 bg-gray-50 rounded-xl text-black group-hover:bg-black group-hover:text-white transition-colors">
                 <Monitor size={20} />
               </div>
-              <h3 className="text-lg font-bold">{t.securityTab.activeDevices}</h3>
+              <h3 className="text-lg font-bold">
+                {t?.securityTab?.activeDevices || 'Thiết bị đang hoạt động'}
+              </h3>
             </div>
             <button
               onClick={loadSessions}
               className="text-sm font-bold text-gray-400 hover:text-black transition-colors underline decoration-2 underline-offset-4"
             >
-              {t.securityTab.refresh}
+              {t?.securityTab?.refresh || 'Làm mới'}
             </button>
           </div>
 
@@ -155,7 +165,7 @@ export default function SecurityTab({
           ) : sessions.length === 0 ? (
             <div className="text-center py-10 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
               <p className="text-sm text-gray-400 italic font-medium">
-                {t.securityTab.noOtherDevices}
+                {t?.securityTab?.noOtherDevices || 'Không có thiết bị nào khác'}
               </p>
             </div>
           ) : (
@@ -186,7 +196,9 @@ export default function SecurityTab({
                     disabled={revokingSession === s.id}
                     className="text-xs font-bold text-zinc-600 hover:bg-zinc-600 hover:text-white transition-all px-4 py-2 border border-zinc-100 rounded-full hover:shadow-md disabled:bg-gray-100 disabled:text-gray-400"
                   >
-                    {revokingSession === s.id ? t.securityTab.revoking : t.securityTab.revoke}
+                    {revokingSession === s.id
+                      ? t?.securityTab?.revoking || 'Đang thu hồi...'
+                      : t?.securityTab?.revoke || 'Thu hồi'}
                   </button>
                 </div>
               ))}
@@ -203,16 +215,18 @@ export default function SecurityTab({
             <div className="p-2.5 bg-white rounded-xl group-hover:bg-zinc-600 group-hover:text-white transition-colors shadow-sm">
               <Power size={20} />
             </div>
-            <h3 className="text-lg font-bold">{t.securityTab.maxSafety}</h3>
+            <h3 className="text-lg font-bold">{t?.securityTab?.maxSafety || 'Bảo mật tối đa'}</h3>
           </div>
-          <p className="text-sm text-zinc-700 mb-6 font-medium">{t.securityTab.maxSafetyDesc}</p>
+          <p className="text-sm text-zinc-700 mb-6 font-medium">
+            {t?.securityTab?.maxSafetyDesc || 'Đăng xuất khỏi tất cả thiết bị.'}
+          </p>
           <button
             onClick={async () => {
               setConfirmConfig({
-                title: t.securityTab.logoutAllTitle,
-                message: t.securityTab.logoutAllConfirm,
-                confirmText: t.securityTab.btnLogoutAllConfirm,
-                cancelText: t.securityTab.btnCancel,
+                title: t?.securityTab?.logoutAllTitle || 'Đăng xuất tất cả',
+                message: t?.securityTab?.logoutAllConfirm || 'Bạn có chắc muốn đăng xuất tất cả?',
+                confirmText: t?.securityTab?.btnLogoutAllConfirm || 'Xác nhận',
+                cancelText: t?.securityTab?.btnCancel || 'Hủy',
                 danger: true,
                 onConfirm: async () => {
                   setIsConfirmModalOpen(false);
@@ -221,13 +235,15 @@ export default function SecurityTab({
                     const res = await fetch('/api/auth/logout-all', { method: 'POST' });
                     const data = await res.json();
                     if (data.success) {
-                      window.location.href = `/login?message=${encodeURIComponent(t.securityTab.logoutSuccess)}`;
+                      window.location.href = `/login?message=${encodeURIComponent(t?.securityTab?.logoutSuccess || 'Đã đăng xuất')}`;
                     } else {
-                      setMessage(data.message || t.securityTab.logoutFailed);
+                      setMessage(
+                        data.message || t?.securityTab?.logoutFailed || 'Đăng xuất thất bại'
+                      );
                     }
                   } catch (e) {
                     console.error(e);
-                    setMessage(t.securityTab.logoutError);
+                    setMessage(t?.securityTab?.logoutError || 'Lỗi kết nối máy chủ');
                   } finally {
                     setLoading(false);
                   }
@@ -238,7 +254,7 @@ export default function SecurityTab({
             disabled={loading}
             className="w-full sm:w-auto px-6 py-4 bg-red-600 text-white rounded-full font-bold hover:bg-red-700 transition-all active:scale-95 shadow-lg shadow-red-200 flex items-center justify-center gap-2"
           >
-            <span>{t.securityTab.btnLogoutAll}</span>
+            <span>{t?.securityTab?.btnLogoutAll || 'Đăng xuất khỏi tất cả thiết bị'}</span>
           </button>
         </motion.div>
       </div>

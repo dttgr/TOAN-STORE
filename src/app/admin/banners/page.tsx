@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
-import { History, Edit, Trash2, ToggleLeft, ToggleRight, Eye, Plus } from 'lucide-react';
+import { History, Edit, Trash2, ToggleLeft, ToggleRight, Eye, Plus, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Banner {
@@ -32,6 +32,7 @@ export default function AdminBannersPage() {
 
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
   const [formData, setFormData] = useState({
@@ -69,7 +70,8 @@ export default function AdminBannersPage() {
 
   const fetchBanners = async () => {
     try {
-      const response = await fetch('/api/admin/banners');
+      setRefreshing(true);
+      const response = await fetch('/api/admin/banners', { cache: 'no-store' });
       const data = await response.json();
 
       if (data.success) {
@@ -79,6 +81,7 @@ export default function AdminBannersPage() {
       console.error('Error fetching banners:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 

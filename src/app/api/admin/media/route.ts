@@ -5,6 +5,8 @@ import { uploadImage } from '@/lib/images/cloudinary';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 const SAFE_FOLDER_REGEX = /^[a-z0-9_-]{1,50}$/i;
 
 function normalizeMediaFolder(value: FormDataEntryValue | null) {

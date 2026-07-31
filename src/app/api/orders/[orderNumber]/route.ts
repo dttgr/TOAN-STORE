@@ -120,6 +120,7 @@ async function getHandler(
       .select({
         id: orderItems.id,
         productId: orderItems.productId,
+        productVariantId: orderItems.productVariantId,
         name: orderItems.productName,
         unit_price: orderItems.unitPrice,
         quantity: orderItems.quantity,

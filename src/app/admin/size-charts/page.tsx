@@ -3,7 +3,17 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AuditLogModal from '@/components/admin/AuditLogModal';
-import { Ruler, Plus, Edit3, Trash2, History, Check, X, ShieldAlert } from 'lucide-react';
+import {
+  Ruler,
+  Plus,
+  Edit3,
+  Trash2,
+  History,
+  Check,
+  X,
+  ShieldAlert,
+  RefreshCw,
+} from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -22,6 +32,7 @@ export default function SizeChartsPage() {
 
   const [list, setList] = useState<SizeChartItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState<SizeChartItem | null>(null);
 
@@ -47,8 +58,9 @@ export default function SizeChartsPage() {
 
   const fetchList = async () => {
     setLoading(true);
+    setRefreshing(true);
     try {
-      const res = await fetch('/api/admin/size-charts');
+      const res = await fetch(`/api/admin/size-charts?t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setList(data.data || []);
@@ -57,6 +69,7 @@ export default function SizeChartsPage() {
       toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -154,12 +167,23 @@ export default function SizeChartsPage() {
               <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>
-          <button
-            onClick={handleOpenCreate}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
-          >
-            <Plus className="w-4 h-4" /> {t.addChart}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchList}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title="Làm mới dữ liệu"
+            >
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+            <button
+              onClick={handleOpenCreate}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
+            >
+              <Plus className="w-4 h-4" /> {t.addChart}
+            </button>
+          </div>
         </div>
 
         {/* Content Table */}

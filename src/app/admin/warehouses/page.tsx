@@ -15,6 +15,7 @@ import {
   ToggleLeft,
   ToggleRight,
   Eye,
+  RefreshCw,
 } from 'lucide-react';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
@@ -29,6 +30,7 @@ interface Warehouse {
 export default function WarehousesPage() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({ name: '', location: '' });
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -94,7 +96,8 @@ export default function WarehousesPage() {
 
   const fetchWarehouses = async () => {
     try {
-      const res = await fetch('/api/admin/warehouses');
+      setRefreshing(true);
+      const res = await fetch('/api/admin/warehouses', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setWarehouses(data.data);
@@ -104,6 +107,7 @@ export default function WarehousesPage() {
       toast.error('Lỗi tải danh sách kho');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -183,7 +187,17 @@ export default function WarehousesPage() {
       <div className="p-6">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Kho hàng</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-zinc-900">Quản lý Kho hàng</h1>
+              <button
+                onClick={() => fetchWarehouses()}
+                disabled={refreshing}
+                className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            </div>
             <p className="text-zinc-500 mt-1">Hệ thống kho hàng đa điểm (Multi-warehouse).</p>
           </div>
           <HasPermission do="write:warehouses">

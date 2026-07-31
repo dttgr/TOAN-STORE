@@ -30,7 +30,13 @@ import { isValidStatusTransition, getStockAction } from '@/lib/orders/order-logi
  */
 async function refundOrderSideEffects(tx: any, orderNumber: string) {
   const [orderInfo] = await tx
-    .select({ id: orders.id, promotionCode: orders.promotionCode })
+    .select({
+      id: orders.id,
+      promotionCode: orders.promotionCode,
+      userId: orders.userId,
+      total: orders.total,
+      status: orders.status,
+    })
     .from(orders)
     .where(eq(orders.orderNumber, orderNumber))
     .limit(1);
@@ -78,7 +84,7 @@ async function refundOrderSideEffects(tx: any, orderNumber: string) {
   // 2. Reverse Coupon/Voucher Usage
   if (orderInfo.promotionCode) {
     // Try to delete from couponUsage
-    const deleteResult = await tx.delete(couponUsage).where(eq(couponUsage.orderId, orderId));
+    await tx.delete(couponUsage).where(eq(couponUsage.orderId, orderId));
 
     // Also try to restore personal voucher if it was one
     await tx
@@ -89,6 +95,79 @@ async function refundOrderSideEffects(tx: any, orderNumber: string) {
     logger.info(
       `[Promotion] Reversed usage of ${orderInfo.promotionCode} for order ${orderNumber}`
     );
+  }
+
+  // 3. Reverse Loyalty Points if order was delivered
+  if (orderInfo.status === 'delivered' && orderInfo.userId) {
+    const totalAmount = parseFloat(orderInfo.total || '0');
+    const pointsToDeduct = Math.floor(totalAmount / 1000);
+
+    if (pointsToDeduct > 0) {
+      const [user] = await tx
+        .select({
+          lifetimePoints: users.lifetimePoints,
+          availablePoints: users.availablePoints,
+          membershipTier: users.membershipTier,
+          email: users.email,
+          fullName: users.fullName,
+          firstName: users.firstName,
+          lastName: users.lastName,
+        })
+        .from(users)
+        .where(eq(users.id, orderInfo.userId))
+        .for('update');
+
+      if (user) {
+        const newLifetimePoints = Math.max(0, user.lifetimePoints - pointsToDeduct);
+        const newAvailablePoints = Math.max(0, user.availablePoints - pointsToDeduct);
+
+        // Recalculate tier (downgrade if needed)
+        let newTier = 'bronze';
+        if (newLifetimePoints >= 10000) newTier = 'platinum';
+        else if (newLifetimePoints >= 5000) newTier = 'gold';
+        else if (newLifetimePoints >= 1000) newTier = 'silver';
+
+        const userUpdate: any = {
+          lifetimePoints: newLifetimePoints,
+          availablePoints: newAvailablePoints,
+        };
+
+        if (newTier !== user.membershipTier) {
+          userUpdate.membershipTier = newTier;
+          userUpdate.tierUpdatedAt = new Date();
+
+          // Publish tier upgraded/downgraded event
+          eventBus
+            .publish('tier.upgraded', {
+              userId: orderInfo.userId,
+              email: user.email,
+              fullName:
+                user.fullName || `${user.firstName} ${user.lastName}`.trim() || 'Thành viên',
+              oldTier: user.membershipTier,
+              newTier,
+              totalPoints: newLifetimePoints,
+            })
+            .catch(console.error);
+        }
+
+        await tx.update(users).set(userUpdate).where(eq(users.id, orderInfo.userId));
+
+        // Log point deduction transaction
+        await tx.insert(pointTransactions).values({
+          userId: orderInfo.userId,
+          points: -pointsToDeduct,
+          type: 'refund',
+          source: 'order',
+          sourceId: orderNumber,
+          balanceAfter: newAvailablePoints,
+          description: `Thu hồi điểm thưởng từ đơn hàng hoàn trả #${orderNumber}`,
+        });
+
+        logger.info(
+          `[Loyalty] Reversed ${pointsToDeduct} points for user ${orderInfo.userId} due to order refund/cancellation`
+        );
+      }
+    }
   }
 }
 
@@ -732,9 +811,9 @@ export async function updateOrderStatus(orderNumber: string, status: string, exi
 
             // Determine new tier
             let newTier = user.membershipTier;
-            if (newLifetimePoints >= 100000) newTier = 'platinum';
-            else if (newLifetimePoints >= 20000) newTier = 'gold';
-            else if (newLifetimePoints >= 5000) newTier = 'silver';
+            if (newLifetimePoints >= 10000) newTier = 'platinum';
+            else if (newLifetimePoints >= 5000) newTier = 'gold';
+            else if (newLifetimePoints >= 1000) newTier = 'silver';
 
             // Update user
             const userUpdate: any = {

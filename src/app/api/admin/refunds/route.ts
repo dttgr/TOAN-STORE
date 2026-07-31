@@ -3,6 +3,8 @@ import { requirePermission } from '@/lib/auth/auth';
 import { getAllRefunds } from '@/lib/db/repositories/refund';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Lấy danh sách các yêu cầu Hoàn tiền (Refund Requests).
  * Dành cho Admin kiểm duyệt và xử lý tài chính.

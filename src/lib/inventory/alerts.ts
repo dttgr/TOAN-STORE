@@ -3,7 +3,7 @@ import {
   inventory as inventoryTable,
   productVariants,
   products,
-  stores as warehouses,
+  warehouses,
 } from '@/lib/db/schema';
 import { eq, and, lte, gt, isNull, desc, asc } from 'drizzle-orm';
 

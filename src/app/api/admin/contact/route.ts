@@ -5,6 +5,8 @@ import { eq, or, like, desc, count, and } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Lấy danh sách tin nhắn liên hệ từ khách hàng.
  */

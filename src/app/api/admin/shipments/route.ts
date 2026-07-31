@@ -84,7 +84,7 @@ async function createShipmentHandler(request: NextRequest) {
     // Log audit
     await logAdminAction(
       admin.userId,
-      'create_shipment',
+      'CREATE_SHIPMENT',
       'shipments',
       shipmentId,
       { orderId: Number(finalOrderId), items: sanitizedItems },

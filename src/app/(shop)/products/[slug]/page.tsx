@@ -1,10 +1,8 @@
-// Force rebuild
-
+import { Suspense } from 'react';
 import { Metadata, ResolvingMetadata } from 'next';
 import { executeQuery } from '@/lib/db/mysql';
 import ProductDetailClient from './ProductDetailClient';
 import { notFound } from 'next/navigation';
-import { ProductReviews } from '@/components/reviews/ProductReviews';
 import { SimilarProducts } from '@/components/product/SimilarProducts';
 
 export const dynamic = 'force-dynamic';
@@ -73,12 +71,15 @@ export async function generateMetadata(
       : `Mua ${product.name} tại TOAN Store`);
   const imageUrl = dynamicSeo?.og_image_url || product.image_url || '/og-image.jpg';
 
+  const rawBaseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = rawBaseUrl.replace(/\/$/, '');
+
   return {
     title,
     description,
     keywords: dynamicSeo?.keywords,
     alternates: {
-      canonical: dynamicSeo?.canonical_url,
+      canonical: dynamicSeo?.canonical_url || `${baseUrl}/products/${product.slug || product.id}`,
     },
     openGraph: {
       title,
@@ -99,6 +100,24 @@ export async function generateMetadata(
         }
       : undefined,
   };
+}
+
+// --- Skeleton placeholders for Suspense boundaries ---
+function SimilarProductsSkeleton() {
+  return (
+    <div className="mt-10 animate-pulse">
+      <div className="h-6 w-48 bg-zinc-100 rounded-xl mb-6" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[...Array(4)].map((_, i) => (
+          <div key={i} className="space-y-3">
+            <div className="aspect-square bg-zinc-100 rounded-2xl" />
+            <div className="h-4 bg-zinc-100 rounded w-3/4" />
+            <div className="h-4 bg-zinc-100 rounded w-1/2" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export default async function Page({ params }: Props) {
@@ -139,6 +158,9 @@ export default async function Page({ params }: Props) {
     return redirect(`/products/${product.slug}`);
   }
 
+  const rawBaseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl = rawBaseUrl.replace(/\/$/, '');
+
   // Schema.org Structured Data
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -146,15 +168,24 @@ export default async function Page({ params }: Props) {
       {
         '@type': 'Product',
         name: product.name,
-        image: product.image_url || `${process.env.NEXT_PUBLIC_APP_URL}/og-image.jpg`,
+        image: product.image_url
+          ? product.image_url.startsWith('http')
+            ? product.image_url
+            : `${baseUrl}${product.image_url}`
+          : `${baseUrl}/og-image.jpg`,
         description: product.description,
-        sku: product.id,
+        sku: String(product.id),
+        brand: {
+          '@type': 'Brand',
+          name: 'TOAN Store',
+        },
         offers: {
           '@type': 'Offer',
           priceCurrency: 'VND',
           price: product.price_cache,
+          itemCondition: 'https://schema.org/NewCondition',
           availability: 'https://schema.org/InStock',
-          url: `${process.env.NEXT_PUBLIC_APP_URL}/products/${product.slug || product.id}`,
+          url: `${baseUrl}/products/${product.slug || product.id}`,
         },
       },
       {
@@ -164,19 +195,23 @@ export default async function Page({ params }: Props) {
             '@type': 'ListItem',
             position: 1,
             name: 'Home',
-            item: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+            item: baseUrl,
           },
+          ...(product.category_slug
+            ? [
+                {
+                  '@type': 'ListItem',
+                  position: 2,
+                  name: product.category_name || 'Category',
+                  item: `${baseUrl}/category/${product.category_slug}`,
+                },
+              ]
+            : []),
           {
             '@type': 'ListItem',
-            position: 2,
-            name: product.category_name || 'Category',
-            item: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/category/${product.category_slug}`,
-          },
-          {
-            '@type': 'ListItem',
-            position: 3,
+            position: product.category_slug ? 3 : 2,
             name: product.name,
-            item: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/products/${product.slug || product.id}`,
+            item: `${baseUrl}/products/${product.slug || product.id}`,
           },
         ],
       },
@@ -187,10 +222,15 @@ export default async function Page({ params }: Props) {
   return (
     <div className="pb-20">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd }} />
+
+      {/* Core product detail loads immediately */}
       <ProductDetailClient slug={slug} initialProductId={product.id} />
 
+      {/* Deferred heavy sections via Suspense for streaming */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <SimilarProducts slug={slug} />
+        <Suspense fallback={<SimilarProductsSkeleton />}>
+          <SimilarProducts slug={slug} />
+        </Suspense>
       </div>
     </div>
   );

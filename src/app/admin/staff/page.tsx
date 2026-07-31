@@ -4,7 +4,17 @@ import React, { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
-import { History, UserPlus, ToggleLeft, ToggleRight, Plus, Eye, Edit, Trash2 } from 'lucide-react';
+import {
+  History,
+  UserPlus,
+  ToggleLeft,
+  ToggleRight,
+  Plus,
+  Eye,
+  Edit,
+  Trash2,
+  RefreshCw,
+} from 'lucide-react';
 import TableSkeleton from '@/components/admin/TableSkeleton';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -34,6 +44,7 @@ export default function AdminsPage() {
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState<AdminUser | null>(null);
   const [newAdmin, setNewAdmin] = useState({
@@ -64,10 +75,11 @@ export default function AdminsPage() {
   }, []);
 
   const fetchData = async () => {
+    setRefreshing(true);
     try {
       const [adminsRes, rolesRes] = await Promise.all([
-        fetch('/api/admin/staff'),
-        fetch('/api/admin/roles'),
+        fetch('/api/admin/staff', { cache: 'no-store' }),
+        fetch('/api/admin/roles', { cache: 'no-store' }),
       ]);
 
       const adminsData = await adminsRes.json();
@@ -79,6 +91,7 @@ export default function AdminsPage() {
       console.error('Error fetching admin data:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -140,15 +153,25 @@ export default function AdminsPage() {
             <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
             <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
           </div>
-          <HasPermission do="write:staff">
+          <div className="flex items-center gap-3">
             <button
-              onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+              onClick={() => fetchData()}
+              disabled={refreshing}
+              className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
             >
-              <UserPlus className="w-5 h-5" />
-              {t.btnAddNew}
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              Làm mới
             </button>
-          </HasPermission>
+            <HasPermission do="write:staff">
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+              >
+                <UserPlus className="w-5 h-5" />
+                {t.btnAddNew}
+              </button>
+            </HasPermission>
+          </div>
         </div>
 
         <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-x-auto">

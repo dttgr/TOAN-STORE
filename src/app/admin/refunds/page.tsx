@@ -6,11 +6,12 @@ import Image from 'next/image';
 import { formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
 import toast from 'react-hot-toast';
 import AdminLayout from '@/components/admin/AdminLayout';
-import { Video, Eye, CheckCircle, XCircle, History, Check } from 'lucide-react';
+import { Video, Eye, CheckCircle, XCircle, History, Check, RefreshCw } from 'lucide-react';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import TableSkeleton from '@/components/admin/TableSkeleton';
 import { CheckSquare, Square, X } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface RefundRequest {
   id: number;
@@ -28,8 +29,12 @@ interface RefundRequest {
 }
 
 export default function AdminRefundsPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [refunds, setRefunds] = useState<RefundRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('');
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -52,8 +57,9 @@ export default function AdminRefundsPage() {
   const fetchRefunds = async () => {
     try {
       setLoading(true);
+      setRefreshing(true);
       const query = filterStatus ? `?status=${filterStatus}` : '';
-      const res = await fetch(`/api/admin/refunds${query}`);
+      const res = await fetch(`/api/admin/refunds${query}`, { cache: 'no-store' });
       const data = await res.json();
       setRefunds(data.data?.refunds || []);
     } catch (error) {
@@ -61,6 +67,7 @@ export default function AdminRefundsPage() {
       toast.error('Lỗi tải danh sách hoàn tiền');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -141,10 +148,10 @@ export default function AdminRefundsPage() {
       completed: 'bg-emerald-50 text-emerald-700 border-emerald-100',
     };
     const labels: Record<string, string> = {
-      pending: 'Chờ xử lý',
-      approved: 'Đã duyệt',
-      rejected: 'Từ chối',
-      completed: 'Hoàn tất',
+      pending: isEn ? 'Pending' : 'Chờ xử lý',
+      approved: isEn ? 'Approved' : 'Đã duyệt',
+      rejected: isEn ? 'Rejected' : 'Từ chối',
+      completed: isEn ? 'Completed' : 'Hoàn tất',
     };
     return (
       <span
@@ -161,24 +168,38 @@ export default function AdminRefundsPage() {
         <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-6 mb-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <h1 className="text-3xl font-bold text-zinc-900">Quản lý Hoàn tiền</h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-3xl font-bold text-zinc-900">
+                  {isEn ? 'Refunds Management' : 'Quản lý Hoàn tiền'}
+                </h1>
+                <button
+                  onClick={() => fetchRefunds()}
+                  disabled={refreshing}
+                  className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                  Làm mới
+                </button>
+              </div>
               <p className="text-zinc-500 mt-1">
-                Duyệt và xử lý các yêu cầu trả hàng từ khách hàng.
+                {isEn
+                  ? 'Review and process product return & refund requests from customers.'
+                  : 'Duyệt và xử lý các yêu cầu trả hàng từ khách hàng.'}
               </p>
             </div>
             <div className="flex items-center gap-6">
               <label className="text-sm font-bold text-zinc-700 uppercase tracking-wide whitespace-nowrap">
-                Lọc trạng thái:
+                {isEn ? 'Filter Status:' : 'Lọc trạng thái:'}
               </label>
               <select
                 className="px-6 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all min-w-[200px]"
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
               >
-                <option value="">Tất cả yêu cầu</option>
-                <option value="pending">Chờ xử lý (Pending)</option>
-                <option value="approved">Đã duyệt (Approved)</option>
-                <option value="rejected">Đã từ chối (Rejected)</option>
+                <option value="">{isEn ? 'All requests' : 'Tất cả yêu cầu'}</option>
+                <option value="pending">{isEn ? 'Pending' : 'Chờ xử lý (Pending)'}</option>
+                <option value="approved">{isEn ? 'Approved' : 'Đã duyệt (Approved)'}</option>
+                <option value="rejected">{isEn ? 'Rejected' : 'Đã từ chối (Rejected)'}</option>
               </select>
             </div>
           </div>

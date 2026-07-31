@@ -7,6 +7,16 @@ import { encrypt, decrypt } from '@/lib/security/encryption';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { getRedisConnection } from '@/lib/redis/redis';
+import { z } from 'zod';
+
+const patchUserSchema = z.object({
+  is_active: z.union([z.number().int().min(0).max(1), z.boolean()]).optional(),
+  first_name: z.string().max(100).optional(),
+  last_name: z.string().max(100).optional(),
+  phone: z.string().max(20).optional(),
+  is_banned: z.union([z.number().int().min(0).max(1), z.boolean()]).optional(),
+  membership_tier: z.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
+});
 
 /**
  * PATCH /api/admin/users/[id] - Update user (admin role, status, etc.)
@@ -24,12 +34,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return ResponseWrapper.error('Invalid user ID', 400);
     }
 
-    const body = await request.json();
+    const rawBody = await request.json();
+    const parsed = patchUserSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const errors = parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
+      return ResponseWrapper.error(`Dữ liệu không hợp lệ: ${errors}`, 400);
+    }
+
+    const body = parsed.data;
     const updateData: any = {};
     let shouldRevokeTokens = false;
 
     if (body.is_active !== undefined) {
-      updateData.isActive = body.is_active ? 1 : 0;
+      updateData.isActive = body.is_active === true || body.is_active === 1 ? 1 : 0;
       shouldRevokeTokens = true;
     }
 
@@ -48,7 +65,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     if (body.is_banned !== undefined) {
-      updateData.isBanned = body.is_banned ? 1 : 0;
+      updateData.isBanned = body.is_banned === true || body.is_banned === 1 ? 1 : 0;
       shouldRevokeTokens = true;
     }
 

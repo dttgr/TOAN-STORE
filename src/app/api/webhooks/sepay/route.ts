@@ -6,6 +6,8 @@ import { updateOrderStatus } from '@/lib/db/repositories/order';
 import { logger } from '@/lib/utils/logger';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 
+import { processIdempotentWebhook } from '@/lib/security/idempotency';
+
 export const dynamic = 'force-dynamic';
 
 function sepaySuccess(status = 200) {
@@ -50,7 +52,7 @@ function extractOrderNumber(...candidates: unknown[]) {
 
 /**
  * Webhook handler for SePay (Auto-confirmation of bank transfers)
- * [F1 FIX] Áp dụng rate limit 60 req/phút để chống abuse
+ * [F1 FIX] Áp dụng rate limit 60 req/phút và Idempotency Layer chống duplicate
  */
 async function sepayWebhookHandler(request: NextRequest) {
   try {
@@ -94,6 +96,16 @@ async function sepayWebhookHandler(request: NextRequest) {
     if (!Number.isSafeInteger(sepayNumericId) || !amountReceived) {
       logger.warn({ sepayId, transferAmount }, '[SePay Webhook] Invalid payload');
       return sepayFailure(400);
+    }
+
+    // Idempotency check via Redis
+    const idempotency = await processIdempotentWebhook(String(sepayId), 'sepay', async () => {
+      // Internal execution logic
+      return true;
+    });
+
+    if (idempotency.duplicate) {
+      return sepaySuccess(200);
     }
 
     // 2. Extract Order Number

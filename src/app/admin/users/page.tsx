@@ -22,6 +22,11 @@ import {
   Plus,
   Edit,
   Sparkles,
+  Gift,
+  Settings2,
+  Loader2,
+  RefreshCw,
+  User as UserIcon,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -40,22 +45,62 @@ interface User {
 }
 
 export default function AdminUsersPage() {
-  const { t: globalT } = useLanguage();
+  const { language, t: globalT } = useLanguage();
+  const isEn = language === 'en';
   const t = globalT.admin.users;
 
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
+  // Edit User Modal State
+  const [editModal, setEditModal] = useState<{
+    open: boolean;
+    user: User | null;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    membershipTier: string;
+    isBanned: number;
+    saving: boolean;
+  }>({
+    open: false,
+    user: null,
+    firstName: '',
+    lastName: '',
+    phone: '',
+    membershipTier: 'bronze',
+    isBanned: 0,
+    saving: false,
+  });
+
   // AI Customer Analysis State
   const [showAnalysisModal, setShowAnalysisModal] = useState(false);
   const [analysisData, setAnalysisData] = useState<any[]>([]);
   const [loadingAnalysis, setLoadingAnalysis] = useState(false);
   const [giftingIds, setGiftingIds] = useState<Record<number, boolean>>({});
+
+  // Gift Code Modal State
+  const [giftModal, setGiftModal] = useState<{
+    open: boolean;
+    item: any | null;
+    value: number;
+    validDays: number;
+    discountType: 'fixed' | 'percent';
+    tier: string;
+  }>({
+    open: false,
+    item: null,
+    value: 100000,
+    validDays: 30,
+    discountType: 'fixed',
+    tier: 'bronze',
+  });
 
   // Audit Log State
   const [logModal, setLogModal] = useState<{
@@ -77,27 +122,84 @@ export default function AdminUsersPage() {
   }, [page, search]);
 
   const fetchUsers = async () => {
+    setLoading(true);
+    setRefreshing(true);
     try {
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '20',
+        t: Date.now().toString(),
       });
 
       if (search) params.append('search', search);
 
-      const response = await fetch(`/api/admin/users?${params}`);
+      const response = await fetch(`/api/admin/users?${params}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
 
       if (data.success) {
-        setUsers(data.data);
-        setTotalPages(Math.max(1, data.pagination.totalPages));
-        setTotal(data.pagination.total);
+        setUsers(data.data || []);
+        setTotalPages(Math.max(1, data.pagination?.totalPages || 1));
+        setTotal(data.pagination?.total || 0);
       }
     } catch (error) {
       console.error('Error fetching users:', error);
       toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const openEditModal = (user: User) => {
+    setEditModal({
+      open: true,
+      user,
+      firstName: user.firstName || '',
+      lastName: user.lastName || '',
+      phone: user.phone || '',
+      membershipTier: user.membershipTier || 'bronze',
+      isBanned: user.isBanned || 0,
+      saving: false,
+    });
+  };
+
+  const handleSaveUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editModal.user || editModal.saving) return;
+
+    setEditModal((prev) => ({ ...prev, saving: true }));
+    try {
+      const response = await fetch(`/api/admin/users/${editModal.user.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          first_name: editModal.firstName.trim(),
+          last_name: editModal.lastName.trim(),
+          phone: editModal.phone.trim(),
+          membership_tier: editModal.membershipTier,
+          is_banned: editModal.isBanned,
+        }),
+      });
+
+      const data = await response.json();
+      if (response.ok && data.success) {
+        toast.success(
+          isEn ? 'User info updated successfully' : 'Đã cập nhật thông tin khách hàng thành công'
+        );
+        setEditModal((prev) => ({ ...prev, open: false }));
+        fetchUsers();
+      } else {
+        toast.error(
+          data.message || (isEn ? 'Failed to update user' : 'Lỗi khi cập nhật thông tin')
+        );
+      }
+    } catch (error) {
+      console.error('Error saving user info:', error);
+      toast.error(isEn ? 'Connection error' : 'Lỗi kết nối server');
+    } finally {
+      setEditModal((prev) => ({ ...prev, saving: false }));
     }
   };
 
@@ -119,26 +221,54 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleGiftCode = async (item: any) => {
-    if (giftingIds[item.id]) return;
+  const openGiftModal = (item: any) => {
+    const defaultValue =
+      item.segment === 'VIP'
+        ? 200000
+        : item.segment === 'Loyal'
+          ? 150000
+          : item.segment === 'Champion'
+            ? 200000
+            : 100000;
+    const defaultTier =
+      item.segment === 'VIP' || item.segment === 'Champion'
+        ? 'gold'
+        : item.segment === 'Loyal'
+          ? 'silver'
+          : 'bronze';
+    setGiftModal({
+      open: true,
+      item,
+      value: defaultValue,
+      validDays: 30,
+      discountType: 'fixed',
+      tier: defaultTier,
+    });
+  };
+
+  const handleGiftCode = async () => {
+    const { item, value, validDays, discountType, tier } = giftModal;
+    if (!item || giftingIds[item.id]) return;
 
     const randomCode = `RETENTION_${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    const displayValue = discountType === 'fixed' ? `${(value / 1000).toFixed(0)}k` : `${value}%`;
 
     try {
       setGiftingIds((prev) => ({ ...prev, [item.id]: true }));
+      setGiftModal((prev) => ({ ...prev, open: false }));
 
       const response = await fetch('/api/admin/vouchers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: randomCode,
-          value: 100000,
-          description: `Voucher tri ân giữ chân khách hàng (Phân khúc ${item.segment}) — ${item.fullName}`,
-          recipient_user_id: item.id, // Dùng ID trực tiếp, tránh lỗi email mã hóa
-          discount_type: 'fixed',
+          value,
+          description: `Voucher tri ân giữ chân khách hàng — ${item.fullName || item.email}`,
+          recipient_user_id: item.id,
+          discount_type: discountType,
           min_order_value: 0,
-          valid_until: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-          applicable_tier: 'bronze',
+          valid_until: new Date(Date.now() + validDays * 24 * 60 * 60 * 1000).toISOString(),
+          applicable_tier: tier,
         }),
       });
 
@@ -146,12 +276,14 @@ export default function AdminUsersPage() {
 
       if (response.ok && data.success) {
         toast.success(
-          t.toastGiftSuccess.replace('{code}', randomCode).replace('{name}', item.fullName)
+          t.toastGiftSuccess
+            .replace('{code}', randomCode)
+            .replace('{name}', item.fullName || item.email)
         );
         setAnalysisData((prev) =>
           prev.map((i) => {
             if (i.id === item.id) {
-              return { ...i, marketingAction: `Đã tặng code ${randomCode} (100k)` };
+              return { ...i, marketingAction: `Đã tặng code ${randomCode} (${displayValue})` };
             }
             return i;
           })
@@ -214,7 +346,7 @@ export default function AdminUsersPage() {
     const reason = prompt(t.promptTierReason);
     if (!reason || reason.trim().length < 5) {
       alert(t.alertReasonInvalid);
-      fetchUsers(); // Reset select
+      fetchUsers();
       return;
     }
 
@@ -282,33 +414,46 @@ export default function AdminUsersPage() {
     <AdminLayout>
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex justify-between items-end">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-black text-zinc-900 tracking-tight">{t.title}</h1>
+            <h1 className="text-3xl font-black text-zinc-900 tracking-tight flex items-center gap-2">
+              <UserIcon className="w-8 h-8 text-black" />
+              {t.title}
+            </h1>
             <p className="mt-1 text-sm font-medium text-zinc-500">{t.subtitle}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={fetchUsers}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={isEn ? 'Refresh Live Data' : 'Làm mới dữ liệu'}
+            >
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {isEn ? 'Refresh' : 'Làm mới'}
+            </button>
+
             <HasPermission do="read:users">
               <button
                 onClick={() => {
                   setShowAnalysisModal(true);
                   fetchCustomerAnalysis();
                 }}
-                className="flex items-center gap-2 px-5 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-md shadow-zinc-200"
+                className="flex items-center gap-2 px-5 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold text-sm shadow-md"
               >
-                <Sparkles className="w-5 h-5 animate-pulse" />
+                <Sparkles className="w-4 h-4 animate-pulse text-amber-400" />
                 <span>{t.btnAiAnalysis}</span>
               </button>
             </HasPermission>
             <button
               onClick={() => (window.location.href = '/api/admin/users/export')}
-              className="flex items-center gap-2 px-5 py-3 bg-white border border-zinc-200 text-zinc-900 rounded-xl hover:bg-zinc-50 transition-all font-bold shadow-sm"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-zinc-200 text-zinc-900 rounded-xl hover:bg-zinc-50 transition-all font-bold text-sm shadow-sm"
               title="Xuất danh sách khách hàng ra CSV"
             >
-              <Download className="w-5 h-5" />
+              <Download className="w-4 h-4" />
               <span>{t.btnExportCsv}</span>
             </button>
-            <div className="text-sm font-bold bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl shadow-sm border border-zinc-200">
+            <div className="text-sm font-bold bg-zinc-100 text-zinc-900 px-4 py-2.5 rounded-xl shadow-sm border border-zinc-200">
               {t.totalCustomers}
               <span className="text-lg ml-1">{total}</span>
             </div>
@@ -443,7 +588,6 @@ export default function AdminUsersPage() {
                                 alt={user.firstName}
                                 className="w-full h-full object-cover"
                                 onError={(e) => {
-                                  // Fallback to text if image fails to load
                                   (e.target as HTMLImageElement).style.display = 'none';
                                   (
                                     e.target as HTMLImageElement
@@ -464,6 +608,9 @@ export default function AdminUsersPage() {
                             >
                               {user.firstName} {user.lastName}
                             </div>
+                            {user.phone && (
+                              <div className="text-xs text-zinc-400 font-mono">{user.phone}</div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -493,8 +640,8 @@ export default function AdminUsersPage() {
                         <span
                           className={`inline-flex px-3 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wider border ${
                             user.isBanned === 1
-                              ? 'bg-zinc-50 text-zinc-600 border-zinc-200/50'
-                              : 'bg-zinc-50 text-zinc-600 border-zinc-200/50'
+                              ? 'bg-rose-50 text-rose-700 border-rose-100'
+                              : 'bg-emerald-50 text-emerald-700 border-emerald-100'
                           }`}
                         >
                           {user.isBanned === 1 ? t.statusBanned : t.statusActive}
@@ -507,12 +654,12 @@ export default function AdminUsersPage() {
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex flex-col items-end gap-2">
-                          {/* Row 1: Status, Log, Add */}
-                          <div className="flex items-center justify-end gap-2">
+                          {/* Row 1: Ban/Unban Status, Audit Logs, Gift Voucher */}
+                          <div className="flex items-center justify-end gap-1.5">
                             <HasPermission do="write:users">
                               <button
                                 onClick={() => toggleBanStatus(user.id, user.isBanned)}
-                                className={`p-2 border rounded-lg transition-colors ${
+                                className={`p-2 border rounded-xl transition-all ${
                                   user.isBanned === 1
                                     ? 'bg-red-50 text-red-600 border-red-100 hover:bg-red-100 hover:text-red-700'
                                     : 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
@@ -532,7 +679,7 @@ export default function AdminUsersPage() {
                                 onClick={() =>
                                   openLogs(user.id, `${user.firstName} ${user.lastName}`)
                                 }
-                                className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 hover:text-indigo-700 transition-colors"
+                                className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
                                 title={t.tooltipHistory}
                               >
                                 <History className="w-4 h-4" />
@@ -540,18 +687,29 @@ export default function AdminUsersPage() {
                             </HasPermission>
 
                             <button
-                              className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors cursor-not-allowed opacity-50"
-                              title="Thêm người dùng (Khóa)"
+                              onClick={() =>
+                                openGiftModal({
+                                  id: user.id,
+                                  fullName:
+                                    `${user.firstName} ${user.lastName}`.trim() || user.email,
+                                  email: user.email,
+                                  segment: user.membershipTier?.toUpperCase() || 'STANDARD',
+                                })
+                              }
+                              className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl hover:bg-emerald-100 hover:text-emerald-700 transition-all"
+                              title={
+                                isEn ? 'Gift Voucher / Retention Code' : 'Tặng Voucher / Gift Code'
+                              }
                             >
-                              <Plus className="w-4 h-4" />
+                              <Gift className="w-4 h-4" />
                             </button>
                           </div>
 
-                          {/* Row 2: View, Edit, Delete */}
-                          <div className="flex items-center justify-end gap-2">
+                          {/* Row 2: View Orders, Edit User Info, Delete User */}
+                          <div className="flex items-center justify-end gap-1.5">
                             <Link href={`/admin/orders?search=${user.email}`}>
                               <button
-                                className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
+                                className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
                                 title={t.tooltipOrders}
                               >
                                 <Eye className="w-4 h-4" />
@@ -560,8 +718,11 @@ export default function AdminUsersPage() {
 
                             <HasPermission do="write:users">
                               <button
-                                className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg hover:bg-blue-100 hover:text-blue-700 transition-colors"
-                                title={t.tooltipEdit}
+                                onClick={() => openEditModal(user)}
+                                className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
+                                title={
+                                  isEn ? 'Edit User Details' : 'Chỉnh sửa thông tin khách hàng'
+                                }
                               >
                                 <Edit className="w-4 h-4" />
                               </button>
@@ -570,7 +731,7 @@ export default function AdminUsersPage() {
                             <HasPermission do="delete:users">
                               <button
                                 onClick={() => handleDeleteUser(user.id)}
-                                className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-lg hover:bg-red-100 hover:text-red-700 transition-colors"
+                                className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
                                 title={t.tooltipDelete}
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -613,6 +774,120 @@ export default function AdminUsersPage() {
         </div>
       </div>
 
+      {/* Edit User Modal */}
+      {editModal.open && editModal.user && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-lg w-full shadow-2xl border border-zinc-100 relative animate-in fade-in zoom-in-95 duration-200">
+            <button
+              onClick={() => setEditModal((p) => ({ ...p, open: false }))}
+              className="absolute top-4 right-4 p-1.5 hover:bg-zinc-100 rounded-full text-zinc-400 hover:text-black transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-xl font-bold text-zinc-900 mb-1">
+              {isEn ? 'Edit Customer Info' : 'Chỉnh Sửa Thông Tin Khách Hàng'}
+            </h3>
+            <p className="text-xs text-zinc-400 mb-4">{editModal.user.email}</p>
+
+            <form onSubmit={handleSaveUser} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
+                    {isEn ? 'First Name' : 'Tên (First Name)'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editModal.firstName}
+                    onChange={(e) => setEditModal({ ...editModal, firstName: e.target.value })}
+                    className="w-full px-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-sm outline-none focus:border-black"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
+                    {isEn ? 'Last Name' : 'Họ & Tên đệm'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editModal.lastName}
+                    onChange={(e) => setEditModal({ ...editModal, lastName: e.target.value })}
+                    className="w-full px-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-sm outline-none focus:border-black"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
+                  {isEn ? 'Phone Number' : 'Số điện thoại'}
+                </label>
+                <input
+                  type="text"
+                  value={editModal.phone}
+                  onChange={(e) => setEditModal({ ...editModal, phone: e.target.value })}
+                  placeholder="0912345678"
+                  className="w-full px-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-sm outline-none focus:border-black"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
+                    {isEn ? 'Membership Tier' : 'Hạng thành viên'}
+                  </label>
+                  <select
+                    value={editModal.membershipTier}
+                    onChange={(e) => setEditModal({ ...editModal, membershipTier: e.target.value })}
+                    className="w-full px-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-sm outline-none focus:border-black font-semibold uppercase"
+                  >
+                    <option value="bronze">Bronze</option>
+                    <option value="silver">Silver</option>
+                    <option value="gold">Gold</option>
+                    <option value="platinum">Platinum</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-zinc-500 uppercase mb-1">
+                    {isEn ? 'Account Status' : 'Trạng thái tài khoản'}
+                  </label>
+                  <select
+                    value={editModal.isBanned}
+                    onChange={(e) =>
+                      setEditModal({ ...editModal, isBanned: Number(e.target.value) })
+                    }
+                    className="w-full px-4 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-sm outline-none focus:border-black font-semibold"
+                  >
+                    <option value={0}>{isEn ? 'Active' : 'Hoạt động bình thường'}</option>
+                    <option value={1}>{isEn ? 'Banned' : 'Bị khóa tài khoản (Banned)'}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditModal((p) => ({ ...p, open: false }))}
+                  className="px-5 py-2.5 border rounded-xl hover:bg-zinc-50 transition-colors font-bold text-sm text-zinc-600"
+                >
+                  {isEn ? 'Cancel' : 'Hủy bỏ'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={editModal.saving}
+                  className="px-5 py-2.5 bg-black text-white rounded-xl hover:bg-gray-800 transition-colors font-bold text-sm disabled:opacity-50 flex items-center gap-2"
+                >
+                  {editModal.saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isEn ? 'Save Changes' : 'Lưu thay đổi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Audit Log Modal */}
       <AuditLogModal
         isOpen={logModal.isOpen}
         onClose={() => setLogModal({ ...logModal, isOpen: false })}
@@ -800,14 +1075,17 @@ export default function AdminUsersPage() {
                             </td>
                             <td className="px-6 py-4 text-right">
                               <button
-                                onClick={() => handleGiftCode(item)}
+                                onClick={() => openGiftModal(item)}
                                 disabled={giftingIds[item.id]}
-                                className="px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed min-w-[90px] flex items-center justify-center"
+                                className="px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed min-w-[90px] flex items-center justify-center gap-1.5"
                               >
                                 {giftingIds[item.id] ? (
                                   <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                                 ) : (
-                                  t.btnGiftCode
+                                  <>
+                                    <Gift className="w-3.5 h-3.5" />
+                                    {t.btnGiftCode}
+                                  </>
                                 )}
                               </button>
                             </td>
@@ -825,6 +1103,174 @@ export default function AdminUsersPage() {
                 className="px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold"
               >
                 {t.btnClose}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Gift Code Modal */}
+      {giftModal.open && giftModal.item && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-100">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-emerald-100 rounded-xl">
+                  <Gift className="w-5 h-5 text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-zinc-900">Tùy chỉnh Gift Code</h3>
+                  <p className="text-xs text-zinc-500">
+                    {giftModal.item.fullName} &bull; {giftModal.item.segment}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setGiftModal((p) => ({ ...p, open: false }))}
+                className="p-2 hover:bg-zinc-100 rounded-xl"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 py-5 space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-zinc-700 mb-1.5">
+                  Giá trị Voucher
+                </label>
+                <div className="flex gap-2">
+                  {giftModal.discountType === 'fixed' ? (
+                    <div className="relative flex-1">
+                      <input
+                        type="number"
+                        min={10000}
+                        max={5000000}
+                        step={10000}
+                        value={giftModal.value}
+                        onChange={(e) =>
+                          setGiftModal((p) => ({ ...p, value: Number(e.target.value) }))
+                        }
+                        className="w-full border border-zinc-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 pr-12"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400 font-medium">
+                        VNĐ
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="relative flex-1">
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        value={giftModal.value}
+                        onChange={(e) =>
+                          setGiftModal((p) => ({ ...p, value: Number(e.target.value) }))
+                        }
+                        className="w-full border border-zinc-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 pr-8"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400 font-medium">
+                        %
+                      </span>
+                    </div>
+                  )}
+                  <select
+                    value={giftModal.discountType}
+                    onChange={(e) =>
+                      setGiftModal((p) => ({
+                        ...p,
+                        discountType: e.target.value as 'fixed' | 'percent',
+                        value: e.target.value === 'percent' ? 20 : 100000,
+                      }))
+                    }
+                    className="border border-zinc-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value="fixed">Số tiền cố định</option>
+                    <option value="percent">Phần trăm (%)</option>
+                  </select>
+                </div>
+                {giftModal.discountType === 'fixed' && (
+                  <div className="flex gap-1.5 mt-2 flex-wrap">
+                    {[50000, 100000, 150000, 200000, 300000].map((v) => (
+                      <button
+                        key={v}
+                        onClick={() => setGiftModal((p) => ({ ...p, value: v }))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
+                          giftModal.value === v
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'border-zinc-200 text-zinc-600 hover:border-emerald-400'
+                        }`}
+                      >
+                        {(v / 1000).toFixed(0)}k
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-semibold text-zinc-700 mb-1.5">
+                    Thời hạn sử dụng
+                  </label>
+                  <select
+                    value={giftModal.validDays}
+                    onChange={(e) =>
+                      setGiftModal((p) => ({ ...p, validDays: Number(e.target.value) }))
+                    }
+                    className="w-full border border-zinc-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value={7}>7 ngày</option>
+                    <option value={14}>14 ngày</option>
+                    <option value={30}>30 ngày</option>
+                    <option value={60}>60 ngày</option>
+                    <option value={90}>90 ngày</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-zinc-700 mb-1.5">
+                    Hạng thành viên áp dụng
+                  </label>
+                  <select
+                    value={giftModal.tier}
+                    onChange={(e) => setGiftModal((p) => ({ ...p, tier: e.target.value }))}
+                    className="w-full border border-zinc-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value="bronze">Bronze trở lên</option>
+                    <option value="silver">Silver trở lên</option>
+                    <option value="gold">Gold trở lên</option>
+                    <option value="platinum">Platinum</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                <p className="text-xs text-emerald-700 font-medium">
+                  ✅ Sẽ tặng cho <strong>{giftModal.item.fullName}</strong> mã giảm{' '}
+                  <strong>
+                    {giftModal.discountType === 'fixed'
+                      ? `${(giftModal.value / 1000).toFixed(0)}k VNĐ`
+                      : `${giftModal.value}%`}
+                  </strong>
+                  , hiệu lực <strong>{giftModal.validDays} ngày</strong>, áp dụng cho hạng{' '}
+                  <strong className="capitalize">{giftModal.tier}</strong> trở lên.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-3 px-6 pb-5">
+              <button
+                onClick={() => setGiftModal((p) => ({ ...p, open: false }))}
+                className="flex-1 py-2.5 border border-zinc-200 rounded-xl text-sm font-semibold text-zinc-600 hover:bg-zinc-50 transition-all"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={handleGiftCode}
+                disabled={giftingIds[giftModal.item?.id]}
+                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold transition-all shadow-sm disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                <Gift className="w-4 h-4" />
+                Xác nhận Tặng Code
               </button>
             </div>
           </div>

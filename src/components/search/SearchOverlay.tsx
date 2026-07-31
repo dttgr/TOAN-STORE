@@ -33,7 +33,7 @@ interface SearchOverlayProps {
 }
 
 export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -68,7 +68,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
     if (!SpeechRecognition) return null;
     // Tạo instance MỚI mỗi lần click để browser đọc lại trạng thái quyền micro hiện tại
     const recognition = new SpeechRecognition();
-    recognition.lang = 'vi-VN';
+    recognition.lang = language === 'en' ? 'en-US' : 'vi-VN';
     recognition.continuous = false;
     recognition.interimResults = true;
 
@@ -181,15 +181,31 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
     };
   }, [isOpen]);
 
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
+  const [selectedIndex, setSelectedIndex] = useState<number>(-1);
 
   useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (!results.length) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.min(results.length - 1, prev + 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.max(-1, prev - 1));
+      } else if (e.key === 'Enter' && selectedIndex >= 0 && results[selectedIndex]) {
+        e.preventDefault();
+        router.push(`/products/${results[selectedIndex].slug}`);
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, results, selectedIndex, router]);
+
+  useEffect(() => {
+    setSelectedIndex(-1);
     if (query.trim().length < 2) {
       setResults([]);
       return;
@@ -264,7 +280,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                     ref={inputRef}
                     suppressHydrationWarning
                     type="text"
-                    className="w-full bg-gray-100 dark:bg-zinc-900 border-none text-black dark:text-white rounded-full py-3.5 pl-12 pr-28 text-lg focus:ring-0 placeholder:text-gray-400 dark:placeholder:text-zinc-500 outline-none hover:bg-gray-200 dark:hover:bg-zinc-800 transition-colors"
+                    className="w-full bg-gray-100 dark:bg-zinc-900 border-none text-black dark:text-white rounded-full py-3.5 pl-12 pr-20 sm:pr-28 text-lg focus:ring-0 placeholder:text-gray-400 dark:placeholder:text-zinc-500 outline-none hover:bg-gray-200 dark:hover:bg-zinc-800 transition-colors"
                     placeholder={t.search.placeholder}
                     value={query}
                     onChange={(e) => {

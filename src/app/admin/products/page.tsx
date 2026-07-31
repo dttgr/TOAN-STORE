@@ -21,6 +21,7 @@ import {
   X,
   Package,
   Globe,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -47,6 +48,7 @@ export default function AdminProductsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Audit Log State
   const [logModal, setLogModal] = useState<{
@@ -70,15 +72,19 @@ export default function AdminProductsPage() {
 
   const fetchProducts = async () => {
     try {
+      setRefreshing(true);
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '20',
+        t: Date.now().toString(),
       });
 
       if (search) params.append('search', search);
       if (status !== 'all') params.append('status', status);
 
-      const response = await fetch(`/api/admin/products?${params}`);
+      const response = await fetch(`/api/admin/products?${params}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
 
       if (data.success) {
@@ -90,6 +96,7 @@ export default function AdminProductsPage() {
       console.error('Error fetching products:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -197,6 +204,15 @@ export default function AdminProductsPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={fetchProducts}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={language === 'en' ? 'Refresh Data' : 'Làm mới dữ liệu'}
+            >
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {language === 'en' ? 'Refresh' : 'Làm mới'}
+            </button>
             <div className="text-sm font-bold bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl shadow-sm border border-zinc-200">
               {language === 'en' ? 'Total Products:' : 'Tổng sản phẩm:'}{' '}
               <span className="text-lg ml-1">{total}</span>
@@ -204,7 +220,7 @@ export default function AdminProductsPage() {
             <HasPermission do="write:products">
               <Link
                 href="/admin/products/new"
-                className="flex items-center gap-2 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+                className="flex items-center gap-2 px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold text-sm shadow-lg shadow-zinc-200"
               >
                 <Plus className="w-5 h-5" />
                 {language === 'en' ? 'Add New Product' : 'Thêm sản phẩm mới'}

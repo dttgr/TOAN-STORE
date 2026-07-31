@@ -12,6 +12,7 @@ import {
   Clock,
   FileText,
   X,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -37,14 +38,16 @@ export default function PurchaseOrdersPage() {
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [productsList, setProductsList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showModal, setShowModal] = useState(false);
 
   // Audit Log state
   const [auditOpen, setAuditOpen] = useState(false);
   const [auditTarget, setAuditTarget] = useState<{ id: number; name: string }>({ id: 0, name: '' });
 
-  // Create Form State
+  // Form state
   const [supplierId, setSupplierId] = useState('');
+  const [expectedDelivery, setExpectedDelivery] = useState('');
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState<
     Array<{ productVariantId: string; quantity: number; unitCost: number }>
@@ -58,20 +61,22 @@ export default function PurchaseOrdersPage() {
 
   const fetchList = async () => {
     setLoading(true);
+    setRefreshing(true);
     try {
-      const res = await fetch('/api/admin/purchase-orders');
+      const res = await fetch(`/api/admin/purchase-orders?t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success) setList(data.data || []);
     } catch (err) {
       toast.error(t.toastFetchFail);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
   const fetchSuppliers = async () => {
     try {
-      const res = await fetch('/api/admin/suppliers');
+      const res = await fetch(`/api/admin/suppliers?t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success) setSuppliers(data.data || []);
     } catch (_) {}
@@ -79,7 +84,7 @@ export default function PurchaseOrdersPage() {
 
   const fetchInventoryVariants = async () => {
     try {
-      const res = await fetch('/api/admin/inventory');
+      const res = await fetch(`/api/admin/inventory?t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success) setProductsList(data.data || []);
     } catch (_) {}
@@ -187,12 +192,27 @@ export default function PurchaseOrdersPage() {
               <p className="text-xs text-zinc-500 mt-0.5">{t.subtitle}</p>
             </div>
           </div>
-          <button
-            onClick={handleOpenCreate}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
-          >
-            <Plus className="w-4 h-4" /> {t.createPo}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                fetchList();
+                fetchSuppliers();
+                fetchInventoryVariants();
+              }}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title="Làm mới dữ liệu"
+            >
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+            <button
+              onClick={handleOpenCreate}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-medium text-sm shadow-sm"
+            >
+              <Plus className="w-4 h-4" /> {t.createPo}
+            </button>
+          </div>
         </div>
 
         {/* PO List */}

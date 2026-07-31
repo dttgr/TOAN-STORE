@@ -45,9 +45,16 @@ export async function getActiveFlashSaleItems() {
         productId: flashSaleItems.productId,
         flashPrice: flashSaleItems.flashPrice,
         discountPercentage: flashSaleItems.discountPercentage,
+        quantityLimit: flashSaleItems.quantityLimit,
+        quantitySold: flashSaleItems.quantitySold,
       })
       .from(flashSaleItems)
-      .where(eq(flashSaleItems.flashSaleId, activeFlashSales[0].id));
+      .where(
+        and(
+          eq(flashSaleItems.flashSaleId, activeFlashSales[0].id),
+          sql`(${flashSaleItems.quantityLimit} IS NULL OR ${flashSaleItems.quantityLimit} = 0 OR ${flashSaleItems.quantitySold} < ${flashSaleItems.quantityLimit})`
+        )
+      );
   } catch (error) {
     console.error('Error fetching active flash items:', error);
     return [];

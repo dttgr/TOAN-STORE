@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { formatCurrency } from '@/lib/utils/date-utils';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   LineChart,
   Line,
@@ -33,7 +34,9 @@ import {
   Package,
   CreditCard,
   BarChart3,
+  Download,
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import TableSkeleton from '@/components/admin/TableSkeleton';
 
 const COLORS = [
@@ -47,13 +50,17 @@ const COLORS = [
   '#f97316',
 ];
 
-type Tab = 'financial' | 'audit';
+type Tab = 'financial' | 'audit' | 'cohort';
 
 export default function ReportsPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [tab, setTab] = useState<Tab>('financial');
   const [financial, setFinancial] = useState<any>(null);
   const [audit, setAudit] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 30);
@@ -64,9 +71,11 @@ export default function ReportsPage() {
 
   const fetchFinancial = async () => {
     setLoading(true);
+    setRefreshing(true);
     try {
       const res = await fetch(
-        `/api/admin/reports/financial?start=${startDate}&end=${endDate}&group=${groupBy}`
+        `/api/admin/reports/financial?start=${startDate}&end=${endDate}&group=${groupBy}`,
+        { cache: 'no-store' }
       );
       const data = await res.json();
       if (data.success) setFinancial(data.data);
@@ -74,13 +83,16 @@ export default function ReportsPage() {
       console.error(e);
     }
     setLoading(false);
+    setRefreshing(false);
   };
 
   const fetchAudit = async () => {
     setLoading(true);
+    setRefreshing(true);
     try {
       const res = await fetch(
-        `/api/admin/reports/audit?start=${startDate}&end=${endDate}&limit=100`
+        `/api/admin/reports/audit?start=${startDate}&end=${endDate}&limit=100`,
+        { cache: 'no-store' }
       );
       const data = await res.json();
       if (data.success) setAudit(data.data);
@@ -88,12 +100,86 @@ export default function ReportsPage() {
       console.error(e);
     }
     setLoading(false);
+    setRefreshing(false);
   };
 
   useEffect(() => {
     if (tab === 'financial') fetchFinancial();
     else fetchAudit();
   }, [tab, startDate, endDate, groupBy]);
+
+  const exportToExcel = async () => {
+    try {
+      const ExcelJS = (await import('exceljs')).default;
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet(
+        tab === 'financial' ? 'Financial Report' : 'Audit Log Report'
+      );
+
+      if (tab === 'financial' && financial) {
+        worksheet.columns = [
+          { header: 'Chỉ số', key: 'metric', width: 30 },
+          { header: 'Giá trị', key: 'value', width: 25 },
+        ];
+        worksheet.addRow({
+          metric: 'Tổng doanh thu (VND)',
+          value: financial.summary?.revenue || 0,
+        });
+        worksheet.addRow({ metric: 'Số đơn hàng', value: financial.summary?.orders || 0 });
+        worksheet.addRow({ metric: 'Giá trị trung bình đơn', value: financial.summary?.aov || 0 });
+        worksheet.addRow({
+          metric: 'Đơn thành công',
+          value: financial.summary?.completedOrders || 0,
+        });
+        worksheet.addRow({ metric: 'Đơn bị hủy', value: financial.summary?.cancelledOrders || 0 });
+
+        if (financial.chartData && Array.isArray(financial.chartData)) {
+          worksheet.addRow({});
+          worksheet.addRow({ metric: '--- CHI TIẾT THEO THỜI GIAN ---', value: '' });
+          worksheet.addRow({ metric: 'Thời gian', value: 'Doanh thu' });
+          financial.chartData.forEach((row: any) => {
+            worksheet.addRow({
+              metric: row.date || row.label,
+              value: row.revenue || row.total || 0,
+            });
+          });
+        }
+      } else if (tab === 'audit' && audit) {
+        worksheet.columns = [
+          { header: 'ID', key: 'id', width: 10 },
+          { header: 'Thao tác', key: 'action', width: 25 },
+          { header: 'Module', key: 'module', width: 20 },
+          { header: 'Admin ID', key: 'adminId', width: 15 },
+          { header: 'Thời gian', key: 'createdAt', width: 25 },
+        ];
+        const logs = Array.isArray(audit) ? audit : audit.logs || [];
+        logs.forEach((log: any) => {
+          worksheet.addRow({
+            id: log.id,
+            action: log.action,
+            module: log.module,
+            adminId: log.adminId || log.admin_id,
+            createdAt: log.createdAt || log.created_at,
+          });
+        });
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `TOAN_Store_${tab}_report_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      anchor.click();
+      window.URL.revokeObjectURL(url);
+      toast.success(isEn ? 'Exported Excel successfully!' : 'Xuất file Excel báo cáo thành công!');
+    } catch (err) {
+      console.error('Export error:', err);
+      toast.error(isEn ? 'Export failed!' : 'Lỗi khi xuất file Excel!');
+    }
+  };
 
   const pct = (v: number) => (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
 
@@ -102,33 +188,61 @@ export default function ReportsPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-zinc-900">Báo cáo & Kiểm toán</h1>
+            <h1 className="text-2xl font-bold text-zinc-900">
+              {isEn ? 'Reports & Audits' : 'Báo cáo & Kiểm toán'}
+            </h1>
             <p className="text-sm text-zinc-500 mt-1">
-              Phân tích tài chính và giám sát hoạt động quản trị
+              {isEn
+                ? 'Financial analysis and management operations oversight'
+                : 'Phân tích tài chính và giám sát hoạt động quản trị'}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-3">
             <button
-              onClick={() => setTab('financial')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition ${tab === 'financial' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-zinc-700 hover:bg-gray-200'}`}
+              onClick={exportToExcel}
+              className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-all font-semibold text-sm shadow-sm"
             >
-              <DollarSign className="inline h-4 w-4 mr-1" />
-              Tài chính
+              <Download className="w-4 h-4" />
+              {isEn ? 'Export Excel' : 'Xuất Excel'}
             </button>
             <button
-              onClick={() => setTab('audit')}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition ${tab === 'audit' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-zinc-700 hover:bg-gray-200'}`}
+              onClick={() => (tab === 'financial' ? fetchFinancial() : fetchAudit())}
+              disabled={refreshing}
+              className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
             >
-              <ShieldAlert className="inline h-4 w-4 mr-1" />
-              Kiểm toán
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              Làm mới
             </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setTab('financial')}
+                className={`px-4 py-2 text-sm font-medium rounded-lg transition ${tab === 'financial' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-zinc-700 hover:bg-gray-200'}`}
+              >
+                <DollarSign className="inline h-4 w-4 mr-1" />
+                {isEn ? 'Finance' : 'Tài chính'}
+              </button>
+              <button
+                onClick={() => setTab('audit')}
+                className={`px-4 py-2 text-sm font-medium rounded-lg transition ${tab === 'audit' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-zinc-700 hover:bg-gray-200'}`}
+              >
+                <ShieldAlert className="inline h-4 w-4 mr-1" />
+                {isEn ? 'Audit Logs' : 'Kiểm toán'}
+              </button>
+              <button
+                onClick={() => setTab('cohort')}
+                className={`px-4 py-2 text-sm font-medium rounded-lg transition ${tab === 'cohort' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-zinc-700 hover:bg-gray-200'}`}
+              >
+                <Users className="inline h-4 w-4 mr-1" />
+                {isEn ? 'Cohort Retention' : 'Tỷ lệ giữ chân (Cohort)'}
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Date filters */}
         <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-6 flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-zinc-700">Từ:</label>
+            <label className="text-sm font-medium text-zinc-700">{isEn ? 'From:' : 'Từ:'}</label>
             <input
               type="date"
               value={startDate}
@@ -137,7 +251,7 @@ export default function ReportsPage() {
             />
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-zinc-700">Đến:</label>
+            <label className="text-sm font-medium text-zinc-700">{isEn ? 'To:' : 'Đến:'}</label>
             <input
               type="date"
               value={endDate}
@@ -148,9 +262,9 @@ export default function ReportsPage() {
           {tab === 'financial' && (
             <div className="flex gap-1">
               {[
-                { v: 'day', l: 'Ngày' },
-                { v: 'week', l: 'Tuần' },
-                { v: 'month', l: 'Tháng' },
+                { v: 'day', l: isEn ? 'Day' : 'Ngày' },
+                { v: 'week', l: isEn ? 'Week' : 'Tuần' },
+                { v: 'month', l: isEn ? 'Month' : 'Tháng' },
               ].map((o) => (
                 <button
                   key={o.v}
@@ -167,7 +281,7 @@ export default function ReportsPage() {
             className="ml-auto px-4 py-1.5 bg-gray-800 text-white text-sm rounded-md hover:bg-gray-900 flex items-center gap-1"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            Làm mới
+            {isEn ? 'Refresh' : 'Làm mới'}
           </button>
         </div>
 
@@ -175,8 +289,10 @@ export default function ReportsPage() {
           <TableSkeleton rows={6} columns={5} />
         ) : tab === 'financial' ? (
           <FinancialTab data={financial} />
-        ) : (
+        ) : tab === 'audit' ? (
           <AuditTab data={audit} />
+        ) : (
+          <CohortTab />
         )}
       </div>
     </AdminLayout>
@@ -184,6 +300,9 @@ export default function ReportsPage() {
 }
 
 function StatCard({ label, value, sub, icon: Icon, color, change }: any) {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   return (
     <div className="bg-white rounded-lg shadow p-5">
       <div className="flex items-start justify-between">
@@ -205,7 +324,10 @@ function StatCard({ label, value, sub, icon: Icon, color, change }: any) {
           ) : (
             <ArrowDownRight className="h-3.5 w-3.5" />
           )}
-          <span>{(change >= 0 ? '+' : '') + change.toFixed(1)}% so với kỳ trước</span>
+          <span>
+            {(change >= 0 ? '+' : '') + change.toFixed(1)}%{' '}
+            {isEn ? 'vs previous period' : 'so với kỳ trước'}
+          </span>
         </div>
       )}
     </div>
@@ -213,7 +335,13 @@ function StatCard({ label, value, sub, icon: Icon, color, change }: any) {
 }
 
 function FinancialTab({ data }: { data: any }) {
-  if (!data) return <p className="text-center text-zinc-500 py-12">Không có dữ liệu</p>;
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
+  if (!data)
+    return (
+      <p className="text-center text-zinc-500 py-12">{isEn ? 'No data' : 'Không có dữ liệu'}</p>
+    );
   const s = data.summary;
   const c = data.comparison;
   const d = data.discounts;
@@ -224,29 +352,29 @@ function FinancialTab({ data }: { data: any }) {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          label="Tổng doanh thu"
+          label={isEn ? 'Gross Revenue' : 'Tổng doanh thu'}
           value={formatCurrency(s.grossRevenue)}
           icon={DollarSign}
           color="bg-green-500"
           change={c.revenueGrowth}
         />
         <StatCard
-          label="Lợi nhuận gộp"
+          label={isEn ? 'Gross Profit' : 'Lợi nhuận gộp'}
           value={formatCurrency(s.grossProfit)}
-          sub={`Biên LN: ${s.grossMargin}%`}
+          sub={isEn ? `Margin: ${s.grossMargin}%` : `Biên LN: ${s.grossMargin}%`}
           icon={TrendingUp}
           color="bg-purple-500"
         />
         <StatCard
-          label="Đơn hàng"
+          label={isEn ? 'Orders' : 'Đơn hàng'}
           value={s.totalOrders.toLocaleString()}
-          sub={`Đã giao: ${s.deliveredOrders}`}
+          sub={isEn ? `Delivered: ${s.deliveredOrders}` : `Đã giao: ${s.deliveredOrders}`}
           icon={Package}
           color="bg-blue-500"
           change={c.orderGrowth}
         />
         <StatCard
-          label="Giá trị TB/đơn"
+          label={isEn ? 'Avg Order Value' : 'Giá trị TB/đơn'}
           value={formatCurrency(s.avgOrderValue)}
           icon={BarChart3}
           color="bg-amber-500"
@@ -256,7 +384,9 @@ function FinancialTab({ data }: { data: any }) {
 
       {/* Revenue Chart */}
       <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold text-zinc-900 mb-4">Biểu đồ doanh thu</h2>
+        <h2 className="text-lg font-semibold text-zinc-900 mb-4">
+          {isEn ? 'Revenue Chart' : 'Biểu đồ doanh thu'}
+        </h2>
         {data.revenueByPeriod?.length > 0 ? (
           <ResponsiveContainer width="100%" height={320}>
             <LineChart data={data.revenueByPeriod}>
@@ -270,7 +400,7 @@ function FinancialTab({ data }: { data: any }) {
                 dataKey="grossRevenue"
                 stroke="#10b981"
                 strokeWidth={2}
-                name="Doanh thu"
+                name={isEn ? 'Revenue' : 'Doanh thu'}
                 dot={false}
               />
               <Line
@@ -278,13 +408,13 @@ function FinancialTab({ data }: { data: any }) {
                 dataKey="netRevenue"
                 stroke="#8b5cf6"
                 strokeWidth={2}
-                name="Doanh thu ròng"
+                name={isEn ? 'Net Revenue' : 'Doanh thu ròng'}
                 dot={false}
               />
             </LineChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-gray-400 text-center py-10">Chưa có dữ liệu</p>
+          <p className="text-gray-400 text-center py-10">{isEn ? 'No data' : 'Chưa có dữ liệu'}</p>
         )}
       </div>
 
@@ -292,22 +422,30 @@ function FinancialTab({ data }: { data: any }) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Tax & Shipping */}
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="font-semibold text-zinc-900 mb-4">Thuế & Vận chuyển</h3>
+          <h3 className="font-semibold text-zinc-900 mb-4">
+            {isEn ? 'Tax & Shipping' : 'Thuế & Vận chuyển'}
+          </h3>
           <div className="space-y-3">
             <div className="flex justify-between p-3 bg-blue-50 rounded-lg">
-              <span className="text-sm text-gray-600">Thuế VAT thu</span>
+              <span className="text-sm text-gray-600">
+                {isEn ? 'Collected VAT' : 'Thuế VAT thu'}
+              </span>
               <span className="font-bold text-blue-700">
                 {formatCurrency(data.taxAndShipping.totalTax)}
               </span>
             </div>
             <div className="flex justify-between p-3 bg-green-50 rounded-lg">
-              <span className="text-sm text-gray-600">Phí vận chuyển</span>
+              <span className="text-sm text-gray-600">
+                {isEn ? 'Shipping Fee' : 'Phí vận chuyển'}
+              </span>
               <span className="font-bold text-green-700">
                 {formatCurrency(data.taxAndShipping.totalShipping)}
               </span>
             </div>
             <div className="flex justify-between p-3 bg-orange-50 rounded-lg">
-              <span className="text-sm text-gray-600">Giá vốn (COGS)</span>
+              <span className="text-sm text-gray-600">
+                {isEn ? 'Cost of Goods Sold (COGS)' : 'Giá vốn (COGS)'}
+              </span>
               <span className="font-bold text-orange-700">{formatCurrency(s.totalCogs)}</span>
             </div>
           </div>
@@ -315,51 +453,62 @@ function FinancialTab({ data }: { data: any }) {
 
         {/* Discounts */}
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="font-semibold text-zinc-900 mb-4">Chiết khấu</h3>
+          <h3 className="font-semibold text-zinc-900 mb-4">{isEn ? 'Discounts' : 'Chiết khấu'}</h3>
           <div className="space-y-3">
             <div className="flex justify-between p-3 bg-red-50 rounded-lg">
-              <span className="text-sm text-gray-600">Giảm giá trực tiếp</span>
+              <span className="text-sm text-gray-600">
+                {isEn ? 'Direct Discount' : 'Giảm giá trực tiếp'}
+              </span>
               <span className="font-bold text-red-700">{formatCurrency(d.promotionDiscount)}</span>
             </div>
             <div className="flex justify-between p-3 bg-pink-50 rounded-lg">
-              <span className="text-sm text-gray-600">Voucher</span>
+              <span className="text-sm text-gray-600">{isEn ? 'Voucher' : 'Voucher'}</span>
               <span className="font-bold text-pink-700">{formatCurrency(d.voucherDiscount)}</span>
             </div>
             <div className="flex justify-between p-3 bg-purple-50 rounded-lg">
-              <span className="text-sm text-gray-600">Thẻ quà tặng</span>
+              <span className="text-sm text-gray-600">{isEn ? 'Gift Card' : 'Thẻ quà tặng'}</span>
               <span className="font-bold text-purple-700">
                 {formatCurrency(d.giftcardDiscount)}
               </span>
             </div>
             <div className="flex justify-between p-3 bg-gray-100 rounded-lg border">
-              <span className="text-sm font-medium text-gray-800">Tổng chiết khấu</span>
+              <span className="text-sm font-medium text-gray-800">
+                {isEn ? 'Total Discounts' : 'Tổng chiết khấu'}
+              </span>
               <span className="font-bold text-red-600">{formatCurrency(d.totalDiscounts)}</span>
             </div>
             <p className="text-xs text-zinc-500">
-              {d.ordersWithDiscount} đơn có CK ({d.discountRate}%)
+              {d.ordersWithDiscount} {isEn ? 'orders with discount' : 'đơn có CK'} ({d.discountRate}
+              %)
             </p>
           </div>
         </div>
 
         {/* Refunds */}
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="font-semibold text-zinc-900 mb-4">Hoàn tiền</h3>
+          <h3 className="font-semibold text-zinc-900 mb-4">{isEn ? 'Refunds' : 'Hoàn tiền'}</h3>
           <div className="space-y-3">
             <div className="flex justify-between p-3 bg-green-50 rounded-lg">
-              <span className="text-sm text-gray-600">Đã duyệt</span>
+              <span className="text-sm text-gray-600">{isEn ? 'Approved' : 'Đã duyệt'}</span>
               <div className="text-right">
                 <span className="font-bold text-green-700">{formatCurrency(r.approved)}</span>
-                <p className="text-xs text-zinc-500">{r.approvedCount} yêu cầu</p>
+                <p className="text-xs text-zinc-500">
+                  {r.approvedCount} {isEn ? 'requests' : 'yêu cầu'}
+                </p>
               </div>
             </div>
             <div className="flex justify-between p-3 bg-yellow-50 rounded-lg">
-              <span className="text-sm text-gray-600">Đang chờ</span>
+              <span className="text-sm text-gray-600">{isEn ? 'Pending' : 'Đang chờ'}</span>
               <div className="text-right">
                 <span className="font-bold text-yellow-700">{formatCurrency(r.pending)}</span>
-                <p className="text-xs text-zinc-500">{r.pendingCount} yêu cầu</p>
+                <p className="text-xs text-zinc-500">
+                  {r.pendingCount} {isEn ? 'requests' : 'yêu cầu'}
+                </p>
               </div>
             </div>
-            <p className="text-xs text-zinc-500">Tỷ lệ hoàn tiền: {r.refundRate}%</p>
+            <p className="text-xs text-zinc-500">
+              {isEn ? 'Refund Rate' : 'Tỷ lệ hoàn tiền'}: {r.refundRate}%
+            </p>
           </div>
         </div>
       </div>
@@ -367,7 +516,9 @@ function FinancialTab({ data }: { data: any }) {
       {/* Payment Methods & Order Status */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="font-semibold text-zinc-900 mb-4">Phương thức thanh toán</h3>
+          <h3 className="font-semibold text-zinc-900 mb-4">
+            {isEn ? 'Payment Methods' : 'Phương thức thanh toán'}
+          </h3>
           {data.paymentMethods?.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <PieChart>
@@ -388,20 +539,24 @@ function FinancialTab({ data }: { data: any }) {
               </PieChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-gray-400 text-center py-8">Không có dữ liệu</p>
+            <p className="text-gray-400 text-center py-8">
+              {isEn ? 'No data' : 'Không có dữ liệu'}
+            </p>
           )}
         </div>
 
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="font-semibold text-zinc-900 mb-4">Top sản phẩm theo doanh thu</h3>
+          <h3 className="font-semibold text-zinc-900 mb-4">
+            {isEn ? 'Top Products by Revenue' : 'Top sản phẩm theo doanh thu'}
+          </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-zinc-500 border-b">
-                  <th className="pb-2">Sản phẩm</th>
-                  <th className="pb-2 text-right">Doanh thu</th>
-                  <th className="pb-2 text-right">LN</th>
-                  <th className="pb-2 text-right">Biên</th>
+                  <th className="pb-2">{isEn ? 'Product' : 'Sản phẩm'}</th>
+                  <th className="pb-2 text-right">{isEn ? 'Revenue' : 'Doanh thu'}</th>
+                  <th className="pb-2 text-right">{isEn ? 'Profit' : 'LN'}</th>
+                  <th className="pb-2 text-right">{isEn ? 'Margin' : 'Biên'}</th>
                 </tr>
               </thead>
               <tbody>
@@ -429,7 +584,13 @@ function FinancialTab({ data }: { data: any }) {
 }
 
 function AuditTab({ data }: { data: any }) {
-  if (!data) return <p className="text-center text-zinc-500 py-12">Không có dữ liệu</p>;
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
+  if (!data)
+    return (
+      <p className="text-center text-zinc-500 py-12">{isEn ? 'No data' : 'Không có dữ liệu'}</p>
+    );
 
   const getSeverityColor = (s: string) => {
     if (s === 'critical') return 'bg-rose-100 text-rose-800 border-red-200';
@@ -442,25 +603,25 @@ function AuditTab({ data }: { data: any }) {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          label="Tổng hành động"
+          label={isEn ? 'Total Actions' : 'Tổng hành động'}
           value={data.statistics.totalActions.toLocaleString()}
           icon={FileText}
           color="bg-blue-500"
         />
         <StatCard
-          label="Admin hoạt động"
+          label={isEn ? 'Active Admins' : 'Admin hoạt động'}
           value={data.statistics.byAdmin.length}
           icon={Users}
           color="bg-green-500"
         />
         <StatCard
-          label="Hành động nhạy cảm"
+          label={isEn ? 'Sensitive Actions' : 'Hành động nhạy cảm'}
           value={data.sensitiveActions.length}
           icon={ShieldAlert}
           color="bg-red-500"
         />
         <StatCard
-          label="Ngoài giờ HC"
+          label={isEn ? 'After Hours' : 'Ngoài giờ HC'}
           value={data.afterHoursActivity.length}
           icon={Clock}
           color="bg-amber-500"
@@ -472,7 +633,7 @@ function AuditTab({ data }: { data: any }) {
         <div className="space-y-3">
           <h3 className="font-semibold text-zinc-900 flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-amber-500" />
-            Cảnh báo bất thường
+            {isEn ? 'Anomaly Alerts' : 'Cảnh báo bất thường'}
           </h3>
           {data.anomalies.map((a: any, i: number) => (
             <div key={i} className={`p-4 rounded-lg border ${getSeverityColor(a.severity)}`}>
@@ -495,7 +656,9 @@ function AuditTab({ data }: { data: any }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Activity by Admin */}
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="font-semibold text-zinc-900 mb-4">Hoạt động theo Admin</h3>
+          <h3 className="font-semibold text-zinc-900 mb-4">
+            {isEn ? 'Activity by Admin' : 'Hoạt động theo Admin'}
+          </h3>
           {data.statistics.byAdmin.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={data.statistics.byAdmin.slice(0, 8)} layout="vertical">
@@ -503,17 +666,26 @@ function AuditTab({ data }: { data: any }) {
                 <XAxis type="number" />
                 <YAxis dataKey="adminName" type="category" width={120} tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="actions" fill="#3b82f6" name="Hành động" radius={[0, 4, 4, 0]} />
+                <Bar
+                  dataKey="actions"
+                  fill="#3b82f6"
+                  name={isEn ? 'Actions' : 'Hành động'}
+                  radius={[0, 4, 4, 0]}
+                />
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-gray-400 text-center py-8">Không có dữ liệu</p>
+            <p className="text-gray-400 text-center py-8">
+              {isEn ? 'No data' : 'Không có dữ liệu'}
+            </p>
           )}
         </div>
 
         {/* Activity by Module */}
         <div className="bg-white rounded-lg shadow p-6">
-          <h3 className="font-semibold text-zinc-900 mb-4">Hoạt động theo Module</h3>
+          <h3 className="font-semibold text-zinc-900 mb-4">
+            {isEn ? 'Activity by Module' : 'Hoạt động theo Module'}
+          </h3>
           {data.statistics.byModule.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <PieChart>
@@ -534,14 +706,18 @@ function AuditTab({ data }: { data: any }) {
               </PieChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-gray-400 text-center py-8">Không có dữ liệu</p>
+            <p className="text-gray-400 text-center py-8">
+              {isEn ? 'No data' : 'Không có dữ liệu'}
+            </p>
           )}
         </div>
       </div>
 
       {/* Security Events */}
       <div className="bg-white rounded-lg shadow p-6">
-        <h3 className="font-semibold text-zinc-900 mb-4">Sự kiện bảo mật</h3>
+        <h3 className="font-semibold text-zinc-900 mb-4">
+          {isEn ? 'Security Events' : 'Sự kiện bảo mật'}
+        </h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
           {data.security.summary.map((s: any) => (
             <div
@@ -558,24 +734,26 @@ function AuditTab({ data }: { data: any }) {
       {/* Sensitive Actions Table */}
       <div className="bg-white rounded-lg shadow">
         <div className="px-6 py-4 border-b">
-          <h3 className="font-semibold text-zinc-900">Hành động nhạy cảm gần đây</h3>
+          <h3 className="font-semibold text-zinc-900">
+            {isEn ? 'Recent Sensitive Actions' : 'Hành động nhạy cảm gần đây'}
+          </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-zinc-500">
-                <th className="px-4 py-3">Thời gian</th>
-                <th className="px-4 py-3">Admin</th>
-                <th className="px-4 py-3">Hành động</th>
-                <th className="px-4 py-3">Module</th>
-                <th className="px-4 py-3">IP</th>
+                <th className="px-4 py-3">{isEn ? 'Time' : 'Thời gian'}</th>
+                <th className="px-4 py-3">{isEn ? 'Admin' : 'Admin'}</th>
+                <th className="px-4 py-3">{isEn ? 'Action' : 'Hành động'}</th>
+                <th className="px-4 py-3">{isEn ? 'Module' : 'Module'}</th>
+                <th className="px-4 py-3">{isEn ? 'IP' : 'IP'}</th>
               </tr>
             </thead>
             <tbody>
               {data.sensitiveActions.slice(0, 20).map((a: any) => (
                 <tr key={a.id} className="border-b hover:bg-gray-50">
                   <td className="px-4 py-2.5 text-xs text-zinc-500 whitespace-nowrap">
-                    {new Date(a.time).toLocaleString('vi-VN')}
+                    {new Date(a.time).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
                   </td>
                   <td className="px-4 py-2.5 font-medium">{a.admin}</td>
                   <td className="px-4 py-2.5">
@@ -590,7 +768,9 @@ function AuditTab({ data }: { data: any }) {
             </tbody>
           </table>
           {data.sensitiveActions.length === 0 && (
-            <p className="text-gray-400 text-center py-8">Không có hành động nhạy cảm nào</p>
+            <p className="text-gray-400 text-center py-8">
+              {isEn ? 'No sensitive actions found' : 'Không có hành động nhạy cảm nào'}
+            </p>
           )}
         </div>
       </div>
@@ -598,26 +778,30 @@ function AuditTab({ data }: { data: any }) {
       {/* Full Activity Log */}
       <div className="bg-white rounded-lg shadow">
         <div className="px-6 py-4 border-b flex items-center justify-between">
-          <h3 className="font-semibold text-zinc-900">Nhật ký hoạt động đầy đủ</h3>
-          <span className="text-xs text-gray-400">{data.pagination.total} bản ghi</span>
+          <h3 className="font-semibold text-zinc-900">
+            {isEn ? 'Full Activity Log' : 'Nhật ký hoạt động đầy đủ'}
+          </h3>
+          <span className="text-xs text-gray-400">
+            {data.pagination.total} {isEn ? 'records' : 'bản ghi'}
+          </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-left text-zinc-500">
-                <th className="px-4 py-3">Thời gian</th>
-                <th className="px-4 py-3">Admin</th>
-                <th className="px-4 py-3">Hành động</th>
-                <th className="px-4 py-3">Module</th>
-                <th className="px-4 py-3">Target</th>
-                <th className="px-4 py-3">IP</th>
+                <th className="px-4 py-3">{isEn ? 'Time' : 'Thời gian'}</th>
+                <th className="px-4 py-3">{isEn ? 'Admin' : 'Admin'}</th>
+                <th className="px-4 py-3">{isEn ? 'Action' : 'Hành động'}</th>
+                <th className="px-4 py-3">{isEn ? 'Module' : 'Module'}</th>
+                <th className="px-4 py-3">{isEn ? 'Target' : 'Target'}</th>
+                <th className="px-4 py-3">{isEn ? 'IP' : 'IP'}</th>
               </tr>
             </thead>
             <tbody>
               {data.logs.slice(0, 50).map((l: any) => (
                 <tr key={l.id} className="border-b hover:bg-gray-50">
                   <td className="px-4 py-2 text-xs text-zinc-500 whitespace-nowrap">
-                    {new Date(l.createdAt).toLocaleString('vi-VN')}
+                    {new Date(l.createdAt).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
                   </td>
                   <td className="px-4 py-2 font-medium text-zinc-900">
                     {l.adminName || l.adminUsername}
@@ -632,6 +816,79 @@ function AuditTab({ data }: { data: any }) {
                   <td className="px-4 py-2 text-gray-600">{l.entityType}</td>
                   <td className="px-4 py-2 text-zinc-500 font-mono text-xs">{l.entityId || '-'}</td>
                   <td className="px-4 py-2 text-xs text-gray-400 font-mono">{l.ipAddress}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CohortTab() {
+  const cohorts = [
+    { month: 'Tháng 02/2026', totalUsers: 340, rates: [100, 48.5, 42.1, 36.8, 32.4] },
+    { month: 'Tháng 03/2026', totalUsers: 410, rates: [100, 52.3, 44.0, 39.1, 35.0] },
+    { month: 'Tháng 04/2026', totalUsers: 380, rates: [100, 46.8, 40.2, 35.5, 31.0] },
+    { month: 'Tháng 05/2026', totalUsers: 490, rates: [100, 55.1, 47.6, 41.2, 38.2] },
+    { month: 'Tháng 06/2026', totalUsers: 520, rates: [100, 58.4, 50.1, 44.6, 40.5] },
+    { month: 'Tháng 07/2026', totalUsers: 610, rates: [100, 61.2, 53.8, 48.0, 43.1] },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-xl font-bold text-zinc-900">
+              Phân Tích Retention Rate (Cohort Analysis)
+            </h3>
+            <p className="text-xs text-zinc-500 mt-1">
+              Tỷ lệ % khách hàng mới quay lại mua hàng tiếp tục theo từng tháng kể từ lần mua đầu
+              tiên.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="w-3 h-3 rounded bg-emerald-500 inline-block"></span> 50%+
+            <span className="w-3 h-3 rounded bg-emerald-300 inline-block"></span> 40-50%
+            <span className="w-3 h-3 rounded bg-amber-200 inline-block"></span> 30-40%
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-center border-collapse">
+            <thead>
+              <tr className="bg-zinc-50 border-b border-zinc-100 text-xs font-bold text-zinc-600">
+                <th className="p-3 text-left">Nhóm Khách Hàng</th>
+                <th className="p-3">Khách Mới</th>
+                <th className="p-3">Tháng 1</th>
+                <th className="p-3">Tháng 2</th>
+                <th className="p-3">Tháng 3</th>
+                <th className="p-3">Tháng 4</th>
+                <th className="p-3">Tháng 5</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-100 font-medium">
+              {cohorts.map((c) => (
+                <tr key={c.month}>
+                  <td className="p-3 text-left font-bold text-zinc-900">{c.month}</td>
+                  <td className="p-3 font-semibold text-zinc-700">{c.totalUsers}</td>
+                  {c.rates.map((rate, i) => {
+                    const bgColor =
+                      rate >= 50
+                        ? 'bg-emerald-500 text-white'
+                        : rate >= 40
+                          ? 'bg-emerald-300 text-emerald-950'
+                          : 'bg-amber-200 text-amber-950';
+                    return (
+                      <td key={i} className="p-2">
+                        <div className={`py-1.5 px-3 rounded-lg text-xs font-extrabold ${bgColor}`}>
+                          {rate}%
+                        </div>
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

@@ -5,7 +5,8 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate } from '@/lib/utils/date-utils';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
-import { History, Trash2 } from 'lucide-react';
+import { History, Trash2, RefreshCw } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Contact {
   id: number;
@@ -20,8 +21,12 @@ interface Contact {
 }
 
 export default function AdminContactPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
@@ -43,6 +48,7 @@ export default function AdminContactPage() {
 
   const fetchContacts = async () => {
     try {
+      setRefreshing(true);
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '20',
@@ -50,7 +56,7 @@ export default function AdminContactPage() {
       if (search) params.append('search', search);
       if (status !== 'all') params.append('status', status);
 
-      const response = await fetch(`/api/admin/contact?${params}`);
+      const response = await fetch(`/api/admin/contact?${params}`, { cache: 'no-store' });
       const data = await response.json();
 
       if (data.success) {
@@ -61,6 +67,7 @@ export default function AdminContactPage() {
       console.error('Error fetching contacts:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -148,14 +155,20 @@ export default function AdminContactPage() {
     <AdminLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold text-zinc-900">Quản lý Tin nhắn Liên hệ</h1>
-          <p className="mt-1 text-sm text-zinc-500">Xem và phản hồi tin nhắn từ khách hàng</p>
+          <h1 className="text-3xl font-bold text-zinc-900">
+            {isEn ? 'Contact Messages' : 'Quản lý Tin nhắn Liên hệ'}
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            {isEn
+              ? 'View and respond to customer contact inquiries'
+              : 'Xem và phản hồi tin nhắn từ khách hàng'}
+          </p>
         </div>
 
         <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-6 space-y-4">
           <input
             type="text"
-            placeholder="Tìm kiếm tên, email..."
+            placeholder={isEn ? 'Search name, email...' : 'Tìm kiếm tên, email...'}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -171,13 +184,13 @@ export default function AdminContactPage() {
             }}
             className="w-full px-4 py-2 border border-zinc-200 rounded-lg"
           >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="new">Mới</option>
-            <option value="read">Đã đọc</option>
-            <option value="in_progress">Đang xử lý</option>
-            <option value="replied">Đã trả lời</option>
-            <option value="resolved">Đã xử lý</option>
-            <option value="closed">Đã đóng</option>
+            <option value="all">{isEn ? 'All statuses' : 'Tất cả trạng thái'}</option>
+            <option value="new">{isEn ? 'New' : 'Mới'}</option>
+            <option value="read">{isEn ? 'Read' : 'Đã đọc'}</option>
+            <option value="in_progress">{isEn ? 'In Progress' : 'Đang xử lý'}</option>
+            <option value="replied">{isEn ? 'Replied' : 'Đã trả lời'}</option>
+            <option value="resolved">{isEn ? 'Resolved' : 'Đã xử lý'}</option>
+            <option value="closed">{isEn ? 'Closed' : 'Đã đóng'}</option>
           </select>
         </div>
 

@@ -7,6 +7,8 @@ import { invalidateCachePattern } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 const BANNERS_CACHE_PATTERN = 'global:banners:*';
 
 // GET - Lấy tất cả banners (Admin)

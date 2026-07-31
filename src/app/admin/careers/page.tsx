@@ -26,8 +26,10 @@ import {
   Cloud,
   History,
   MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface JobPosition {
   id: number;
@@ -55,8 +57,12 @@ interface JobApplication {
 }
 
 export default function AdminCareersPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [jobs, setJobs] = useState<JobPosition[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [stats, setStats] = useState({ activeCount: 0, totalApplicants: 0, departmentsCount: 0 });
   const [search, setSearch] = useState('');
   const [selectedDept, setSelectedDept] = useState('all');
@@ -83,7 +89,8 @@ export default function AdminCareersPage() {
   const fetchCareers = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/admin/careers');
+      setRefreshing(true);
+      const res = await fetch(`/api/admin/careers?t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       if (data.success && data.data) {
         setJobs(data.data.jobs || []);
@@ -94,6 +101,7 @@ export default function AdminCareersPage() {
       toast.error('Không thể tải danh sách tuyển dụng');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -266,21 +274,33 @@ export default function AdminCareersPage() {
                 <Briefcase className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-gray-900">Quản Lý Tuyển Dụng</h1>
+                <h1 className="text-2xl font-bold text-gray-900">
+                  {isEn ? 'Careers Management' : 'Quản Lý Tuyển Dụng'}
+                </h1>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  Đăng tin tuyển dụng thực tế, quản lý chi tiết công việc, xem file CV đính kèm
-                  (Cloudinary/Server) trong MySQL
+                  {isEn
+                    ? 'Post real vacancies, manage job details, and review candidate CV files (Cloudinary/Server) in MySQL'
+                    : 'Đăng tin tuyển dụng thực tế, quản lý chi tiết công việc, xem file CV đính kèm (Cloudinary/Server) trong MySQL'}
                 </p>
               </div>
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              onClick={fetchCareers}
+              disabled={refreshing}
+              className="px-4 py-3 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={isEn ? 'Refresh Data' : 'Làm mới dữ liệu'}
+            >
+              <RefreshCw className={`w-5 h-5 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {isEn ? 'Refresh' : 'Làm mới'}
+            </button>
             <Link
               href="/admin/audit-logs"
               className="flex items-center justify-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-3 rounded-xl font-medium transition-colors"
-              title="Xem nhật ký thao tác Admin"
+              title={isEn ? 'View Admin action audit logs' : 'Xem nhật ký thao tác Admin'}
             >
-              <History className="w-5 h-5" /> Nhật Ký Action
+              <History className="w-5 h-5" /> {isEn ? 'Audit Logs' : 'Nhật Ký Action'}
             </Link>
             <button
               onClick={() => {
@@ -297,7 +317,7 @@ export default function AdminCareersPage() {
               }}
               className="flex items-center justify-center gap-2 bg-black hover:bg-zinc-800 text-white px-5 py-3 rounded-xl font-medium transition-colors shadow-sm"
             >
-              <Plus className="w-5 h-5" /> Đăng Vị Trí Mới
+              <Plus className="w-5 h-5" /> {isEn ? 'Post New Position' : 'Đăng Vị Trí Mới'}
             </button>
           </div>
         </div>

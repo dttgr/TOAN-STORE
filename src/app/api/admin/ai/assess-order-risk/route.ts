@@ -40,6 +40,8 @@ async function assessOrderRiskHandler(request: NextRequest) {
     let deliveryPhone = '';
     let deliveryAddress = '';
     let deliveryCity = order.delivery_city || '';
+    let deliveryDistrict = '';
+    let deliveryWard = '';
 
     if (order.shipping_address_snapshot) {
       try {
@@ -53,6 +55,8 @@ async function assessOrderRiskHandler(request: NextRequest) {
         deliveryPhone = snapshot.phone ? decrypt(snapshot.phone) : '';
         deliveryAddress = snapshot.address ? decrypt(snapshot.address) : '';
         deliveryCity = snapshot.city || order.delivery_city || '';
+        deliveryDistrict = snapshot.district || '';
+        deliveryWard = snapshot.ward || '';
       } catch (e) {
         console.error('Error parsing shipping snapshot:', e);
       }
@@ -112,6 +116,8 @@ async function assessOrderRiskHandler(request: NextRequest) {
       deliveryPhone,
       deliveryAddress,
       deliveryCity,
+      deliveryDistrict: deliveryDistrict || undefined,
+      deliveryWard: deliveryWard || undefined,
       notes: order.notes,
       userEmail: order.customer_email || undefined,
       historyOrderCount,

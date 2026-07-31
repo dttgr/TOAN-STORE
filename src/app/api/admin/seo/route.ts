@@ -7,6 +7,12 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 /**
  * API Truy xuất cấu hình SEO (Meta data) cho một thực thể cụ thể (Product/News/Category).
  */
+import { db } from '@/lib/db/drizzle';
+import { seoMetadata } from '@/lib/db/schema';
+import { eq } from 'drizzle-orm';
+
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: NextRequest) {
   try {
     const admin = await requirePermission('read:seo');
@@ -16,14 +22,20 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type') as any;
-    const id = parseInt(searchParams.get('id') || '0');
+    const idStr = searchParams.get('id');
 
-    if (!type || !id) {
-      return ResponseWrapper.error('Missing type or id', 400);
+    if (!type) {
+      return ResponseWrapper.error('Missing type', 400);
     }
 
-    const metadata = await getSeoMetadata(type, id);
-    return ResponseWrapper.success(metadata);
+    if (idStr) {
+      const id = parseInt(idStr);
+      const metadata = await getSeoMetadata(type, id);
+      return ResponseWrapper.success(metadata);
+    } else {
+      const list = await db.select().from(seoMetadata).where(eq(seoMetadata.entityType, type));
+      return ResponseWrapper.success(list);
+    }
   } catch (error) {
     console.error('SEO Get Error:', error);
     return ResponseWrapper.serverError('Server error', error);

@@ -5,7 +5,8 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import TableSkeleton from '@/components/admin/TableSkeleton';
-import { History, Eye, Edit, Trash2, Plus, ToggleLeft, ToggleRight } from 'lucide-react';
+import { History, Eye, Edit, Trash2, Plus, ToggleLeft, ToggleRight, RefreshCw } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Page {
   id: number;
@@ -19,8 +20,12 @@ interface Page {
 }
 
 export default function AdminPagesManager() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [pages, setPages] = useState<Page[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [formData, setFormData] = useState({
@@ -66,7 +71,8 @@ export default function AdminPagesManager() {
   const fetchPages = async () => {
     try {
       setLoading(true);
-      const response = await fetch('/api/admin/pages');
+      setRefreshing(true);
+      const response = await fetch(`/api/admin/pages?t=${Date.now()}`, { cache: 'no-store' });
       const data = await response.json();
       if (data.success) {
         setPages(data.data);
@@ -75,6 +81,7 @@ export default function AdminPagesManager() {
       console.error('Error fetching pages:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -137,30 +144,39 @@ export default function AdminPagesManager() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">Quản lý Trang nội dung</h1>
+            <h1 className="text-3xl font-bold text-zinc-900">
+              {isEn ? 'CMS Pages Management' : 'Quản lý Trang nội dung'}
+            </h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Quản lý Chính sách, Giới thiệu, và các trang CMS khác
+              {isEn
+                ? 'Manage Policies, FAQ, and other CMS pages'
+                : 'Quản lý Chính sách, Giới thiệu, và các trang CMS khác'}
             </p>
           </div>
-          <HasPermission do="write:pages">
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => {
-                setShowForm(true);
-                setEditingId(null);
-                setFormData({
-                  title: '',
-                  slug: '',
-                  content: '',
-                  metaTitle: '',
-                  metaDescription: '',
-                  isActive: true,
-                });
-              }}
-              className="px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800"
+              onClick={fetchPages}
+              disabled={refreshing}
+              className="px-4 py-2.5 bg-white text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-semibold text-sm flex items-center gap-2 shadow-sm disabled:opacity-50"
+              title={isEn ? 'Refresh Data' : 'Làm mới dữ liệu'}
             >
-              + Tạo trang mới
+              <RefreshCw className={`w-4 h-4 text-zinc-500 ${refreshing ? 'animate-spin' : ''}`} />
+              {isEn ? 'Refresh' : 'Làm mới'}
             </button>
-          </HasPermission>
+            <HasPermission do="write:pages">
+              <button
+                onClick={() => {
+                  setShowForm(true);
+                  setEditingId(null);
+                  resetForm();
+                }}
+                className="flex items-center gap-2 px-6 py-2.5 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold text-sm shadow-md"
+              >
+                <Plus className="w-5 h-5" />
+                {isEn ? 'Create New Page' : 'Tạo Trang Mới'}
+              </button>
+            </HasPermission>
+          </div>
         </div>
 
         {showForm && (

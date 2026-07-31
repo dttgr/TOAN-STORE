@@ -7,6 +7,8 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { invalidateCache } from '@/lib/redis/cache';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Quản lý cấu hình toàn hệ thống (Site Settings) - Admin.
  */

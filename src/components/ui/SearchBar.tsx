@@ -45,7 +45,7 @@ export default function SearchBar() {
     if (!SpeechRecognition) return null;
     // Tạo instance MỚI mỗi lần để trình duyệt kiểm tra lại quyền micro hiện tại
     const recognition = new SpeechRecognition();
-    recognition.lang = 'vi-VN';
+    recognition.lang = language === 'en' ? 'en-US' : 'vi-VN';
     recognition.continuous = false;
     recognition.interimResults = true;
 

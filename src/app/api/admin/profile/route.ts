@@ -7,6 +7,8 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import bcrypt from 'bcrypt';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * API Lấy và cập nhật thông tin cá nhân của nhân viên đang đăng nhập.
  * Cho phép đổi tên, mật khẩu và quản lý thông tin cơ bản.

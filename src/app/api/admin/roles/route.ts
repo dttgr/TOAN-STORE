@@ -6,6 +6,8 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * GET - Lấy danh sách các vai trò (Roles) kèm theo quyền hạn của chúng.
  * POST - Tạo một vai trò mới và gán các quyền tương ứng.

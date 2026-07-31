@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import DOMPurify from 'isomorphic-dompurify';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface EmailTemplate {
   id: number;
@@ -245,6 +246,9 @@ function VisualHtmlEditor({
 }
 
 export default function EmailTemplatesPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [activeTab, setActiveTab] = useState<'templates' | 'smtp'>('templates');
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
@@ -275,7 +279,7 @@ export default function EmailTemplatesPage() {
       }
     } catch (error) {
       console.error('Error fetching templates:', error);
-      toast.error('Không thể tải mẫu email');
+      toast.error(isEn ? 'Failed to load email templates' : 'Không thể tải mẫu email');
     } finally {
       setLoading(false);
     }
@@ -309,13 +313,13 @@ export default function EmailTemplatesPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Đã cập nhật cấu hình SMTP');
+        toast.success(isEn ? 'SMTP settings updated successfully' : 'Đã cập nhật cấu hình SMTP');
       } else {
-        toast.error(data.message || 'Lỗi khi lưu');
+        toast.error(data.message || (isEn ? 'Save failed' : 'Lỗi khi lưu'));
       }
     } catch (error) {
       console.error('Error saving SMTP settings:', error);
-      toast.error('Lỗi hệ thống');
+      toast.error(isEn ? 'System error' : 'Lỗi hệ thống');
     } finally {
       setSaving(false);
     }
@@ -336,30 +340,30 @@ export default function EmailTemplatesPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Đã lưu thay đổi');
+        toast.success(isEn ? 'Changes saved successfully' : 'Đã lưu thay đổi');
         fetchTemplates();
       } else {
-        toast.error(data.message || 'Lỗi khi lưu');
+        toast.error(data.message || (isEn ? 'Save failed' : 'Lỗi khi lưu'));
       }
     } catch (error) {
       console.error('Error saving template:', error);
-      toast.error('Lỗi hệ thống');
+      toast.error(isEn ? 'System error' : 'Lỗi hệ thống');
     } finally {
       setSaving(false);
     }
   };
 
   const handleSeed = async () => {
-    if (!confirm('Khởi tạo lại các mẫu mặc định?')) return;
+    if (!confirm(isEn ? 'Reset default templates?' : 'Khởi tạo lại các mẫu mặc định?')) return;
     try {
       const res = await fetch('/api/admin/settings/emails', { method: 'POST' });
       if (res.ok) {
-        toast.success('Đã khởi tạo');
+        toast.success(isEn ? 'Initialized' : 'Đã khởi tạo');
         fetchTemplates();
       }
     } catch (error) {
       console.error('Error seeding templates:', error);
-      toast.error('Lỗi');
+      toast.error(isEn ? 'Error' : 'Lỗi');
     }
   };
 
@@ -368,9 +372,13 @@ export default function EmailTemplatesPage() {
       <div className="space-y-6">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">Cấu hình Email</h1>
+            <h1 className="text-3xl font-extrabold text-zinc-900 tracking-tight">
+              {isEn ? 'Email Settings' : 'Cấu hình Email'}
+            </h1>
             <p className="text-zinc-500 mt-1">
-              Quản lý cách hệ thống gửi email và nội dung các mẫu email.
+              {isEn
+                ? 'Manage system outgoing mail settings and template content.'
+                : 'Quản lý cách hệ thống gửi email và nội dung các mẫu email.'}
             </p>
           </div>
           <div className="flex bg-zinc-100 p-1 rounded-2xl">
@@ -378,13 +386,13 @@ export default function EmailTemplatesPage() {
               onClick={() => setActiveTab('templates')}
               className={`px-6 py-2 rounded-xl text-sm font-bold transition-all ${activeTab === 'templates' ? 'bg-white text-black shadow-sm' : 'text-zinc-500 hover:text-zinc-700'}`}
             >
-              Mẫu Email
+              {isEn ? 'Email Templates' : 'Mẫu Email'}
             </button>
             <button
               onClick={() => setActiveTab('smtp')}
               className={`px-6 py-2 rounded-xl text-sm font-bold transition-all ${activeTab === 'smtp' ? 'bg-white text-black shadow-sm' : 'text-zinc-500 hover:text-zinc-700'}`}
             >
-              Cấu hình SMTP
+              {isEn ? 'SMTP Settings' : 'Cấu hình SMTP'}
             </button>
           </div>
         </div>
@@ -395,7 +403,7 @@ export default function EmailTemplatesPage() {
             <div className="lg:col-span-1 space-y-2">
               <div className="flex items-center justify-between px-4 py-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest">
-                  <List className="w-3 h-3" /> Danh sách mẫu
+                  <List className="w-3 h-3" /> {isEn ? 'Templates' : 'Danh sách mẫu'}
                 </div>
                 <button
                   onClick={handleSeed}
@@ -405,7 +413,9 @@ export default function EmailTemplatesPage() {
                 </button>
               </div>
               {loading ? (
-                <div className="p-4 text-center text-gray-400">Loading...</div>
+                <div className="p-4 text-center text-gray-400">
+                  {isEn ? 'Loading...' : 'Đang tải...'}
+                </div>
               ) : (
                 templates.map((t) => (
                   <button
@@ -443,7 +453,9 @@ export default function EmailTemplatesPage() {
             <div className="lg:col-span-3 space-y-6">
               {!selectedTemplate ? (
                 <div className="bg-white rounded-3xl p-20 text-center border-2 border-dashed border-gray-100 italic text-gray-400">
-                  Vui lòng chọn một mẫu email để bắt đầu chỉnh sửa.
+                  {isEn
+                    ? 'Please select an email template to begin editing.'
+                    : 'Vui lòng chọn một mẫu email để bắt đầu chỉnh sửa.'}
                 </div>
               ) : (
                 <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
@@ -469,7 +481,7 @@ export default function EmailTemplatesPage() {
                         }`}
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        Trực quan
+                        {isEn ? 'Visual' : 'Trực quan'}
                       </button>
                       <button
                         type="button"
@@ -481,7 +493,7 @@ export default function EmailTemplatesPage() {
                         }`}
                       >
                         <Code className="w-3.5 h-3.5" />
-                        Mã nguồn (HTML)
+                        {isEn ? 'HTML Source' : 'Mã nguồn (HTML)'}
                       </button>
                       <button
                         type="button"
@@ -493,7 +505,7 @@ export default function EmailTemplatesPage() {
                         }`}
                       >
                         <FileJson className="w-3.5 h-3.5" />
-                        Xem thử
+                        {isEn ? 'Preview' : 'Xem thử'}
                       </button>
                     </div>
                     <div className="flex gap-3">
@@ -503,7 +515,13 @@ export default function EmailTemplatesPage() {
                         className="flex items-center gap-2 px-6 py-2 bg-black text-white rounded-xl text-sm font-bold hover:bg-zinc-800 transition-all border border-black disabled:opacity-50 shadow-md shadow-zinc-200"
                       >
                         <Save className="w-4 h-4" />
-                        {saving ? 'Đang lưu...' : 'Lưu mẫu này'}
+                        {saving
+                          ? isEn
+                            ? 'Saving...'
+                            : 'Đang lưu...'
+                          : isEn
+                            ? 'Save Template'
+                            : 'Lưu mẫu này'}
                       </button>
                     </div>
                   </div>
@@ -514,7 +532,9 @@ export default function EmailTemplatesPage() {
                       <Info className="w-5 h-5 text-zinc-400 mt-0.5 flex-shrink-0" />
                       <div>
                         <span className="text-xs font-bold text-zinc-900 uppercase block mb-1">
-                          Các biến khả dụng (Xoay quanh dấu {'{{ }}'})
+                          {isEn
+                            ? 'Available Variables (Encased in {{ }})'
+                            : 'Các biến khả dụng (Xoay quanh dấu {{ }})'}
                         </span>
                         <div className="flex flex-wrap gap-2">
                           {selectedTemplate.variables.split(',').map((v) => (
@@ -536,7 +556,7 @@ export default function EmailTemplatesPage() {
                     <div className="space-y-6">
                       <div>
                         <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
-                          Tiêu đề Email (Subject Line)
+                          {isEn ? 'Email Subject' : 'Tiêu đề Email (Subject Line)'}
                         </label>
                         <input
                           type="text"
@@ -550,7 +570,7 @@ export default function EmailTemplatesPage() {
 
                       <div>
                         <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 px-1">
-                          Nội dung HTML (Body)
+                          {isEn ? 'HTML Content (Body)' : 'Nội dung HTML (Body)'}
                         </label>
                         {editorMode === 'preview' ? (
                           <div
@@ -596,9 +616,13 @@ export default function EmailTemplatesPage() {
                     <Server className="w-6 h-6 text-black" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-bold text-zinc-900">Cấu hình SMTP Server</h3>
+                    <h3 className="text-xl font-bold text-zinc-900">
+                      {isEn ? 'SMTP Server Configuration' : 'Cấu hình SMTP Server'}
+                    </h3>
                     <p className="text-sm text-zinc-500">
-                      Thông tin kết nối để hệ thống gửi email tự động.
+                      {isEn
+                        ? 'Connection details used by the system to send automatic emails.'
+                        : 'Thông tin kết nối để hệ thống gửi email tự động.'}
                     </p>
                   </div>
                 </div>
@@ -608,7 +632,13 @@ export default function EmailTemplatesPage() {
                   className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-2xl font-bold hover:bg-zinc-800 transition-all disabled:opacity-50 shadow-lg shadow-zinc-200"
                 >
                   <Save className="w-5 h-5" />
-                  {saving ? 'Đang lưu...' : 'Lưu cấu hình'}
+                  {saving
+                    ? isEn
+                      ? 'Saving...'
+                      : 'Đang lưu...'
+                    : isEn
+                      ? 'Save Configuration'
+                      : 'Lưu cấu hình'}
                 </button>
               </div>
 
@@ -686,7 +716,7 @@ export default function EmailTemplatesPage() {
 
                 <div className="space-y-2">
                   <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest px-1">
-                    Email gửi đi (Sender Identity)
+                    {isEn ? 'Sender Identity (From Email)' : 'Email gửi đi (Sender Identity)'}
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -701,7 +731,9 @@ export default function EmailTemplatesPage() {
                     />
                   </div>
                   <p className="text-[10px] text-gray-400 mt-2 px-1 italic">
-                    * Lưu ý: Nếu dùng Gmail, SMTP From thường phải khớp với địa chỉ email tài khoản.
+                    {isEn
+                      ? '* Note: If using Gmail, SMTP From usually must match your account email address.'
+                      : '* Lưu ý: Nếu dùng Gmail, SMTP From thường phải khớp với địa chỉ email tài khoản.'}
                   </p>
                 </div>
 
@@ -710,10 +742,21 @@ export default function EmailTemplatesPage() {
                     <Info className="w-5 h-5 text-zinc-600" />
                   </div>
                   <div className="text-sm text-zinc-800 leading-relaxed">
-                    <strong className="block mb-1">Mẹo nhỏ cho Gmail:</strong>
-                    Để gửi mail qua Gmail, bạn cần bật <strong>2FA</strong> và tạo{' '}
-                    <strong>Mật khẩu ứng dụng (App Password)</strong>. Không dùng mật khẩu đăng nhập
-                    chính.
+                    <strong className="block mb-1">
+                      {isEn ? 'Gmail Quick Tip:' : 'Mẹo nhỏ cho Gmail:'}
+                    </strong>
+                    {isEn ? (
+                      <>
+                        To send mail via Gmail, you must enable <strong>2FA</strong> and create an{' '}
+                        <strong>App Password</strong>. Do not use your primary account password.
+                      </>
+                    ) : (
+                      <>
+                        Để gửi mail qua Gmail, bạn cần bật <strong>2FA</strong> và tạo{' '}
+                        <strong>Mật khẩu ứng dụng (App Password)</strong>. Không dùng mật khẩu đăng
+                        nhập chính.
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

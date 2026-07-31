@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
-import { History } from 'lucide-react';
+import { History, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Settings {
@@ -73,6 +73,7 @@ export default function SettingsPage() {
   });
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -89,7 +90,8 @@ export default function SettingsPage() {
 
   const fetchSettings = async () => {
     try {
-      const response = await fetch('/api/admin/settings');
+      setRefreshing(true);
+      const response = await fetch('/api/admin/settings', { cache: 'no-store' });
       const data = await response.json();
 
       if (data.success && Array.isArray(data.data)) {
@@ -152,6 +154,7 @@ export default function SettingsPage() {
       console.error('Error fetching settings:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -234,7 +237,17 @@ export default function SettingsPage() {
         {/* Header */}
         <div className="flex justify-between items-end">
           <div>
-            <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-zinc-900">{t.title}</h1>
+              <button
+                onClick={() => fetchSettings()}
+                disabled={refreshing}
+                className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                Làm mới
+              </button>
+            </div>
             <p className="mt-1 text-sm text-zinc-500">{t.subtitle}</p>
           </div>
           <HasPermission do="view:audit_logs">

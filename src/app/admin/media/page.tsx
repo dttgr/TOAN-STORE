@@ -18,6 +18,7 @@ import { toast } from 'react-hot-toast';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { History } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface MediaItem {
   id: number;
@@ -33,6 +34,9 @@ interface MediaItem {
 }
 
 export default function MediaManagerPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -68,11 +72,14 @@ export default function MediaManagerPage() {
       const params = new URLSearchParams({
         page: page.toString(),
         limit: '24',
+        t: Date.now().toString(),
       });
       if (selectedFolder !== 'all') params.append('folder', selectedFolder);
       if (search) params.append('search', search);
 
-      const response = await fetch(`/api/admin/media?${params}`);
+      const response = await fetch(`/api/admin/media?${params}`, {
+        cache: 'no-store',
+      });
       const data = await response.json();
       if (data.success) {
         setMedia(data.data || []);
@@ -83,7 +90,7 @@ export default function MediaManagerPage() {
       }
     } catch (error) {
       console.error('Error fetching media:', error);
-      toast.error('Lỗi khi tải thư viện ảnh');
+      toast.error(isEn ? 'Error loading media library' : 'Lỗi khi tải thư viện ảnh');
     } finally {
       setLoading(false);
     }
@@ -117,7 +124,11 @@ export default function MediaManagerPage() {
     }
 
     if (successCount > 0) {
-      toast.success(`Đã tải lên ${successCount} ảnh thành công`);
+      toast.success(
+        isEn
+          ? `Successfully uploaded ${successCount} images`
+          : `Đã tải lên ${successCount} ảnh thành công`
+      );
       fetchMedia();
     }
     setUploading(false);
@@ -125,19 +136,24 @@ export default function MediaManagerPage() {
   };
 
   const handleDeleteMedia = async (id: number) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa ảnh này?')) return;
+    if (
+      !confirm(
+        isEn ? 'Are you sure you want to delete this image?' : 'Bạn có chắc chắn muốn xóa ảnh này?'
+      )
+    )
+      return;
 
     try {
       const response = await fetch(`/api/admin/media/${id}`, {
         method: 'DELETE',
       });
       if (response.ok) {
-        toast.success('Đã xóa ảnh');
+        toast.success(isEn ? 'Image deleted' : 'Đã xóa ảnh');
         fetchMedia();
       }
     } catch (error) {
       console.error('Error deleting media:', error);
-      toast.error('Lỗi khi xóa ảnh');
+      toast.error(isEn ? 'Error deleting image' : 'Lỗi khi xóa ảnh');
     }
   };
 
@@ -155,9 +171,13 @@ export default function MediaManagerPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-zinc-900">Thư viện Media</h1>
+            <h1 className="text-2xl font-bold text-zinc-900">
+              {isEn ? 'Media Library' : 'Thư viện Media'}
+            </h1>
             <p className="text-zinc-500 text-sm mt-1">
-              Quản lý tập trung tất cả hình ảnh, logo và tệp tin hệ thống
+              {isEn
+                ? 'Centralized management of all images, logos and system files'
+                : 'Quản lý tập trung tất cả hình ảnh, logo và tệp tin hệ thống'}
             </p>
           </div>
 
@@ -169,7 +189,15 @@ export default function MediaManagerPage() {
                 ) : (
                   <Upload className="w-4 h-4" />
                 )}
-                <span>{uploading ? 'Đang tải lên...' : 'Tải ảnh mới'}</span>
+                <span>
+                  {uploading
+                    ? isEn
+                      ? 'Uploading...'
+                      : 'Đang tải lên...'
+                    : isEn
+                      ? 'Upload image'
+                      : 'Tải ảnh mới'}
+                </span>
                 <input
                   type="file"
                   multiple
@@ -195,7 +223,7 @@ export default function MediaManagerPage() {
           <div className="md:col-span-1 space-y-4">
             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
               <h3 className="font-semibold text-zinc-900 mb-4 flex items-center gap-2">
-                <Folder className="w-4 h-4 text-zinc-500" /> Thư mục
+                <Folder className="w-4 h-4 text-zinc-500" /> {isEn ? 'Folder' : 'Thư mục'}
               </h3>
               <div className="space-y-1">
                 {['all', 'products', 'banners', 'general', 'reviews'].map((folder) => (
@@ -209,21 +237,33 @@ export default function MediaManagerPage() {
                     }`}
                   >
                     {folder === 'all'
-                      ? 'Tất cả media'
+                      ? isEn
+                        ? 'All media'
+                        : 'Tất cả media'
                       : folder === 'products'
-                        ? 'Sản phẩm'
+                        ? isEn
+                          ? 'Products'
+                          : 'Sản phẩm'
                         : folder === 'banners'
-                          ? 'Banner & QC'
+                          ? isEn
+                            ? 'Banners & Ads'
+                            : 'Banner & QC'
                           : folder === 'reviews'
-                            ? 'Đánh giá'
-                            : 'Chung'}
+                            ? isEn
+                              ? 'Reviews'
+                              : 'Đánh giá'
+                            : isEn
+                              ? 'General'
+                              : 'Chung'}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-              <h3 className="font-semibold text-zinc-900 mb-2 text-sm">Tổng dung lượng</h3>
+              <h3 className="font-semibold text-zinc-900 mb-2 text-sm">
+                {isEn ? 'Total Capacity' : 'Tổng dung lượng'}
+              </h3>
               <div className="h-2 bg-gray-100 rounded-full overflow-hidden mb-2">
                 <div
                   className="h-full bg-zinc-500 transition-all duration-500"
@@ -233,7 +273,7 @@ export default function MediaManagerPage() {
                 />
               </div>
               <p className="text-[10px] text-zinc-500">
-                Đã sử dụng {formatFileSize(mediaStats.totalSize)} / 10 GB
+                {isEn ? 'Used' : 'Đã sử dụng'} {formatFileSize(mediaStats.totalSize)} / 10 GB
               </p>
             </div>
           </div>
@@ -245,7 +285,7 @@ export default function MediaManagerPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="text"
-                  placeholder="Tìm tệp tin..."
+                  placeholder={isEn ? 'Search files...' : 'Tìm tệp tin...'}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && fetchMedia()}
@@ -271,12 +311,16 @@ export default function MediaManagerPage() {
             {loading && (!media || media.length === 0) ? (
               <div className="flex flex-col items-center justify-center p-20 bg-white rounded-xl border border-dashed border-zinc-200">
                 <Loader2 className="w-10 h-10 text-zinc-500 animate-spin mb-4" />
-                <p className="text-zinc-500">Đang đồng bộ hóa thư viện...</p>
+                <p className="text-zinc-500">
+                  {isEn ? 'Synchronizing library...' : 'Đang đồng bộ hóa thư viện...'}
+                </p>
               </div>
             ) : !media || media.length === 0 ? (
               <div className="flex flex-col items-center justify-center p-20 bg-white rounded-xl border border-dashed border-zinc-200">
                 <ImageIcon className="w-12 h-12 text-gray-300 mb-4" />
-                <p className="text-zinc-500">Không tìm thấy tệp tin nào</p>
+                <p className="text-zinc-500">
+                  {isEn ? 'No files found' : 'Không tìm thấy tệp tin nào'}
+                </p>
               </div>
             ) : viewMode === 'grid' ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -297,7 +341,7 @@ export default function MediaManagerPage() {
                           <button
                             onClick={() => openLogs(item.id, item.fileName)}
                             className="p-2 bg-white rounded-full text-zinc-700 hover:bg-gray-100"
-                            title="Xem nhật ký"
+                            title={isEn ? 'View logs' : 'Xem nhật ký'}
                           >
                             <History size={16} />
                           </button>
@@ -331,11 +375,13 @@ export default function MediaManagerPage() {
                 <table className="w-full text-left">
                   <thead className="bg-gray-50 text-xs text-zinc-500">
                     <tr>
-                      <th className="px-6 py-3 font-semibold">Tên tệp</th>
-                      <th className="px-6 py-3 font-semibold">Thư mục</th>
-                      <th className="px-6 py-3 font-semibold">Dung lượng</th>
-                      <th className="px-6 py-3 font-semibold">Ngày tạo</th>
-                      <th className="px-6 py-3 text-right">Hành động</th>
+                      <th className="px-6 py-3 font-semibold">{isEn ? 'File name' : 'Tên tệp'}</th>
+                      <th className="px-6 py-3 font-semibold">{isEn ? 'Folder' : 'Thư mục'}</th>
+                      <th className="px-6 py-3 font-semibold">{isEn ? 'Size' : 'Dung lượng'}</th>
+                      <th className="px-6 py-3 font-semibold">
+                        {isEn ? 'Created date' : 'Ngày tạo'}
+                      </th>
+                      <th className="px-6 py-3 text-right">{isEn ? 'Actions' : 'Hành động'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
@@ -373,7 +419,7 @@ export default function MediaManagerPage() {
                               <button
                                 onClick={() => openLogs(item.id, item.fileName)}
                                 className="text-gray-400 hover:text-gray-600 p-2"
-                                title="Xem nhật ký"
+                                title={isEn ? 'View logs' : 'Xem nhật ký'}
                               >
                                 <History size={16} />
                               </button>
@@ -403,17 +449,17 @@ export default function MediaManagerPage() {
                   onClick={() => setPage((p) => p - 1)}
                   className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                 >
-                  Trước
+                  {isEn ? 'Prev' : 'Trước'}
                 </button>
                 <span className="text-sm text-zinc-500 font-medium">
-                  Trang {page} / {totalPages}
+                  {isEn ? 'Page' : 'Trang'} {page} / {totalPages}
                 </span>
                 <button
                   disabled={page === totalPages}
                   onClick={() => setPage((p) => p + 1)}
                   className="px-4 py-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all font-bold disabled:opacity-50 disabled:hover:bg-zinc-50 text-sm"
                 >
-                  Sau
+                  {isEn ? 'Next' : 'Sau'}
                 </button>
               </div>
             )}

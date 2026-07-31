@@ -51,7 +51,7 @@ export default function PersonalInfoTab({
               {formData.avatarUrl ? (
                 <img
                   src={formData.avatarUrl}
-                  alt={t.profile.avatarPreview}
+                  alt={t?.profile?.avatarPreview || 'Avatar'}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -84,7 +84,9 @@ export default function PersonalInfoTab({
 
                   // Validate file size (max 5MB for avatar)
                   if (file.size > 5 * 1024 * 1024) {
-                    toast.error(t.profile.uploadTooLarge);
+                    toast.error(
+                      t?.profile?.uploadTooLarge || 'Kích thước ảnh quá lớn (tối đa 5MB)'
+                    );
                     return;
                   }
 
@@ -102,12 +104,12 @@ export default function PersonalInfoTab({
                     const payload = data.data ?? data;
                     if (data.success && payload?.imageUrl) {
                       setFormData((prev: any) => ({ ...prev, avatarUrl: payload.imageUrl }));
-                      toast.success(t.profile.uploadSuccess);
+                      toast.success(t?.profile?.uploadSuccess || 'Tải ảnh đại diện thành công');
                     } else {
-                      toast.error(data.error || t.profile.uploadFailed);
+                      toast.error(data.error || t?.profile?.uploadFailed || 'Tải ảnh thất bại');
                     }
                   } catch (err) {
-                    toast.error(t.profile.serverError);
+                    toast.error(t?.profile?.serverError || 'Lỗi kết nối máy chủ');
                   } finally {
                     setIsUploading(false);
                   }
@@ -118,7 +120,9 @@ export default function PersonalInfoTab({
 
           <div className="flex-1 text-center md:text-left">
             <div className="flex flex-col md:flex-row items-center gap-2 mb-1">
-              <h3 className="font-bold text-gray-900">{t.common.profile}</h3>
+              <h3 className="font-bold text-gray-900">
+                {t?.common?.profile || 'Thông tin cá nhân'}
+              </h3>
               {user?.membershipTier && (
                 <div
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-black uppercase shadow-sm border ${
@@ -135,21 +139,28 @@ export default function PersonalInfoTab({
                   {user.membershipTier === 'gold' && <Crown className="w-3 h-3" />}
                   {user.membershipTier === 'silver' && <Zap className="w-3 h-3" />}
                   {user.membershipTier === 'bronze' && <Star className="w-3 h-3" />}
-                  {t.profile.memberSuffix === 'Member'
+                  {t?.profile?.memberSuffix === 'Member'
                     ? `${user.membershipTier.charAt(0).toUpperCase() + user.membershipTier.slice(1)} Member`
-                    : `${t.profile.memberSuffix} ${user.membershipTier.charAt(0).toUpperCase() + user.membershipTier.slice(1)}`}
+                    : `${t?.profile?.memberSuffix || 'Thành viên'} ${user.membershipTier.charAt(0).toUpperCase() + user.membershipTier.slice(1)}`}
                 </div>
               )}
             </div>
-            <p className="text-sm text-gray-500 mb-3">{t.common.settings_subtitle}</p>
+            <p className="text-sm text-gray-500 mb-3">
+              {t?.common?.settings_subtitle || 'Quản lý thông tin tài khoản của bạn'}
+            </p>
             {formData.avatarUrl && (
               <button
                 type="button"
-                onClick={() => setFormData((prev: any) => ({ ...prev, avatarUrl: '' }))}
+                onClick={() => {
+                  setFormData((prev: any) => ({ ...prev, avatarUrl: '' }));
+                  toast.success(
+                    'Đã gỡ ảnh! Vui lòng nhấn nút "Lưu thay đổi" ở phía dưới để hoàn tất cập nhật.'
+                  );
+                }}
                 className="text-xs font-semibold text-zinc-600 flex items-center gap-1 hover:underline mx-auto md:mx-0"
               >
                 <X className="w-3 h-3" />
-                {t.profile.removeAvatar}
+                {t?.profile?.removeAvatar || 'Xóa ảnh đại diện'}
               </button>
             )}
           </div>
@@ -193,7 +204,9 @@ export default function PersonalInfoTab({
         <form onSubmit={handleSubmit} className="space-y-6" autoComplete="off">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-2">{t.common.last_name} *</label>
+              <label className="block text-sm font-medium mb-2">
+                {t?.common?.last_name || 'Họ'} *
+              </label>
               <input
                 type="text"
                 name="lastName"
@@ -205,7 +218,9 @@ export default function PersonalInfoTab({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">{t.common.first_name} *</label>
+              <label className="block text-sm font-medium mb-2">
+                {t?.common?.first_name || 'Tên'} *
+              </label>
               <input
                 type="text"
                 name="firstName"
@@ -218,7 +233,9 @@ export default function PersonalInfoTab({
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-2">{t.common.email} *</label>
+            <label className="block text-sm font-medium mb-2">
+              {t?.common?.email || 'Email'} *
+            </label>
             <input
               type="email"
               name="email"
@@ -226,7 +243,9 @@ export default function PersonalInfoTab({
               disabled
               className="w-full border border-gray-300 rounded-lg px-4 py-3 bg-gray-100 cursor-not-allowed"
             />
-            <p className="text-xs text-gray-500 mt-1">{t.profile.email_readonly}</p>
+            <p className="text-xs text-gray-500 mt-1">
+              {t?.profile?.email_readonly || 'Email không thể thay đổi'}
+            </p>
           </div>
           <div>
             <label className="block text-sm font-medium mb-2">{t.common.phone}</label>

@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Eye, GitCompareArrows, Heart, Star } from 'lucide-react';
 import { useWishlist } from '@/contexts/WishlistContext';
@@ -58,6 +59,7 @@ const ProductCard = ({
   reviewCount = 0,
   layout = 'grid',
 }: ProductCardProps) => {
+  const router = useRouter();
   const [quickViewOpen, setQuickViewOpen] = React.useState(false);
   // Use final resolved values with fallbacks
   const finalImageUrl = imageUrl || image_url;
@@ -124,9 +126,15 @@ const ProductCard = ({
     }
   };
 
+  const handleMouseEnter = () => {
+    if (productHref) {
+      router.prefetch(productHref);
+    }
+  };
+
   return (
     <>
-      <Link href={productHref} className="block w-full group">
+      <Link href={productHref} onMouseEnter={handleMouseEnter} className="block w-full group">
         <div
           className={
             isListLayout
@@ -343,12 +351,6 @@ const ProductCard = ({
                     {formatPrice(price)} ₫
                   </span>
                 )}
-              </div>
-
-              <div className="rounded-lg bg-gray-50 dark:bg-zinc-800 p-4 text-sm text-gray-700 dark:text-gray-300">
-                {isOutOfStock
-                  ? 'Sản phẩm đang hết hàng. Bạn có thể mở trang chi tiết để xem các lựa chọn khác.'
-                  : 'Mở trang chi tiết để chọn size, xem tồn kho theo size và thêm vào giỏ hàng.'}
               </div>
 
               <div className="mt-auto flex flex-col gap-3 sm:flex-row">
