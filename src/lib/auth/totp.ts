@@ -1,4 +1,4 @@
-import { generateSecret, generateURI } from 'otplib';
+import { generateSecret, generateURI, totp } from 'otplib';
 import QRCode from 'qrcode';
 
 /**
@@ -59,7 +59,6 @@ export async function generateQRCodeDataURL(uri: string) {
 export function verifyTOTPToken(token: string, secret: string): boolean {
   try {
     // otplib v12+: verify() returns boolean directly
-    const { totp } = require('otplib');
     const isValid: boolean = totp.verify({ token, secret });
     return isValid === true;
   } catch (err) {

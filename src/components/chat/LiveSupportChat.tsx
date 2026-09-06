@@ -43,6 +43,7 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
   const [isListening, setIsListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const recognitionRef = useRef<any>(null);
+  const [csatScore, setCsatScore] = useState<number>(0);
 
   const getChatToken = (id: number | null = chatId) => {
     if (!id || typeof window === 'undefined') return '';
@@ -512,8 +513,6 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
       </div>
     );
   }
-
-  const [csatScore, setCsatScore] = useState<number>(0);
 
   return (
     <div className="flex flex-col h-full">
