@@ -8,6 +8,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useCart } from '@/contexts/CartContext';
 import { Button } from '@/components/ui/Button';
 import { formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
+import { toast } from 'react-hot-toast';
 import { OrderTimeline } from '@/components/orders/OrderTimeline';
 import {
   Printer,
@@ -218,10 +219,14 @@ export default function OrderDetailPage() {
           giftcardDiscount: parseFloat(order.giftcard_discount || 0),
           giftWrapCost: parseFloat(order.gift_wrap_cost || 0),
           finalTotal: parseFloat(order.total || 0),
-          estimatedDelivery: order.estimated_delivery || 'Đang cập nhật',
-          trackingNumber: order.tracking_number || 'Chưa có',
+          estimatedDelivery:
+            order.estimated_delivery || (language === 'en' ? 'Updating' : 'Đang cập nhật'),
+          trackingNumber:
+            order.tracking_number || (language === 'en' ? 'Not available' : 'Chưa có'),
           carrier: order.carrier || null,
-          paymentMethod: order.payment_method || 'Thanh toán khi nhận hàng',
+          paymentMethod:
+            order.payment_method ||
+            (language === 'en' ? 'Cash on Delivery (COD)' : 'Thanh toán khi nhận hàng'),
           paymentStatus: order.payment_status || 'pending',
           shippingAddress: {
             name: order.delivery_name || '',
@@ -333,25 +338,42 @@ export default function OrderDetailPage() {
     navigator.clipboard
       .writeText(url)
       .then(() => {
-        alert('Đã sao chép liên kết đơn hàng vào bộ nhớ tạm!');
+        toast.success(
+          language === 'en'
+            ? 'Order link copied to clipboard!'
+            : 'Đã sao chép liên kết đơn hàng vào bộ nhớ tạm!'
+        );
       })
       .catch(() => {
-        alert('Không thể sao chép liên kết');
+        toast.error(language === 'en' ? 'Could not copy link' : 'Không thể sao chép liên kết');
       });
   };
 
   const handleAddToCalendar = () => {
     if (!orderData) return;
 
-    const title = `Giao hàng TOAN Store - Đơn #${orderData.orderNumber}`;
-    const details = `Đơn hàng của bạn #${orderData.orderNumber} dự kiến giao vào ${orderData.estimatedDelivery}. Tổng tiền: ${formatCurrency(orderData.finalTotal)}`;
+    const title =
+      language === 'en'
+        ? `TOAN Store Delivery - Order #${orderData.orderNumber}`
+        : `Giao hàng TOAN Store - Đơn #${orderData.orderNumber}`;
+    const details =
+      language === 'en'
+        ? `Your order #${orderData.orderNumber} is estimated for delivery on ${orderData.estimatedDelivery}. Total: ${formatCurrency(orderData.finalTotal)}`
+        : `Đơn hàng của bạn #${orderData.orderNumber} dự kiến giao vào ${orderData.estimatedDelivery}. Tổng tiền: ${formatCurrency(orderData.finalTotal)}`;
     const googleCalendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(details)}`;
 
     window.open(googleCalendarUrl, '_blank');
   };
 
   const handleCancelOrder = async () => {
-    if (!confirm('Bạn có chắc chắn muốn hủy đơn hàng này?')) return;
+    if (
+      !confirm(
+        language === 'en'
+          ? 'Are you sure you want to cancel this order?'
+          : 'Bạn có chắc chắn muốn hủy đơn hàng này?'
+      )
+    )
+      return;
 
     try {
       setCancelling(true);
@@ -363,14 +385,19 @@ export default function OrderDetailPage() {
 
       const result = await response.json();
       if (result.success) {
-        alert('Đã hủy đơn hàng thành công');
+        toast.success(
+          language === 'en' ? 'Order cancelled successfully' : 'Đã hủy đơn hàng thành công'
+        );
         window.location.reload();
       } else {
-        alert(result.message || 'Không thể hủy đơn hàng');
+        toast.error(
+          result.message ||
+            (language === 'en' ? 'Failed to cancel order' : 'Không thể hủy đơn hàng')
+        );
       }
     } catch (error) {
       console.error('Lỗi khi hủy đơn hàng:', error);
-      alert('Lỗi khi hủy đơn hàng');
+      toast.error(language === 'en' ? 'Error cancelling order' : 'Lỗi khi hủy đơn hàng');
     } finally {
       setCancelling(false);
     }
@@ -383,20 +410,29 @@ export default function OrderDetailPage() {
       setReordering(true);
 
       const itemsToReorder = orderData.items.map((item) => ({
-        productId: (item as any).product_id || parseInt(item.id), // Fallback if detail API didn't have product_id yet (pushed earlier)
+        productId: (item as any).productId || (item as any).product_id || parseInt(item.id),
         quantity: item.quantity,
         size: item.size,
+        color: item.color,
       }));
 
       const success = await addMultipleToCart(itemsToReorder);
       if (success) {
         router.push('/cart');
       } else {
-        alert('Không thể đặt lại đơn hàng. Có thể sản phẩm đã hết hàng hoặc không còn kinh doanh.');
+        toast.error(
+          language === 'en'
+            ? 'Unable to reorder. Items may be out of stock.'
+            : 'Không thể đặt lại đơn hàng. Có thể sản phẩm đã hết hàng hoặc không còn kinh doanh.'
+        );
       }
     } catch (error) {
       console.error('Lỗi khi Reorder:', error);
-      alert('Có lỗi xảy ra khi đặt lại đơn hàng');
+      toast.error(
+        language === 'en'
+          ? 'An error occurred while reordering'
+          : 'Có lỗi xảy ra khi đặt lại đơn hàng'
+      );
     } finally {
       setReordering(false);
     }
@@ -407,7 +443,9 @@ export default function OrderDetailPage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black mx-auto mb-4"></div>
-          <p className="text-gray-600">Đang tải thông tin đơn hàng...</p>
+          <p className="text-gray-600">
+            {language === 'en' ? 'Loading order details...' : 'Đang tải thông tin đơn hàng...'}
+          </p>
         </div>
       </div>
     );
@@ -417,10 +455,18 @@ export default function OrderDetailPage() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-2xl font-bold mb-4">Không tìm thấy đơn hàng</h2>
-          <p className="text-gray-600 mb-6">Đơn hàng với mã số {orderNumber} không tồn tại.</p>
+          <h2 className="text-2xl font-bold mb-4">
+            {language === 'en' ? 'Order Not Found' : 'Không tìm thấy đơn hàng'}
+          </h2>
+          <p className="text-gray-600 mb-6">
+            {language === 'en'
+              ? `Order #${orderNumber} does not exist.`
+              : `Đơn hàng với mã số ${orderNumber} không tồn tại.`}
+          </p>
           <Link href="/orders">
-            <Button className="rounded-full">Xem tất cả đơn hàng</Button>
+            <Button className="rounded-full">
+              {language === 'en' ? 'View All Orders' : 'Xem tất cả đơn hàng'}
+            </Button>
           </Link>
         </div>
       </div>
@@ -528,9 +574,11 @@ export default function OrderDetailPage() {
                             <p>
                               {t.cart.size || 'Size'}: {item.size}
                             </p>
-                            <p>
-                              {t.common.color || 'Color'}: {item.color}
-                            </p>
+                            {item.color && (
+                              <p>
+                                {t.common.color || 'Color'}: {item.color}
+                              </p>
+                            )}
                             <p>
                               {t.cart.quantity || 'Quantity'}: {item.quantity}
                             </p>
@@ -661,7 +709,9 @@ export default function OrderDetailPage() {
               </div>
 
               <div className="bg-white rounded-lg shadow-sm border p-6">
-                <h2 className="text-xl font-helvetica-medium mb-4">Phương thức thanh toán</h2>
+                <h2 className="text-xl font-helvetica-medium mb-4">
+                  {language === 'en' ? 'Payment Method' : 'Phương thức thanh toán'}
+                </h2>
                 <p className="text-gray-700">
                   {orderData.paymentMethod === 'cod'
                     ? t.checkout.cod

@@ -126,7 +126,7 @@ async function getHandler(
         quantity: orderItems.quantity,
         total_price: orderItems.totalPrice,
         size: orderItems.size,
-        color: sql<string>`(SELECT ${productColors.colorName} FROM ${productColors} AS pc JOIN ${productVariants} AS pv ON pc.${productColors.id} = pv.${productVariants.colorId} WHERE pv.${productVariants.id} = ${orderItems.productVariantId} LIMIT 1)`,
+        color: sql<string>`COALESCE(${orderItems.color}, (SELECT pc.color_name FROM product_colors pc JOIN product_variants pv ON pc.id = pv.color_id WHERE pv.id = ${orderItems.productVariantId} LIMIT 1))`,
         imageUrl: sql<string>`(SELECT url FROM ${productImages} WHERE product_id = ${orderItems.productId} AND is_main = 1 LIMIT 1)`,
       })
       .from(orderItems)

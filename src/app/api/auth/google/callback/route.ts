@@ -44,6 +44,9 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const defaultCallback = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/auth/google/callback`;
+    const redirectUri = process.env.GOOGLE_CALLBACK_URL || defaultCallback;
+
     // 1. Exchange code for access token
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
@@ -52,7 +55,7 @@ export async function GET(req: NextRequest) {
         code,
         client_id: process.env.GOOGLE_CLIENT_ID || '',
         client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
-        redirect_uri: process.env.GOOGLE_CALLBACK_URL || '',
+        redirect_uri: redirectUri,
         grant_type: 'authorization_code',
       }),
     });

@@ -106,9 +106,14 @@ export function LiveVisitorsCard() {
               <Monitor className="w-3.5 h-3.5" />
               Trạng thái kết nối
             </p>
-            <p className="text-sm font-semibold text-zinc-500">
-              {isLive ? 'Đang theo dõi realtime qua SSE' : 'Đang kết nối...'}
-            </p>
+            {isLive ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 text-xs font-bold shadow-2xs mt-1">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                <span>Đang theo dõi Realtime qua SSE</span>
+              </span>
+            ) : (
+              <span className="text-sm font-semibold text-zinc-400">Đang kết nối...</span>
+            )}
           </div>
         )}
       </div>

@@ -26,6 +26,9 @@ import {
   FileJson,
   Code,
   EyeOff,
+  Send,
+  CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import DOMPurify from 'isomorphic-dompurify';
@@ -259,6 +262,10 @@ export default function EmailTemplatesPage() {
     smtp_pass: '',
     smtp_from: '',
   });
+  const [smtpSource, setSmtpSource] = useState<'database' | 'environment' | ''>('');
+  const [hasPassword, setHasPassword] = useState(false);
+  const [testEmail, setTestEmail] = useState('');
+  const [testingSmtp, setTestingSmtp] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editorMode, setEditorMode] = useState<'visual' | 'code' | 'preview'>('visual');
@@ -287,16 +294,19 @@ export default function EmailTemplatesPage() {
 
   const fetchSmtpSettings = async () => {
     try {
-      const res = await fetch('/api/admin/settings');
+      const res = await fetch('/api/admin/settings/smtp');
       const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        const settingsObj: any = {};
-        data.data.forEach((item: any) => {
-          if (item.key.startsWith('smtp_')) {
-            settingsObj[item.key] = item.value;
-          }
+      if (data.success && data.data) {
+        const item = data.data;
+        setSmtpSettings({
+          smtp_host: item.smtp_host || '',
+          smtp_port: String(item.smtp_port || '587'),
+          smtp_user: item.smtp_user || '',
+          smtp_pass: item.has_password ? '••••••••••••' : '',
+          smtp_from: item.smtp_from || '',
         });
-        setSmtpSettings((prev) => ({ ...prev, ...settingsObj }));
+        setSmtpSource(item.source || 'environment');
+        setHasPassword(Boolean(item.has_password));
       }
     } catch (error) {
       console.error('Error fetching SMTP settings:', error);
@@ -306,14 +316,15 @@ export default function EmailTemplatesPage() {
   const handleSaveSmtp = async () => {
     setSaving(true);
     try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
+      const res = await fetch('/api/admin/settings/smtp', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(smtpSettings),
       });
       const data = await res.json();
       if (data.success) {
         toast.success(isEn ? 'SMTP settings updated successfully' : 'Đã cập nhật cấu hình SMTP');
+        await fetchSmtpSettings();
       } else {
         toast.error(data.message || (isEn ? 'Save failed' : 'Lỗi khi lưu'));
       }
@@ -322,6 +333,43 @@ export default function EmailTemplatesPage() {
       toast.error(isEn ? 'System error' : 'Lỗi hệ thống');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestSmtp = async () => {
+    if (!testEmail || !testEmail.includes('@')) {
+      toast.error(
+        isEn
+          ? 'Please enter a valid recipient email address'
+          : 'Vui lòng nhập địa chỉ email nhận thư thử nghiệm'
+      );
+      return;
+    }
+
+    setTestingSmtp(true);
+    try {
+      const res = await fetch('/api/admin/settings/smtp/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          toEmail: testEmail,
+          ...smtpSettings,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(
+          data.message ||
+            (isEn ? 'Test email sent successfully!' : 'Đã gửi email thử nghiệm thành công!')
+        );
+      } else {
+        toast.error(data.message || (isEn ? 'Test email failed' : 'Gửi email thử nghiệm thất bại'));
+      }
+    } catch (error) {
+      console.error('Error testing SMTP:', error);
+      toast.error(isEn ? 'Network error when testing SMTP' : 'Lỗi kết nối khi gửi thử nghiệm');
+    } finally {
+      setTestingSmtp(false);
     }
   };
 
@@ -378,7 +426,7 @@ export default function EmailTemplatesPage() {
             <p className="text-zinc-500 mt-1">
               {isEn
                 ? 'Manage system outgoing mail settings and template content.'
-                : 'Quản lý cách hệ thống gửi email và nội dung các mẫu email.'}
+                : 'Quản lý cấu hình máy chủ gửi mail SMTP và nội dung các mẫu email tự động.'}
             </p>
           </div>
           <div className="flex bg-zinc-100 p-1 rounded-2xl">
@@ -608,38 +656,62 @@ export default function EmailTemplatesPage() {
           </div>
         ) : (
           /* SMTP Configuration Form */
-          <div className="max-w-4xl mx-auto">
+          <div className="max-w-4xl mx-auto space-y-8">
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="p-8 border-b border-gray-50 bg-zinc-50/30 flex items-center justify-between">
+              <div className="p-8 border-b border-gray-50 bg-zinc-50/30 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="p-3 bg-white rounded-2xl shadow-sm">
                     <Server className="w-6 h-6 text-black" />
                   </div>
                   <div>
-                    <h3 className="text-xl font-bold text-zinc-900">
-                      {isEn ? 'SMTP Server Configuration' : 'Cấu hình SMTP Server'}
-                    </h3>
-                    <p className="text-sm text-zinc-500">
+                    <div className="flex items-center gap-3">
+                      <h3 className="text-xl font-bold text-zinc-900">
+                        {isEn ? 'SMTP Server Configuration' : 'Cấu hình SMTP Server'}
+                      </h3>
+                      {smtpSource === 'environment' && (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          {isEn ? 'Active (.env)' : 'Đang chạy từ Môi trường (.env)'}
+                        </span>
+                      )}
+                      {smtpSource === 'database' && (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          {isEn ? 'Custom (Database)' : 'Tùy chỉnh (Database)'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-zinc-500 mt-0.5">
                       {isEn
                         ? 'Connection details used by the system to send automatic emails.'
                         : 'Thông tin kết nối để hệ thống gửi email tự động.'}
                     </p>
                   </div>
                 </div>
-                <button
-                  onClick={handleSaveSmtp}
-                  disabled={saving}
-                  className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-2xl font-bold hover:bg-zinc-800 transition-all disabled:opacity-50 shadow-lg shadow-zinc-200"
-                >
-                  <Save className="w-5 h-5" />
-                  {saving
-                    ? isEn
-                      ? 'Saving...'
-                      : 'Đang lưu...'
-                    : isEn
-                      ? 'Save Configuration'
-                      : 'Lưu cấu hình'}
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={fetchSmtpSettings}
+                    title="Tải lại cấu hình"
+                    className="p-3 bg-white border border-gray-200 text-zinc-700 hover:bg-zinc-100 rounded-2xl transition-all shadow-sm"
+                  >
+                    <RefreshCw className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={handleSaveSmtp}
+                    disabled={saving}
+                    className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-2xl font-bold hover:bg-zinc-800 transition-all disabled:opacity-50 shadow-lg shadow-zinc-200"
+                  >
+                    <Save className="w-5 h-5" />
+                    {saving
+                      ? isEn
+                        ? 'Saving...'
+                        : 'Đang lưu...'
+                      : isEn
+                        ? 'Save Configuration'
+                        : 'Lưu cấu hình'}
+                  </button>
+                </div>
               </div>
 
               <div className="p-10 space-y-8">
@@ -696,9 +768,16 @@ export default function EmailTemplatesPage() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest px-1">
-                      SMTP Password
-                    </label>
+                    <div className="flex items-center justify-between px-1">
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest">
+                        SMTP Password
+                      </label>
+                      {hasPassword && (
+                        <span className="text-[11px] text-emerald-600 font-semibold">
+                          {isEn ? 'Password configured' : 'Đã có mật khẩu'}
+                        </span>
+                      )}
+                    </div>
                     <div className="relative">
                       <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                       <input
@@ -759,6 +838,56 @@ export default function EmailTemplatesPage() {
                     )}
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Test Connection Card */}
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+              <div className="p-8 border-b border-gray-50 bg-zinc-50/30 flex items-center gap-4">
+                <div className="p-3 bg-white rounded-2xl shadow-sm">
+                  <Send className="w-6 h-6 text-black" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-zinc-900">
+                    {isEn ? 'Test SMTP Connection' : 'Gửi Email Thử Nghiệm Kết Nối'}
+                  </h3>
+                  <p className="text-sm text-zinc-500">
+                    {isEn
+                      ? 'Send a real test email to verify your SMTP configuration before going live.'
+                      : 'Gửi thử một email thực tế đến hòm thư của bạn để kiểm tra tính hợp lệ của cấu hình.'}
+                  </p>
+                </div>
+              </div>
+              <div className="p-10 flex flex-col md:flex-row items-center gap-4">
+                <div className="relative flex-1 w-full">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input
+                    type="email"
+                    placeholder={
+                      isEn
+                        ? 'Enter recipient email (e.g. admin@gmail.com)'
+                        : 'Nhập email nhận thư (ví dụ: admin@gmail.com)'
+                    }
+                    value={testEmail}
+                    onChange={(e) => setTestEmail(e.target.value)}
+                    className="w-full pl-12 pr-5 py-4 bg-zinc-50 border border-gray-100 rounded-2xl focus:bg-white focus:ring-2 focus:ring-black outline-none transition-all font-medium text-sm"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleTestSmtp}
+                  disabled={testingSmtp || !testEmail}
+                  className="w-full md:w-auto px-8 py-4 bg-zinc-900 text-white rounded-2xl font-bold hover:bg-black transition-all disabled:opacity-50 flex items-center justify-center gap-2 whitespace-nowrap shadow-md shadow-zinc-200"
+                >
+                  <Send className="w-4 h-4" />
+                  {testingSmtp
+                    ? isEn
+                      ? 'Sending test email...'
+                      : 'Đang gửi thử nghiệm...'
+                    : isEn
+                      ? 'Send Test Email'
+                      : 'Gửi Email Thử Nghiệm'}
+                </button>
               </div>
             </div>
           </div>

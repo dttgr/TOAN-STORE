@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { jobPositions, jobApplications } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { eq, desc, count, sql, inArray } from 'drizzle-orm';
 
@@ -28,10 +28,10 @@ async function ensureTablesExist() {
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS \`job_applications\` (
         \`id\` INT AUTO_INCREMENT PRIMARY KEY,
-        \`job_id\` INT,
+        \`job_id\` INT NOT NULL,
         \`full_name\` VARCHAR(255) NOT NULL,
         \`email\` VARCHAR(255) NOT NULL,
-        \`phone\` VARCHAR(50),
+        \`phone\` VARCHAR(50) NOT NULL,
         \`resume_url\` TEXT,
         \`cover_letter\` TEXT,
         \`status\` ENUM('pending', 'reviewed', 'interviewed', 'accepted', 'rejected') NOT NULL DEFAULT 'pending',
@@ -45,9 +45,9 @@ async function ensureTablesExist() {
 
 export async function GET(req: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission(['read:settings', 'manage:careers', 'read:careers']);
     if (!admin) {
-      return ResponseWrapper.unauthorized('Bạn không có quyền truy cập');
+      return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
     }
 
     await ensureTablesExist();
@@ -106,9 +106,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission(['write:settings', 'manage:careers', 'write:careers']);
     if (!admin) {
-      return ResponseWrapper.unauthorized('Bạn không có quyền truy cập');
+      return ResponseWrapper.forbidden('Bạn không có quyền thực hiện thao tác này');
     }
 
     await ensureTablesExist();
@@ -149,9 +149,9 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission(['write:settings', 'manage:careers', 'write:careers']);
     if (!admin) {
-      return ResponseWrapper.unauthorized('Bạn không có quyền truy cập');
+      return ResponseWrapper.forbidden('Bạn không có quyền thực hiện thao tác này');
     }
 
     await ensureTablesExist();
@@ -194,9 +194,9 @@ export async function PUT(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission(['write:settings', 'manage:careers', 'write:careers']);
     if (!admin) {
-      return ResponseWrapper.unauthorized('Bạn không có quyền truy cập');
+      return ResponseWrapper.forbidden('Bạn không có quyền thực hiện thao tác này');
     }
 
     await ensureTablesExist();
@@ -232,9 +232,9 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission(['write:settings', 'manage:careers', 'write:careers']);
     if (!admin) {
-      return ResponseWrapper.unauthorized('Bạn không có quyền truy cập');
+      return ResponseWrapper.forbidden('Bạn không có quyền thực hiện thao tác này');
     }
 
     await ensureTablesExist();

@@ -125,7 +125,10 @@ export async function DELETE(req: NextRequest) {
     const id = searchParams.get('id');
     if (!id) return ResponseWrapper.error('ID là bắt buộc', 400);
 
-    await db.delete(suppliers).where(eq(suppliers.id, Number(id)));
+    await db
+      .update(suppliers)
+      .set({ deletedAt: new Date(), status: 'inactive' })
+      .where(eq(suppliers.id, Number(id)));
 
     await logAdminAction(
       auth.userId,

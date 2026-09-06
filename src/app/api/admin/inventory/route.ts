@@ -110,17 +110,40 @@ export async function POST(request: Request) {
 
     // Direct adjustment by Inventory ID
     if (mode === 'adjust' && inventory_id) {
-      await db
-        .update(inventorySchema)
-        .set({ quantity: sql`${inventorySchema.quantity} + ${quantity || 0}` })
-        .where(eq(inventorySchema.id, inventory_id));
+      await db.transaction(async (tx) => {
+        const [currentInv] = await tx
+          .select({
+            id: inventorySchema.id,
+            quantity: inventorySchema.quantity,
+            reserved: inventorySchema.reserved,
+          })
+          .from(inventorySchema)
+          .where(eq(inventorySchema.id, inventory_id))
+          .for('update');
 
-      await db.insert(inventoryLogs).values({
-        inventoryId: inventory_id,
-        adminId: adminId as any,
-        quantityChange: quantity || 0,
-        reason: reason || 'adjustment',
-        notes: notes || null,
+        if (!currentInv) {
+          throw new Error('Inventory record not found');
+        }
+
+        const newQuantity = (currentInv.quantity || 0) + (quantity || 0);
+        if (newQuantity < (currentInv.reserved || 0)) {
+          throw new Error(
+            `Số lượng tồn kho mới (${newQuantity}) không thể nhỏ hơn lượng hàng đang giữ (${currentInv.reserved || 0})`
+          );
+        }
+
+        await tx
+          .update(inventorySchema)
+          .set({ quantity: newQuantity })
+          .where(eq(inventorySchema.id, inventory_id));
+
+        await tx.insert(inventoryLogs).values({
+          inventoryId: inventory_id,
+          adminId: adminId as any,
+          quantityChange: quantity || 0,
+          reason: reason || 'adjustment',
+          notes: notes || null,
+        });
       });
 
       // Lookup product info cho audit log + cache invalidation

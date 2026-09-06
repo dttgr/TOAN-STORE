@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/lib/auth/auth';
 import { getMedia, addMedia, deleteMedia, getMediaStats } from '@/lib/db/repositories/media';
 import { uploadImage } from '@/lib/images/cloudinary';
+import { uploadToR2 } from '@/lib/images/r2';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
@@ -91,29 +92,59 @@ export async function POST(req: NextRequest) {
       return ResponseWrapper.error('Định dạng tệp tin không được hỗ trợ', 400);
     }
 
-    // 1. Upload to Cloudinary
+    // 1. Upload to Storage Provider (Cloudflare R2 or Cloudinary)
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    const base64Image = `data:${file.type};base64,${buffer.toString('base64')}`;
 
-    // Cloudinary automatically handles compression and format optimization
-    const cloudinaryResponse = await uploadImage(base64Image, `toan-store/${folderName}`);
+    const provider = (
+      process.env.MEDIA_PROVIDER ||
+      process.env.NEXT_PUBLIC_IMAGE_PROVIDER ||
+      'cloudinary'
+    ).toLowerCase();
+    let fileUrl = '';
+    let imageWidth = 0;
+    let imageHeight = 0;
+
+    if (provider === 'r2' || provider === 'cloudflare' || provider === 'cloudflare_r2') {
+      try {
+        const r2Result = await uploadToR2({
+          fileBuffer: buffer,
+          fileName: file.name,
+          mimeType: file.type,
+          folder: folderName,
+        });
+        fileUrl = r2Result.url;
+      } catch {
+        // Silent fallback to Cloudinary if R2 is unavailable
+        const base64Image = `data:${file.type};base64,${buffer.toString('base64')}`;
+        const cloudinaryResponse = await uploadImage(base64Image, `toan-store/${folderName}`);
+        fileUrl = cloudinaryResponse.secure_url;
+        imageWidth = cloudinaryResponse.width;
+        imageHeight = cloudinaryResponse.height;
+      }
+    } else {
+      const base64Image = `data:${file.type};base64,${buffer.toString('base64')}`;
+      const cloudinaryResponse = await uploadImage(base64Image, `toan-store/${folderName}`);
+      fileUrl = cloudinaryResponse.secure_url;
+      imageWidth = cloudinaryResponse.width;
+      imageHeight = cloudinaryResponse.height;
+    }
 
     // 2. Save to Media table
     const mediaId = await addMedia({
       fileName: file.name,
-      filePath: cloudinaryResponse.secure_url,
+      filePath: fileUrl,
       fileSize: file.size,
       mimeType: file.type,
-      width: cloudinaryResponse.width,
-      height: cloudinaryResponse.height,
+      width: imageWidth,
+      height: imageHeight,
       folder: folderName,
       altText: file.name.split('.')[0],
     });
 
     const result = {
       id: mediaId,
-      url: cloudinaryResponse.secure_url,
+      url: fileUrl,
       fileName: file.name,
     };
 

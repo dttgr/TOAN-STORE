@@ -1,7 +1,6 @@
 'use client';
 import { useEffect } from 'react';
 
-// import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -140,10 +139,13 @@ const Header = () => {
                     {/* Avatar Image or Fallback */}
                     <div className="w-6 h-6 rounded-full overflow-hidden bg-gray-200 flex items-center justify-center border border-gray-300 group-hover:border-black transition-colors">
                       {user?.avatarUrl ? (
-                        <img
+                        <Image
                           src={user.avatarUrl}
                           alt="Avatar"
+                          width={24}
+                          height={24}
                           className="w-full h-full object-cover"
+                          unoptimized
                         />
                       ) : (
                         <User className="w-3.5 h-3.5 text-gray-500" />
@@ -223,10 +225,13 @@ const Header = () => {
             <div>
               <Link href="/">
                 {siteSettings?.logo_url ? (
-                  <img
+                  <Image
                     src={siteSettings.logo_url}
                     alt={siteSettings?.store_name || 'Logo'}
+                    width={180}
+                    height={48}
                     className="h-12 w-auto object-contain"
+                    unoptimized
                   />
                 ) : (
                   <Image
@@ -306,7 +311,7 @@ const Header = () => {
                 <Link
                   href={wishlistHref}
                   prefetch={isAuthenticated}
-                  className="hidden md:relative md:block p-2 hover:bg-gray-100 rounded-lg transition-colors group text-black"
+                  className="relative hidden md:block p-2 hover:bg-gray-100 rounded-lg transition-colors group text-black"
                   aria-label={t.common.wishlist}
                 >
                   <Heart

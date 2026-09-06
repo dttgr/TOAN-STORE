@@ -13,7 +13,7 @@ interface LanguageContextType {
 }
 
 // Khởi tạo Context
-const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
+export const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 /**
  * LanguageProvider: Bao bọc ứng dụng để cung cấp hệ thống Đa Ngôn Ngữ (i18n).
@@ -55,7 +55,7 @@ export function LanguageProvider({ children, defaultLanguage = 'vi' }: LanguageP
     }
   };
 
-  const t = dictionary[language];
+  const t = dictionary[language] || dictionary[defaultLanguage] || dictionary.vi;
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t }}>

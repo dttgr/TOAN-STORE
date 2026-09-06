@@ -28,24 +28,28 @@ export async function GET() {
       .from(roles)
       .orderBy(asc(roles.name));
 
-    // Lấy thông tin chi tiết quyền cho từng role
-    const rolesWithPermissions = await Promise.all(
-      allRoles.map(async (role) => {
-        const assignedPermissions = await db
-          .select({
-            id: permissions.id,
-            name: permissions.name,
-          })
-          .from(rolePermissions)
-          .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
-          .where(eq(rolePermissions.roleId, role.id));
-
-        return {
-          ...role,
-          permissions: assignedPermissions,
-        };
+    // Lấy thông tin chi tiết quyền cho tất cả các role trong 1 câu query duy nhất (Giải quyết N+1 query)
+    const allAssignedPermissions = await db
+      .select({
+        roleId: rolePermissions.roleId,
+        id: permissions.id,
+        name: permissions.name,
       })
-    );
+      .from(rolePermissions)
+      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id));
+
+    const permissionsMap = new Map<number, { id: number; name: string }[]>();
+    for (const p of allAssignedPermissions) {
+      if (!permissionsMap.has(p.roleId)) {
+        permissionsMap.set(p.roleId, []);
+      }
+      permissionsMap.get(p.roleId)!.push({ id: p.id, name: p.name });
+    }
+
+    const rolesWithPermissions = allRoles.map((role) => ({
+      ...role,
+      permissions: permissionsMap.get(role.id) || [],
+    }));
 
     return ResponseWrapper.success(rolesWithPermissions);
   } catch (error) {

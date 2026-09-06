@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { flashSales as flashSalesTable, flashSaleItems, products } from '@/lib/db/schema';
-import { eq, and, isNull } from 'drizzle-orm';
+import { eq, and, isNull, ne, lt, gt } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { invalidateCache } from '@/lib/redis/cache';
@@ -94,6 +94,58 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     if (Object.keys(setValues).length === 0) {
       return NextResponse.json({ success: false, message: 'No fields to update' }, { status: 400 });
+    }
+
+    // BIZ-03: Kiểm tra chương trình tồn tại và chống overlap thời gian
+    const [existing] = await db
+      .select()
+      .from(flashSalesTable)
+      .where(and(eq(flashSalesTable.id, id), isNull(flashSalesTable.deletedAt)))
+      .limit(1);
+
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, message: 'Flash sale not found' },
+        { status: 404 }
+      );
+    }
+
+    const effectiveStart = setValues.startTime || existing.startTime;
+    const effectiveEnd = setValues.endTime || existing.endTime;
+    const effectiveIsActive =
+      setValues.isActive !== undefined ? setValues.isActive : existing.isActive;
+
+    if (effectiveStart && effectiveEnd && effectiveStart >= effectiveEnd) {
+      return NextResponse.json(
+        { success: false, message: 'Thời gian kết thúc phải sau thời gian bắt đầu' },
+        { status: 400 }
+      );
+    }
+
+    if (effectiveIsActive === 1 && effectiveStart && effectiveEnd) {
+      const [overlap] = await db
+        .select({ id: flashSalesTable.id, name: flashSalesTable.name })
+        .from(flashSalesTable)
+        .where(
+          and(
+            isNull(flashSalesTable.deletedAt),
+            eq(flashSalesTable.isActive, 1),
+            ne(flashSalesTable.id, id),
+            lt(flashSalesTable.startTime, effectiveEnd),
+            gt(flashSalesTable.endTime, effectiveStart)
+          )
+        )
+        .limit(1);
+
+      if (overlap) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `Thời gian Flash Sale bị trùng với chương trình: "${overlap.name}" (ID: ${overlap.id}). Vui lòng điều chỉnh lại thời gian.`,
+          },
+          { status: 409 }
+        );
+      }
     }
 
     setValues.updatedAt = new Date();

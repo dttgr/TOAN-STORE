@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useModal } from '@/contexts/ModalContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useRouter } from 'next/navigation';
 import { ShoppingCart } from 'lucide-react';
 
@@ -32,13 +33,17 @@ export default function AddToCartButton({
   const { addToCart } = useCart();
   const { user } = useAuth();
   const { showAlert } = useModal();
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const router = useRouter();
 
   const handleAddToCart = async () => {
     if (!user) {
       showAlert({
-        title: 'Xác nhận thông tin',
-        message: 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.',
+        title: isEn ? 'Sign In Required' : 'Xác nhận thông tin',
+        message: isEn
+          ? 'Please sign in to add products to your cart.'
+          : 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.',
         type: 'auth',
         onConfirm: () => router.push('/sign-in'),
       });
@@ -50,7 +55,7 @@ export default function AddToCartButton({
     setLoading(false);
 
     if (success) {
-      toast.success('Đã thêm sản phẩm vào giỏ hàng!');
+      toast.success(isEn ? 'Added product to cart!' : 'Đã thêm sản phẩm vào giỏ hàng!');
     }
   };
 

@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
-import { productImages } from '@/lib/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { productImages, productColors } from '@/lib/db/schema';
+import { eq } from 'drizzle-orm';
 import { getProductById, getProductSizes, getProductBySlug } from '@/lib/db/repositories/product';
 import { getCache, setCache } from '@/lib/redis/cache';
 import {
@@ -14,7 +14,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 /**
  * API Lấy chi tiết thông tin sản phẩm dành cho trang Product Detail Page (PDP).
  * Chức năng:
- * - Tổng hợp dữ liệu từ nhiều bảng: Sản phẩm, Size (Kho), Ảnh và Thuộc tính (Attributes).
+ * - Tổng hợp dữ liệu từ nhiều bảng: Sản phẩm, Size (Kho), Ảnh, Màu sắc (Colors) và Thuộc tính (Attributes).
  * - Tính toán trạng thái In-Stock và các size khả dụng thực tế.
  * - Caching: Lưu kết quả vào Redis trong 1 giờ để tối ưu tốc độ tải trang.
  */
@@ -22,13 +22,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { slug } = await params;
 
-    // Attempt to get from cache (v2 to bypass old stale data with duplicates)
     const cacheKey = `product:v3:detail:slug:${slug}`;
     const cachedData = await getCache<any>(cacheKey);
     if (cachedData) {
-      // If the cache contains the full ResponseWrapper structure, we can return it directly.
-      // However, to be safe and ensure the structure is always consistent, we re-wrap.
-      // Assuming cachedData is { success, data, ... }
       return ResponseWrapper.success(cachedData.data, undefined, 200, cachedData.pagination);
     }
     const isNumericId = /^\d+$/.test(slug);
@@ -48,13 +44,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     // Get product details from database
     const { getProductAttributes } = await import('@/lib/db/repositories/attribute');
-    const [sizes, images, attributes, activeDiscounts, flashItems] = await Promise.all([
+    const [sizes, images, colors, attributes, activeDiscounts, flashItems] = await Promise.all([
       getProductSizes(productId),
       db
         .select()
         .from(productImages)
         .where(eq(productImages.productId, productId))
         .orderBy(productImages.position),
+      db
+        .select()
+        .from(productColors)
+        .where(eq(productColors.productId, productId))
+        .orderBy(productColors.position),
       getProductAttributes(productId),
       getActiveBulkDiscounts(),
       getActiveFlashSaleItems(),
@@ -85,29 +86,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         sku: s.sku,
       })),
       images: images,
+      colors: colors || [],
       attributes: attributes,
       imageUrl: images.find((img: any) => img.isMain)?.url || images[0]?.url || '/placeholder.png',
       availableSizes: availableSizes.map((s: any) => s.size),
       inStock: availableSizes.length > 0,
     };
 
-    const response = ResponseWrapper.success(formattedData);
-
-    // We need to extract the raw body for caching to avoid caching the NextResponse object itself
-    // Actually, the cache currently stores the 'response' object as JSON.
-    // To match current caching logic, we cache what would be in the .json() call.
     const cacheValue = {
       success: true,
       data: formattedData,
-      timestamp: new Date().toISOString(),
     };
 
-    // Save to cache for 1 hour
     await setCache(cacheKey, cacheValue, 3600);
 
-    return response;
-  } catch (error) {
-    console.error('Error fetching product:', error);
-    return ResponseWrapper.serverError('Internal server error', error);
+    return ResponseWrapper.success(formattedData);
+  } catch (error: any) {
+    console.error('Error fetching product detail:', error);
+    return ResponseWrapper.serverError('Internal Server Error', error);
   }
 }

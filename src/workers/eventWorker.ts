@@ -1,6 +1,7 @@
 import { Worker, Job } from 'bullmq';
 import redisConfiguration from '@/lib/redis/redis';
 import { AppEvent } from '@/lib/events/eventBus';
+import { decrypt } from '@/lib/security/encryption';
 
 export interface OrderCreatedPayload {
   email: string;
@@ -133,13 +134,14 @@ async function handleOrderCreated(payload: any) {
         address: dbOrder.delivery_address || '',
         city: dbOrder.delivery_city || '',
         district: dbOrder.delivery_district || '',
-        ward: '',
+        ward: dbOrder.delivery_ward || '',
       },
       items: dbOrder.items.map((item: any) => ({
         productName: item.product_name,
         quantity: item.quantity,
         price: item.unit_price,
         size: item.size || undefined,
+        color: item.color || undefined,
       })),
     };
   }
@@ -153,6 +155,10 @@ async function handleOrderCreated(payload: any) {
   const addr = shippingAddress && typeof shippingAddress === 'object' ? shippingAddress : {};
 
   // Convert to OrderDetails format expected by the template
+  const rawAddr = addr.address || addr.addressLine || '';
+  const streetDec = rawAddr ? decrypt(rawAddr) : '';
+  const phoneDec = addr.phone ? decrypt(addr.phone) : '';
+
   const details = {
     orderNumber,
     customerName,
@@ -162,28 +168,60 @@ async function handleOrderCreated(payload: any) {
       quantity: item.quantity,
       price: Number(item.price),
       size: item.size || undefined,
+      color: item.color || undefined,
     })),
     subtotal: Number(subtotal || totalAmount),
     shipping: Number(shipping || 0),
     tax: Number(tax || 0),
     total: Number(totalAmount),
     shippingAddress: {
-      fullName: String(addr.name || addr.fullName || customerName),
-      phone: String(addr.phone || ''),
-      address: String(addr.address || ''),
+      fullName: String(addr.name || addr.fullName || addr.recipientName || customerName),
+      phone: String(phoneDec),
+      address: String(streetDec),
       city: String(addr.city || ''),
       district: String(addr.district || ''),
       ward: String(addr.ward || ''),
     },
   };
 
-  // Note: We bypass emailQueue here for simplicity, or we can use emailQueue if we extract HTML generation.
-  // Given the worker is already async, calling sendEmail directly is fine.
-  await sendOrderConfirmationEmail(details);
+  // Queue email confirmation qua emailQueue — independent retry, DLQ support
+  const { emailQueue } = await import('@/lib/queues/queue');
+  const { generateOrderConfirmationHtml } = await import('@/lib/mail/email-templates');
 
-  console.log(`✅ [OrderCreated] Confirmation Email sent for Order #${orderNumber}`);
+  const emailHtml = await generateOrderConfirmationHtml(details);
+  await emailQueue.add(
+    'order-confirmation',
+    {
+      to: email,
+      subject: `Xác nhận đơn hàng #${orderNumber} — TOAN Store`,
+      html: emailHtml,
+    },
+    {
+      // Email quan trọng — retry nhiều hơn default
+      attempts: 5,
+      backoff: { type: 'exponential', delay: 3000 },
+    }
+  );
 
-  // 2. (Optional) Update Inventory Stats, Analytics, etc.
+  console.log(`✅ [OrderCreated] Email queued for Order #${orderNumber} → ${email}`);
+
+  // 2. Bắn thông báo đơn hàng mới tức thì về Telegram Admin
+  try {
+    const { notifyNewOrder } = await import('@/lib/utils/telegram');
+    const fullAddress = [streetDec, addr.ward, addr.district, addr.city].filter(Boolean).join(', ');
+    await notifyNewOrder({
+      orderNumber,
+      totalAmount: Number(totalAmount),
+      paymentMethod: orderDetails.paymentMethod || 'cod',
+      customerName,
+      phone: String(phoneDec || ''),
+      itemCount: items.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 1), 0),
+      shippingAddress: fullAddress || undefined,
+    });
+    console.log(`📡 [OrderCreated] Telegram alert sent for Order #${orderNumber}`);
+  } catch (tErr) {
+    console.error('[OrderCreated] Failed to send Telegram order notification:', tErr);
+  }
 }
 
 async function handleOrderUpdated(payload: OrderUpdatedPayload) {

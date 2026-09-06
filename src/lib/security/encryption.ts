@@ -9,23 +9,37 @@ function getEncryptionKey(): Buffer {
 
   const rawKey = process.env.ENCRYPTION_KEY;
   if (!rawKey) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error(
-        '[CRITICAL_SECURITY_FATAL] ENCRYPTION_KEY environment variable is mandatory in production mode!'
-      );
-    }
-    console.warn(
-      '[SECURITY_WARNING] Using default fallback encryption key. Set ENCRYPTION_KEY in .env file.'
+    throw new Error(
+      '[CRITICAL_SECURITY] ENCRYPTION_KEY environment variable is not set. ' +
+        "Generate a 32-byte random hex key: node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\" " +
+        'and add it to your .env file.'
     );
   }
 
-  const key = rawKey || 'toanstore-secure-aes-256-gcm-master-fallback-key-2026';
-  _encryptionKey = crypto.createHash('sha256').update(key).digest();
+  _encryptionKey = crypto.createHash('sha256').update(rawKey).digest();
   return _encryptionKey;
 }
 
+// Enterprise Key Rotation Manager: Handles primary & secondary key versions
+function getSecondaryKeys(): Buffer[] {
+  const secondaryEnv = process.env.ENCRYPTION_KEY_FALLBACKS;
+  const keyList: string[] = [];
+  if (secondaryEnv) {
+    keyList.push(
+      ...secondaryEnv
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean)
+    );
+  }
+  // No hardcoded fallback keys — all keys must come from environment variables
+  // In dev: set ENCRYPTION_KEY_FALLBACKS=key1,key2 for key rotation testing
+
+  return keyList.map((k) => crypto.createHash('sha256').update(k).digest());
+}
+
 /**
- * Hàm Mã Hóa Dữ Liệu Thuật toán AES-256-GCM.
+ * Hàm Mã Hóa Dữ Liệu Thuật toán AES-256-GCM (Chuẩn Doanh Nghiệp).
  * Dùng để bọc các dữ liệu Nhạy Cảm Cá Nhân (PII) như: Số điện thoại, Số nhà, Mã PIN Gift Card.
  * Đảm bảo kể cả Database Admin lộ DB SQL cũng không thể đọc được nội dung thực sự.
  *
@@ -34,6 +48,17 @@ function getEncryptionKey(): Buffer {
  */
 export function encrypt(text: string): string {
   if (!text) return text;
+
+  // Idempotency check: If string is already encrypted in IV:AuthTag:Ciphertext format, return it as-is
+  const parts = text.split(':');
+  if (
+    parts.length === 3 &&
+    parts[0].length === 32 &&
+    parts[1].length === 32 &&
+    /^[0-9a-f]+$/i.test(parts[2])
+  ) {
+    return text;
+  }
 
   try {
     const iv = crypto.randomBytes(16);
@@ -47,15 +72,14 @@ export function encrypt(text: string): string {
     return `${iv.toString('hex')}:${authTag}:${encrypted}`;
   } catch (error) {
     console.error('Encryption error:', error);
-    // FIX M4: Throw instead of silently returning plaintext
     throw new Error('Failed to encrypt sensitive data');
   }
 }
 
 /**
- * Hàm Giải Mã AES-256-GCM.
+ * Hàm Giải Mã AES-256-GCM (Hỗ trợ Key Rotation).
  * Tách `IV`, `AuthTag` và `Data` ra từ chuỗi mã hóa để khôi phục lại dữ liệu gốc.
- * Lỗi giải mã sẽ được ngầm pass qua trả về chuỗi gốc (tránh crash khi gặp dữ liệu Legacy chưa mã hóa).
+ * Thử giải mã qua Khóa Chính (Primary Key), nếu không thành công sẽ tự động thử các Khóa Phụ (Secondary Fallback Keys).
  */
 export function decrypt(encryptedText: string): string {
   if (!encryptedText || !encryptedText.includes(':')) return encryptedText;
@@ -67,7 +91,7 @@ export function decrypt(encryptedText: string): string {
   const authTag = Buffer.from(parts[1], 'hex');
   const encrypted = parts[2];
 
-  // Try decoding with current key
+  // 1. Try decoding with primary encryption key
   try {
     const decipher = crypto.createDecipheriv(ALGORITHM, getEncryptionKey(), iv);
     decipher.setAuthTag(authTag);
@@ -75,53 +99,68 @@ export function decrypt(encryptedText: string): string {
     decrypted += decipher.final('utf8');
     return decrypted;
   } catch (_error) {
-    // If it fails, it might have been encrypted with the legacy default key
-    const DEFAULT_KEY = crypto
-      .createHash('sha256')
-      .update('default-secret-key-must-be-changed-in-production')
-      .digest();
-
-    // Skip if default key is the same as current key
-    if (getEncryptionKey().equals(DEFAULT_KEY)) return encryptedText;
-
-    try {
-      const decipherFallback = crypto.createDecipheriv(ALGORITHM, DEFAULT_KEY, iv);
-      decipherFallback.setAuthTag(authTag);
-      let decrypted = decipherFallback.update(encrypted, 'hex', 'utf8');
-      decrypted += decipherFallback.final('utf8');
-      return decrypted;
-    } catch (_fallbackError) {
-      console.warn('Decryption failed for both current and legacy keys.');
-      return encryptedText;
+    // 2. Try decoding with secondary fallback keys (Key Rotation)
+    const secondaryKeys = getSecondaryKeys();
+    for (const keyCandidate of secondaryKeys) {
+      try {
+        const decipher = crypto.createDecipheriv(ALGORITHM, keyCandidate, iv);
+        decipher.setAuthTag(authTag);
+        let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+        decrypted += decipher.final('utf8');
+        return decrypted;
+      } catch {
+        // Try next fallback key
+      }
     }
+    return encryptedText;
   }
 }
 /**
  * Hàm Băm Email (Blind Index).
  * Sử dụng SHA-256 để tạo mã băm cố định từ email.
+ * Đã tự động chống double-hashing (Idempotent).
  */
 export function hashEmail(email: string): string {
   if (!email) return '';
   const normalized = email.toLowerCase().trim();
+  // Chống double-hashing: Nếu chuỗi đã là mã băm SHA-256 (64 ký tự hex), trả về trực tiếp
+  if (/^[a-f0-9]{64}$/i.test(normalized)) {
+    return normalized;
+  }
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }
 
 /**
  * Hàm Băm Số Thẻ Quà Tặng (Blind Index).
  * Dùng SHA-256 để tra cứu thẻ mà không cần lưu số thẻ gốc.
+ * Đã tự động chống double-hashing (Idempotent).
  */
 export function hashGiftCard(cardNumber: string): string {
   if (!cardNumber) return '';
   const normalized = cardNumber.replace(/\s/g, '');
+  // Chống double-hashing: Nếu đã là mã băm SHA-256 (64 ký tự hex), trả về trực tiếp
+  if (/^[a-f0-9]{64}$/i.test(normalized)) {
+    return normalized;
+  }
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }
 
-export function normalizePhone(phone: string): string {
-  if (!phone) return '';
-  return phone.replace(/\D/g, '');
-}
+// Re-export từ sanitize.ts để tránh code trùng lặp (STRUCT-01)
+export { normalizePhone, normalizeEmail } from '../security/sanitize';
 
-export function normalizeEmail(email: string): string {
-  if (!email) return '';
-  return email.toLowerCase().trim();
+/**
+ * So sánh an toàn thời gian thực (Constant-time Comparison).
+ * Chống tấn công phân tích độ trễ mili-giây (Side-channel Timing Attacks).
+ * Dùng cho so sánh Mật khẩu Hash, Token, OTP, Webhook Signature.
+ */
+export function safeCompare(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  const bufferA = Buffer.from(a, 'utf8');
+  const bufferB = Buffer.from(b, 'utf8');
+  if (bufferA.length !== bufferB.length) {
+    // Run comparison anyway to maintain constant-time (prevent length-based timing attacks)
+    crypto.timingSafeEqual(bufferA, bufferA);
+    return false;
+  }
+  return crypto.timingSafeEqual(bufferA, bufferB);
 }

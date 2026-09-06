@@ -5,8 +5,9 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import { formatDate } from '@/lib/utils/date-utils';
-import { ClipboardList, History, Save, RefreshCw } from 'lucide-react';
+import { ClipboardList, History, Save, RefreshCw, Mail } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'react-hot-toast';
 
 type RequestType = 'export' | 'delete' | 'modify';
 type RequestStatus = 'pending' | 'processing' | 'completed' | 'rejected';
@@ -88,7 +89,7 @@ export default function AdminDataRequestsPage() {
         setRequests(data.data || []);
         setTotalPages(data.pagination?.totalPages || 1);
       } else {
-        alert(
+        toast.error(
           data.error ||
             data.message ||
             (isEn ? 'Failed to fetch requests' : 'Không thể tải yêu cầu dữ liệu')
@@ -96,7 +97,7 @@ export default function AdminDataRequestsPage() {
       }
     } catch (error) {
       console.error('Error fetching data requests:', error);
-      alert(isEn ? 'Failed to fetch requests' : 'Lỗi khi tải yêu cầu dữ liệu');
+      toast.error(isEn ? 'Failed to fetch requests' : 'Lỗi khi tải yêu cầu dữ liệu');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -114,7 +115,7 @@ export default function AdminDataRequestsPage() {
       const data = await response.json().catch(() => null);
 
       if (!response.ok || !data?.success) {
-        alert(
+        toast.error(
           data?.error ||
             data?.message ||
             (isEn ? 'Failed to update request' : 'Không thể cập nhật yêu cầu dữ liệu')
@@ -125,7 +126,7 @@ export default function AdminDataRequestsPage() {
       await fetchRequests();
     } catch (error) {
       console.error('Error updating data request:', error);
-      alert(isEn ? 'Failed to update request' : 'Lỗi khi cập nhật yêu cầu dữ liệu');
+      toast.error(isEn ? 'Failed to update request' : 'Lỗi khi cập nhật yêu cầu dữ liệu');
     } finally {
       setUpdatingId(null);
     }
@@ -284,6 +285,25 @@ export default function AdminDataRequestsPage() {
                           title={isEn ? 'Audit history' : 'Lịch sử xử lý'}
                         >
                           <History className="w-4 h-4" />
+                        </button>
+                      </HasPermission>
+
+                      <HasPermission do="write:data_requests">
+                        <button
+                          onClick={() => {
+                            const draft = notesDrafts[request.id] ?? request.adminNotes ?? '';
+                            updateRequest(request.id, { adminNotes: draft });
+                            toast.success(`Đang bắn Email thông báo tới ${request.userEmail}...`);
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-lg transition-colors border border-sky-200"
+                          title={
+                            isEn
+                              ? 'Send email notification to customer'
+                              : 'Bắn Email thông báo cho khách hàng'
+                          }
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          <span>{isEn ? 'Send Email' : 'Gửi Email'}</span>
                         </button>
                       </HasPermission>
 

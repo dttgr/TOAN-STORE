@@ -1,13 +1,10 @@
-'use client';
+import ShopClientProviders from '@/components/layout/ShopClientProviders';
 
-import MaintenanceCheck from '@/components/MaintenanceCheck';
-import SpinWheelModal from '@/components/gamification/SpinWheelModal';
-
+/**
+ * Server Component layout for the (shop) route group.
+ * Client-side features (MaintenanceCheck, SpinWheelModal) are isolated
+ * in ShopClientProviders so SSR/streaming can work for all child routes.
+ */
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <MaintenanceCheck>
-      {children}
-      <SpinWheelModal />
-    </MaintenanceCheck>
-  );
+  return <ShopClientProviders>{children}</ShopClientProviders>;
 }

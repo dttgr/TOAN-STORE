@@ -1,10 +1,33 @@
 import { NextRequest } from 'next/server';
+import { z } from 'zod';
 import { getCart, addToCart, clearCart } from '@/lib/db/mysql';
-import { findVariantBySize, checkStock } from '@/lib/db/variants';
+import { findVariantBySize, checkStock, getProductVariants } from '@/lib/db/variants';
 import { verifyAuth } from '@/lib/auth/auth';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { getCache, setCache, invalidateCache } from '@/lib/redis/cache';
 import { ResponseWrapper } from '@/lib/api/api-response';
+
+/** Zod schemas for cart POST body — single add and bulk add */
+const CartSingleAddSchema = z.object({
+  productId: z.coerce.number().int().positive(),
+  quantity: z.coerce.number().int().min(1).max(99).default(1),
+  size: z.string().max(50).optional().default(''),
+  color: z.string().max(100).optional(),
+});
+
+const CartBulkAddSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.coerce.number().int().positive(),
+        quantity: z.coerce.number().int().min(1).max(99),
+        size: z.string().max(50).optional().default(''),
+        color: z.string().max(100).optional(),
+      })
+    )
+    .min(1)
+    .max(50),
+});
 
 // GET - Lấy giỏ hàng của user
 /**
@@ -83,24 +106,30 @@ export async function DELETE(request: NextRequest) {
 export const POST = withRateLimit(
   async function postHandler(request: NextRequest) {
     try {
-      const body = await request.json();
-
       // Xử lý thêm vào giỏ hàng (Hỗ trợ cả đơn lẻ và hàng loạt)
       const session = await verifyAuth();
       if (!session) return ResponseWrapper.unauthorized();
       const userId = session.userId;
-      const { productId, quantity = 1, size, items } = body;
+      const body = await request.json();
 
       // Trường hợp 1: Thêm hàng loạt (Bulk Add - Dùng cho Reorder)
-      if (items && Array.isArray(items)) {
+      if (body && Array.isArray(body.items)) {
+        // [ZOD-FIX] Validate bulk add payload
+        const bulkParsed = CartBulkAddSchema.safeParse(body);
+        if (!bulkParsed.success) {
+          return ResponseWrapper.error(
+            bulkParsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
+            400
+          );
+        }
         const { bulkAddToCart } = await import('@/lib/db/repositories/cart');
-        const results = await bulkAddToCart(userId, items);
+        const results = await bulkAddToCart(userId, bulkParsed.data.items);
 
         if (results.addedCount > 0) {
           await invalidateCache(`user:cart:${userId}`);
         }
 
-        if (results.addedCount === 0 && items.length > 0) {
+        if (results.addedCount === 0 && bulkParsed.data.items.length > 0) {
           return ResponseWrapper.error(
             'Không có sản phẩm nào khả dụng để đặt lại (có thể do hết hàng hoặc size không còn tồn tại).',
             400,
@@ -114,18 +143,27 @@ export const POST = withRateLimit(
         );
       }
 
-      // Trường hợp 2: Thêm đơn lẻ (Single Add)
-      if (!productId || !size) {
-        return ResponseWrapper.error('Thiếu productId hoặc size', 400);
+      // Trường hợp 2: Thêm đơn lẻ (Single Add) - [ZOD-FIX]
+      const singleParsed = CartSingleAddSchema.safeParse(body);
+      if (!singleParsed.success) {
+        return ResponseWrapper.error(
+          singleParsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
+          400
+        );
       }
+      const { productId, quantity, size, color } = singleParsed.data;
+      const cleanSize = size ? size.trim() : '';
 
-      if (quantity < 1) {
-        return ResponseWrapper.error('Số lượng phải lớn hơn 0', 400);
-      }
-
-      const variant = await findVariantBySize(parseInt(productId), size);
+      let variant = cleanSize ? await findVariantBySize(productId, cleanSize) : null;
       if (!variant) {
-        return ResponseWrapper.error('Size không tồn tại', 404);
+        const variants = await getProductVariants(productId);
+        if (variants && variants.length > 0) {
+          variant = variants[0];
+        }
+      }
+
+      if (!variant) {
+        return ResponseWrapper.error('Sản phẩm chưa có biến thể hoặc Size không tồn tại', 404);
       }
 
       const hasAvailable = await checkStock(variant.id, quantity);
@@ -137,7 +175,7 @@ export const POST = withRateLimit(
         );
       }
 
-      await addToCart(userId, parseInt(productId), size, quantity);
+      await addToCart(userId, productId, variant.size || cleanSize, quantity, color);
 
       // Invalidate cache
       await invalidateCache(`user:cart:${userId}`);

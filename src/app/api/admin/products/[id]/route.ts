@@ -5,6 +5,7 @@ import {
   categories,
   brands,
   productImages,
+  productColors,
   wishlistItems,
   wishlists,
   users,
@@ -36,15 +37,17 @@ const updateProductSchema = z.object({
   gender: z.enum(['men', 'women', 'unisex']).optional().nullable(),
   image_url: z.string().max(2000).optional(),
   gallery_images: z.array(z.union([z.string(), z.object({ url: z.string() })])).optional(),
+  colors: z
+    .array(
+      z.object({
+        colorName: z.string().min(1),
+        colorCode: z.string().max(50).optional(),
+        imageUrl: z.string().max(2000).optional(),
+      })
+    )
+    .optional(),
 });
 
-/**
- * GET - Lấy chi tiết sản phẩm (Admin).
- * Chức năng:
- * - Truy vấn thông tin sản phẩm đầy đủ bao gồm: Danh mục, Thương hiệu.
- * - Tích hợp danh sách hình ảnh (Images) sắp xếp theo độ ưu tiên.
- * Bảo mật: Yêu cầu quyền Admin.
- */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const admin = await checkAdminAuth();
@@ -59,7 +62,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return ResponseWrapper.error('ID sản phẩm không hợp lệ', 400);
     }
 
-    // Get product details
     const [productData] = await db
       .select({
         product: productsTable,
@@ -83,6 +85,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       .where(eq(productImages.productId, id))
       .orderBy(desc(productImages.isMain));
 
+    // Get colors
+    const colors = await db
+      .select()
+      .from(productColors)
+      .where(eq(productColors.productId, id))
+      .orderBy(productColors.position);
+
     const product = {
       ...productData.product,
       price_cache: productData.product.priceCache ? parseFloat(productData.product.priceCache) : 0,
@@ -90,6 +99,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       category_name: productData.categoryName,
       brand_name: productData.brandName,
       images,
+      colors,
     };
 
     return ResponseWrapper.success(product);
@@ -99,193 +109,84 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
-/**
- * PUT - Cập nhật sản phẩm (Admin).
- * Quy trình phức tạp:
- * 1. Kiểm tra quyền Admin.
- * 2. Cập nhật thông tin cơ bản của sản phẩm (Transaction).
- * 3. Xử lý cập nhật hình ảnh chính và danh sách hình ảnh gallery.
- * 4. Kiểm tra hạ giá (Price Drop) -> Tự động gửi Email thông báo cho khách hàng trong Wishlist.
- * 5. Đồng bộ dữ liệu sang Meilisearch phục vụ tìm kiếm.
- * 6. Xóa cache Redis (Product detail, Product list, Search results).
- * 7. Ghi log Audit chi tiết hành động.
- */
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const admin = await requirePermission('write:products');
-    if (!admin) {
-      return ResponseWrapper.forbidden('Bạn không có quyền sửa sản phẩm');
-    }
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền chỉnh sửa sản phẩm');
 
     const { id: idStr } = await params;
     const id = parseInt(idStr);
-    const rawBody = await request.json();
-
-    // [M-11 FIX] Validate with Zod
-    const parsed = updateProductSchema.safeParse(rawBody);
-    if (!parsed.success) {
-      return ResponseWrapper.error(
-        'Dữ liệu không hợp lệ: ' + parsed.error.issues.map((i) => i.message).join(', '),
-        400
-      );
-    }
-
-    const body = parsed.data;
-    const { image_url, gallery_images, ...updates } = body;
 
     if (isNaN(id)) {
       return ResponseWrapper.error('ID sản phẩm không hợp lệ', 400);
     }
 
-    // Get current product state BEFORE update
-    const [currentProduct] = await db
-      .select()
-      .from(productsTable)
-      .where(eq(productsTable.id, id))
-      .limit(1);
-
-    if (!currentProduct) {
-      return ResponseWrapper.notFound('Không tìm thấy sản phẩm để cập nhật');
+    const body = await request.json();
+    const parsed = updateProductSchema.safeParse(body);
+    if (!parsed.success) {
+      return ResponseWrapper.error('Dữ liệu không hợp lệ', 400);
     }
 
-    // Mapping body fields to Drizzle camelCase schema fields
-    const setClause: any = {};
-    if (updates.name !== undefined) setClause.name = updates.name;
-    if (updates.sku !== undefined) setClause.sku = updates.sku;
-    if (updates.slug !== undefined) setClause.slug = updates.slug;
-    if (updates.price_cache !== undefined) setClause.priceCache = String(updates.price_cache);
-    if (updates.msrp_price !== undefined)
-      setClause.msrpPrice = updates.msrp_price ? String(updates.msrp_price) : null;
-    if (updates.cost_price !== undefined)
-      setClause.costPrice = updates.cost_price ? String(updates.cost_price) : null;
-    if (updates.description !== undefined)
-      setClause.description = sanitizeRichContent(updates.description);
-    if (updates.short_description !== undefined)
-      setClause.shortDescription = stripHtmlTags(updates.short_description);
-    if (updates.category_id !== undefined) setClause.categoryId = updates.category_id;
-    if (updates.brand_id !== undefined) setClause.brandId = updates.brand_id;
-    if (updates.collection_id !== undefined) setClause.collectionId = updates.collection_id;
-    if (updates.is_active !== undefined) setClause.isActive = updates.is_active ? 1 : 0;
-    if (updates.is_new_arrival !== undefined)
-      setClause.isNewArrival = updates.is_new_arrival ? 1 : 0;
-    if (updates.gender !== undefined) setClause.gender = updates.gender;
+    const data = parsed.data;
 
     await db.transaction(async (tx) => {
-      if (Object.keys(setClause).length > 0) {
-        setClause.updatedAt = new Date();
-        await tx.update(productsTable).set(setClause).where(eq(productsTable.id, id));
+      // 1. Update product table
+      const updateValues: any = {};
+      if (data.name !== undefined) updateValues.name = data.name;
+      if (data.sku !== undefined) updateValues.sku = data.sku;
+      if (data.slug !== undefined) updateValues.slug = data.slug;
+      if (data.price_cache !== undefined) updateValues.priceCache = String(data.price_cache);
+      if (data.msrp_price !== undefined)
+        updateValues.msrpPrice = data.msrp_price ? String(data.msrp_price) : null;
+      if (data.description !== undefined) updateValues.description = data.description;
+      if (data.category_id !== undefined) updateValues.categoryId = data.category_id;
+      if (data.brand_id !== undefined) updateValues.brandId = data.brand_id;
+      if (data.is_active !== undefined) updateValues.isActive = data.is_active ? 1 : 0;
+      if (data.is_new_arrival !== undefined)
+        updateValues.isNewArrival = data.is_new_arrival ? 1 : 0;
+
+      if (Object.keys(updateValues).length > 0) {
+        await tx.update(productsTable).set(updateValues).where(eq(productsTable.id, id));
       }
 
-      // Handle Main Image Update
-      if (image_url !== undefined) {
-        // Đảm bảo chỉ có một ảnh duy nhất là ảnh chính (Reset matches)
-        await tx
-          .update(productImages)
-          .set({ isMain: 0 })
-          .where(and(eq(productImages.productId, id), eq(productImages.isMain, 1)));
-
-        // Thêm/Cập nhật ảnh chính mới
-        await tx.insert(productImages).values({
-          productId: id,
-          url: image_url,
-          isMain: 1,
-          altText: updates.name || currentProduct.name,
-        });
-      }
-
-      // Handle Gallery Images Update
-      if (Array.isArray(gallery_images)) {
-        await tx
-          .delete(productImages)
-          .where(and(eq(productImages.productId, id), eq(productImages.isMain, 0)));
-        for (let i = 0; i < gallery_images.length; i++) {
-          const item = gallery_images[i];
-          const url = typeof item === 'string' ? item : item?.url;
-
-          if (url && url.trim()) {
-            await tx.insert(productImages).values({
+      // 2. Update Colors if provided
+      if (data.colors !== undefined) {
+        await tx.delete(productColors).where(eq(productColors.productId, id));
+        if (data.colors && data.colors.length > 0) {
+          for (let i = 0; i < data.colors.length; i++) {
+            const c = data.colors[i];
+            await tx.insert(productColors).values({
               productId: id,
-              url: url,
-              isMain: 0,
-              position: i + 1,
-              altText: updates.name || currentProduct.name,
+              colorName: c.colorName,
+              colorCode: c.colorCode || '#000000',
+              imageUrl: c.imageUrl || null,
+              position: i,
             });
           }
         }
       }
+
+      // 3. Audit logging
+      await logAdminAction(admin.userId, 'UPDATE_PRODUCT', 'products', id, null, data, request);
     });
 
-    // CHECK FOR PRICE DROP AND SEND EMAILS
-    if (updates.msrp_price !== undefined && updates.msrp_price !== null) {
-      const oldPrice = parseFloat(currentProduct.msrpPrice || currentProduct.priceCache || '0');
-      const newPrice = Number(updates.msrp_price);
-
-      if (newPrice < oldPrice) {
-        const interestedUsers = await db
-          .select({
-            email: users.email,
-            emailEncrypted: users.emailEncrypted,
-            isEncrypted: users.isEncrypted,
-            firstName: users.firstName,
-          })
-          .from(wishlistItems)
-          .innerJoin(wishlists, eq(wishlistItems.wishlistId, wishlists.id))
-          .innerJoin(users, eq(wishlists.userId, users.id))
-          .where(eq(wishlistItems.productId, id));
-
-        if (interestedUsers.length > 0) {
-          const { decrypt } = await import('@/lib/security/encryption');
-          console.log(`Sending SALE email to ${interestedUsers.length} users for product ${id}`);
-          interestedUsers.forEach((user) => {
-            const userEmail =
-              user.isEncrypted && user.emailEncrypted ? decrypt(user.emailEncrypted) : user.email;
-            sendWishlistSaleEmail(
-              userEmail,
-              user.firstName || 'Customer',
-              currentProduct.name,
-              oldPrice,
-              newPrice,
-              id
-            ).catch(console.error);
-          });
-        }
-      }
-    }
-
-    // Sync & Invalidate
-    await syncProductToMeilisearch(id);
     await invalidateProductCache(id);
+    await syncProductToMeilisearch(id);
 
-    // Audit Logging
-    await logAdminAction(
-      admin.userId,
-      'UPDATE_PRODUCT',
-      'products',
-      id,
-      currentProduct,
-      { ...setClause, image_url, gallery_images },
-      request
-    );
-
-    return ResponseWrapper.success(null, 'Product updated successfully');
+    return ResponseWrapper.success(null, 'Cập nhật sản phẩm thành công');
   } catch (error) {
     console.error('Error updating product:', error);
-    return ResponseWrapper.serverError('Lỗi server nội bộ', error);
+    return ResponseWrapper.serverError('Lỗi server khi cập nhật sản phẩm', error);
   }
 }
 
-/**
- * DELETE - Xóa sản phẩm (Soft Delete).
- */
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const admin = await requirePermission('delete:products');
-    if (!admin) {
-      return ResponseWrapper.forbidden('Bạn không có quyền xóa sản phẩm');
-    }
+    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xóa sản phẩm');
 
     const { id: idStr } = await params;
     const id = parseInt(idStr);
@@ -294,81 +195,26 @@ export async function DELETE(
       return ResponseWrapper.error('ID sản phẩm không hợp lệ', 400);
     }
 
-    const [result] = await db
+    await db
       .update(productsTable)
-      .set({
-        deletedAt: new Date(),
-        isActive: 0,
-        updatedAt: new Date(),
-      })
+      .set({ deletedAt: new Date(), isActive: 0 })
       .where(eq(productsTable.id, id));
-
-    if (result.affectedRows === 0) {
-      return ResponseWrapper.notFound('Không tìm thấy sản phẩm để gợi xóa');
-    }
-
-    // Delete from Meilisearch
     await deleteProductFromMeilisearch(id);
-
-    // Invalidate caches
     await invalidateProductCache(id);
 
-    // Audit Logging
     await logAdminAction(
       admin.userId,
       'DELETE_PRODUCT',
       'products',
       id,
       null,
-      { isActive: 0, deleted: true },
+      { id, deletedAt: new Date() },
       request
     );
 
-    return ResponseWrapper.success(null, 'Sản phẩm đã được xóa (Soft Deleted)');
+    return ResponseWrapper.success(null, 'Xóa sản phẩm thành công');
   } catch (error) {
     console.error('Error deleting product:', error);
-    return ResponseWrapper.serverError('Lỗi server nội bộ', error);
-  }
-}
-
-/**
- * PATCH - Cập nhật nhanh (VD: Bật/Tắt trạng thái).
- */
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const admin = await requirePermission('write:products');
-    if (!admin) return ResponseWrapper.forbidden('Không có quyền sửa sản phẩm');
-
-    const { id: idStr } = await params;
-    const id = parseInt(idStr);
-    const { isActive } = await request.json();
-
-    if (isActive === undefined) return ResponseWrapper.badRequest('Missing isActive');
-
-    await db
-      .update(productsTable)
-      .set({
-        isActive: isActive ? 1 : 0,
-        updatedAt: new Date(),
-      })
-      .where(eq(productsTable.id, id));
-
-    await syncProductToMeilisearch(id);
-    await invalidateProductCache(id);
-
-    await logAdminAction(
-      admin.userId,
-      'TOGGLE_PRODUCT_STATUS',
-      'products',
-      idStr,
-      { isActive: !isActive },
-      { isActive },
-      request
-    );
-
-    return ResponseWrapper.success(null, 'Trạng thái đã cập nhật');
-  } catch (error) {
-    console.error('Error toggling product status:', error);
-    return ResponseWrapper.serverError('Lỗi server', error);
+    return ResponseWrapper.serverError('Lỗi khi xóa sản phẩm', error);
   }
 }

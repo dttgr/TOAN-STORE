@@ -364,12 +364,11 @@ export default function SEODashboardPage() {
           <div>
             <h1 className="text-2xl font-bold text-zinc-900 flex items-center gap-2">
               <Globe className="w-6 h-6 text-zinc-500" />
-              {isEn ? 'SEO & Website Configuration' : 'Cấu hình SEO & Website'}
             </h1>
             <p className="text-zinc-500 text-sm mt-1">
               {isEn
                 ? 'Manage robots.txt, sitemaps, and customize meta tags for products, categories and pages'
-                : 'Quản lý robots.txt, sitemap và tùy biến thẻ meta tags cho sản phẩm, danh mục hay trang nội dung'}
+                : 'Quản lý robots.txt, sitemap và tùy biến các thẻ Meta SEO cho sản phẩm, danh mục hay trang nội dung.'}
             </p>
           </div>
         </div>

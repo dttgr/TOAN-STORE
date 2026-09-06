@@ -34,44 +34,21 @@ export const orderTimeoutWorker = new Worker<OrderTimeoutJobData>(
     }
 
     // Only cancel if order is still pending payment
-    if (order.status === 'pending' && order.paymentStatus === 'pending') {
-      await db.transaction(async (tx) => {
-        // 1. Update order status to cancelled
-        await tx
-          .update(orders)
-          .set({
-            status: 'cancelled',
-            cancelledAt: new Date(),
-            updatedAt: new Date(),
-            notes: 'Hệ thống tự động hủy do quá thời gian hạn thanh toán.',
-          })
-          .where(eq(orders.id, orderId));
-
-        // 2. Fetch line items
-        const items = await tx
-          .select({
-            inventoryId: orderItems.inventoryId,
-            quantity: orderItems.quantity,
-          })
-          .from(orderItems)
-          .where(eq(orderItems.orderId, orderId));
-
-        // 3. Release reserved inventory
-        for (const item of items) {
-          if (item.inventoryId) {
-            await tx
-              .update(inventory)
-              .set({
-                reserved: sql`GREATEST(0, ${inventory.reserved} - ${item.quantity})`,
-                updatedAt: new Date(),
-              })
-              .where(eq(inventory.id, item.inventoryId));
-          }
-        }
-      });
-
-      console.log(`✅ Order #${orderNumber} automatically cancelled & reserved stock released.`);
-      return { cancelled: true };
+    if (
+      (order.status === 'pending' || order.status === 'pending_payment_confirmation') &&
+      order.paymentStatus === 'pending'
+    ) {
+      try {
+        const { cancelOrder } = await import('@/lib/db/repositories/order');
+        await cancelOrder(orderNumber, true);
+        console.log(
+          `✅ Order #${orderNumber} automatically cancelled & stock/vouchers released via state machine.`
+        );
+        return { cancelled: true };
+      } catch (err) {
+        console.error(`❌ Failed to cancel timed-out Order #${orderNumber}:`, err);
+        throw err;
+      }
     }
 
     return { cancelled: false, reason: 'already_processed' };

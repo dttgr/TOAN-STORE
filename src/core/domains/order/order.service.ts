@@ -3,6 +3,7 @@ import { orders, orderItems, productVariants, inventory } from '@/lib/db/schema'
 import { eq, sql } from 'drizzle-orm';
 import { withLock } from '@/lib/redis/lock';
 import { eventBus } from '@/lib/events/eventBus';
+import { logger } from '@/lib/utils/logger';
 import { CreateOrderDomainInput, CreateOrderDomainOutput } from './order.types';
 
 /**
@@ -128,15 +129,24 @@ export class OrderDomainService {
           }))
         );
 
-        // Deduct inventory
+        // Reserve inventory (increment reserved, NOT decrement quantity yet)
+        // Actual quantity deduction happens when order is confirmed/paid (state machine finalize)
         for (const li of validatedLineItems) {
-          await tx
-            .update(inventory)
-            .set({
-              quantity: sql`${inventory.quantity} - ${li.quantity}`,
-              updatedAt: new Date(),
-            })
-            .where(eq(inventory.productVariantId, li.variantId));
+          const [stockItem] = await tx
+            .select({ id: inventory.id })
+            .from(inventory)
+            .where(eq(inventory.productVariantId, li.variantId))
+            .for('update');
+
+          if (stockItem) {
+            await tx
+              .update(inventory)
+              .set({
+                reserved: sql`${inventory.reserved} + ${li.quantity}`,
+                updatedAt: new Date(),
+              })
+              .where(eq(inventory.id, stockItem.id));
+          }
         }
 
         return newId;
@@ -153,7 +163,7 @@ export class OrderDomainService {
           items: validatedLineItems,
         });
       } catch (evtErr) {
-        console.error('[OrderDomainService] Failed to publish order.created event:', evtErr);
+        logger.error({ err: evtErr }, '[OrderDomainService] Failed to publish order.created event');
       }
 
       return {

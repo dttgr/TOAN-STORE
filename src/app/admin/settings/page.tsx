@@ -4,8 +4,19 @@ import { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
-import { History, RefreshCw } from 'lucide-react';
+import {
+  History,
+  RefreshCw,
+  Store,
+  DollarSign,
+  Share2,
+  Shield,
+  Wrench,
+  BarChart2,
+  Cloud,
+} from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast, Toaster } from 'react-hot-toast';
 
 interface Settings {
   store_name: string;
@@ -36,6 +47,10 @@ interface Settings {
   google_analytics_id: string;
   store_working_hours?: string;
   logo_url?: string;
+  media_provider?: string;
+  r2_bucket_name?: string;
+  r2_public_domain?: string;
+  r2_account_id?: string;
 }
 
 export default function SettingsPage() {
@@ -70,6 +85,10 @@ export default function SettingsPage() {
     google_analytics_id: '',
     store_working_hours: 'Thứ 2 - Chủ Nhật: 8:00 - 22:00',
     logo_url: '',
+    media_provider: 'r2',
+    r2_bucket_name: 'toan-store',
+    r2_public_domain: '',
+    r2_account_id: '7364b96c03f7b65334b5939e3e3b96f1',
   });
 
   const [loading, setLoading] = useState(true);
@@ -207,11 +226,14 @@ export default function SettingsPage() {
 
       if (response.ok || data.success) {
         setMessage(t.saveSuccess);
+        toast.success(t.saveSuccess || 'Đã lưu cấu hình thành công!');
       } else {
         setMessage(t.saveFail);
+        toast.error(t.saveFail || 'Lưu cấu hình thất bại!');
       }
     } catch (error) {
       setMessage(t.saveErr);
+      toast.error(t.saveErr || 'Đã có lỗi xảy ra khi lưu cấu hình!');
       console.error(error);
     } finally {
       setSaving(false);
@@ -233,6 +255,7 @@ export default function SettingsPage() {
 
   return (
     <AdminLayout>
+      <Toaster position="top-right" />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex justify-between items-end">
@@ -287,7 +310,7 @@ export default function SettingsPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
                       {t.email}
@@ -327,7 +350,7 @@ export default function SettingsPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">{t.city}</label>
                     <input
@@ -352,7 +375,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
                       {t.workingHours}
@@ -470,7 +493,7 @@ export default function SettingsPage() {
             <section className="border-t pt-6">
               <h2 className="text-xl font-semibold mb-4">{t.sectionOrder}</h2>
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
                       {t.orderPrefix}
@@ -505,7 +528,7 @@ export default function SettingsPage() {
             <section className="border-t pt-6">
               <h2 className="text-xl font-semibold mb-4">{t.sectionMarketing}</h2>
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
                       {t.pixelId}
@@ -536,6 +559,78 @@ export default function SettingsPage() {
               </div>
             </section>
 
+            {/* Cấu hình Lưu trữ & Cloudflare R2 Storage */}
+            <section className="border-t pt-6">
+              <h2 className="text-xl font-semibold mb-4">
+                Cấu hình Lưu trữ tệp tin (Media & Storage)
+              </h2>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-zinc-700 mb-1">
+                    Nhà cung cấp lưu trữ ảnh (Storage Provider)
+                  </label>
+                  <select
+                    name="media_provider"
+                    value={settings.media_provider || 'r2'}
+                    onChange={handleChange}
+                    className="w-full px-4 py-2 border border-zinc-200 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent font-medium"
+                  >
+                    <option value="r2">Cloudflare R2 Storage (S3 API - Khuyên dùng)</option>
+                    <option value="cloudinary">Cloudinary CDN (Cloudinary Free / Paid)</option>
+                    <option value="local">Lưu trên Server nội bộ (Local Storage)</option>
+                  </select>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Hệ thống đã cấu hình Cloudflare R2 Storage với kho lưu trữ tốc độ cao và chi phí
+                    tối ưu.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-zinc-50 p-4 rounded-xl border border-zinc-200">
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-600 mb-1 uppercase">
+                      Cloudflare Account ID
+                    </label>
+                    <input
+                      type="text"
+                      name="r2_account_id"
+                      value={settings.r2_account_id || ''}
+                      onChange={handleChange}
+                      placeholder="Nhập Cloudflare Account ID"
+                      className="w-full px-3 py-2 border border-zinc-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-black outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-600 mb-1 uppercase">
+                      Tên R2 Bucket
+                    </label>
+                    <input
+                      type="text"
+                      name="r2_bucket_name"
+                      value={settings.r2_bucket_name || 'toan-store'}
+                      onChange={handleChange}
+                      placeholder="toan-store"
+                      className="w-full px-3 py-2 border border-zinc-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-black outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-600 mb-1 uppercase">
+                      Tên miền Public CDN (Domain)
+                    </label>
+                    <input
+                      type="text"
+                      name="r2_public_domain"
+                      value={settings.r2_public_domain || ''}
+                      onChange={handleChange}
+                      placeholder="vd: https://media.toanstore.com"
+                      className="w-full px-3 py-2 border border-zinc-200 rounded-lg text-xs font-medium focus:ring-2 focus:ring-black outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            </section>
+
             {/* Cài đặt tài chính */}
             <section className="border-t pt-6">
               <h2 className="text-xl font-semibold mb-4">{t.sectionFinance}</h2>
@@ -556,7 +651,7 @@ export default function SettingsPage() {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
                       {t.taxRate}
@@ -574,7 +669,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
                       {t.shippingCostDomestic}
@@ -605,7 +700,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
                       {t.shippingFee}
@@ -636,7 +731,7 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-zinc-700 mb-1">
                       {t.giftWrapFee}

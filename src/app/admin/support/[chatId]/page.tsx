@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import Link from 'next/link';
-import { formatDateTime } from '@/lib/utils/date-utils';
+import { formatDateTime, formatDate } from '@/lib/utils/date-utils';
 import { toast } from 'react-hot-toast';
 
 interface Message {
@@ -91,7 +91,7 @@ export default function AdminChatDetailPage() {
       const file = e.target.files[0];
       if (file.size > 20 * 1024 * 1024) {
         // 20MB limit
-        alert('File quá lớn. Vui lòng chọn file nhỏ hơn 20MB.');
+        toast.error('File quá lớn. Vui lòng chọn file nhỏ hơn 20MB.');
         return;
       }
       setSelectedFile(file);
@@ -689,9 +689,7 @@ export default function AdminChatDetailPage() {
                       Thành viên từ
                     </p>
                     <p className="text-sm font-bold text-zinc-900">
-                      {chat.user_created_at
-                        ? new Date(chat.user_created_at).toLocaleDateString('vi-VN')
-                        : 'N/A'}
+                      {chat.user_created_at ? formatDate(chat.user_created_at) : 'N/A'}
                     </p>
                   </div>
                 </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
@@ -28,6 +29,8 @@ import {
   Users,
   RefreshCw,
   AlertTriangle,
+  AlertOctagon,
+  CheckCircle2,
   XCircle,
   ArrowUp,
   ArrowDown,
@@ -40,6 +43,7 @@ import { LiveVisitorsCard } from '@/components/admin/LiveVisitorsCard';
 interface DashboardStats {
   totalRevenue: number;
   totalOrders: number;
+  pendingOrdersCount?: number;
   totalProducts: number;
   totalUsers: number;
   averageOrderValue: number;
@@ -227,54 +231,75 @@ export default function AdminDashboardPage() {
     <AdminLayout>
       <div className="space-y-6">
         {/* Welcome Section */}
-        <div className="bg-gradient-to-r from-zinc-900 to-zinc-800 rounded-3xl p-8 text-white shadow-2xl relative overflow-hidden">
-          <div className="relative z-10">
-            <h1 className="text-4xl font-black tracking-tight">
-              {language === 'en'
-                ? `Welcome back, ${admin?.fullName || admin?.username || 'Admin'} 👋`
-                : `Chào mừng trở lại, ${admin?.fullName || admin?.username || 'Admin'} 👋`}
-            </h1>
-            <p className="mt-2 text-zinc-400 font-medium max-w-xl">
-              {language === 'en' ? (
-                <>
-                  System is operating normally. You have{' '}
-                  <span className="text-white font-bold">{stats?.totalOrders} orders</span> pending
-                  processing and{' '}
+        <div className="bg-gradient-to-r from-zinc-900 to-zinc-800 rounded-3xl p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden">
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="min-w-0 flex-1 space-y-3">
+              {/* System Status Pill */}
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold backdrop-blur-sm shadow-2xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                <span>
+                  {language === 'en'
+                    ? 'System Operating Normally'
+                    : 'Hệ thống đang hoạt động ổn định'}
+                </span>
+              </div>
+
+              {/* Title Greeting */}
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white break-words">
+                {language === 'en'
+                  ? `Welcome back, ${admin?.fullName || admin?.username || 'Admin'}`
+                  : `Chào mừng trở lại, ${admin?.fullName || admin?.username || 'Admin'}`}
+              </h1>
+
+              {/* Subtitle / Metrics alerts */}
+              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-zinc-300 font-medium pt-1">
+                <Link
+                  href="/admin/orders?status=pending"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 transition-all text-xs font-medium"
+                >
+                  <span className="text-zinc-400">
+                    {language === 'en' ? 'Pending orders:' : 'Đơn chờ xử lý:'}
+                  </span>
+                  <span
+                    className={`font-bold ${(stats?.pendingOrdersCount ?? 0) > 0 ? 'text-amber-300' : 'text-white'}`}
+                  >
+                    {stats?.pendingOrdersCount ?? 0}
+                  </span>
+                </Link>
+
+                <Link
+                  href="/admin/inventory"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 transition-all text-xs font-medium"
+                >
+                  <span className="text-zinc-400">
+                    {language === 'en' ? 'Low stock products:' : 'Sản phẩm sắp hết hàng:'}
+                  </span>
                   <span
                     className={`font-bold ${(stats?.lowStockCount ?? 0) > 0 ? 'text-amber-400' : 'text-white'}`}
                   >
-                    {stats?.lowStockCount} products
-                  </span>{' '}
-                  running low on stock.
-                </>
-              ) : (
-                <>
-                  Hệ thống đang hoạt động ổn định. Bạn có{' '}
-                  <span className="text-white font-bold">{stats?.totalOrders} đơn hàng</span> đang
-                  chờ xử lý và{' '}
-                  <span
-                    className={`font-bold ${(stats?.lowStockCount ?? 0) > 0 ? 'text-amber-400' : 'text-white'}`}
-                  >
-                    {stats?.lowStockCount} sản phẩm
-                  </span>{' '}
-                  sắp hết hàng.
-                </>
-              )}
-            </p>
+                    {stats?.lowStockCount ?? 0}
+                  </span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Actions on the right side */}
+            <div className="flex items-center gap-2 shrink-0 self-start lg:self-center">
+              <button
+                onClick={() => fetchDashboardStats(selectedDays)}
+                disabled={refreshing}
+                className="flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-all font-semibold text-sm backdrop-blur-sm disabled:opacity-50 shadow-sm"
+                title={language === 'en' ? 'Refresh Dashboard' : 'Làm mới dữ liệu'}
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                <span>{language === 'en' ? 'Refresh' : 'Làm mới'}</span>
+              </button>
+            </div>
           </div>
-          <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
-            <button
-              onClick={() => fetchDashboardStats(selectedDays)}
-              disabled={refreshing}
-              className="flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-all font-semibold text-sm backdrop-blur-sm disabled:opacity-50"
-              title={language === 'en' ? 'Refresh Dashboard' : 'Làm mới dữ liệu'}
-            >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-              {language === 'en' ? 'Refresh' : 'Làm mới'}
-            </button>
-          </div>
-          <div className="absolute top-0 right-0 w-64 h-64 bg-zinc-1000/10 rounded-full blur-3xl -mr-32 -mt-32" />
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-zinc-500/10 rounded-full blur-2xl -ml-24 -mb-24" />
+
+          {/* Decorative Glows */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-zinc-700/10 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-48 h-48 bg-zinc-500/10 rounded-full blur-2xl -ml-24 -mb-24 pointer-events-none" />
         </div>
 
         {/* Live Visitors */}
@@ -578,7 +603,7 @@ export default function AdminDashboardPage() {
                 <div>
                   <p className="text-sm text-gray-600">Change</p>
                   <p
-                    className={`text-xl font-bold ${revenueChange >= 0 ? 'text-zinc-600' : 'text-zinc-600'}`}
+                    className={`text-xl font-bold ${revenueChange >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}
                   >
                     {revenueChange >= 0 ? '+' : ''}
                     {revenueChange.toFixed(1)}%
@@ -658,31 +683,43 @@ export default function AdminDashboardPage() {
 
         <div className="bg-white rounded-lg shadow p-6">
           <h2 className="text-lg font-semibold text-zinc-900 mb-4">
-            Financial Summary (Delivered Orders)
+            {language === 'en'
+              ? 'Financial Summary (Delivered Orders)'
+              : 'Tổng kết tài chính (Đơn đã giao)'}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div className="p-4 bg-zinc-50 rounded-lg">
-              <p className="text-sm text-gray-600">Total VAT Collected</p>
+              <p className="text-sm text-gray-600">
+                {language === 'en' ? 'Total VAT Collected' : 'Tổng thuế VAT đã thu'}
+              </p>
               <p className="text-xl font-bold text-zinc-600">{formatCurrency(stats?.totalVAT)}</p>
             </div>
             <div className="p-4 bg-zinc-50 rounded-lg">
-              <p className="text-sm text-gray-600">Total Discounts</p>
+              <p className="text-sm text-gray-600">
+                {language === 'en' ? 'Total Discounts' : 'Tổng chiết khấu / Giảm giá'}
+              </p>
               <p className="text-xl font-bold text-zinc-600">
                 {formatCurrency(stats?.totalDiscounts)}
               </p>
             </div>
             <div className="p-4 bg-zinc-50 rounded-lg">
-              <p className="text-sm text-gray-600">Shipping Fees</p>
+              <p className="text-sm text-gray-600">
+                {language === 'en' ? 'Shipping Fees' : 'Tổng phí vận chuyển'}
+              </p>
               <p className="text-xl font-bold text-zinc-600">
                 {formatCurrency(stats?.totalShipping)}
               </p>
             </div>
             <div className="p-4 bg-zinc-50 rounded-lg">
-              <p className="text-sm text-gray-600">Total Cost (COGS)</p>
+              <p className="text-sm text-gray-600">
+                {language === 'en' ? 'Total Cost (COGS)' : 'Tổng giá vốn (COGS)'}
+              </p>
               <p className="text-xl font-bold text-zinc-600">{formatCurrency(stats?.totalCost)}</p>
             </div>
             <div className="p-4 bg-zinc-50 rounded-lg">
-              <p className="text-sm text-gray-600">Net Profit</p>
+              <p className="text-sm text-gray-600">
+                {language === 'en' ? 'Net Profit' : 'Lợi nhuận ròng'}
+              </p>
               <p className="text-xl font-bold text-zinc-600">
                 {formatCurrency(stats?.totalProfit)}
               </p>
@@ -694,49 +731,83 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Inventory Alerts */}
-        <div className="bg-white rounded-lg shadow p-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-zinc-900">Inventory Alerts</h2>
-            <div className="flex gap-4">
-              <span className="px-3 py-1 bg-zinc-100 text-zinc-800 text-sm rounded-full flex items-center gap-1">
-                <AlertTriangle className="h-4 w-4" /> Low Stock: {stats?.lowStockCount || 0}
-              </span>
-              <span className="px-3 py-1 bg-zinc-100 text-zinc-800 text-sm rounded-full flex items-center gap-1">
-                <XCircle className="h-4 w-4" /> Out of Stock: {stats?.outOfStockCount || 0}
+            <h2 className="text-lg font-bold text-zinc-900">
+              {language === 'en' ? 'Inventory Alerts' : 'Cảnh báo tồn kho'}
+            </h2>
+            <div className="flex gap-2">
+              <span
+                className={`px-3 py-1 text-xs font-bold rounded-full flex items-center gap-1.5 ${
+                  (stats?.outOfStockCount || 0) > 0
+                    ? 'bg-rose-50 text-rose-700 border border-rose-200 shadow-xs'
+                    : 'bg-zinc-100 text-zinc-600'
+                }`}
+              >
+                <XCircle className="h-4 w-4 text-rose-500" />
+                Hết hàng: {stats?.outOfStockCount || 0}
               </span>
             </div>
           </div>
+
           {stats?.lowStockProducts && stats.lowStockProducts.length > 0 ? (
             <div className="space-y-3">
               {stats.lowStockProducts.map((product) => (
                 <div
                   key={product.id}
-                  className="flex items-center justify-between p-3 bg-zinc-50 rounded-lg"
+                  className="flex items-center justify-between p-3 bg-zinc-50 border border-zinc-100 rounded-xl hover:bg-zinc-100/80 transition-all"
                 >
-                  <div className="flex items-center">
+                  <div className="flex items-center gap-3">
                     <img
                       src={product.image || '/placeholder.png'}
                       alt={product.name}
-                      className="w-12 h-12 object-cover rounded"
+                      className="w-12 h-12 object-cover rounded-xl border border-zinc-200"
+                      loading="lazy"
                     />
-                    <div className="ml-3">
-                      <p className="font-medium text-zinc-900">{product.name}</p>
-                      <p className="text-sm text-zinc-600">
-                        Only {product.quantity} left in stock!
-                      </p>
+                    <div>
+                      <p className="font-bold text-zinc-900 text-sm">{product.name}</p>
+                      {product.quantity === 0 ? (
+                        <p className="text-xs font-bold text-rose-600 flex items-center gap-1.5 mt-1">
+                          <AlertOctagon className="w-4 h-4 text-rose-500 animate-pulse" />
+                          <span>HẾT HÀNG (Out of Stock)</span>
+                        </p>
+                      ) : (
+                        <p className="text-xs font-semibold text-amber-600 flex items-center gap-1.5 mt-1">
+                          <AlertTriangle className="w-4 h-4 text-amber-500" />
+                          <span>Chỉ còn {product.quantity} sản phẩm trong kho</span>
+                        </p>
+                      )}
                     </div>
                   </div>
                   <a
                     href={`/admin/inventory?search=${encodeURIComponent(product.name)}`}
-                    className="px-3.5 py-1.5 bg-indigo-50 text-indigo-600 border border-indigo-100 text-xs font-bold rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
+                    className="px-4 py-2 bg-zinc-900 text-white text-xs font-bold rounded-xl hover:bg-black transition-all shadow-xs shrink-0 flex items-center gap-1.5"
                   >
-                    Restock
+                    <Package className="w-3.5 h-3.5" />
+                    Nhập kho ngay
                   </a>
                 </div>
               ))}
             </div>
+          ) : (stats?.outOfStockCount || 0) > 0 ? (
+            <div className="py-8 text-center bg-rose-50/60 rounded-2xl border border-rose-100 p-6 flex flex-col items-center justify-center">
+              <AlertOctagon className="w-10 h-10 text-rose-500 mb-2 animate-bounce" />
+              <p className="text-sm font-bold text-rose-800">
+                Có {stats?.outOfStockCount} sản phẩm đã hết hàng trong kho!
+              </p>
+              <a
+                href="/admin/inventory"
+                className="mt-3 px-5 py-2.5 bg-rose-600 text-white text-xs font-bold rounded-xl hover:bg-rose-700 transition-all shadow-sm flex items-center gap-2"
+              >
+                <Package className="w-4 h-4" />
+                Kiểm tra Kho & Nhập Hàng
+              </a>
+            </div>
           ) : (
-            <p className="text-zinc-500 text-center py-8">All products well-stocked!</p>
+            <div className="py-8 text-center text-emerald-600 font-semibold text-sm flex items-center justify-center gap-2 bg-emerald-50/50 rounded-2xl border border-emerald-100">
+              <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+              <span>Tất cả sản phẩm đều đủ hàng trong kho</span>
+            </div>
           )}
         </div>
 
@@ -850,7 +921,9 @@ export default function AdminDashboardPage() {
         {/* Customer Insights */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold text-zinc-900 mb-4">Customer Insights</h2>
+            <h2 className="text-lg font-semibold text-zinc-900 mb-4">
+              {language === 'en' ? 'Customer Insights' : 'Thống kê khách hàng'}
+            </h2>
             <div className="space-y-3">
               <div className="flex items-center justify-between p-4 bg-zinc-50 rounded-lg">
                 <div>
@@ -874,7 +947,9 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="bg-white rounded-lg shadow p-6">
-            <h2 className="text-lg font-semibold text-zinc-900 mb-4">Top Customers by Spending</h2>
+            <h2 className="text-lg font-semibold text-zinc-900 mb-4">
+              {language === 'en' ? 'Top Customers by Spending' : 'Khách hàng chi tiêu nhiều nhất'}
+            </h2>
             {stats?.topCustomers && stats.topCustomers.length > 0 ? (
               <div className="space-y-3">
                 {stats.topCustomers.map((customer, index) => (
@@ -933,7 +1008,9 @@ export default function AdminDashboardPage() {
           {/* Recent Orders */}
           <div className="bg-white rounded-lg shadow">
             <div className="px-6 py-4 border-b border-zinc-200">
-              <h2 className="text-lg font-semibold text-zinc-900">Recent Orders</h2>
+              <h2 className="text-lg font-semibold text-zinc-900">
+                {language === 'en' ? 'Recent Orders' : 'Đơn hàng gần đây'}
+              </h2>
             </div>
             <div className="p-6">
               {stats?.recentOrders && stats.recentOrders.length > 0 ? (
@@ -976,7 +1053,9 @@ export default function AdminDashboardPage() {
           {/* Top Products */}
           <div className="bg-white rounded-lg shadow">
             <div className="px-6 py-4 border-b border-zinc-200">
-              <h2 className="text-lg font-semibold text-zinc-900">Top Products</h2>
+              <h2 className="text-lg font-semibold text-zinc-900">
+                {language === 'en' ? 'Top Products' : 'Sản phẩm bán chạy'}
+              </h2>
             </div>
             <div className="p-6">
               {stats?.topProducts && stats.topProducts.length > 0 ? (

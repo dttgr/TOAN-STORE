@@ -16,10 +16,25 @@ export async function GET(request: NextRequest) {
     const admin = await checkAdminAuth();
     if (!admin) return ResponseWrapper.unauthorized();
 
-    // Bảo mật: Super Admin hoặc người có quyền xem log
-    if (admin.role !== 'super_admin') {
+    const isSuperOrManager =
+      admin.roleId === 1 ||
+      admin.roleId === 2 ||
+      (admin.role &&
+        (admin.role.toLowerCase().includes('super') ||
+          admin.role.toLowerCase().includes('manager') ||
+          admin.role.toLowerCase().includes('quản lý'))) ||
+      admin.role === 'admin' ||
+      admin.role === 'manager' ||
+      admin.role === 'super_admin';
+
+    if (!isSuperOrManager) {
       const { hasPermission } = await import('@/lib/auth/auth');
-      const allowed = await hasPermission(admin as any, 'view:audit_logs');
+      const allowed = await hasPermission(admin as any, [
+        'view:audit_logs',
+        'read:audit_logs',
+        'all',
+        '*',
+      ]);
       if (!allowed) {
         return ResponseWrapper.forbidden('Bạn không có quyền xem nhật ký hệ thống');
       }
@@ -47,7 +62,13 @@ export async function GET(request: NextRequest) {
       filters.push(eq(adminActivityLogs.entityType, moduleFilter));
     }
     if (entityId) {
-      filters.push(eq(adminActivityLogs.entityId, entityId));
+      filters.push(
+        or(
+          eq(adminActivityLogs.entityId, entityId),
+          sql`JSON_UNQUOTE(JSON_EXTRACT(${adminActivityLogs.newValues}, '$.orderNumber')) = ${entityId}`,
+          sql`JSON_UNQUOTE(JSON_EXTRACT(${adminActivityLogs.newValues}, '$.referenceString')) = ${entityId}`
+        )
+      );
     }
 
     const logs = await db

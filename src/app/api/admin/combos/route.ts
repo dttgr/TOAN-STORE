@@ -3,7 +3,7 @@ import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { db } from '@/lib/db/drizzle';
 import { combos, comboItems, products } from '@/lib/db/schema';
-import { eq, desc, and, like, sql, inArray } from 'drizzle-orm';
+import { eq, desc, and, like, sql, inArray, isNull } from 'drizzle-orm';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     const isActive = searchParams.get('is_active');
     const offset = (page - 1) * limit;
 
-    const filters: any[] = [];
+    const filters: any[] = [isNull(combos.deletedAt)];
     if (search) filters.push(like(combos.name, `%${search}%`));
     if (isActive !== null && isActive !== '')
       filters.push(eq(combos.isActive, parseInt(isActive) as any));
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     const data = await db
       .select()
       .from(combos)
-      .where(filters.length > 0 ? and(...filters) : undefined)
+      .where(and(...filters))
       .orderBy(desc(combos.createdAt))
       .limit(limit)
       .offset(offset);
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     const [{ total }] = await db
       .select({ total: sql<number>`count(*)` })
       .from(combos)
-      .where(filters.length > 0 ? and(...filters) : undefined);
+      .where(and(...filters));
 
     // Enrich with item count
     const comboIds = data.map((c) => c.id);
@@ -62,7 +62,10 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Admin GET Combos Error:', error);
-    return ResponseWrapper.serverError('Lỗi khi tải danh sách combo', error);
+    return ResponseWrapper.serverError(
+      `Lỗi khi tải danh sách combo: ${error?.message || String(error)}`,
+      error
+    );
   }
 }
 

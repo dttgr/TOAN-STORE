@@ -196,8 +196,18 @@ export async function PUT(request: NextRequest) {
     // [SECURITY & FAIRNESS] Check membership tier update
     const isTierUpdating = filteredUpdates.membershipTier !== undefined;
     if (isTierUpdating) {
-      // 1. Only Super Admin can change tier manually
-      if (admin.role !== 'super_admin') {
+      const isSuperOrManager =
+        admin.roleId === 1 ||
+        admin.roleId === 2 ||
+        (admin.role &&
+          (admin.role.toLowerCase().includes('super') ||
+            admin.role.toLowerCase().includes('manager') ||
+            admin.role.toLowerCase().includes('quản lý'))) ||
+        admin.role === 'admin' ||
+        admin.role === 'manager' ||
+        admin.role === 'super_admin';
+
+      if (!isSuperOrManager) {
         return ResponseWrapper.forbidden(
           'Chỉ Quản trị viên cấp cao mới có quyền thay đổi hạng thành viên thủ công.'
         );

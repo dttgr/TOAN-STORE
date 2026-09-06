@@ -51,3 +51,7 @@ export async function GET() {
     return ResponseWrapper.error('Some services are unhealthy', 503, data);
   }
 }
+
+export async function HEAD() {
+  return new Response(null, { status: 200 });
+}

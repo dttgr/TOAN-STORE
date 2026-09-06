@@ -106,6 +106,12 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
       return false;
     }
 
+    // 1. Optimistic Update: Cập nhật icon trái tim lập tức (0ms)
+    const previousWishlist = wishlist;
+    if (!wishlist.some((i) => String(i.id) === String(item.id))) {
+      setWishlist((prev) => [...prev, item]);
+    }
+
     try {
       const response = await fetch('/api/wishlist', {
         method: 'POST',
@@ -113,17 +119,14 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
         body: JSON.stringify({ userId: user.id, productId: item.id }),
       });
 
-      if (response.ok) {
-        // Add to local state
-        // Ensure strictly comparable via String()
-        if (!wishlist.find((i) => String(i.id) === String(item.id))) {
-          setWishlist((prev) => [...prev, item]);
-        }
-        return true;
-      } else {
+      if (!response.ok) {
+        // Rollback nếu server trả về lỗi
+        setWishlist(previousWishlist);
         throw new Error('Không thể thêm vào wishlist');
       }
+      return true;
     } catch (error) {
+      setWishlist(previousWishlist);
       console.error('Lỗi khi thêm vào wishlist:', error);
       showAlert({
         title: 'Thông báo',
@@ -139,24 +142,22 @@ export const WishlistProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
+    // 1. Optimistic Update: Bỏ thích ngay lập tức trên UI (0ms)
+    const previousWishlist = wishlist;
+    setWishlist((prev) => prev.filter((item) => String(item.id) !== String(id)));
+
     try {
       const response = await fetch(`/api/wishlist?userId=${user.id}&productId=${id}`, {
         method: 'DELETE',
       });
 
-      if (response.ok) {
-        // Fetch lại từ database để đảm bảo đồng bộ
-        const fetchResponse = await fetch(`/api/wishlist?userId=${user.id}`);
-        if (fetchResponse.ok) {
-          const result = await fetchResponse.json();
-          if (result.success && Array.isArray(result.data)) {
-            setWishlist(mapWishlistData(result.data));
-          }
-        }
-      } else {
+      if (!response.ok) {
+        // Rollback nếu server trả về lỗi
+        setWishlist(previousWishlist);
         throw new Error('Không thể xóa khỏi wishlist');
       }
     } catch (error) {
+      setWishlist(previousWishlist);
       console.error('Lỗi khi xóa khỏi wishlist:', error);
       showAlert({
         title: 'Thông báo',

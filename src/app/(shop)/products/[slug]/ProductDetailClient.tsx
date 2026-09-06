@@ -22,8 +22,9 @@ import {
   Sparkles,
   Loader2,
   Zap,
+  Check,
 } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils/date-utils';
+import { formatCurrency, formatDate } from '@/lib/utils/date-utils';
 import { useWishlist } from '@/contexts/WishlistContext';
 import { useComparison } from '@/contexts/ComparisonContext';
 import { useModal } from '@/contexts/ModalContext';
@@ -134,7 +135,6 @@ export default function ProductDetailClient({
       const handleStockUpdate = (data: any) => {
         // data looks like: { productVariantId: number, productId: number, newStock: number, size: string }
         if (Number(data.productId) === Number(initialProductId)) {
-          console.log('📦 Real-time Stock Update:', data);
           setSizes((prev) =>
             prev.map((s) => (s.size === data.size ? { ...s, stock: data.newStock } : s))
           );
@@ -154,6 +154,11 @@ export default function ProductDetailClient({
 
   const [sizes, setSizes] = useState<ProductSize[]>([]);
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [selectedColor, setSelectedColor] = useState<{
+    colorName: string;
+    colorCode?: string;
+    imageUrl?: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { addToCart } = useCart();
   const { addToWishlist, removeFromWishlist, isInWishlist } = useWishlist();
@@ -221,8 +226,12 @@ export default function ProductDetailClient({
     }
     setBuyingNow(true);
     try {
-      await addToCart(numericId, 1, selectedSize || undefined);
-      router.push('/checkout');
+      const chosenColor =
+        selectedColor?.colorName || (activeProduct as any).colors?.[0]?.colorName || undefined;
+      const success = await addToCart(numericId, 1, selectedSize || undefined, chosenColor);
+      if (success) {
+        router.push('/checkout');
+      }
     } catch {
       toast.error('Có lỗi xảy ra khi xử lý mua hàng');
     } finally {
@@ -258,11 +267,11 @@ export default function ProductDetailClient({
           setSelectedSize(data.data.recommendedSize);
         }
       } else {
-        alert(data.error || t.product.ai_size.api_error);
+        toast.error(data.error || t.product.ai_size.api_error);
       }
     } catch (err) {
       console.error('AI Size error:', err);
-      alert(t.product.ai_size.connect_error);
+      toast.error(t.product.ai_size.connect_error);
     } finally {
       setAiSizeLoading(false);
     }
@@ -631,11 +640,11 @@ export default function ProductDetailClient({
         // Invalidate reviews to refetch
         queryClient.invalidateQueries({ queryKey: ['reviews', initialProductId] });
       } else {
-        alert(result.message || t.common?.error || 'Error');
+        toast.error(result.message || t.common?.error || 'Error');
       }
     } catch (error) {
       console.error('Error submitting review:', error);
-      alert(t.common?.error || 'Error');
+      toast.error(t.common?.error || 'Error');
     } finally {
       setSubmittingReview(false);
     }
@@ -942,6 +951,46 @@ export default function ProductDetailClient({
                 )}
               </div>
 
+              {/* Dynamic Color Swatches */}
+              {(activeProduct as any).colors && (activeProduct as any).colors.length > 0 && (
+                <div className="border-t pt-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-black uppercase tracking-wider text-zinc-900 dark:text-zinc-100">
+                      Màu Sắc:{' '}
+                      <span className="text-zinc-500 font-medium normal-case">
+                        {selectedColor?.colorName || (activeProduct as any).colors[0]?.colorName}
+                      </span>
+                    </h3>
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {(activeProduct as any).colors.map((c: any, idx: number) => {
+                      const isSelected =
+                        (selectedColor?.colorName ||
+                          (activeProduct as any).colors[0]?.colorName) === c.colorName;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setSelectedColor(c)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-2 border-2 ${
+                            isSelected
+                              ? 'border-black dark:border-white bg-zinc-900 text-white dark:bg-white dark:text-black shadow-md scale-105'
+                              : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400'
+                          }`}
+                        >
+                          <span
+                            className="w-4 h-4 rounded-full border border-black/20 shrink-0 shadow-inner"
+                            style={{ backgroundColor: c.colorCode || '#000000' }}
+                          />
+                          <span>{c.colorName}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div
                 ref={sizeSectionRef}
                 className={`border-t pt-6 transition-all rounded-2xl p-2.5 ${
@@ -1067,6 +1116,11 @@ export default function ProductDetailClient({
                         : parseInt(activeProduct.id as string)
                     }
                     size={selectedSize || ''}
+                    color={
+                      selectedColor?.colorName ||
+                      (activeProduct as any).colors?.[0]?.colorName ||
+                      ''
+                    }
                     disabled={!selectedSize && sizes.length > 0}
                     className="flex-1"
                   >
@@ -1399,7 +1453,7 @@ export default function ProductDetailClient({
                               ))}
                             </div>
                             <span className="text-sm text-gray-500">
-                              {new Date(review.created_at).toLocaleDateString('vi-VN')}
+                              {formatDate(review.created_at)}
                             </span>
                           </div>
                         </div>
@@ -1761,7 +1815,7 @@ function ProductPrintSection({
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs font-bold text-gray-400">
+          <p className="text-xs font-bold text-gray-600">
             Printed: {new Date().toLocaleDateString('vi-VN')}
           </p>
         </div>
@@ -1782,7 +1836,7 @@ function ProductPrintSection({
         </div>
         <div className="col-span-7 flex flex-col justify-between">
           <div>
-            <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
+            <div className="text-xs font-bold text-gray-600 uppercase tracking-widest mb-1">
               {product.category}
             </div>
             <h2 className="text-2xl font-bold mb-3">{product.name}</h2>
@@ -1823,7 +1877,7 @@ function ProductPrintSection({
                 key={idx}
                 className="flex justify-between items-center py-2 border-b border-gray-100 italic text-sm"
               >
-                <span className="text-gray-500 font-medium">{attr.name}</span>
+                <span className="text-gray-600 font-medium">{attr.name}</span>
                 <span className="font-bold text-gray-800">
                   {attr.option_label || attr.value_text || '—'}
                 </span>
@@ -1835,8 +1889,10 @@ function ProductPrintSection({
 
       {/* Footer info */}
       <div className="mt-20 pt-8 border-t border-gray-100 text-center space-y-2">
-        <p className="text-xs text-gray-400">© 2026 TOAN Store. Tất cả quyền được bảo lưu.</p>
-        <p className="text-[10px] text-gray-400 italic">
+        <p className="text-xs text-gray-600 dark:text-zinc-400">
+          © 2026 TOAN Store. Tất cả quyền được bảo lưu.
+        </p>
+        <p className="text-[10px] text-gray-500 dark:text-zinc-400 italic">
           Lưu ý: Giá cả và thông số sản phẩm có thể thay đổi tùy theo thời điểm thực tế.
         </p>
       </div>

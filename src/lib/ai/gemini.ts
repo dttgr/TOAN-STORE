@@ -3,6 +3,37 @@ import { getSystemSetting } from '@/lib/config-helper';
 
 let currentKeyIndex = 0;
 
+// Circuit Breaker State Management for High Availability
+let failureCount = 0;
+let lastFailureTime = 0;
+const FAILURE_THRESHOLD = 3;
+const CIRCUIT_RESET_TIMEOUT = 60000; // 60 seconds
+
+export function isCircuitOpen(): boolean {
+  if (failureCount >= FAILURE_THRESHOLD) {
+    const elapsed = Date.now() - lastFailureTime;
+    if (elapsed > CIRCUIT_RESET_TIMEOUT) {
+      // Half-open: Allow a retry after timeout
+      failureCount = 0;
+      return false;
+    }
+    return true; // Circuit remains open (fails fast)
+  }
+  return false;
+}
+
+export function recordAiFailure(): void {
+  failureCount++;
+  lastFailureTime = Date.now();
+  console.warn(
+    `[CircuitBreaker] Gemini AI API failure recorded (${failureCount}/${FAILURE_THRESHOLD})`
+  );
+}
+
+export function recordAiSuccess(): void {
+  failureCount = 0;
+}
+
 export function sanitizeAIPromptInput(input: string): string {
   if (!input) return '';
   // Strip common prompt injection attack patterns
@@ -15,6 +46,12 @@ export function sanitizeAIPromptInput(input: string): string {
 }
 
 export async function getGenAI(): Promise<GoogleGenerativeAI> {
+  if (isCircuitOpen()) {
+    throw new Error(
+      '[CircuitBreaker] Gemini AI API is temporarily unavailable (Circuit Open). Fallback active.'
+    );
+  }
+
   const dbApiKey = await getSystemSetting('GEMINI_API_KEY');
   const keysString = dbApiKey || process.env.GEMINI_API_KEY || '';
   const keys = keysString

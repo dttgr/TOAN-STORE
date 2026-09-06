@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/Button';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 const shippingSchema = z.object({
   name: z.string().min(2, 'Họ tên phải có ít nhất 2 ký tự'),
@@ -48,6 +49,8 @@ export default function EditShippingAddressModal({
   onSuccess,
 }: EditShippingAddressModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { language } = useLanguage();
+  const isEn = language === 'en';
 
   const form = useForm<z.infer<typeof shippingSchema>>({
     resolver: zodResolver(shippingSchema),
@@ -75,15 +78,24 @@ export default function EditShippingAddressModal({
       const result = await response.json();
 
       if (result.success) {
-        toast.success('Cập nhật địa chỉ nhận hàng thành công!');
+        toast.success(
+          isEn ? 'Shipping address updated successfully!' : 'Cập nhật địa chỉ nhận hàng thành công!'
+        );
         onSuccess();
         onClose();
       } else {
-        toast.error(result.message || 'Lỗi khi cập nhật địa chỉ');
+        toast.error(
+          result.message ||
+            (isEn ? 'Failed to update shipping address' : 'Lỗi khi cập nhật địa chỉ')
+        );
       }
     } catch (error) {
       console.error('Lỗi khi submit form cập nhật địa chỉ:', error);
-      toast.error('Đã xảy ra lỗi hệ thống, vui lòng thử lại sau.');
+      toast.error(
+        isEn
+          ? 'A system error occurred, please try again later.'
+          : 'Đã xảy ra lỗi hệ thống, vui lòng thử lại sau.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -93,8 +105,14 @@ export default function EditShippingAddressModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
       <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="p-4 border-b flex justify-between items-center bg-gray-50">
-          <h3 className="font-helvetica-medium text-lg">Cập nhật địa chỉ nhận hàng</h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-black transition-colors">
+          <h3 className="font-helvetica-medium text-lg">
+            {isEn ? 'Update Shipping Address' : 'Cập nhật địa chỉ nhận hàng'}
+          </h3>
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-black transition-colors"
+            aria-label={isEn ? 'Close' : 'Đóng'}
+          >
             ✕
           </button>
         </div>
@@ -108,9 +126,9 @@ export default function EditShippingAddressModal({
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Người nhận *</FormLabel>
+                      <FormLabel>{isEn ? 'Recipient Name *' : 'Người nhận *'}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Nguyễn Văn A" {...field} />
+                        <Input placeholder={isEn ? 'John Doe' : 'Nguyễn Văn A'} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -121,7 +139,7 @@ export default function EditShippingAddressModal({
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Số điện thoại *</FormLabel>
+                      <FormLabel>{isEn ? 'Phone Number *' : 'Số điện thoại *'}</FormLabel>
                       <FormControl>
                         <Input placeholder="0901234567" {...field} />
                       </FormControl>
@@ -136,9 +154,12 @@ export default function EditShippingAddressModal({
                 name="address"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Số nhà, Tên đường *</FormLabel>
+                    <FormLabel>{isEn ? 'Street Address *' : 'Số nhà, Tên đường *'}</FormLabel>
                     <FormControl>
-                      <Input placeholder="Số 1, Đường Lê Duẩn..." {...field} />
+                      <Input
+                        placeholder={isEn ? '123 Main St...' : 'Số 1, Đường Lê Duẩn...'}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -151,7 +172,7 @@ export default function EditShippingAddressModal({
                   name="city"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Tỉnh/Thành phố *</FormLabel>
+                      <FormLabel>{isEn ? 'Province/City *' : 'Tỉnh/Thành phố *'}</FormLabel>
                       <FormControl>
                         <select
                           className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
@@ -173,9 +194,9 @@ export default function EditShippingAddressModal({
                   name="district"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Quận/Huyện *</FormLabel>
+                      <FormLabel>{isEn ? 'District *' : 'Quận/Huyện *'}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Quận/Huyện" {...field} />
+                        <Input placeholder={isEn ? 'District' : 'Quận/Huyện'} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -186,9 +207,9 @@ export default function EditShippingAddressModal({
                   name="ward"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Phường/Xã *</FormLabel>
+                      <FormLabel>{isEn ? 'Ward *' : 'Phường/Xã *'}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Phường/Xã" {...field} />
+                        <Input placeholder={isEn ? 'Ward' : 'Phường/Xã'} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -198,10 +219,16 @@ export default function EditShippingAddressModal({
 
               <div className="pt-4 flex justify-end gap-3 flex-wrap">
                 <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-                  Hủy bỏ
+                  {isEn ? 'Cancel' : 'Hủy bỏ'}
                 </Button>
                 <Button type="submit" className="bg-black text-white" disabled={isSubmitting}>
-                  {isSubmitting ? 'Đang lưu...' : 'Lưu địa chỉ'}
+                  {isSubmitting
+                    ? isEn
+                      ? 'Saving...'
+                      : 'Đang lưu...'
+                    : isEn
+                      ? 'Save Address'
+                      : 'Lưu địa chỉ'}
                 </Button>
               </div>
             </form>

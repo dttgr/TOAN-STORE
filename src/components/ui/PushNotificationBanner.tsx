@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Bell, X } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 /**
  * Push Notification Manager — Quản lý đăng ký Push Notifications (PWA).
@@ -9,6 +10,8 @@ import { Bell, X } from 'lucide-react';
  * Sử dụng Notification API + Service Worker.
  */
 export default function PushNotificationBanner() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [show, setShow] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>('default');
 
@@ -38,7 +41,9 @@ export default function PushNotificationBanner() {
         const reg = await navigator.serviceWorker.ready;
         if (reg.showNotification) {
           reg.showNotification('TOAN Store', {
-            body: 'Bạn sẽ nhận thông báo về đơn hàng, khuyến mãi và sản phẩm mới!',
+            body: isEn
+              ? 'You will receive updates on orders, promotions and new arrivals!'
+              : 'Bạn sẽ nhận thông báo về đơn hàng, khuyến mãi và sản phẩm mới!',
             icon: '/logo.svg',
             badge: '/logo.svg',
             tag: 'welcome',
@@ -65,26 +70,34 @@ export default function PushNotificationBanner() {
           <Bell className="w-5 h-5 text-white" />
         </div>
         <div className="flex-1 min-w-0">
-          <h4 className="font-semibold text-sm text-black">Bật thông báo</h4>
+          <h4 className="font-semibold text-sm text-black">
+            {isEn ? 'Enable Notifications' : 'Bật thông báo'}
+          </h4>
           <p className="text-xs text-gray-500 mt-0.5">
-            Nhận cập nhật về đơn hàng, Flash Sale và ưu đãi độc quyền.
+            {isEn
+              ? 'Get updates on orders, Flash Sales and exclusive promotions.'
+              : 'Nhận cập nhật về đơn hàng, Flash Sale và ưu đãi độc quyền.'}
           </p>
           <div className="flex gap-2 mt-3">
             <button
               onClick={handleAllow}
               className="px-4 py-1.5 bg-black text-white text-xs font-medium rounded-full hover:bg-gray-800 transition-colors"
             >
-              Cho phép
+              {isEn ? 'Allow' : 'Cho phép'}
             </button>
             <button
               onClick={handleDismiss}
               className="px-4 py-1.5 border border-gray-200 text-gray-600 text-xs font-medium rounded-full hover:bg-gray-50 transition-colors"
             >
-              Để sau
+              {isEn ? 'Later' : 'Để sau'}
             </button>
           </div>
         </div>
-        <button onClick={handleDismiss} className="text-gray-400 hover:text-gray-600 p-1">
+        <button
+          onClick={handleDismiss}
+          className="text-gray-400 hover:text-gray-600 p-1"
+          aria-label={isEn ? 'Close' : 'Đóng'}
+        >
           <X className="w-4 h-4" />
         </button>
       </div>

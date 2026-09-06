@@ -1,0 +1,42 @@
+# ─── Dockerfile.worker ────────────────────────────────────────────────────────
+# Lightweight Worker Image — Chạy BullMQ Workers độc lập (Email, Event, OrderTimeout)
+# Tách biệt với Next.js App Container để tránh CPU spike ảnh hưởng API response.
+#
+# Build: docker compose build worker
+# Run:   docker compose up -d worker
+
+# ── Stage 1: Install dependencies ─────────────────────────────────────────────
+FROM node:20-alpine AS deps
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+RUN npm config set fetch-retries 5 \
+  && npm config set fetch-retry-mintimeout 20000 \
+  && npm config set fetch-retry-maxtimeout 120000 \
+  && npm ci --omit=dev --ignore-scripts \
+  && npm install tsx --ignore-scripts
+
+# ── Stage 2: Copy source ───────────────────────────────────────────────────────
+FROM node:20-alpine AS runner
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+# Create non-root user for security
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 worker
+
+# Copy node_modules from deps stage
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/package.json ./package.json
+
+# Copy only necessary source files for workers
+COPY --chown=worker:nodejs src/ ./src/
+COPY --chown=worker:nodejs tsconfig.json ./
+
+ENV NODE_ENV=production
+
+USER worker
+
+# Worker entry: chạy trực tiếp bằng tsx (tsconfig paths support)
+CMD ["node_modules/.bin/tsx", "src/worker-process.ts"]

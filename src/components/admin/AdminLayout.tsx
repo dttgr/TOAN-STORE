@@ -25,11 +25,13 @@ import {
   Gift,
   Phone,
   DatabaseZap,
+  Database,
   Heart,
   HelpCircle,
   Ticket,
   Zap,
   Image,
+  ImageIcon,
   BadgePercent,
   Newspaper,
   Briefcase,
@@ -50,10 +52,17 @@ import {
   ArrowRightLeft,
   Layers,
   BrainCircuit,
+  UserCog,
+  LogOut,
+  Send,
 } from 'lucide-react';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { AdminErrorBoundary } from './AdminErrorBoundary';
+import AdminCommandPalette from './AdminCommandPalette';
+import AdminLivePresence from './AdminLivePresence';
+import NetworkStatusChip from './NetworkStatusChip';
+import AdminExportJobsDrawer from './AdminExportJobsDrawer';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // NAV STRUCTURE — grouped with icons & permissions
@@ -284,6 +293,13 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Mail,
         permission: 'read:vouchers',
       },
+      {
+        name: 'Giới thiệu & Thưởng (Referral)',
+        nameEn: 'Referral Program',
+        href: '/admin/referrals',
+        icon: Gift,
+        permission: 'read:vouchers',
+      },
     ],
   },
   {
@@ -336,7 +352,7 @@ const NAV_GROUPS: NavGroup[] = [
         name: 'Thư viện Media',
         nameEn: 'Media Gallery',
         href: '/admin/media',
-        icon: Image,
+        icon: ImageIcon,
         permission: 'read:media',
       },
       {
@@ -356,7 +372,7 @@ const NAV_GROUPS: NavGroup[] = [
         name: 'Nhân viên',
         nameEn: 'Staff Members',
         href: '/admin/staff',
-        icon: Users,
+        icon: UserCog,
         permission: 'read:staff',
       },
       {
@@ -388,6 +404,13 @@ const NAV_GROUPS: NavGroup[] = [
         permission: 'read:settings',
       },
       {
+        name: 'Quản lý Telegram Bot',
+        nameEn: 'Telegram Bot Hub',
+        href: '/admin/telegram',
+        icon: Send,
+        permission: 'read:settings',
+      },
+      {
         name: 'Quản lý AI Chatbot',
         nameEn: 'AI Chatbot Manager',
         href: '/admin/ai-monitor',
@@ -407,6 +430,13 @@ const NAV_GROUPS: NavGroup[] = [
         href: '/admin/data-requests',
         icon: DatabaseZap,
         permission: 'read:data_requests',
+      },
+      {
+        name: 'Sao lưu CSDL',
+        nameEn: 'DB Backup Manager',
+        href: '/admin/backup',
+        icon: Database,
+        permission: 'read:settings',
       },
       {
         name: 'Lịch sử hoạt động',
@@ -545,7 +575,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
   useEffect(() => {
     if (!checkingAuth && !admin) {
-      router.replace('/admin/login');
+      router.replace('/not-found');
     }
   }, [admin, checkingAuth, router]);
 
@@ -615,7 +645,20 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
         <span className="ml-1 text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
           Admin
         </span>
+        <div className="ml-auto">
+          <button
+            onClick={() => {
+              const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true });
+              window.dispatchEvent(event);
+            }}
+            className="p-2 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white"
+          >
+            <Search size={16} />
+          </button>
+        </div>
       </div>
+
+      <AdminCommandPalette />
 
       {/* ── SIDEBAR ─────────────────────────────────────────────── */}
       <aside
@@ -698,7 +741,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
             }}
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 rounded-lg border border-rose-500/20 hover:border-rose-500/40 transition-all"
           >
-            <X className="w-4 h-4" />
+            <LogOut className="w-4 h-4" />
             {language === 'en' ? 'Sign Out' : 'Đăng xuất'}
           </button>
         </div>
@@ -706,6 +749,32 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
 
       {/* ── MAIN CONTENT ─────────────────────────────────────────── */}
       <div className="lg:ml-64 pt-14 lg:pt-0">
+        {/* Desktop Header Topbar with Quick Search */}
+        <div className="hidden lg:flex items-center justify-between px-8 py-3.5 bg-white border-b border-zinc-200/80 sticky top-0 z-10 shadow-xs">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true });
+                window.dispatchEvent(event);
+              }}
+              className="flex items-center gap-3 px-4 py-2 bg-zinc-100 hover:bg-zinc-200/80 text-zinc-500 rounded-xl text-xs font-medium border border-zinc-200 transition-all w-80 justify-between shadow-inner"
+            >
+              <div className="flex items-center gap-2">
+                <Search size={15} className="text-zinc-400" />
+                <span>Tìm kiếm trang, tính năng...</span>
+              </div>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-semibold text-zinc-500 bg-white rounded border border-zinc-200 shadow-2xs">
+                Ctrl + K
+              </kbd>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-zinc-500 font-medium">
+            <NetworkStatusChip />
+            <AdminLivePresence />
+          </div>
+        </div>
+
         <div className="py-6 px-4 sm:px-6 lg:px-8">
           <AdminErrorBoundary>
             {isAccessDenied ? (
@@ -734,6 +803,8 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           </AdminErrorBoundary>
         </div>
       </div>
+      {/* Floating export jobs panel — visible across all admin pages */}
+      <AdminExportJobsDrawer />
     </div>
   );
 }

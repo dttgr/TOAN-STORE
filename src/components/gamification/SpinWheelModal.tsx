@@ -4,8 +4,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Gift, X, Sparkles, Trophy, LogIn } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'react-hot-toast';
 
-const PRIZES = [
+const PRIZES_VI = [
   'Giảm 5%',
   'Freeship 30k',
   'Giảm 10%',
@@ -13,10 +15,17 @@ const PRIZES = [
   'Giảm 50k',
   'Voucher 15%',
 ];
+
+const PRIZES_EN = ['5% OFF', 'Free Ship', '10% OFF', 'Good Luck', '50k OFF', '15% OFF'];
+
 const COLORS = ['#18181b', '#d97706', '#27272a', '#ca8a04', '#3f3f46', '#eab308'];
 
 export default function SpinWheelModal() {
   const { user } = useAuth();
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+  const prizes = isEn ? PRIZES_EN : PRIZES_VI;
+
   const [isOpen, setIsOpen] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
@@ -53,7 +62,7 @@ export default function SpinWheelModal() {
 
       ctx.clearRect(0, 0, width, height);
 
-      const numSegments = PRIZES.length;
+      const numSegments = prizes.length;
       const anglePerSegment = (2 * Math.PI) / numSegments;
 
       for (let i = 0; i < numSegments; i++) {
@@ -92,13 +101,13 @@ export default function SpinWheelModal() {
         ctx.shadowOffsetX = 1;
         ctx.shadowOffsetY = 1;
 
-        ctx.fillText(PRIZES[i], radius - 20, 0);
+        ctx.fillText(prizes[i], radius - 20, 0);
         ctx.restore();
       }
     }, 50);
 
     return () => clearTimeout(timer);
-  }, [isOpen]);
+  }, [isOpen, prizes]);
 
   const handleClose = () => {
     sessionStorage.setItem('toan_store_spin_wheel_seen', 'true');
@@ -118,12 +127,12 @@ export default function SpinWheelModal() {
       if (json.success) {
         const targetIdx = json.data.prizeIndex;
         // Calculate degrees: 360 / 6 segments = 60 deg per segment
-        const segmentDeg = 360 / PRIZES.length;
+        const segmentDeg = 360 / prizes.length;
 
         // Accumulate rotation so multiple spins spin forward instead of resetting
         const currentRotationBase = Math.floor(rotation / 360) * 360;
         const targetDeg =
-          currentRotationBase + 360 * 5 + (PRIZES.length - targetIdx) * segmentDeg - segmentDeg / 2;
+          currentRotationBase + 360 * 5 + (prizes.length - targetIdx) * segmentDeg - segmentDeg / 2;
 
         setRotation(targetDeg);
 
@@ -133,7 +142,7 @@ export default function SpinWheelModal() {
         }, 4000);
       } else {
         setSpinning(false);
-        alert(json.error || 'Có lỗi xảy ra');
+        toast.error(json.error || (isEn ? 'An error occurred' : 'Có lỗi xảy ra'));
       }
     } catch (e) {
       console.error(e);
@@ -149,14 +158,17 @@ export default function SpinWheelModal() {
         <button
           onClick={handleClose}
           className="absolute top-4 right-4 p-2 text-zinc-400 hover:text-white rounded-full bg-white/5 transition"
+          aria-label={isEn ? 'Close' : 'Đóng'}
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="flex items-center justify-center gap-1.5 text-amber-400 text-xs font-bold uppercase tracking-widest mb-1">
-          <Sparkles className="w-4 h-4" /> Vòng Quay may mắn
+          <Sparkles className="w-4 h-4" /> {isEn ? 'Lucky Spin Wheel' : 'Vòng Quay may mắn'}
         </div>
-        <h3 className="text-xl font-black text-white mb-4">Quay Là Có Quà TOAN Store</h3>
+        <h3 className="text-xl font-black text-white mb-4">
+          {isEn ? 'Spin & Win at TOAN Store' : 'Quay Là Có Quà TOAN Store'}
+        </h3>
 
         {/* Wheel Graphic */}
         <div className="relative w-64 h-64 mx-auto my-4 flex items-center justify-center">
@@ -192,13 +204,15 @@ export default function SpinWheelModal() {
         {!user ? (
           <div className="mt-4 p-4 bg-white/5 border border-white/10 rounded-2xl space-y-3">
             <p className="text-xs text-zinc-300">
-              Đăng nhập tài khoản hội viên TOAN Store để quay và nhận mã giảm giá ngay!
+              {isEn
+                ? 'Sign in to your TOAN Store membership account to spin and claim your discount now!'
+                : 'Đăng nhập tài khoản hội viên TOAN Store để quay và nhận mã giảm giá ngay!'}
             </p>
             <a
               href="/sign-in?returnUrl=/"
               className="flex items-center justify-center gap-2 w-full py-2.5 bg-amber-400 text-black font-bold rounded-full hover:bg-amber-500 transition text-sm"
             >
-              <LogIn className="w-4 h-4" /> Đăng nhập để quay
+              <LogIn className="w-4 h-4" /> {isEn ? 'Sign in to spin' : 'Đăng nhập để quay'}
             </a>
           </div>
         ) : !prizeResult ? (
@@ -207,29 +221,43 @@ export default function SpinWheelModal() {
             disabled={spinning}
             className="w-full py-3 bg-gradient-to-r from-amber-400 to-amber-500 text-black font-black rounded-full shadow-lg hover:brightness-110 transition mt-2 text-sm uppercase tracking-wider"
           >
-            {spinning ? 'Đang quay...' : 'BẤM QUAY NGAY'}
+            {spinning
+              ? isEn
+                ? 'Spinning...'
+                : 'Đang quay...'
+              : isEn
+                ? 'SPIN NOW'
+                : 'BẤM QUAY NGAY'}
           </Button>
         ) : (
           <div className="bg-white/10 p-4 rounded-2xl border border-white/10 mt-2 animate-fade-in">
             <Trophy className="w-8 h-8 text-amber-400 mx-auto mb-2" />
-            <h4 className="font-bold text-base text-amber-300 mb-1">{prizeResult.prizeLabel}</h4>
+            <h4 className="font-bold text-base text-amber-300 mb-1">
+              {isEn && prizeResult.prizeLabel === 'May mắn lần sau'
+                ? 'Better luck next time!'
+                : prizeResult.prizeLabel}
+            </h4>
             {prizeResult.voucherCode ? (
               <div className="my-2">
-                <p className="text-xs text-zinc-400 mb-1">Mã ưu đãi của bạn:</p>
+                <p className="text-xs text-zinc-400 mb-1">
+                  {isEn ? 'Your voucher code:' : 'Mã ưu đãi của bạn:'}
+                </p>
                 <div className="bg-black text-amber-400 px-3 py-1.5 rounded-lg font-mono text-sm font-bold inline-block border border-amber-400/40">
                   {prizeResult.voucherCode}
                 </div>
               </div>
             ) : (
               <p className="text-xs text-zinc-400">
-                Đừng buồn, hãy thử lại vào lần mua sắm tiếp theo nhé!
+                {isEn
+                  ? "Don't worry, try your luck again on your next shopping!"
+                  : 'Đừng buồn, hãy thử lại vào lần mua sắm tiếp theo nhé!'}
               </p>
             )}
             <Button
               onClick={handleClose}
               className="w-full mt-3 rounded-full bg-white text-black font-bold text-xs"
             >
-              Nhận ngay
+              {isEn ? 'Claim now' : 'Nhận ngay'}
             </Button>
           </div>
         )}

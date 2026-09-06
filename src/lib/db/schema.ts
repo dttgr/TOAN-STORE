@@ -17,6 +17,7 @@ import {
   mysqlView,
   time,
   datetime,
+  primaryKey,
 } from 'drizzle-orm/mysql-core';
 import { relations, sql } from 'drizzle-orm';
 
@@ -297,6 +298,8 @@ export const products = mysqlTable(
     isNewArrival: tinyint('is_new_arrival').default(0),
     viewCount: int('view_count').default(0),
     saleCount: int('sale_count').default(0),
+    reviewCount: int('review_count').default(0),
+    averageRating: decimal('average_rating', { precision: 3, scale: 2 }).default('0.00'),
     metaTitle: varchar('meta_title', { length: 255 }),
     metaDescription: text('meta_description'),
     createdAt: timestamp('created_at').defaultNow(),
@@ -365,6 +368,7 @@ export const productColors = mysqlTable(
   },
   (table) => ({
     productIdx: index('idx_product_id').on(table.productId),
+    colorNameIdx: index('idx_color_name').on(table.colorName),
   })
 );
 
@@ -430,12 +434,28 @@ export const productImages = mysqlTable(
   })
 );
 
-export const stockReservations = mysqlTable('stock_reservations', {
-  id: serial('id').primaryKey(),
-  sessionId: varchar('session_id', { length: 255 }).notNull().unique(),
-  expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at').defaultNow(),
-});
+export const stockReservations = mysqlTable(
+  'stock_reservations',
+  {
+    id: serial('id').primaryKey(),
+    sessionId: varchar('session_id', { length: 255 }).notNull().unique(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    orderId: bigint('order_id', { mode: 'number', unsigned: true }).references(() => orders.id, {
+      onDelete: 'set null',
+    }),
+    expiresAt: timestamp('expires_at').notNull(),
+    deletedAt: datetime('deleted_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    expiresAtIdx: index('idx_expires_at').on(table.expiresAt),
+    userFkIdx: index('fk_reservations_user').on(table.userId),
+    orderIdx: index('idx_stock_reservations_order_id').on(table.orderId),
+    deletedAtIdx: index('idx_stock_reservations_deleted_at').on(table.deletedAt),
+  })
+);
 
 export const stockReservationItems = mysqlTable('stock_reservation_items', {
   id: serial('id').primaryKey(),
@@ -574,6 +594,7 @@ export const orders = mysqlTable(
     phone: varchar('phone', { length: 20 }).default('***'),
     email: varchar('email', { length: 255 }).default('***'),
     emailHash: varchar('email_hash', { length: 64 }),
+    deletedAt: datetime('deleted_at'),
     createdAt: timestamp('created_at').defaultNow(),
   },
   (table) => ({
@@ -582,6 +603,7 @@ export const orders = mysqlTable(
     statusIdx: index('status').on(table.status),
     emailHashIdx: index('idx_email_hash').on(table.emailHash),
     placedAtIdx: index('idx_placed_at').on(table.placedAt),
+    deletedAtIdx: index('idx_orders_deleted_at').on(table.deletedAt),
   })
 );
 
@@ -591,7 +613,7 @@ export const orderItems = mysqlTable(
     id: serial('id').primaryKey(),
     orderId: bigint('order_id', { mode: 'number', unsigned: true })
       .notNull()
-      .references(() => orders.id),
+      .references(() => orders.id, { onDelete: 'restrict' }),
     productId: bigint('product_id', { mode: 'number', unsigned: true }).references(
       () => products.id
     ),
@@ -603,7 +625,8 @@ export const orderItems = mysqlTable(
     ),
     productName: varchar('product_name', { length: 500 }).notNull(),
     sku: varchar('sku', { length: 200 }),
-    size: varchar('size', { length: 10 }),
+    size: varchar('size', { length: 50 }),
+    color: varchar('color', { length: 100 }),
     quantity: int('quantity').notNull().default(1),
     unitPrice: decimal('unit_price', { precision: 12, scale: 2 }).notNull(),
     costPrice: decimal('cost_price', { precision: 12, scale: 2 }).default('0.00'),
@@ -618,6 +641,7 @@ export const orderItems = mysqlTable(
     productIdx: index('product_id').on(table.productId),
     variantIdx: index('product_variant_id').on(table.productVariantId),
     inventoryIdx: index('inventory_id').on(table.inventoryId),
+    sizeColorIdx: index('idx_size_color').on(table.size, table.color),
   })
 );
 
@@ -718,10 +742,11 @@ export const cartItems = mysqlTable('cart_items', {
   productId: bigint('product_id', { mode: 'number', unsigned: true })
     .notNull()
     .references(() => products.id),
-  productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true }).references(
-    () => productVariants.id
-  ),
+  productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true })
+    .notNull()
+    .references(() => productVariants.id),
   size: varchar('size', { length: 10 }).notNull(),
+  color: varchar('color', { length: 100 }),
   quantity: int('quantity').notNull().default(1),
   price: decimal('price', { precision: 12, scale: 2 }).notNull(),
   addedAt: timestamp('added_at').defaultNow(),
@@ -955,6 +980,7 @@ export const pages = mysqlTable('pages', {
   metaTitle: varchar('meta_title', { length: 255 }),
   metaDescription: text('meta_description'),
   createdAt: timestamp('created_at').defaultNow(),
+  deletedAt: timestamp('deleted_at'),
 });
 
 export const news = mysqlTable(
@@ -1045,7 +1071,6 @@ export const permissions = mysqlTable('permissions', {
 export const rolePermissions = mysqlTable(
   'role_permissions',
   {
-    id: serial('id').primaryKey(),
     roleId: bigint('role_id', { mode: 'number', unsigned: true })
       .notNull()
       .references(() => roles.id),
@@ -1054,7 +1079,7 @@ export const rolePermissions = mysqlTable(
       .references(() => permissions.id),
   },
   (table) => ({
-    unq: unique().on(table.roleId, table.permissionId),
+    pk: primaryKey({ columns: [table.roleId, table.permissionId] }),
   })
 );
 
@@ -1140,8 +1165,13 @@ export const securityLogs = mysqlTable(
   'security_logs',
   {
     id: serial('id').primaryKey(),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }),
-    adminId: bigint('admin_id', { mode: 'number', unsigned: true }),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    adminId: bigint('admin_id', { mode: 'number', unsigned: true }).references(
+      () => adminUsers.id,
+      { onDelete: 'set null' }
+    ),
     eventType: varchar('event_type', { length: 100 }).notNull(),
     ipAddress: varchar('ip_address', { length: 45 }),
     userAgent: text('user_agent'),
@@ -1152,6 +1182,8 @@ export const securityLogs = mysqlTable(
   (table) => ({
     createdAtIdx: index('idx_sec_created_at').on(table.createdAt),
     eventTypeIdx: index('idx_sec_event_type').on(table.eventType),
+    userIdx: index('idx_user').on(table.userId),
+    adminIdx: index('idx_sec_admin_id').on(table.adminId),
   })
 );
 
@@ -1606,14 +1638,20 @@ export const customerNotes = mysqlTable(
   'customer_notes',
   {
     id: serial('id').primaryKey(),
-    userId: bigint('user_id', { mode: 'number', unsigned: true }).notNull(),
-    adminId: bigint('admin_id', { mode: 'number', unsigned: true }).notNull(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    adminId: bigint('admin_id', { mode: 'number', unsigned: true }).references(
+      () => adminUsers.id,
+      { onDelete: 'set null' }
+    ),
     note: text('note').notNull(),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
   },
   (table) => ({
     userIdIdx: index('idx_note_user').on(table.userId),
+    adminIdIdx: index('idx_cn_admin').on(table.adminId),
   })
 );
 
@@ -1853,6 +1891,11 @@ export const sizeCharts = mysqlTable(
   },
   (table) => ({
     brandIdx: index('idx_sc_brand').on(table.brand),
+    brandCategoryGenderIdx: index('idx_brand_category_gender').on(
+      table.brand,
+      table.category,
+      table.gender
+    ),
   })
 );
 
@@ -2118,5 +2161,285 @@ export const chatMessages = mysqlTable(
   (table) => ({
     sessionIdx: index('idx_cm_session').on(table.sessionId),
     roleIdx: index('idx_cm_role').on(table.role),
+  })
+);
+
+// ─── EXTENSIONS: SESSIONS, RESTOCK, INSTALLMENTS & TAGS ──────────────────────
+
+export const userSessions = mysqlTable(
+  'user_sessions',
+  {
+    id: serial('id').primaryKey(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sessionToken: varchar('session_token', { length: 255 }).notNull().unique(),
+    deviceName: varchar('device_name', { length: 255 }),
+    ipAddress: varchar('ip_address', { length: 45 }),
+    userAgent: text('user_agent'),
+    isTrusted: tinyint('is_trusted').default(0),
+    lastActiveAt: timestamp('last_active_at').defaultNow().onUpdateNow(),
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    userIdx: index('idx_user_sessions_user_id').on(table.userId),
+    expiresIdx: index('idx_user_sessions_expires_at').on(table.expiresAt),
+  })
+);
+
+export const restockNotifications = mysqlTable(
+  'restock_notifications',
+  {
+    id: serial('id').primaryKey(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true }).references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    productId: bigint('product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    variantId: bigint('variant_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => productVariants.id, { onDelete: 'cascade' }),
+    email: varchar('email', { length: 255 }).notNull(),
+    phone: varchar('phone', { length: 50 }),
+    status: mysqlEnum('status', ['pending', 'notified', 'cancelled', 'expired']).default('pending'),
+    notifiedAt: timestamp('notified_at'),
+    expiresAt: timestamp('expires_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    variantStatusIdx: index('idx_restock_variant_status').on(table.variantId, table.status),
+    emailIdx: index('idx_restock_email').on(table.email),
+  })
+);
+
+export const installmentPlans = mysqlTable(
+  'installment_plans',
+  {
+    id: serial('id').primaryKey(),
+    orderId: bigint('order_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => orders.id, { onDelete: 'restrict' }),
+    transactionId: bigint('transaction_id', { mode: 'number', unsigned: true }).references(
+      () => transactions.id,
+      { onDelete: 'set null' }
+    ),
+    provider: mysqlEnum('provider', [
+      'fundiin',
+      'kredivo',
+      'momo_paylater',
+      'vnpay_installment',
+    ]).notNull(),
+    partnerPlanId: varchar('partner_plan_id', { length: 100 }),
+    totalAmount: decimal('total_amount', { precision: 15, scale: 2 }).notNull(),
+    downPayment: decimal('down_payment', { precision: 15, scale: 2 }).notNull().default('0.00'),
+    financedAmount: decimal('financed_amount', { precision: 15, scale: 2 }).notNull(),
+    interestRate: decimal('interest_rate', { precision: 5, scale: 2 }).notNull().default('0.00'),
+    installmentMonths: int('installment_months').notNull(),
+    monthlyAmount: decimal('monthly_amount', { precision: 15, scale: 2 }).notNull(),
+    status: mysqlEnum('status', [
+      'pending',
+      'approved',
+      'rejected',
+      'settled',
+      'defaulted',
+    ]).default('pending'),
+    reconciledAt: timestamp('reconciled_at'),
+    createdAt: timestamp('created_at').defaultNow(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    orderIdx: index('idx_installment_order').on(table.orderId),
+    providerStatusIdx: index('idx_installment_provider_status').on(table.provider, table.status),
+  })
+);
+
+export const productTags = mysqlTable('product_tags', {
+  id: serial('id').primaryKey(),
+  name: varchar('name', { length: 100 }).notNull().unique(),
+  slug: varchar('slug', { length: 100 }).notNull().unique(),
+  description: varchar('description', { length: 255 }),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const productTagRelations = mysqlTable(
+  'product_tag_relations',
+  {
+    id: serial('id').primaryKey(),
+    productId: bigint('product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    tagId: bigint('tag_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => productTags.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    productTagUnq: unique('uk_product_tag').on(table.productId, table.tagId),
+    tagProductIdx: index('idx_tag_product').on(table.tagId),
+  })
+);
+
+export const adminExportJobs = mysqlTable(
+  'admin_export_jobs',
+  {
+    id: serial('id').primaryKey(),
+    type: varchar('type', { length: 50 }).notNull(),
+    status: mysqlEnum('status', ['pending', 'processing', 'done', 'failed'])
+      .default('pending')
+      .notNull(),
+    fileName: varchar('file_name', { length: 255 }),
+    totalRows: int('total_rows').default(0),
+    errorMessage: text('error_message'),
+    filtersJson: json('filters_json'),
+    adminUserId: bigint('admin_user_id', { mode: 'number', unsigned: true }).references(
+      () => adminUsers.id,
+      { onDelete: 'set null' }
+    ),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    completedAt: timestamp('completed_at'),
+  },
+  (table) => ({
+    adminUserIdx: index('idx_admin_export_jobs_user').on(table.adminUserId),
+    statusIdx: index('idx_admin_export_jobs_status').on(table.status),
+  })
+);
+
+export const loyaltyTiers = mysqlTable(
+  'loyalty_tiers',
+  {
+    id: serial('id').primaryKey(),
+    code: varchar('code', { length: 50 }).notNull().unique(),
+    name: varchar('name', { length: 100 }).notNull(),
+    minLifetimePoints: int('min_lifetime_points', { unsigned: true }).default(0).notNull(),
+    discountPercent: decimal('discount_percent', { precision: 5, scale: 2 })
+      .default('0.00')
+      .notNull(),
+    pointsMultiplier: decimal('points_multiplier', { precision: 4, scale: 2 })
+      .default('1.00')
+      .notNull(),
+    freeShippingThreshold: decimal('free_shipping_threshold', { precision: 12, scale: 2 }),
+    benefitsJson: json('benefits_json'),
+    position: int('position').default(0).notNull(),
+    isActive: tinyint('is_active').default(1).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+  },
+  (table) => ({
+    codeUnq: unique('uq_loyalty_tiers_code').on(table.code),
+  })
+);
+
+export const productRelated = mysqlTable(
+  'product_related',
+  {
+    id: serial('id').primaryKey(),
+    productId: bigint('product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    relatedProductId: bigint('related_product_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    relationType: mysqlEnum('relation_type', ['related', 'cross_sell', 'up_sell', 'accessory'])
+      .default('related')
+      .notNull(),
+    position: int('position').default(0).notNull(),
+    isManual: tinyint('is_manual').default(1).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    unqRelation: unique('uq_product_related').on(
+      table.productId,
+      table.relatedProductId,
+      table.relationType
+    ),
+    listingIdx: index('idx_product_related_listing').on(
+      table.productId,
+      table.relationType,
+      table.position
+    ),
+    reverseIdx: index('idx_product_related_reverse').on(table.relatedProductId),
+  })
+);
+
+export const referralCodes = mysqlTable(
+  'referral_codes',
+  {
+    id: serial('id').primaryKey(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    code: varchar('code', { length: 50 }).notNull().unique(),
+    rewardType: mysqlEnum('reward_type', ['points', 'voucher', 'fixed_amount'])
+      .default('points')
+      .notNull(),
+    referrerRewardValue: decimal('referrer_reward_value', { precision: 12, scale: 2 })
+      .default('0.00')
+      .notNull(),
+    referredRewardValue: decimal('referred_reward_value', { precision: 12, scale: 2 })
+      .default('0.00')
+      .notNull(),
+    maxUses: int('max_uses', { unsigned: true }),
+    useCount: int('use_count', { unsigned: true }).default(0).notNull(),
+    isActive: tinyint('is_active').default(1).notNull(),
+    expiresAt: timestamp('expires_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    codeUnq: unique('uq_referral_codes_code').on(table.code),
+    userIdx: index('idx_referral_codes_user').on(table.userId),
+  })
+);
+
+export const referrals = mysqlTable(
+  'referrals',
+  {
+    id: serial('id').primaryKey(),
+    referralCodeId: bigint('referral_code_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => referralCodes.id, { onDelete: 'restrict' }),
+    referrerUserId: bigint('referrer_user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    referredUserId: bigint('referred_user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    status: mysqlEnum('status', ['pending', 'qualified', 'rewarded', 'cancelled'])
+      .default('pending')
+      .notNull(),
+    qualifyingOrderId: bigint('qualifying_order_id', { mode: 'number', unsigned: true }).references(
+      () => orders.id,
+      { onDelete: 'set null' }
+    ),
+    referrerRewardedAt: timestamp('referrer_rewarded_at'),
+    referredRewardedAt: timestamp('referred_rewarded_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    referredUserUnq: unique('uq_referrals_referred_user').on(table.referredUserId),
+    codeIdx: index('idx_referrals_code').on(table.referralCodeId),
+    referrerIdx: index('idx_referrals_referrer').on(table.referrerUserId),
+    orderIdx: index('idx_referrals_order').on(table.qualifyingOrderId),
+  })
+);
+
+export const pushNotificationTokens = mysqlTable(
+  'push_notification_tokens',
+  {
+    id: serial('id').primaryKey(),
+    userId: bigint('user_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    deviceToken: varchar('device_token', { length: 500 }).notNull().unique(),
+    platform: mysqlEnum('platform', ['ios', 'android', 'web']).notNull(),
+    deviceName: varchar('device_name', { length: 255 }),
+    isActive: tinyint('is_active').default(1).notNull(),
+    lastUsedAt: timestamp('last_used_at'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    tokenUnq: unique('uq_push_tokens_token').on(table.deviceToken),
+    userActiveIdx: index('idx_push_tokens_user').on(table.userId, table.isActive),
   })
 );

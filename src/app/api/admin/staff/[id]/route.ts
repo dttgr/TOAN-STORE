@@ -12,10 +12,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const admin = await requirePermission('write:staff');
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật nhân viên');
 
-    if (admin.role !== 'super_admin') {
-      return ResponseWrapper.forbidden('Only Super Admins can manage administrative users');
-    }
-
     const { id: paramId } = await params;
     const id = parseInt(paramId);
     if (isNaN(id)) return ResponseWrapper.badRequest('Invalid staff ID');
@@ -54,6 +50,18 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     if (!oldData) {
       return ResponseWrapper.notFound('Staff user not found');
+    }
+
+    // HIERARCHY SECURITY: Non-Super Admins CANNOT modify Super Admin accounts (roleId === 1)
+    const isOperatorSuperAdmin =
+      admin.roleId === 1 ||
+      admin.role === 'super_admin' ||
+      (admin.role && admin.role.toLowerCase().includes('super'));
+
+    if (oldData.roleId === 1 && !isOperatorSuperAdmin) {
+      return ResponseWrapper.forbidden(
+        'Chỉ Quản trị viên Tối cao (Super Admin) mới có quyền chỉnh sửa hoặc khóa tài khoản Super Admin khác.'
+      );
     }
 
     await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id));
@@ -146,10 +154,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const admin = await requirePermission('write:staff');
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật nhân viên');
-
-    if (admin.role !== 'super_admin') {
-      return ResponseWrapper.forbidden('Only Super Admins can manage administrative users');
-    }
 
     const { id: paramId } = await params;
     const id = parseInt(paramId);

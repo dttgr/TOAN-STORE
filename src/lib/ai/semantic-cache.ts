@@ -9,7 +9,8 @@ import { getRedisConnection } from '@/lib/redis/redis';
 export class AISemanticCache {
   private static generateKey(prompt: string): string {
     const normalized = prompt.trim().toLowerCase().replace(/\s+/g, ' ');
-    const hash = createHash('md5').update(normalized).digest('hex');
+    // SHA-256 thay MD5 — tránh collision risk
+    const hash = createHash('sha256').update(normalized).digest('hex').slice(0, 40);
     return `ai_cache:${hash}`;
   }
 

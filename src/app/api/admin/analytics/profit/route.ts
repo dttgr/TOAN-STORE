@@ -43,9 +43,10 @@ export async function GET(request: Request) {
       .groupBy(orderItems.orderId)
       .as('oi');
 
+    const dateExpr = sql<string>`DATE_FORMAT(${ordersTable.placedAt}, ${grouping})`;
     const profitStats = await db
       .select({
-        date: sql<string>`DATE_FORMAT(${ordersTable.placedAt}, ${grouping})`.as('date'),
+        date: dateExpr.as('date'),
         revenue: sql<number>`SUM(${ordersTable.total})`.as('revenue'),
         totalCost: sql<number>`SUM(${oiSub.totalCost})`.as('total_cost'),
         netProfit: sql<number>`SUM(${ordersTable.total} - ${oiSub.totalCost})`.as('net_profit'),
@@ -58,8 +59,8 @@ export async function GET(request: Request) {
           ne(ordersTable.status, 'cancelled')
         )
       )
-      .groupBy(sql`date`)
-      .orderBy(asc(sql`date`));
+      .groupBy(dateExpr)
+      .orderBy(asc(dateExpr));
 
     // Calculate overall totals
     const totals = profitStats.reduce(

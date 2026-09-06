@@ -206,7 +206,7 @@ export async function releaseStock(
   await db.transaction(async (tx) => {
     await tx
       .update(inventory)
-      .set({ reserved: sql`${inventory.reserved} - ${quantity}` })
+      .set({ reserved: sql`GREATEST(0, ${inventory.reserved} - ${quantity})` })
       .where(eq(inventory.productVariantId, variantId));
 
     const [inv] = await tx
@@ -238,8 +238,8 @@ export async function deductStock(
     await tx
       .update(inventory)
       .set({
-        quantity: sql`${inventory.quantity} - ${quantity}`,
-        reserved: sql`${inventory.reserved} - ${quantity}`,
+        quantity: sql`GREATEST(0, ${inventory.quantity} - ${quantity})`,
+        reserved: sql`GREATEST(0, ${inventory.reserved} - ${quantity})`,
       })
       .where(eq(inventory.productVariantId, variantId));
 

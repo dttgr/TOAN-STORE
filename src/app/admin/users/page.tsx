@@ -53,6 +53,7 @@ export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -117,9 +118,17 @@ export default function AdminUsersPage() {
     setLogModal({ isOpen: true, userId: id, userName: name });
   };
 
+  // Debounce search input to prevent firing queries on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   useEffect(() => {
     fetchUsers();
-  }, [page, search]);
+  }, [page, debouncedSearch]);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -131,7 +140,7 @@ export default function AdminUsersPage() {
         t: Date.now().toString(),
       });
 
-      if (search) params.append('search', search);
+      if (debouncedSearch.trim()) params.append('search', debouncedSearch.trim());
 
       const response = await fetch(`/api/admin/users?${params}`, {
         cache: 'no-store',
@@ -345,7 +354,7 @@ export default function AdminUsersPage() {
   const updateUserTier = async (userId: number, newTier: string) => {
     const reason = prompt(t.promptTierReason);
     if (!reason || reason.trim().length < 5) {
-      alert(t.alertReasonInvalid);
+      toast.error(t.alertReasonInvalid);
       fetchUsers();
       return;
     }
@@ -742,6 +751,25 @@ export default function AdminUsersPage() {
                       </td>
                     </tr>
                   ))}
+                  {users.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-12 text-center text-zinc-400 font-medium">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <UserIcon className="w-10 h-10 text-zinc-300" />
+                          <p className="text-sm font-bold text-zinc-500">
+                            {isEn
+                              ? 'No registered customers found'
+                              : 'Chưa có người dùng nào đăng ký'}
+                          </p>
+                          <p className="text-xs text-zinc-400">
+                            {isEn
+                              ? 'New customers will appear here after creating an account.'
+                              : 'Khách hàng mới tạo tài khoản sẽ tự động xuất hiện tại đây.'}
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
 

@@ -110,7 +110,10 @@ export async function DELETE(
 
     const { id } = await params;
 
-    const [result] = await db.delete(newsTable).where(eq(newsTable.id, Number(id)));
+    const [result] = await db
+      .update(newsTable)
+      .set({ deletedAt: new Date(), isPublished: 0 })
+      .where(eq(newsTable.id, Number(id)));
 
     if (result.affectedRows === 0) {
       return ResponseWrapper.notFound('Không tìm thấy bài viết để thực hiện xóa');

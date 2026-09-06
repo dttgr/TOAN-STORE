@@ -129,6 +129,24 @@ export async function GET(request: NextRequest) {
         );
 
       for (const user of birthdayUsers) {
+        // Anti-abuse: Kiểm tra xem tài khoản này đã được tặng Voucher sinh nhật trong năm hiện tại chưa
+        const existingVoucher = await db
+          .select({ id: vouchersTable.id })
+          .from(vouchersTable)
+          .where(
+            and(
+              eq(vouchersTable.recipientUserId, user.id),
+              sql`YEAR(${vouchersTable.createdAt}) = YEAR(NOW())`,
+              sql`${vouchersTable.code} LIKE ${`HB${user.id}_%`}`
+            )
+          )
+          .limit(1);
+
+        if (existingVoucher.length > 0) {
+          // Đã tặng trong năm nay -> Bỏ qua không tặng thêm lần nữa
+          continue;
+        }
+
         // Create birthday voucher
         const voucherCode = `HB${user.id}_${randomBytes(4).toString('hex').toUpperCase()}`;
         await db.insert(vouchersTable).values({
@@ -285,6 +303,7 @@ export async function GET(request: NextRequest) {
       const { sendMonthlyDigestEmail } = await import('@/lib/mail/email-templates');
       const { users: usersTable, orders: ordersTable } = await import('@/lib/db/schema');
       const { eq, and, isNull, sql, gt } = await import('drizzle-orm');
+      const { decrypt } = await import('@/lib/security/encryption');
 
       const currentMonthStr = new Date().toISOString().slice(0, 7); // e.g. "2026-06"
 
@@ -292,6 +311,8 @@ export async function GET(request: NextRequest) {
         .select({
           id: usersTable.id,
           email: usersTable.email,
+          emailEncrypted: usersTable.emailEncrypted,
+          isEncrypted: usersTable.isEncrypted,
           fullName: usersTable.fullName,
           membershipTier: usersTable.membershipTier,
           availablePoints: usersTable.availablePoints,
@@ -341,9 +362,12 @@ export async function GET(request: NextRequest) {
         const pointsNearExpiry =
           (user.availablePoints || 0) > 1000 ? Math.floor((user.availablePoints || 0) * 0.1) : 0;
 
-        if (user.email) {
+        const targetEmail =
+          user.isEncrypted && user.emailEncrypted ? decrypt(user.emailEncrypted) : user.email;
+
+        if (targetEmail && targetEmail !== '***' && targetEmail.includes('@')) {
           const success = await sendMonthlyDigestEmail(
-            user.email,
+            targetEmail,
             user.fullName || 'Quý hội viên',
             user.membershipTier || 'silver',
             user.availablePoints || 0,
@@ -365,12 +389,17 @@ export async function GET(request: NextRequest) {
       const { sendCustomerSurveyEmail } = await import('@/lib/mail/email-templates');
       const { orders: ordersTable, users: usersTable } = await import('@/lib/db/schema');
       const { eq, and, sql, lt, gt } = await import('drizzle-orm');
+      const { decrypt } = await import('@/lib/security/encryption');
 
       const surveyOrders = await db
         .select({
           id: ordersTable.id,
           orderNumber: ordersTable.orderNumber,
-          email: ordersTable.email,
+          orderEmail: ordersTable.email,
+          shippingAddressSnapshot: ordersTable.shippingAddressSnapshot,
+          userEmail: usersTable.email,
+          userEmailEncrypted: usersTable.emailEncrypted,
+          userIsEncrypted: usersTable.isEncrypted,
           customerName: usersTable.fullName,
         })
         .from(ordersTable)
@@ -386,16 +415,40 @@ export async function GET(request: NextRequest) {
         .limit(20);
 
       for (const order of surveyOrders) {
-        if (order.email) {
-          const success = await sendCustomerSurveyEmail(
-            order.email,
-            order.customerName || 'Quý khách',
-            order.orderNumber
-          );
-          if (success) {
-            await db.update(ordersTable).set({ surveySent: 1 }).where(eq(ordersTable.id, order.id));
-            results.customer_surveys_sent++;
-          }
+        let recipientEmail = '';
+        if (order.userIsEncrypted && order.userEmailEncrypted) {
+          recipientEmail = decrypt(order.userEmailEncrypted);
+        } else if (order.userEmail && order.userEmail !== '***') {
+          recipientEmail = order.userEmail;
+        } else if (order.shippingAddressSnapshot) {
+          try {
+            const snap =
+              typeof order.shippingAddressSnapshot === 'string'
+                ? JSON.parse(order.shippingAddressSnapshot)
+                : order.shippingAddressSnapshot;
+            if (snap.emailEncrypted) {
+              recipientEmail = decrypt(snap.emailEncrypted);
+            } else if (snap.email && snap.email !== '***') {
+              recipientEmail = snap.email;
+            }
+          } catch (e) {}
+        }
+
+        if (!recipientEmail || recipientEmail === '***' || !recipientEmail.includes('@')) {
+          // Mark surveySent = 1 so invalid/unresolvable emails don't block the queue
+          await db.update(ordersTable).set({ surveySent: 1 }).where(eq(ordersTable.id, order.id));
+          continue;
+        }
+
+        const success = await sendCustomerSurveyEmail(
+          recipientEmail,
+          order.customerName || 'Quý khách',
+          order.orderNumber
+        );
+
+        if (success) {
+          await db.update(ordersTable).set({ surveySent: 1 }).where(eq(ordersTable.id, order.id));
+          results.customer_surveys_sent++;
         }
       }
     }

@@ -309,7 +309,7 @@ export default function AdminPageContent() {
             <p className="text-zinc-500">
               {isEn
                 ? 'Manage layout contents for Men, Women, Kids pages (Banners, Collections, Categories...)'
-                : 'Quản lý nội dung cho các trang Men, Women, Kids (Banner, Bộ sưu tập, Danh mục...)'}
+                : 'Quản lý nội dung hiển thị cho các trang Nam, Nữ, Trẻ em (Banner, Bộ sưu tập, Danh mục...).'}
             </p>
           </div>
           <div className="flex items-center gap-2">

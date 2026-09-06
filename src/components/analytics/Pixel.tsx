@@ -1,10 +1,11 @@
 'use client';
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 export const FB_PIXEL_ID = process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID;
 export const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
+const COOKIE_CONSENT_KEY = 'toan_cookie_consent';
 
 function getSafeGaId() {
   if (!GA_ID) return null;
@@ -16,8 +17,35 @@ export default function Pixel() {
   const searchParams = useSearchParams();
   const safeGaId = getSafeGaId();
 
+  const [canTrackAnalytics, setCanTrackAnalytics] = useState(false);
+  const [canTrackMarketing, setCanTrackMarketing] = useState(false);
+
   useEffect(() => {
-    if (pathname && FB_PIXEL_ID) {
+    const checkConsent = () => {
+      try {
+        const raw = localStorage.getItem(COOKIE_CONSENT_KEY);
+        if (raw) {
+          const consent = JSON.parse(raw);
+          setCanTrackAnalytics(!!consent.analytics);
+          setCanTrackMarketing(!!consent.marketing);
+        } else {
+          // Chưa có sự đồng thuận rõ ràng -> Mặc định tắt theo dõi để bảo vệ người dùng
+          setCanTrackAnalytics(false);
+          setCanTrackMarketing(false);
+        }
+      } catch {
+        setCanTrackAnalytics(false);
+        setCanTrackMarketing(false);
+      }
+    };
+
+    checkConsent();
+    window.addEventListener('cookie_consent_updated', checkConsent);
+    return () => window.removeEventListener('cookie_consent_updated', checkConsent);
+  }, []);
+
+  useEffect(() => {
+    if (pathname && FB_PIXEL_ID && canTrackMarketing) {
       import('react-facebook-pixel')
         .then((x) => x.default)
         .then((ReactPixel) => {
@@ -25,12 +53,12 @@ export default function Pixel() {
           ReactPixel.pageView();
         });
     }
-  }, [pathname, searchParams]);
+  }, [pathname, searchParams, canTrackMarketing]);
 
   return (
     <>
-      {/* Google Analytics */}
-      {safeGaId && (
+      {/* Google Analytics - Chỉ chèn script khi người dùng cho phép Cookie Phân tích (Analytics) */}
+      {safeGaId && canTrackAnalytics && (
         <>
           <script
             async

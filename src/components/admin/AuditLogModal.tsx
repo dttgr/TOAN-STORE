@@ -78,6 +78,13 @@ const ACTION_LABELS: Record<string, string> = {
   CLEANUP_TOKENS: 'Dọn dẹp phiên đăng nhập hết hạn',
   RUN_AUTOMATION_TASK: 'Chạy tác vụ tự động',
   REPLY_CONTACT: 'Phản hồi liên hệ khách hàng',
+  CONFIRM_ORDER_TELEGRAM: 'Duyệt đơn hàng (Telegram Bot)',
+  CONFIRM_PAYMENT_TELEGRAM: 'Xác nhận thanh toán (Telegram Bot)',
+  PACK_ORDER_TELEGRAM: 'Đóng gói đơn hàng (Telegram Bot)',
+  SHIP_ORDER_TELEGRAM: 'Giao hàng (Telegram Bot)',
+  DELIVER_ORDER_TELEGRAM: 'Hoàn tất giao hàng (Telegram Bot)',
+  CANCEL_ORDER_TELEGRAM: 'Hủy đơn hàng (Telegram Bot)',
+  BOT_STAFF_LOGIN_SUCCESS: 'Đăng nhập Telegram Bot thành công',
 };
 
 const FIELD_LABELS: Record<string, string> = {
@@ -122,6 +129,14 @@ const FIELD_LABELS: Record<string, string> = {
   productName: 'Tên sản phẩm',
   newStock: 'Tồn kho mới',
   oldStock: 'Tồn kho cũ',
+  channel: 'Kênh thao tác',
+  operatedBy: 'Người thực hiện',
+  operatorRole: 'Vai trò',
+  referenceString: 'Mã tham chiếu',
+  previousStatus: 'Trạng thái cũ',
+  newStatus: 'Trạng thái mới',
+  previousPaymentStatus: 'Thanh toán cũ',
+  newPaymentStatus: 'Thanh toán mới',
 };
 
 const STATUS_VI: Record<string, string> = {
@@ -136,13 +151,28 @@ const STATUS_VI: Record<string, string> = {
   cancelled: 'Đã hủy',
   refunded: 'Đã hoàn tiền',
   returned: 'Đã trả hàng',
+  sent: 'Đã gửi cho nhà cung cấp',
+  received: 'Đã nhập kho thành công',
+  order_fulfilled: 'Hoàn tất xuất kho giao hàng',
+  restock: 'Nhập hàng thêm vào kho',
+  damage: 'Hàng hỏng / Lỗi kỹ thuật',
+  inventory_audit: 'Kiểm kê tồn kho',
+  audit: 'Kiểm kê kho',
+  earn: 'Tích điểm thưởng',
+  redeem: 'Đổi điểm thưởng',
+  expire: 'Hết hạn điểm',
+  refund: 'Hoàn tiền / Hoàn điểm',
+  adjust: 'Điều chỉnh số dư',
+  adjustment: 'Điều chỉnh số dư',
+  purchase: 'Mua thẻ quà tặng',
   paid: 'Đã thanh toán',
   unpaid: 'Chưa thanh toán',
   failed: 'Thất bại',
   active: 'Đang hoạt động',
   inactive: 'Không hoạt động',
   closed: 'Đã đóng',
-  draft: 'Nháp',
+  draft: 'Đơn nháp',
+  ordered: 'Đã đặt hàng',
   published: 'Đã đăng',
   hidden: 'Đã ẩn',
   bronze: 'Đồng (Bronze)',
@@ -168,19 +198,27 @@ function safeParseJson(val: any): any {
 
 function translateValue(key: string, val: any): string {
   if (val === null || val === undefined) return '—';
-  if (typeof val === 'boolean') return val ? 'Có / Bật' : 'Không / Tắt';
-  if (Array.isArray(val)) return `${val.length} mục`;
-  const str = String(val);
+  if (typeof val === 'boolean' || val === 0 || val === 1 || val === '0' || val === '1') {
+    const isTrue = val === true || val === 1 || val === '1';
+    if (['isBanned', 'is_banned', 'banned'].includes(key)) {
+      return isTrue ? 'Đã khóa' : 'Bình thường';
+    }
+    return isTrue ? 'Bật (Hoạt động)' : 'Tắt (Tạm ngưng)';
+  }
+  if (Array.isArray(val)) {
+    return `${val.length} mục (${val.slice(0, 3).join(', ')}${val.length > 3 ? '...' : ''})`;
+  }
+  const str = String(val).toLowerCase();
   const statusFields = ['status', 'oldStatus', 'paymentStatus', 'newStatus', 'membershipTier'];
   if (statusFields.includes(key) && STATUS_VI[str]) return STATUS_VI[str];
   if (STATUS_VI[str]) return STATUS_VI[str];
   if (typeof val === 'object') {
     return Object.entries(val)
       .slice(0, 3)
-      .map(([k, v]) => `${FIELD_LABELS[k] || k}: ${String(v)}`)
+      .map(([k, v]) => `${FIELD_LABELS[k] || k}: ${translateValue(k, v)}`)
       .join(' | ');
   }
-  return str;
+  return String(val);
 }
 
 function buildDiffRows(oldValues: any, newValues: any) {
@@ -426,8 +464,8 @@ export default function AuditLogModal({
 
                     {/* Human-readable Diff */}
                     {rows.length > 0 ? (
-                      <div className="border border-zinc-200 rounded-xl overflow-hidden bg-white text-xs">
-                        <table className="w-full">
+                      <div className="border border-zinc-200 rounded-xl overflow-x-auto bg-white text-xs">
+                        <table className="w-full min-w-[340px]">
                           <thead className="bg-zinc-50 border-b border-zinc-100">
                             <tr>
                               <th className="p-2.5 text-left text-zinc-500 font-bold uppercase tracking-wider text-[10px]">

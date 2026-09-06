@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
@@ -19,6 +21,7 @@ import {
   Printer,
   XCircle,
   RefreshCw,
+  Search,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 
@@ -33,12 +36,15 @@ interface Order {
   placed_at: string;
 }
 
-export default function AdminOrdersPage() {
+function AdminOrdersContent() {
   const { language } = useLanguage();
+  const searchParams = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useState(searchParams?.get('search') || '');
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -59,9 +65,17 @@ export default function AdminOrdersPage() {
     setLogModal({ isOpen: true, orderId: id, orderNumber: orderNumber });
   };
 
+  // Debounce search input to prevent firing queries on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   useEffect(() => {
     fetchOrders();
-  }, [page, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page, statusFilter, debouncedSearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchOrders = async () => {
     try {
@@ -72,6 +86,7 @@ export default function AdminOrdersPage() {
       });
 
       if (statusFilter !== 'all') params.append('status', statusFilter);
+      if (debouncedSearch.trim()) params.append('search', debouncedSearch.trim());
 
       const response = await fetch(`/api/admin/orders?${params}`, { cache: 'no-store' });
       const data = await response.json();
@@ -90,6 +105,10 @@ export default function AdminOrdersPage() {
   };
 
   const updateOrderStatus = async (orderId: number, newStatus: string) => {
+    const previousOrders = orders;
+    // 1. Optimistic Update: Cập nhật ngay lập tức trên UI (0ms)
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)));
+
     try {
       const response = await fetch(`/api/admin/orders/${orderId}`, {
         method: 'PATCH',
@@ -103,14 +122,20 @@ export default function AdminOrdersPage() {
             ? 'Order status updated successfully!'
             : 'Cập nhật trạng thái đơn hàng thành công!'
         );
-        fetchOrders();
       } else {
+        // Rollback nếu có lỗi từ server
+        setOrders(previousOrders);
         toast.error(
           language === 'en' ? 'Error updating order status' : 'Lỗi khi cập nhật trạng thái'
         );
       }
     } catch (error) {
+      // Rollback nếu mất kết nối
+      setOrders(previousOrders);
       console.error('Error updating order:', error);
+      toast.error(
+        language === 'en' ? 'Error updating order status' : 'Lỗi khi cập nhật trạng thái'
+      );
     }
   };
 
@@ -167,19 +192,23 @@ export default function AdminOrdersPage() {
   const formatStatus = (status: string) => {
     const statusMapEn: Record<string, string> = {
       pending: 'Pending',
+      confirmed: 'Confirmed',
       processing: 'Processing',
       shipped: 'Shipped',
       delivered: 'Delivered',
       cancelled: 'Cancelled',
+      refunded: 'Refunded',
       pending_payment_confirmation: 'Pending Payment Confirmation',
       payment_received: 'Payment Received',
     };
     const statusMapVi: Record<string, string> = {
       pending: 'Chờ xử lý',
+      confirmed: 'Đã xác nhận',
       processing: 'Đang đóng gói',
-      shipped: 'Đang giao',
-      delivered: 'Đã giao',
+      shipped: 'Đang giao hàng',
+      delivered: 'Đã giao thành công',
       cancelled: 'Đã hủy',
+      refunded: 'Đã hoàn tiền',
       pending_payment_confirmation: 'Chờ xác nhận thanh toán',
       payment_received: 'Đã nhận thanh toán',
     };
@@ -199,16 +228,44 @@ export default function AdminOrdersPage() {
               {language === 'en' ? 'Manage customer orders' : 'Quản lý đơn hàng khách hàng'}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => (window.location.href = '/api/admin/orders/export')}
-              className="flex items-center gap-2 px-5 py-3 bg-white border border-zinc-200 text-zinc-900 rounded-xl hover:bg-zinc-50 transition-all font-bold shadow-sm"
-              title={
-                language === 'en' ? 'Export orders list to CSV' : 'Xuất danh sách đơn hàng ra CSV'
-              }
+              onClick={async () => {
+                if (orders.length === 0) {
+                  toast.error('Không có dữ liệu đơn hàng');
+                  return;
+                }
+                try {
+                  const res = await fetch('/api/admin/export', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: 'orders' }),
+                  });
+                  const data = await res.json();
+                  if (res.ok && data.success) {
+                    toast.success(
+                      '🔄 Đang xử lý xuất file ngầm... Bạn sẽ nhận thông báo & email khi hoàn tất!',
+                      { duration: 5000 }
+                    );
+                  } else {
+                    toast.error(data.message || 'Không thể khởi tạo tác vụ xuất file');
+                  }
+                } catch {
+                  toast.error('Lỗi kết nối khi tạo tác vụ xuất file');
+                }
+              }}
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-zinc-200 hover:bg-zinc-50 text-zinc-700 font-bold rounded-xl text-sm shadow-xs transition-all"
             >
-              <Download className="w-5 h-5" />
-              <span>{language === 'en' ? 'Export CSV' : 'Xuất CSV'}</span>
+              <Download size={16} />
+              <span>{language === 'en' ? 'Export CSV (Background)' : 'Xuất Excel / CSV'}</span>
+            </button>
+            <button
+              onClick={fetchOrders}
+              disabled={refreshing}
+              className="p-2 bg-white border border-zinc-200 rounded-xl text-zinc-600 hover:text-zinc-900 shadow-xs"
+              title="Làm mới"
+            >
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
             </button>
           </div>
         </div>
@@ -227,21 +284,19 @@ export default function AdminOrdersPage() {
                 onClick={() => handleBulkAction('status', 'processing')}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                {language === 'en' ? 'Processing' : 'Đóng gói (Processing)'}
+                {language === 'en' ? 'Processing' : 'Đóng gói'}
               </button>
               <button
                 onClick={() => handleBulkAction('status', 'shipped')}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                <Truck className="w-4 h-4" />{' '}
-                {language === 'en' ? 'Shipped' : 'Giao hàng (Shipped)'}
+                <Truck className="w-4 h-4" /> {language === 'en' ? 'Shipped' : 'Giao hàng'}
               </button>
               <button
                 onClick={() => handleBulkAction('status', 'delivered')}
                 className="text-sm font-bold hover:text-zinc-400 transition-colors flex items-center gap-2"
               >
-                <CheckCircle2 className="w-4 h-4" />{' '}
-                {language === 'en' ? 'Delivered' : 'Hoàn tất (Delivered)'}
+                <CheckCircle2 className="w-4 h-4" /> {language === 'en' ? 'Delivered' : 'Hoàn tất'}
               </button>
             </div>
             <button
@@ -253,9 +308,39 @@ export default function AdminOrdersPage() {
           </div>
         )}
 
-        <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
-            <label className="text-sm font-bold text-zinc-700 uppercase tracking-wide">
+        <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+          <div className="flex-1 max-w-md relative">
+            <input
+              type="text"
+              placeholder={
+                language === 'en'
+                  ? 'Search by order #, customer, email...'
+                  : 'Tìm theo mã đơn, tên khách, email...'
+              }
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              className="w-full pl-10 pr-10 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none text-sm transition-all text-zinc-900"
+            />
+            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            {search && (
+              <button
+                onClick={() => {
+                  setSearch('');
+                  setPage(1);
+                }}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
+                title="Xóa tìm kiếm"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+            <label className="text-sm font-bold text-zinc-700 uppercase tracking-wide whitespace-nowrap">
               {language === 'en' ? 'Filter by Status:' : 'Lọc theo trạng thái:'}
             </label>
             <select
@@ -264,24 +349,16 @@ export default function AdminOrdersPage() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-6 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all min-w-[250px]"
+              className="px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none transition-all min-w-[200px] text-sm"
             >
               <option value="all">{language === 'en' ? 'All Orders' : 'Tất cả đơn hàng'}</option>
-              <option value="pending">
-                {language === 'en' ? 'Pending' : 'Chờ xử lý (Pending)'}
-              </option>
+              <option value="pending">{language === 'en' ? 'Pending' : 'Chờ xử lý'}</option>
               <option value="processing">
-                {language === 'en' ? 'Processing' : 'Đang đóng gói (Processing)'}
+                {language === 'en' ? 'Processing' : 'Đang đóng gói'}
               </option>
-              <option value="shipped">
-                {language === 'en' ? 'Shipped' : 'Đang giao hàng (Shipped)'}
-              </option>
-              <option value="delivered">
-                {language === 'en' ? 'Delivered' : 'Đã giao hàng (Delivered)'}
-              </option>
-              <option value="cancelled">
-                {language === 'en' ? 'Cancelled' : 'Đã hủy (Cancelled)'}
-              </option>
+              <option value="shipped">{language === 'en' ? 'Shipped' : 'Đang giao hàng'}</option>
+              <option value="delivered">{language === 'en' ? 'Delivered' : 'Đã giao hàng'}</option>
+              <option value="cancelled">{language === 'en' ? 'Cancelled' : 'Đã hủy'}</option>
               <option value="pending_payment_confirmation">
                 {language === 'en' ? 'Pending Payment Confirmation' : 'Chờ xác nhận thanh toán'}
               </option>
@@ -365,11 +442,120 @@ export default function AdminOrdersPage() {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex px-3 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wider border ${getStatusColor(order.status)}`}
-                        >
-                          {formatStatus(order.status)}
-                        </span>
+                        {['cancelled', 'refunded'].includes(order.status) ? (
+                          <span
+                            className={`inline-flex px-3 py-1 text-[10px] font-bold rounded-lg uppercase tracking-wider border ${getStatusColor(order.status)}`}
+                          >
+                            {formatStatus(order.status)}
+                          </span>
+                        ) : (
+                          <div className="space-y-2 min-w-[280px]">
+                            {/* Visual Timeline Stepper Matching User UI OrderTimeline Style */}
+                            <div className="relative flex items-center justify-between px-1">
+                              {/* Background Connecting Line */}
+                              <div className="absolute left-2 right-2 top-1/2 -translate-y-1/2 h-0.5 bg-zinc-200 -z-0" />
+                              {/* Progress Active Line */}
+                              <div
+                                className="absolute left-2 top-1/2 -translate-y-1/2 h-0.5 bg-zinc-900 transition-all duration-500 -z-0"
+                                style={{
+                                  width: ['delivered', 'completed'].includes(order.status)
+                                    ? 'calc(100% - 16px)'
+                                    : order.status === 'shipped'
+                                      ? '66%'
+                                      : order.status === 'processing'
+                                        ? '33%'
+                                        : '0%',
+                                }}
+                              />
+
+                              {/* Step 1: Placed / Pending */}
+                              <div className="relative z-10 flex flex-col items-center">
+                                <div className="w-5 h-5 rounded-full bg-zinc-900 text-white flex items-center justify-center text-[10px] font-bold ring-2 ring-white">
+                                  ✓
+                                </div>
+                                <span className="text-[10px] font-bold text-zinc-900 mt-1">
+                                  Chờ XL
+                                </span>
+                              </div>
+
+                              {/* Step 2: Confirmed / Processing */}
+                              <div className="relative z-10 flex flex-col items-center">
+                                <div
+                                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white transition-colors ${
+                                    ['processing', 'shipped', 'delivered', 'completed'].includes(
+                                      order.status
+                                    )
+                                      ? 'bg-zinc-900 text-white'
+                                      : 'bg-zinc-100 text-zinc-400 border border-zinc-300'
+                                  }`}
+                                >
+                                  {['processing', 'shipped', 'delivered', 'completed'].includes(
+                                    order.status
+                                  )
+                                    ? '✓'
+                                    : '2'}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-bold mt-1 ${
+                                    ['processing', 'shipped', 'delivered', 'completed'].includes(
+                                      order.status
+                                    )
+                                      ? 'text-zinc-900'
+                                      : 'text-zinc-400'
+                                  }`}
+                                >
+                                  Đóng gói
+                                </span>
+                              </div>
+
+                              {/* Step 3: Shipped */}
+                              <div className="relative z-10 flex flex-col items-center">
+                                <div
+                                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white transition-colors ${
+                                    ['shipped', 'delivered', 'completed'].includes(order.status)
+                                      ? 'bg-zinc-900 text-white'
+                                      : 'bg-zinc-100 text-zinc-400 border border-zinc-300'
+                                  }`}
+                                >
+                                  {['shipped', 'delivered', 'completed'].includes(order.status)
+                                    ? '✓'
+                                    : '3'}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-bold mt-1 ${
+                                    ['shipped', 'delivered', 'completed'].includes(order.status)
+                                      ? 'text-zinc-900'
+                                      : 'text-zinc-400'
+                                  }`}
+                                >
+                                  Đang giao
+                                </span>
+                              </div>
+
+                              {/* Step 4: Delivered / Completed */}
+                              <div className="relative z-10 flex flex-col items-center">
+                                <div
+                                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white transition-colors ${
+                                    ['delivered', 'completed'].includes(order.status)
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-zinc-100 text-zinc-400 border border-zinc-300'
+                                  }`}
+                                >
+                                  {['delivered', 'completed'].includes(order.status) ? '✓' : '4'}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-bold mt-1 ${
+                                    ['delivered', 'completed'].includes(order.status)
+                                      ? 'text-emerald-600'
+                                      : 'text-zinc-400'
+                                  }`}
+                                >
+                                  Hoàn tất
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-zinc-900">
@@ -419,13 +605,13 @@ export default function AdminOrdersPage() {
                           {/* Row 2: View, Status Select */}
                           <div className="flex items-center justify-end gap-2">
                             <HasPermission do="view:orders">
-                              <a
+                              <Link
                                 href={`/admin/orders/${order.id}`}
                                 className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-lg hover:bg-sky-100 hover:text-sky-700 transition-colors"
                                 title={language === 'en' ? 'Details' : 'Chi tiết'}
                               >
                                 <Eye className="w-4 h-4" />
-                              </a>
+                              </Link>
                             </HasPermission>
                             <HasPermission do="write:orders">
                               <div className="relative group/actions inline-block text-left">
@@ -509,5 +695,21 @@ export default function AdminOrdersPage() {
         />
       </div>
     </AdminLayout>
+  );
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <Suspense
+      fallback={
+        <AdminLayout>
+          <div className="p-8">
+            <TableSkeleton columns={6} rows={8} />
+          </div>
+        </AdminLayout>
+      }
+    >
+      <AdminOrdersContent />
+    </Suspense>
   );
 }

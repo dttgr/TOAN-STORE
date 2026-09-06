@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, createContext, useContext, useCallback } from 'react';
+import { createContext, useContext, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthContext';
 import { useModal } from './ModalContext';
 import { useRouter } from 'next/navigation';
@@ -52,49 +53,43 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 /**
  * CartProvider Component
  * Bọc bên ngoài ứng dụng để cung cấp trạng thái Giỏ Hàng toàn cục.
- * Mọi thay đổi trong provider này sẽ tự động cập nhật lên UI (ví dụ icon giỏ hàng trên Header).
+ * [FA-03 FIX] Dùng React Query useQuery cho phần data fetching thay vì
+ * manual useState + useEffect + fetch, để được auto-caching và deduplication.
  */
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [loading, setLoading] = useState(false);
   const { user } = useAuth(); // Lấy thông tin user hiện tại để gán giỏ hàng cho đúng người
   const { showAlert } = useModal();
   const router = useRouter();
+  const queryClient = useQueryClient();
+
+  // [FA-03 FIX] useQuery thay thế useState + useEffect + fetch thủ công.
+  // Lợi ích: auto-caching, background refetch khi tab focus lại, deduplication.
+  const cartQueryKey = ['cart', user?.id];
+  const {
+    data: cartItems = [],
+    isFetching: loading,
+    refetch,
+  } = useQuery<CartItem[]>({
+    queryKey: cartQueryKey,
+    queryFn: async () => {
+      if (!user) return [];
+      const res = await fetch(`/api/cart?userId=${user.id}`);
+      const data = await res.json();
+      return data.success ? (data.data as CartItem[]) : [];
+    },
+    enabled: !!user, // Chỉ fetch khi đã đăng nhập
+    staleTime: 30_000, // Coi data là fresh trong 30 giây
+  });
 
   // Computed value: Tính tổng số lượng hàng có trong giỏ
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   /**
-   * Gọi API để lấy dữ liệu giỏ hàng mới nhất từ Database
+   * Gọi lại API để lấy dữ liệu giỏ hàng mới nhất (thin wrapper quanh refetch)
    */
   const refreshCart = useCallback(async () => {
-    if (!user) return; // Nếu khách chưa đăng nhập thì không tải giỏ hàng từ CSDL
-
-    try {
-      setLoading(true);
-      const response = await fetch(`/api/cart?userId=${user.id}`);
-      const data = await response.json();
-
-      if (data.success) {
-        setCartItems(data.data);
-      }
-    } catch (error) {
-      console.error('Lỗi khi tải giỏ hàng:', error);
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
-
-  /**
-   * Tự động Fetch cart items mỗi khi có sự thay đổi về user log in/out
-   */
-  useEffect(() => {
-    if (user) {
-      refreshCart();
-    } else {
-      setCartItems([]); // Reset giỏ hàng nếu user đăng xuất
-    }
-  }, [user, refreshCart]);
+    await refetch();
+  }, [refetch]);
 
   /**
    * Thêm 1 sản phẩm vào giỏ hàng
@@ -129,7 +124,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const data = await response.json();
 
         if (data.success) {
-          await refreshCart(); // Gọi DB lấy cục data mới sau khi Add thành công
+          // Invalidate cache để React Query tự refetch giỏ hàng
+          await queryClient.invalidateQueries({ queryKey: cartQueryKey });
           return true;
         } else {
           // API trả về field 'error' (khi dùng ResponseWrapper.error)
@@ -152,7 +148,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [user, refreshCart]
+    [user, queryClient, cartQueryKey]
   );
 
   /**
@@ -182,7 +178,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         const data = await response.json();
 
         if (data.success) {
-          await refreshCart();
+          await queryClient.invalidateQueries({ queryKey: cartQueryKey });
           return true;
         } else {
           showAlert({
@@ -197,7 +193,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
     },
-    [user, refreshCart]
+    [user, queryClient, cartQueryKey]
   );
 
   /**
@@ -206,19 +202,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const updateQuantity = useCallback(
     async (itemId: number, quantity: number): Promise<boolean> => {
       // 1. Lưu lại trạng thái cũ để Rollback nếu lỗi
-      const previousItems = [...cartItems];
+      const previousItems = queryClient.getQueryData<CartItem[]>(cartQueryKey) ?? [];
 
-      // 2. Optimistic Update: Cập nhật UI ngay lập tức
-      setCartItems((prev) =>
+      // 2. Optimistic Update: Cập nhật UI ngay lập tức qua React Query cache
+      queryClient.setQueryData<CartItem[]>(cartQueryKey, (prev = []) =>
         prev.map((item) => (item.id === itemId ? { ...item, quantity } : item))
       );
 
       try {
         const response = await fetch(`/api/cart/${itemId}`, {
           method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ quantity }),
         });
 
@@ -226,7 +220,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
         if (!data.success) {
           // 3. Rollback nếu server trả về lỗi
-          setCartItems(previousItems);
+          queryClient.setQueryData(cartQueryKey, previousItems);
           toast.error(data.message || 'Lỗi khi cập nhật số lượng');
           return false;
         }
@@ -234,13 +228,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return true;
       } catch (error) {
         // 3. Rollback nếu có lỗi mạng
-        setCartItems(previousItems);
+        queryClient.setQueryData(cartQueryKey, previousItems);
         console.error('Lỗi khi cập nhật số lượng:', error);
         toast.error('Lỗi kết nối. Vui lòng thử lại.');
         return false;
       }
     },
-    [cartItems]
+    [queryClient, cartQueryKey]
   );
 
   /**
@@ -249,21 +243,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const removeItem = useCallback(
     async (itemId: number): Promise<boolean> => {
       // 1. Save current state for rollback
-      const previousItems = [...cartItems];
+      const previousItems = queryClient.getQueryData<CartItem[]>(cartQueryKey) ?? [];
 
-      // 2. Optimistic Update: Filter out the item immediately
-      setCartItems((prev) => prev.filter((item) => item.id !== itemId));
+      // 2. Optimistic Update: Filter out the item immediately via React Query cache
+      queryClient.setQueryData<CartItem[]>(cartQueryKey, (prev = []) =>
+        prev.filter((item) => item.id !== itemId)
+      );
 
       try {
-        const response = await fetch(`/api/cart/${itemId}`, {
-          method: 'DELETE',
-        });
-
+        const response = await fetch(`/api/cart/${itemId}`, { method: 'DELETE' });
         const data = await response.json();
 
         if (!data.success) {
           // 3. Rollback if server returns error
-          setCartItems(previousItems);
+          queryClient.setQueryData(cartQueryKey, previousItems);
           toast.error(data.message || 'Lỗi khi xóa sản phẩm');
           return false;
         }
@@ -271,13 +264,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return true;
       } catch (error) {
         // 3. Rollback on connection/network error
-        setCartItems(previousItems);
+        queryClient.setQueryData(cartQueryKey, previousItems);
         console.error('Lỗi khi xóa sản phẩm:', error);
         toast.error('Lỗi khi xóa sản phẩm');
         return false;
       }
     },
-    [cartItems]
+    [queryClient, cartQueryKey]
   );
 
   /**
@@ -287,14 +280,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (!user) return false;
 
     try {
-      const response = await fetch(`/api/cart?userId=${user.id}`, {
-        method: 'DELETE',
-      });
-
+      const response = await fetch(`/api/cart?userId=${user.id}`, { method: 'DELETE' });
       const data = await response.json();
 
       if (data.success) {
-        setCartItems([]);
+        queryClient.setQueryData(cartQueryKey, []); // Clear cache ngay lập tức
         return true;
       } else {
         toast.error(data.message || 'Lỗi khi xóa giỏ hàng');
@@ -305,7 +295,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       toast.error('Lỗi khi xóa giỏ hàng');
       return false;
     }
-  }, [user]);
+  }, [user, queryClient, cartQueryKey]);
 
   // Đóng gói các hàm và biến có thể công khai ra ngoài
   const value: CartContextType = {

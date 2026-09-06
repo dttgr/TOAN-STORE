@@ -1,6 +1,6 @@
 import { db } from '../drizzle';
 import { shipments, shipmentItems, orderItems } from '../schema';
-import { eq, and, sql, desc } from 'drizzle-orm';
+import { eq, and, sql, desc, inArray } from 'drizzle-orm';
 
 /**
  * Repository xử lý thông tin Giao hàng (Shipments).
@@ -108,25 +108,35 @@ export async function getShipmentsByOrderId(orderId: number) {
 
   if (shipmentList.length === 0) return [];
 
-  // Lấy chi tiết từng item cho mỗi chuyến giao hàng
-  return await Promise.all(
-    shipmentList.map(async (shipment) => {
-      const items = await db
-        .select({
-          id: shipmentItems.id,
-          shipment_id: shipmentItems.shipmentId,
-          order_item_id: shipmentItems.orderItemId,
-          quantity: shipmentItems.quantity,
-          product_name: orderItems.productName,
-          sku: orderItems.sku,
-        })
-        .from(shipmentItems)
-        .innerJoin(orderItems, eq(shipmentItems.orderItemId, orderItems.id))
-        .where(eq(shipmentItems.shipmentId, shipment.id));
-
-      return { ...shipment, items };
+  // Batch query tất cả items cho các shipments (Giải quyết N+1 query)
+  const shipmentIds = shipmentList.map((s) => s.id);
+  const allItems = await db
+    .select({
+      id: shipmentItems.id,
+      shipment_id: shipmentItems.shipmentId,
+      order_item_id: shipmentItems.orderItemId,
+      quantity: shipmentItems.quantity,
+      product_name: orderItems.productName,
+      sku: orderItems.sku,
+      size: orderItems.size,
+      color: orderItems.color,
     })
-  );
+    .from(shipmentItems)
+    .innerJoin(orderItems, eq(shipmentItems.orderItemId, orderItems.id))
+    .where(inArray(shipmentItems.shipmentId, shipmentIds));
+
+  const itemsMap = new Map<number, typeof allItems>();
+  for (const item of allItems) {
+    if (!itemsMap.has(item.shipment_id)) {
+      itemsMap.set(item.shipment_id, []);
+    }
+    itemsMap.get(item.shipment_id)!.push(item);
+  }
+
+  return shipmentList.map((shipment) => ({
+    ...shipment,
+    items: itemsMap.get(shipment.id) || [],
+  }));
 }
 
 /**

@@ -1,107 +1,127 @@
 import { MetadataRoute } from 'next';
-import { db } from '@/lib/db/drizzle';
-import {
-  products as productsTable,
-  categories as categoriesTable,
-  news as newsTable,
-} from '@/lib/db/schema';
-import { eq, and, isNull } from 'drizzle-orm';
+import { executeQuery } from '@/lib/db/mysql';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 86400; // Cache sitemap for 24 hours
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const rawBaseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
   const baseUrl = rawBaseUrl.replace(/\/$/, '');
+  const now = new Date();
 
-  // Fetch all active products
-  let products: any[] = [];
-  try {
-    products = await db
-      .select({
-        id: productsTable.id,
-        slug: productsTable.slug,
-        updatedAt: productsTable.updatedAt,
-      })
-      .from(productsTable)
-      .where(and(eq(productsTable.isActive, 1), isNull(productsTable.deletedAt)));
-  } catch (error) {
-    console.error('Sitemap Products Error:', error);
-  }
-
-  // Fetch all active categories
-  let categories: any[] = [];
-  try {
-    categories = await db
-      .select({
-        slug: categoriesTable.slug,
-        updatedAt: categoriesTable.updatedAt,
-      })
-      .from(categoriesTable)
-      .where(and(eq(categoriesTable.isActive, 1), isNull(categoriesTable.deletedAt)));
-  } catch (error) {
-    console.error('Sitemap Categories Error:', error);
-  }
-
-  // Fetch all active news articles
-  let news: any[] = [];
-  try {
-    news = await db
-      .select({
-        slug: newsTable.slug,
-        updatedAt: newsTable.updatedAt,
-      })
-      .from(newsTable)
-      .where(eq(newsTable.isPublished, 1));
-  } catch (error) {
-    console.error('Sitemap News Error:', error);
-  }
-
-  const productEntries: MetadataRoute.Sitemap = products.map((product) => ({
-    url: `${baseUrl}/products/${product.slug || product.id}`,
-    lastModified: product.updatedAt ? new Date(product.updatedAt) : new Date(),
-    changeFrequency: 'weekly',
-    priority: 0.7,
-  }));
-
-  const categoryEntries: MetadataRoute.Sitemap = categories.map((category) => ({
-    url: `${baseUrl}/category/${category.slug}`,
-    lastModified: category.updatedAt ? new Date(category.updatedAt) : new Date(),
-    changeFrequency: 'monthly',
-    priority: 0.8,
-  }));
-
-  const newsEntries: MetadataRoute.Sitemap = news.map((item) => ({
-    url: `${baseUrl}/news/${item.slug}`,
-    lastModified: item.updatedAt ? new Date(item.updatedAt) : new Date(),
-    changeFrequency: 'weekly',
-    priority: 0.6,
-  }));
-
-  const staticLandingRoutes = [
-    '',
-    '/men',
-    '/women',
-    '/kids',
-    '/shoes',
-    '/clothing',
-    '/categories',
-    '/flash-sales',
-    '/about',
-    '/help',
-    '/careers',
-    '/investors',
-    '/sustainability',
-    '/privacy-policy',
-    '/terms',
+  // 1. Static Core Pages
+  const staticPages: MetadataRoute.Sitemap = [
+    {
+      url: baseUrl,
+      lastModified: now,
+      changeFrequency: 'daily',
+      priority: 1.0,
+    },
+    {
+      url: `${baseUrl}/products`,
+      lastModified: now,
+      changeFrequency: 'daily',
+      priority: 0.9,
+    },
+    {
+      url: `${baseUrl}/vouchers`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/size-charts`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.7,
+    },
+    {
+      url: `${baseUrl}/stores`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.7,
+    },
+    {
+      url: `${baseUrl}/help/contact`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/help/shipping-policy`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.4,
+    },
+    {
+      url: `${baseUrl}/help/return-policy`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.4,
+    },
+    {
+      url: `${baseUrl}/help/privacy-policy`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.4,
+    },
+    {
+      url: `${baseUrl}/help/terms`,
+      lastModified: now,
+      changeFrequency: 'yearly',
+      priority: 0.4,
+    },
   ];
 
-  const staticEntries: MetadataRoute.Sitemap = staticLandingRoutes.map((route) => ({
-    url: `${baseUrl}${route}`,
-    lastModified: new Date(),
-    changeFrequency: route === '' ? 'daily' : 'weekly',
-    priority: route === '' ? 1.0 : 0.8,
-  }));
+  // 2. Dynamic Product Pages
+  let productPages: MetadataRoute.Sitemap = [];
+  try {
+    const products = (await executeQuery(
+      `SELECT slug, updated_at FROM products WHERE is_active = 1 AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 5000`
+    )) as { slug: string; updated_at: string | Date }[];
 
-  return [...staticEntries, ...categoryEntries, ...productEntries, ...newsEntries];
+    productPages = products.map((p) => ({
+      url: `${baseUrl}/products/${p.slug}`,
+      lastModified: p.updated_at ? new Date(p.updated_at) : now,
+      changeFrequency: 'daily',
+      priority: 0.9,
+    }));
+  } catch (error) {
+    console.error('[SITEMAP_ERROR] Failed to fetch products for sitemap:', error);
+  }
+
+  // 3. Dynamic Category Pages
+  let categoryPages: MetadataRoute.Sitemap = [];
+  try {
+    const categories = (await executeQuery(
+      `SELECT slug, updated_at FROM categories WHERE is_active = 1 AND deleted_at IS NULL ORDER BY name ASC`
+    )) as { slug: string; updated_at?: string | Date }[];
+
+    categoryPages = categories.map((c) => ({
+      url: `${baseUrl}/category/${c.slug}`,
+      lastModified: c.updated_at ? new Date(c.updated_at) : now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    }));
+  } catch (error) {
+    console.error('[SITEMAP_ERROR] Failed to fetch categories for sitemap:', error);
+  }
+
+  // 4. Dynamic News / Articles Pages
+  let newsPages: MetadataRoute.Sitemap = [];
+  try {
+    const news = (await executeQuery(
+      `SELECT slug, updated_at FROM news WHERE is_published = 1 AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 1000`
+    )) as { slug: string; updated_at?: string | Date }[];
+
+    newsPages = news.map((n) => ({
+      url: `${baseUrl}/news/${n.slug}`,
+      lastModified: n.updated_at ? new Date(n.updated_at) : now,
+      changeFrequency: 'weekly',
+      priority: 0.7,
+    }));
+  } catch (error) {
+    console.error('[SITEMAP_ERROR] Failed to fetch news for sitemap:', error);
+  }
+
+  return [...staticPages, ...categoryPages, ...productPages, ...newsPages];
 }

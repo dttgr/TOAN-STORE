@@ -324,7 +324,6 @@ export default function StoresAdminPage() {
                 disabled={refreshing}
                 className="flex items-center gap-2 px-4 py-2 bg-zinc-900 hover:bg-zinc-700 text-white rounded-xl transition-all font-semibold text-sm disabled:opacity-50"
               >
-                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
                 Làm mới
               </button>
             </div>
@@ -387,34 +386,41 @@ export default function StoresAdminPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-zinc-50 border-b border-zinc-100 text-zinc-600 font-semibold text-sm">
-                    <th className="p-4">Mã</th>
-                    <th className="p-4">Tên Cửa Hàng</th>
-                    <th className="p-4">Địa Chỉ</th>
-                    <th className="p-4">Thành Phố</th>
-                    <th className="p-4">Điện Thoại</th>
-                    <th className="p-4">Trạng Thái</th>
-                    <th className="p-4 text-right">Hành Động</th>
+                    <th className="p-4 whitespace-nowrap">Mã</th>
+                    <th className="p-4 whitespace-nowrap">Tên Cửa Hàng</th>
+                    <th className="p-4 whitespace-nowrap">Địa Chỉ</th>
+                    <th className="p-4 whitespace-nowrap">Thành Phố</th>
+                    <th className="p-4 whitespace-nowrap">Điện Thoại</th>
+                    <th className="p-4 whitespace-nowrap">Trạng Thái</th>
+                    <th className="p-4 text-right whitespace-nowrap">Hành Động</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 text-sm text-zinc-700">
                   {filteredStores.length > 0 ? (
                     filteredStores.map((store) => (
                       <tr key={store.id} className="hover:bg-zinc-50/50 transition-colors">
-                        <td className="p-4 font-mono font-medium text-zinc-900">
+                        <td className="p-4 font-mono font-medium text-zinc-900 whitespace-nowrap">
                           {store.storeCode || '-'}
                         </td>
-                        <td className="p-4 font-semibold text-zinc-900">{store.name}</td>
+                        <td className="p-4 font-semibold text-zinc-900 whitespace-nowrap">
+                          {store.name}
+                        </td>
                         <td className="p-4 max-w-xs truncate">{store.address}</td>
-                        <td className="p-4">{store.city}</td>
-                        <td className="p-4">{store.phone || '-'}</td>
-                        <td className="p-4">
+                        <td className="p-4 whitespace-nowrap">{store.city}</td>
+                        <td className="p-4 whitespace-nowrap">{store.phone || '-'}</td>
+                        <td className="p-4 whitespace-nowrap">
                           <span
-                            className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border ${
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap ${
                               store.isActive
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                 : 'bg-zinc-100 text-zinc-600 border-zinc-200'
                             }`}
                           >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                store.isActive ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-400'
+                              }`}
+                            />
                             {store.isActive ? 'Hoạt động' : 'Tạm ẩn'}
                           </span>
                         </td>

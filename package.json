@@ -5,9 +5,11 @@
   "scripts": {
     "dev": "next dev -H 0.0.0.0 --turbopack",
     "dev:webpack": "next dev -H 0.0.0.0",
-    "build": "node --max-old-space-size=2048 node_modules/next/dist/bin/next build",
-    "build:docker": "node --max-old-space-size=2048 node_modules/next/dist/bin/next build --no-lint",
+    "build": "node --max-old-space-size=4096 node_modules/next/dist/bin/next build",
+    "build:docker": "node --max-old-space-size=4096 node_modules/next/dist/bin/next build --no-lint",
     "start": "next start",
+    "worker": "tsx src/worker-process.ts",
+    "telegram:bot": "tsx --env-file=.env src/lib/telegram/poller.ts",
     "lint": "eslint src",
     "backup": "node scripts/backup-db.js",
     "migrate": "node scripts/migrate.js",

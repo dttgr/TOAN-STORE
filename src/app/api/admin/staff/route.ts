@@ -14,11 +14,6 @@ export async function GET(request: NextRequest) {
     const admin = await requirePermission('read:staff');
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem nhân viên');
 
-    // SECURITY: Only Super Admins can view the full administrator list
-    if (admin.role !== 'super_admin') {
-      return ResponseWrapper.forbidden('Only Super Admins can access administrative user data');
-    }
-
     const admins = await db
       .select({
         id: adminUsers.id,
@@ -31,14 +26,29 @@ export async function GET(request: NextRequest) {
         roleId: adminUsers.roleId,
         roleName: roles.name,
         twoFactorEnabled: adminUsers.twoFactorEnabled,
+        lastLogin: adminUsers.lastLogin,
       })
       .from(adminUsers)
       .leftJoin(roles, eq(adminUsers.roleId, roles.id))
       .where(isNull(adminUsers.deletedAt));
 
+    let onlineMap: Record<number, boolean> = {};
+    try {
+      const { getRedisConnection } = await import('@/lib/redis/redis');
+      const redis = getRedisConnection();
+      const keys = await redis.keys('admin_online:*');
+      for (const k of keys) {
+        const id = parseInt(k.replace('admin_online:', ''));
+        if (id) onlineMap[id] = true;
+      }
+    } catch {
+      // Ignore Redis error
+    }
+
     const { decrypt } = await import('@/lib/security/encryption');
     const resolvedAdmins = admins.map((a) => ({
       ...a,
+      isOnline: !!onlineMap[a.id],
       email: a.isEncrypted && a.emailEncrypted ? decrypt(a.emailEncrypted) : a.email,
       emailEncrypted: undefined,
       isEncrypted: undefined,
@@ -56,13 +66,8 @@ export async function PATCH(request: NextRequest) {
     const admin = await requirePermission('write:staff');
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền cập nhật nhân viên');
 
-    // SECURITY: Only Super Admins can manage other admins
-    if (admin.role !== 'super_admin') {
-      return ResponseWrapper.forbidden('Only Super Admins can manage administrative users');
-    }
-
     const body = await request.json();
-    const { id, role_id, is_active, two_factor_enabled } = body;
+    const { id, role_id, is_active, two_factor_enabled, two_factor_type, two_factor_secret } = body;
 
     if (!id) return ResponseWrapper.error('Admin ID required', 400);
 
@@ -75,6 +80,8 @@ export async function PATCH(request: NextRequest) {
     if (role_id !== undefined) updates.roleId = role_id;
     if (is_active !== undefined) updates.isActive = is_active ? 1 : 0;
     if (two_factor_enabled !== undefined) updates.twoFactorEnabled = two_factor_enabled ? 1 : 0;
+    if (two_factor_type !== undefined) updates.twoFactorType = two_factor_type;
+    if (two_factor_secret !== undefined) updates.twoFactorSecret = two_factor_secret;
 
     // Always increment tokenVersion on role/status change to invalidate existing sessions
     updates.tokenVersion = sql`${adminUsers.tokenVersion} + 1`;
@@ -93,6 +100,22 @@ export async function PATCH(request: NextRequest) {
       .from(adminUsers)
       .where(eq(adminUsers.id, id))
       .limit(1);
+
+    if (!oldData) {
+      return ResponseWrapper.notFound('Staff user not found');
+    }
+
+    // HIERARCHY SECURITY: Non-Super Admins CANNOT modify Super Admin accounts (roleId === 1)
+    const isOperatorSuperAdmin =
+      admin.roleId === 1 ||
+      admin.role === 'super_admin' ||
+      (admin.role && admin.role.toLowerCase().includes('super'));
+
+    if (oldData.roleId === 1 && !isOperatorSuperAdmin) {
+      return ResponseWrapper.forbidden(
+        'Chỉ Quản trị viên Tối cao (Super Admin) mới có quyền chỉnh sửa hoặc khóa tài khoản Super Admin khác.'
+      );
+    }
 
     await db.update(adminUsers).set(updates).where(eq(adminUsers.id, id));
 
@@ -124,11 +147,6 @@ export async function POST(request: NextRequest) {
   try {
     const admin = await requirePermission('write:staff');
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền tạo nhân viên');
-
-    // SECURITY: Only Super Admins can create new admins
-    if (admin.role !== 'super_admin') {
-      return ResponseWrapper.forbidden('Only Super Admins can create administrative users');
-    }
 
     const body = await request.json();
     const { username, email, fullName, password, roleId } = body;

@@ -13,6 +13,9 @@ interface LocalCacheEntry {
   expiresAt: number;
 }
 const localCache = new Map<string, LocalCacheEntry>();
+// [PERF-FIX] Cap in-memory fallback cache to prevent unbounded memory growth
+// when Redis is unavailable. Oldest entries evicted once limit is reached.
+const MAX_LOCAL_CACHE_SIZE = 1000;
 
 function isCacheReady(): ReturnType<typeof getRedisConnection> | null {
   try {
@@ -61,6 +64,11 @@ export async function setCache(
   try {
     const redis = isCacheReady();
     if (!redis) {
+      // Evict oldest entries if over size limit (LRU-style)
+      if (localCache.size >= MAX_LOCAL_CACHE_SIZE) {
+        const firstKey = localCache.keys().next().value;
+        if (firstKey !== undefined) localCache.delete(firstKey);
+      }
       localCache.set(key, {
         value: data,
         expiresAt: Date.now() + ttlSeconds * 1000,

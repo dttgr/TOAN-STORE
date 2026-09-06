@@ -6,6 +6,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
+import CategoryAttributesModal from '@/components/admin/CategoryAttributesModal';
 import { useLanguage } from '@/contexts/LanguageContext';
 import {
   History,
@@ -25,6 +26,7 @@ import {
   ArrowDownUp,
   Globe,
   RefreshCw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import * as Lucide from 'lucide-react';
@@ -108,6 +110,17 @@ export default function CategoriesPage() {
     categoryName: '',
   });
 
+  // Dynamic Attributes Modal State
+  const [attributeModal, setAttributeModal] = useState<{
+    isOpen: boolean;
+    categoryId: number | null;
+    categoryName: string;
+  }>({
+    isOpen: false,
+    categoryId: null,
+    categoryName: '',
+  });
+
   const openLogs = (id: number, name: string) => {
     setLogModal({ isOpen: true, categoryId: id, categoryName: name });
   };
@@ -134,6 +147,7 @@ export default function CategoriesPage() {
       console.error('Error fetching categories:', error);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -531,264 +545,291 @@ export default function CategoriesPage() {
             </div>
           ) : (
             <DragDropContext onDragEnd={handleDragEnd}>
-              <table className="min-w-full divide-y divide-zinc-100">
-                <thead className="bg-zinc-50/50">
-                  <tr>
-                    <th className="w-12 px-6 py-4">
-                      <button
-                        onClick={toggleSelectAll}
-                        className="text-zinc-400 hover:text-zinc-900 transition-colors"
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-zinc-100">
+                  <thead className="bg-zinc-50/50">
+                    <tr>
+                      <th className="w-12 px-6 py-4">
+                        <button
+                          onClick={toggleSelectAll}
+                          className="text-zinc-400 hover:text-zinc-900 transition-colors"
+                        >
+                          {selectedIds.length === categories.length && categories.length > 0 ? (
+                            <CheckSquare className="w-5 h-5 text-zinc-600" />
+                          ) : (
+                            <Square className="w-5 h-5" />
+                          )}
+                        </button>
+                      </th>
+                      <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        {isEn ? 'Category Name' : 'Tên danh mục'}
+                      </th>
+                      <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Slug
+                      </th>
+                      <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        {isEn ? 'Status' : 'Trạng thái'}
+                      </th>
+                      <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-24">
+                        {isEn ? 'Order' : 'Thứ tự'}
+                      </th>
+                      <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        {isEn ? 'Actions' : 'Hành động'}
+                      </th>
+                    </tr>
+                  </thead>
+                  <Droppable droppableId="categories">
+                    {(provided) => (
+                      <tbody
+                        ref={provided.innerRef}
+                        {...provided.droppableProps}
+                        className="divide-y divide-zinc-100"
                       >
-                        {selectedIds.length === categories.length && categories.length > 0 ? (
-                          <CheckSquare className="w-5 h-5 text-zinc-600" />
-                        ) : (
-                          <Square className="w-5 h-5" />
-                        )}
-                      </button>
-                    </th>
-                    <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      {isEn ? 'Category Name' : 'Tên danh mục'}
-                    </th>
-                    <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Slug
-                    </th>
-                    <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      {isEn ? 'Status' : 'Trạng thái'}
-                    </th>
-                    <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest w-24">
-                      {isEn ? 'Order' : 'Thứ tự'}
-                    </th>
-                    <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      {isEn ? 'Actions' : 'Hành động'}
-                    </th>
-                  </tr>
-                </thead>
-                <Droppable droppableId="categories">
-                  {(provided) => (
-                    <tbody
-                      ref={provided.innerRef}
-                      {...provided.droppableProps}
-                      className="divide-y divide-zinc-100"
-                    >
-                      {categories.map((cat, index) => (
-                        <Draggable key={cat.id} draggableId={String(cat.id)} index={index}>
-                          {(provided, snapshot) => (
-                            <tr
-                              ref={provided.innerRef}
-                              {...provided.draggableProps}
-                              className={`${snapshot.isDragging ? 'bg-zinc-50 shadow-lg' : 'hover:bg-zinc-50/50'} transition-colors`}
-                              style={{
-                                ...provided.draggableProps.style,
-                                display: snapshot.isDragging ? 'table' : undefined,
-                                width: snapshot.isDragging ? '100%' : undefined,
-                              }}
-                            >
-                              <td className="px-6 py-4">
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    onClick={() => toggleSelect(cat.id)}
-                                    className="text-zinc-300 hover:text-zinc-900 transition-colors"
-                                  >
-                                    {selectedIds.includes(cat.id) ? (
-                                      <CheckSquare className="w-5 h-5 text-zinc-600" />
-                                    ) : (
-                                      <Square className="w-5 h-5" />
-                                    )}
-                                  </button>
-                                  <div
-                                    {...provided.dragHandleProps}
-                                    className="text-zinc-300 cursor-grab active:cursor-grabbing hover:text-zinc-500 transition-colors"
-                                  >
-                                    <MoreHorizontal className="w-5 h-5" />
-                                  </div>
-                                </div>
-                              </td>
-
-                              <td className="px-6 py-4">
-                                {editingId === cat.id ? (
-                                  <input
-                                    type="text"
-                                    value={editForm.name}
-                                    onChange={(e) =>
-                                      setEditForm({ ...editForm, name: e.target.value })
-                                    }
-                                    className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-1 focus:ring-black outline-none"
-                                  />
-                                ) : (
-                                  <div className="flex items-center gap-3">
-                                    {renderCategoryIcon(cat.imageUrl)}
-                                    <span className="text-sm font-bold text-zinc-900">
-                                      {cat.name}
-                                    </span>
-                                  </div>
-                                )}
-                              </td>
-
-                              <td className="px-6 py-4">
-                                {editingId === cat.id ? (
-                                  <input
-                                    type="text"
-                                    value={editForm.slug}
-                                    onChange={(e) =>
-                                      setEditForm({ ...editForm, slug: e.target.value })
-                                    }
-                                    className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-1 focus:ring-black outline-none"
-                                  />
-                                ) : (
-                                  <span className="text-sm text-zinc-500 font-mono">
-                                    {cat.slug}
-                                  </span>
-                                )}
-                              </td>
-
-                              <td className="px-6 py-4">
-                                <span
-                                  className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border ${
-                                    cat.isActive === 1
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                                      : 'bg-zinc-100 text-zinc-600 border-zinc-200'
-                                  }`}
-                                >
-                                  {cat.isActive === 1 ? 'Active' : 'Hidden'}
-                                </span>
-                              </td>
-
-                              <td className="px-6 py-4">
-                                {editingId === cat.id ? (
-                                  <input
-                                    type="number"
-                                    value={editForm.position}
-                                    onChange={(e) =>
-                                      setEditForm({
-                                        ...editForm,
-                                        position: parseInt(e.target.value),
-                                      })
-                                    }
-                                    className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-1 focus:ring-black outline-none"
-                                  />
-                                ) : (
-                                  <span className="text-sm font-bold text-zinc-900">
-                                    {cat.position}
-                                  </span>
-                                )}
-                              </td>
-
-                              <td className="px-6 py-4 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  {editingId === cat.id ? (
-                                    <div className="flex gap-2">
-                                      <button
-                                        onClick={handleUpdate}
-                                        className="text-[10px] font-bold px-2 py-1 bg-zinc-900 text-white border border-zinc-950 rounded uppercase hover:bg-zinc-800 transition-colors"
-                                      >
-                                        Save
-                                      </button>
-                                      <button
-                                        onClick={() => setEditingId(null)}
-                                        className="text-[10px] font-bold px-2 py-1 bg-zinc-100 text-zinc-600 border border-zinc-200 rounded uppercase hover:bg-zinc-200 transition-colors"
-                                      >
-                                        Cancel
-                                      </button>
+                        {categories.map((cat, index) => (
+                          <Draggable key={cat.id} draggableId={String(cat.id)} index={index}>
+                            {(provided, snapshot) => (
+                              <tr
+                                ref={provided.innerRef}
+                                {...provided.draggableProps}
+                                className={`${snapshot.isDragging ? 'bg-zinc-50 shadow-lg' : 'hover:bg-zinc-50/50'} transition-colors`}
+                                style={{
+                                  ...provided.draggableProps.style,
+                                  display: snapshot.isDragging ? 'table' : undefined,
+                                  width: snapshot.isDragging ? '100%' : undefined,
+                                }}
+                              >
+                                <td className="px-6 py-4">
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      onClick={() => toggleSelect(cat.id)}
+                                      className="text-zinc-300 hover:text-zinc-900 transition-colors"
+                                    >
+                                      {selectedIds.includes(cat.id) ? (
+                                        <CheckSquare className="w-5 h-5 text-zinc-600" />
+                                      ) : (
+                                        <Square className="w-5 h-5" />
+                                      )}
+                                    </button>
+                                    <div
+                                      {...provided.dragHandleProps}
+                                      className="text-zinc-300 cursor-grab active:cursor-grabbing hover:text-zinc-500 transition-colors"
+                                    >
+                                      <MoreHorizontal className="w-5 h-5" />
                                     </div>
+                                  </div>
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  {editingId === cat.id ? (
+                                    <input
+                                      type="text"
+                                      value={editForm.name}
+                                      onChange={(e) =>
+                                        setEditForm({ ...editForm, name: e.target.value })
+                                      }
+                                      className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-1 focus:ring-black outline-none"
+                                    />
                                   ) : (
-                                    <div className="flex flex-col items-end gap-2">
-                                      {/* Row 1: Status, Log, Products */}
-                                      <div className="flex items-center justify-end gap-2">
-                                        <HasPermission do="write:categories">
-                                          <button
-                                            onClick={() => handleToggleStatus(cat.id, cat.isActive)}
-                                            className={`p-2 border rounded-xl transition-all ${
-                                              cat.isActive === 1
-                                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
-                                                : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
-                                            }`}
-                                            title={
-                                              isEn
-                                                ? cat.isActive === 1
-                                                  ? 'Hide category'
-                                                  : 'Show category'
-                                                : cat.isActive === 1
-                                                  ? 'Ẩn danh mục'
-                                                  : 'Hiện danh mục'
-                                            }
-                                          >
-                                            {cat.isActive === 1 ? (
-                                              <ToggleRight className="w-4 h-4" />
-                                            ) : (
-                                              <ToggleLeft className="w-4 h-4" />
-                                            )}
-                                          </button>
-                                        </HasPermission>
-
-                                        <HasPermission do="view:audit_logs">
-                                          <button
-                                            onClick={() => {
-                                              setLogModal({
-                                                isOpen: true,
-                                                categoryId: cat.id,
-                                                categoryName: cat.name,
-                                              });
-                                            }}
-                                            className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                                            title={isEn ? 'History' : 'Lịch sử'}
-                                          >
-                                            <History className="w-4 h-4" />
-                                          </button>
-                                        </HasPermission>
-
-                                        <Link
-                                          href={`/admin/products?category=${cat.id}`}
-                                          className="p-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all"
-                                          title={isEn ? 'Products' : 'Sản phẩm'}
-                                        >
-                                          <Package className="w-4 h-4" />
-                                        </Link>
-                                      </div>
-
-                                      {/* Row 2: View, Edit, Delete */}
-                                      <div className="flex items-center justify-end gap-2">
-                                        <a
-                                          href={`/category/${cat.slug}`}
-                                          target="_blank"
-                                          className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
-                                          title={isEn ? 'View on Web' : 'Xem trên Web'}
-                                        >
-                                          <Globe className="w-4 h-4" />
-                                        </a>
-
-                                        <HasPermission do="write:categories">
-                                          <button
-                                            onClick={() => handleEdit(cat)}
-                                            className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
-                                            title={isEn ? 'Edit' : 'Chỉnh sửa'}
-                                          >
-                                            <Edit className="w-4 h-4" />
-                                          </button>
-                                        </HasPermission>
-
-                                        <HasPermission do="delete:categories">
-                                          <button
-                                            onClick={() => handleDelete(cat.id)}
-                                            className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
-                                            title={isEn ? 'Delete' : 'Xóa'}
-                                          >
-                                            <Trash2 className="w-4 h-4" />
-                                          </button>
-                                        </HasPermission>
-                                      </div>
+                                    <div className="flex items-center gap-3">
+                                      {renderCategoryIcon(cat.imageUrl)}
+                                      <span className="text-sm font-bold text-zinc-900">
+                                        {cat.name}
+                                      </span>
                                     </div>
                                   )}
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </Draggable>
-                      ))}
-                      {provided.placeholder}
-                    </tbody>
-                  )}
-                </Droppable>
-              </table>
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  {editingId === cat.id ? (
+                                    <input
+                                      type="text"
+                                      value={editForm.slug}
+                                      onChange={(e) =>
+                                        setEditForm({ ...editForm, slug: e.target.value })
+                                      }
+                                      className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-1 focus:ring-black outline-none"
+                                    />
+                                  ) : (
+                                    <span className="text-sm text-zinc-500 font-mono">
+                                      {cat.slug}
+                                    </span>
+                                  )}
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  <span
+                                    className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider border ${
+                                      cat.isActive === 1
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                        : 'bg-zinc-100 text-zinc-600 border-zinc-200'
+                                    }`}
+                                  >
+                                    {cat.isActive === 1 ? 'Active' : 'Hidden'}
+                                  </span>
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  {editingId === cat.id ? (
+                                    <input
+                                      type="number"
+                                      value={editForm.position}
+                                      onChange={(e) =>
+                                        setEditForm({
+                                          ...editForm,
+                                          position: parseInt(e.target.value),
+                                        })
+                                      }
+                                      className="w-full px-3 py-1.5 bg-white border border-zinc-200 rounded-lg text-sm focus:ring-1 focus:ring-black outline-none"
+                                    />
+                                  ) : (
+                                    <span className="text-sm font-bold text-zinc-900">
+                                      {cat.position}
+                                    </span>
+                                  )}
+                                </td>
+
+                                <td className="px-6 py-4 text-right">
+                                  <div className="flex items-center justify-end gap-1">
+                                    {editingId === cat.id ? (
+                                      <div className="flex gap-2">
+                                        <button
+                                          onClick={handleUpdate}
+                                          className="text-[10px] font-bold px-2 py-1 bg-zinc-900 text-white border border-zinc-950 rounded uppercase hover:bg-zinc-800 transition-colors"
+                                        >
+                                          Save
+                                        </button>
+                                        <button
+                                          onClick={() => setEditingId(null)}
+                                          className="text-[10px] font-bold px-2 py-1 bg-zinc-100 text-zinc-600 border border-zinc-200 rounded uppercase hover:bg-zinc-200 transition-colors"
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <div className="flex flex-col items-end gap-2">
+                                        {/* Row 1: Status, Log, Products */}
+                                        <div className="flex items-center justify-end gap-2">
+                                          <HasPermission do="write:categories">
+                                            <button
+                                              onClick={() =>
+                                                handleToggleStatus(cat.id, cat.isActive)
+                                              }
+                                              className={`p-2 border rounded-xl transition-all ${
+                                                cat.isActive === 1
+                                                  ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                                  : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
+                                              }`}
+                                              title={
+                                                isEn
+                                                  ? cat.isActive === 1
+                                                    ? 'Hide category'
+                                                    : 'Show category'
+                                                  : cat.isActive === 1
+                                                    ? 'Ẩn danh mục'
+                                                    : 'Hiện danh mục'
+                                              }
+                                            >
+                                              {cat.isActive === 1 ? (
+                                                <ToggleRight className="w-4 h-4" />
+                                              ) : (
+                                                <ToggleLeft className="w-4 h-4" />
+                                              )}
+                                            </button>
+                                          </HasPermission>
+
+                                          <HasPermission do="write:categories">
+                                            <button
+                                              onClick={() => {
+                                                setAttributeModal({
+                                                  isOpen: true,
+                                                  categoryId: cat.id,
+                                                  categoryName: cat.name,
+                                                });
+                                              }}
+                                              className="p-2 bg-purple-50 text-purple-700 border border-purple-100 rounded-xl hover:bg-purple-100 hover:text-purple-800 transition-all flex items-center gap-1.5"
+                                              title={
+                                                isEn
+                                                  ? 'Manage Category Attributes'
+                                                  : 'Quản lý Thuộc tính'
+                                              }
+                                            >
+                                              <SlidersHorizontal className="w-4 h-4" />
+                                              <span className="text-[11px] font-bold hidden xl:inline">
+                                                {isEn ? 'Attributes' : 'Thuộc tính'}
+                                              </span>
+                                            </button>
+                                          </HasPermission>
+
+                                          <HasPermission do="view:audit_logs">
+                                            <button
+                                              onClick={() => {
+                                                setLogModal({
+                                                  isOpen: true,
+                                                  categoryId: cat.id,
+                                                  categoryName: cat.name,
+                                                });
+                                              }}
+                                              className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
+                                              title={isEn ? 'History' : 'Lịch sử'}
+                                            >
+                                              <History className="w-4 h-4" />
+                                            </button>
+                                          </HasPermission>
+
+                                          <Link
+                                            href={`/admin/products?category=${cat.id}`}
+                                            className="p-2 bg-zinc-50 text-zinc-700 border border-zinc-200 rounded-xl hover:bg-zinc-100 transition-all"
+                                            title={isEn ? 'Products' : 'Sản phẩm'}
+                                          >
+                                            <Package className="w-4 h-4" />
+                                          </Link>
+                                        </div>
+
+                                        {/* Row 2: View, Edit, Delete */}
+                                        <div className="flex items-center justify-end gap-2">
+                                          <a
+                                            href={`/category/${cat.slug}`}
+                                            target="_blank"
+                                            className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
+                                            title={isEn ? 'View on Web' : 'Xem trên Web'}
+                                          >
+                                            <Globe className="w-4 h-4" />
+                                          </a>
+
+                                          <HasPermission do="write:categories">
+                                            <button
+                                              onClick={() => handleEdit(cat)}
+                                              className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
+                                              title={isEn ? 'Edit' : 'Chỉnh sửa'}
+                                            >
+                                              <Edit className="w-4 h-4" />
+                                            </button>
+                                          </HasPermission>
+
+                                          <HasPermission do="delete:categories">
+                                            <button
+                                              onClick={() => handleDelete(cat.id)}
+                                              className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
+                                              title={isEn ? 'Delete' : 'Xóa'}
+                                            >
+                                              <Trash2 className="w-4 h-4" />
+                                            </button>
+                                          </HasPermission>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Draggable>
+                        ))}
+                        {provided.placeholder}
+                      </tbody>
+                    )}
+                  </Droppable>
+                </table>
+              </div>
             </DragDropContext>
           )}
         </div>
@@ -801,6 +842,15 @@ export default function CategoriesPage() {
         entityId={logModal.categoryId || ''}
         title={logModal.categoryName}
       />
+
+      {attributeModal.isOpen && attributeModal.categoryId && (
+        <CategoryAttributesModal
+          isOpen={attributeModal.isOpen}
+          onClose={() => setAttributeModal({ isOpen: false, categoryId: null, categoryName: '' })}
+          categoryId={attributeModal.categoryId}
+          categoryName={attributeModal.categoryName}
+        />
+      )}
     </AdminLayout>
   );
 }

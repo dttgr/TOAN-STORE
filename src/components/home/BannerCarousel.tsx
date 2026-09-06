@@ -142,8 +142,10 @@ export default function BannerCarousel({
       {displayBanners.map((banner, index) => (
         <div
           key={banner.id}
-          className={`absolute inset-0 transition-opacity duration-700 ${
-            index === currentIndex ? 'opacity-100' : 'opacity-0'
+          className={`absolute inset-0 transition-all duration-700 ${
+            index === currentIndex
+              ? 'opacity-100 z-10 pointer-events-auto visible'
+              : 'opacity-0 z-0 pointer-events-none invisible'
           }`}
         >
           <picture>

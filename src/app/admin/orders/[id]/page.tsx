@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import PrintableInvoice, { InvoiceData } from '@/components/orders/PrintableInvoice';
+import { OrderTimeline } from '@/components/orders/OrderTimeline';
 
 interface OrderItem {
   id: number;
@@ -73,6 +74,11 @@ interface OrderDetail {
   gift_wrap_cost: string | number;
   promotion_code?: string | null;
   placed_at: string;
+  payment_confirmed_at?: string | null;
+  shipped_at?: string | null;
+  delivered_at?: string | null;
+  cancelled_at?: string | null;
+  updated_at?: string | null;
   customer_name: string;
   customer_email: string;
   delivery_name: string;
@@ -157,7 +163,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       }
     } catch (error) {
       console.error('Error fetching order details:', error);
-      toast.error('Failed to load order details');
+      toast.error('Không thể tải thông tin đơn hàng');
     } finally {
       setLoading(false);
     }
@@ -188,7 +194,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
       .map(([id, qty]) => ({ orderItemId: parseInt(id), quantity: qty }));
 
     if (itemsToShip.length === 0) {
-      toast.error('Please select at least one item to ship');
+      toast.error('Vui lòng chọn ít nhất một sản phẩm để giao');
       return;
     }
 
@@ -207,25 +213,38 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
 
       const data = await response.json();
       if (data.success) {
-        toast.success('Shipment created successfully');
+        toast.success('Tạo vận đơn thành công');
         fetchOrderDetails();
         setTrackingCode('');
       } else {
-        toast.error(data.message || 'Failed to create shipment');
+        toast.error(data.message || 'Tạo vận đơn thất bại');
       }
     } catch (error) {
       console.error('Fulfillment error:', error);
-      toast.error('Internal server error');
+      toast.error('Lỗi máy chủ khi tạo vận đơn');
     } finally {
       setFulfilling(false);
     }
   };
 
+  const getStatusNameVi = (status: string) => {
+    const statusMapVi: Record<string, string> = {
+      pending: 'Chờ xử lý',
+      pending_payment_confirmation: 'Chờ xác nhận thanh toán',
+      payment_received: 'Đã nhận thanh toán',
+      confirmed: 'Đã xác nhận',
+      processing: 'Đang đóng gói',
+      shipped: 'Đang giao hàng',
+      delivered: 'Đã giao thành công',
+      cancelled: 'Đã hủy',
+      refunded: 'Đã hoàn tiền',
+    };
+    return statusMapVi[status] || status;
+  };
+
   const updateStatus = async (newStatus: string) => {
-    if (
-      !confirm(`Bạn có chắc chắn muốn chuyển trạng thái đơn hàng sang ${newStatus.toUpperCase()}?`)
-    )
-      return;
+    const statusLabel = getStatusNameVi(newStatus).toUpperCase();
+    if (!confirm(`Bạn có chắc chắn muốn chuyển trạng thái đơn hàng sang ${statusLabel}?`)) return;
 
     setUpdatingStatus(newStatus);
     try {
@@ -319,34 +338,34 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   return (
     <AdminLayout>
       <div className="space-y-6 pb-24 print:hidden">
-        {/* Header with Sticky Actions */}
-        <div className="sticky top-0 z-30 bg-zinc-50/80 backdrop-blur-md -mx-8 px-8 py-4 border-b border-zinc-200 flex flex-col md:flex-row justify-between items-center gap-4">
+        {/* Header Card */}
+        <div className="bg-white rounded-3xl p-6 shadow-sm border border-zinc-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="flex items-center gap-4">
             <Link
               href="/admin/orders"
-              className="p-2 hover:bg-zinc-200 rounded-full transition-colors"
+              className="p-2.5 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-2xl transition-colors text-zinc-700 shrink-0"
             >
-              <ChevronLeft className="w-6 h-6" />
+              <ChevronLeft className="w-5 h-5" />
             </Link>
             <div>
-              <h1 className="text-2xl font-black text-zinc-900 tracking-tight">
-                Đơn hàng #{order.order_number}
-              </h1>
-              <div className="flex items-center gap-2 mt-1">
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-black text-zinc-900 tracking-tight">
+                  Đơn hàng #{order.order_number}
+                </h1>
                 <span
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border ${getStatusColor(order.status)}`}
                 >
                   {getStatusIcon(order.status)}
-                  {order.status.split('_').join(' ')}
-                </span>
-                <span className="text-xs font-medium text-zinc-400">
-                  {formatDateTime(order.placed_at)}
+                  {getStatusNameVi(order.status)}
                 </span>
               </div>
+              <p className="text-xs font-medium text-zinc-400 mt-1">
+                Ngày đặt: {formatDateTime(order.placed_at)}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap justify-center">
+          <div className="flex items-center gap-2 flex-wrap w-full md:w-auto justify-start md:justify-end pt-2 md:pt-0 border-t md:border-t-0 border-zinc-100">
             {/* Contextual Actions */}
             {order.status === 'pending' && (
               <button
@@ -425,67 +444,109 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Info */}
           <div className="lg:col-span-2 space-y-6">
+            {/* Order Tracking Stepper Card (Synchronized with User UI Order Tracking) */}
+            <div className="bg-white rounded-3xl p-6 shadow-sm border border-zinc-100 space-y-2">
+              <h2 className="text-xl font-black text-zinc-900 px-2">Theo dõi đơn hàng</h2>
+              <OrderTimeline
+                status={order.status}
+                dates={{
+                  placed_at: order.placed_at,
+                  confirmed_at: order.payment_confirmed_at || undefined,
+                  shipped_at: order.shipped_at || undefined,
+                  delivered_at: order.delivered_at || undefined,
+                  cancelled_at: order.cancelled_at || undefined,
+                }}
+              />
+            </div>
+
             {/* Items Card */}
             <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
               <div className="px-8 py-6 border-b border-zinc-100 flex justify-between items-center">
                 <h2 className="text-xl font-black text-zinc-900">Order Items</h2>
               </div>
-              <table className="min-w-full divide-y divide-zinc-100">
-                <thead className="bg-zinc-50/50">
-                  <tr>
-                    <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Product
-                    </th>
-                    <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Size
-                    </th>
-                    <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Qty
-                    </th>
-                    <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
-                      Total
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {order.items.map((item) => {
-                    const shippedQty =
-                      order.shipments?.reduce((sum, s) => {
-                        const si = s.items.find((i) => i.order_item_id === item.id);
-                        return sum + (si?.quantity || 0);
-                      }, 0) || 0;
-                    const remaining = item.quantity - shippedQty;
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-zinc-100 min-w-[600px]">
+                  <thead className="bg-zinc-50/50">
+                    <tr>
+                      <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Product
+                      </th>
+                      <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Size / Màu
+                      </th>
+                      <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Qty
+                      </th>
+                      <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Price
+                      </th>
+                      <th className="px-6 py-4 text-center text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Status
+                      </th>
+                      <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                        Total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100">
+                    {order.items.map((item) => {
+                      const shippedQty =
+                        order.shipments?.reduce((sum, s) => {
+                          const si = s.items.find((i) => i.order_item_id === item.id);
+                          return sum + (si?.quantity || 0);
+                        }, 0) || 0;
+                      const remaining = item.quantity - shippedQty;
 
-                    return (
-                      <tr key={item.id}>
-                        <td className="px-6 py-4">
-                          <div className="text-sm font-bold text-zinc-900">{item.product_name}</div>
-                          <div className="text-xs text-zinc-500 font-medium">SKU: {item.sku}</div>
-                        </td>
-                        <td className="px-6 py-4 text-center text-sm font-medium text-zinc-600">
-                          {item.size}
-                        </td>
-                        <td className="px-6 py-4 text-center">
-                          <div className="text-sm font-bold text-zinc-900">{item.quantity}</div>
-                          {shippedQty > 0 && (
-                            <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 mt-1">
-                              {shippedQty} shipped
+                      return (
+                        <tr key={item.id} className="hover:bg-zinc-50/50 transition-colors">
+                          <td className="px-6 py-4">
+                            <div>
+                              <div className="text-sm font-bold text-zinc-900 leading-snug">
+                                {item.product_name}
+                              </div>
+                              <div className="text-xs text-zinc-500 font-mono mt-0.5">
+                                SKU: {item.sku || 'N/A'}
+                              </div>
                             </div>
-                          )}
-                          {remaining > 0 && shippedQty > 0 && (
-                            <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 mt-1">
-                              {remaining} remaining
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 text-right text-sm font-black text-zinc-900 tracking-tight">
-                          {formatCurrency(item.total_price)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td className="px-6 py-4 text-center text-xs font-semibold text-zinc-600">
+                            {item.size || 'N/A'} {item.color ? `/ ${item.color}` : ''}
+                          </td>
+                          <td className="px-6 py-4 text-center text-sm font-bold text-zinc-900">
+                            {item.quantity}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm font-semibold text-zinc-600">
+                            {formatCurrency(item.unit_price)}
+                          </td>
+                          <td className="px-6 py-4 text-center">
+                            {shippedQty >= item.quantity ? (
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-600 border border-emerald-100">
+                                Fulfilled
+                              </span>
+                            ) : shippedQty > 0 ? (
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-600 border border-amber-100">
+                                Partial ({shippedQty}/{item.quantity})
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-zinc-100 text-zinc-600 border border-zinc-200">
+                                Unfulfilled
+                              </span>
+                            )}
+                            {remaining > 0 && shippedQty > 0 && (
+                              <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-600 mt-1">
+                                {remaining} remaining
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-6 py-4 text-right text-sm font-black text-zinc-900 tracking-tight">
+                            {formatCurrency(item.total_price)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {/* Fulfilment Card */}

@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
 import { newsletterSubscriptions as newsletterTable } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+
+const NewsletterSchema = z.object({
+  email: z.string().email('Email không hợp lệ').max(255),
+  name: z.string().max(100).optional(),
+});
 
 /**
  * API Đăng ký bản tin (Newsletter Subscription).
@@ -15,11 +21,12 @@ import { ResponseWrapper } from '@/lib/api/api-response';
  */
 async function newsletterHandler(request: NextRequest): Promise<NextResponse> {
   try {
-    const { email, name } = await request.json();
-
-    if (!email || !email.includes('@')) {
-      return ResponseWrapper.error('Email không hợp lệ', 400);
+    const body = await request.json();
+    const parsed = NewsletterSchema.safeParse(body);
+    if (!parsed.success) {
+      return ResponseWrapper.error(parsed.error.issues.map((e) => e.message).join(', '), 400);
     }
+    const { email, name } = parsed.data;
 
     // Kiểm tra email đã đăng ký chưa (Sử dụng Blind Index)
     const emailHash = hashEmail(email);

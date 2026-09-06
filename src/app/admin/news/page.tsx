@@ -549,8 +549,8 @@ export default function AdminNewsPage() {
         </div>
 
         {/* News Table */}
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-          <table className="w-full">
+        <div className="bg-white rounded-lg shadow-sm overflow-x-auto">
+          <table className="w-full min-w-[700px]">
             <thead className="bg-gray-50 border-b">
               <tr>
                 <th className="w-12 px-6 py-4">

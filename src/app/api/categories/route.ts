@@ -33,6 +33,7 @@ export async function GET() {
     const result = await db
       .select({
         id: categories.id,
+        parentId: categories.parentId,
         name: categories.name,
         slug: categories.slug,
         description: categories.description,
@@ -41,7 +42,7 @@ export async function GET() {
       })
       .from(categories)
       .where(and(eq(categories.isActive, 1), isNull(categories.deletedAt)))
-      .orderBy(asc(categories.position));
+      .orderBy(asc(categories.position), asc(categories.id));
 
     // 3. Save to cache
     await setCache(CATEGORIES_CACHE_KEY, result, CACHE_TTL);

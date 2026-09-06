@@ -23,8 +23,11 @@ export async function GET() {
     path: '/',
   });
 
+  const defaultCallback = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/auth/google/callback`;
+  const redirectUri = process.env.GOOGLE_CALLBACK_URL || defaultCallback;
+
   const options = {
-    redirect_uri: process.env.GOOGLE_CALLBACK_URL || '',
+    redirect_uri: redirectUri,
     client_id: process.env.GOOGLE_CLIENT_ID || '',
     access_type: 'offline',
     response_type: 'code',

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { ArrowLeft, Save } from 'lucide-react';
 import Link from 'next/link';
+import { toast } from 'react-hot-toast';
 
 export default function NewFlashSalePage() {
   const router = useRouter();
@@ -33,11 +34,11 @@ export default function NewFlashSalePage() {
         // Redirect to detail page to add products
         router.push(`/admin/flash-sales/${result.data.id}`);
       } else {
-        alert(result.message || 'Có lỗi xảy ra khi tạo Flash Sale');
+        toast.error(result.message || 'Có lỗi xảy ra khi tạo Flash Sale');
       }
     } catch (error) {
       console.error('Error creating flash sale:', error);
-      alert('Lỗi kết nối server');
+      toast.error('Lỗi kết nối server');
     } finally {
       setLoading(false);
     }

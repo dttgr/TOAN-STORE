@@ -21,6 +21,8 @@ import { decrypt, hashEmail } from '@/lib/security/encryption';
 import { IpBlocklistRepository } from '@/lib/db/repositories/ip-blocklist';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { getClientIp } from '@/lib/security/ip-utils';
+import { RedisRateLimiter } from '@/lib/redis/rateLimit';
+import { getDeviceFingerprint, parseDeviceName } from '@/lib/security/device-fingerprint';
 
 /**
  * API Xử lý Đăng nhập người dùng.
@@ -59,6 +61,22 @@ async function loginHandler(req: Request): Promise<NextResponse> {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
     return ResponseWrapper.error('Email không hợp lệ', 400);
+  }
+
+  // Rate Limit per IP + Email
+  const rateCheck = await RedisRateLimiter.checkLoginLimit(ip, email);
+  if (!rateCheck.success) {
+    const secondsLeft = Math.max(1, Math.ceil((rateCheck.reset - Date.now()) / 1000));
+    return new NextResponse(
+      JSON.stringify({
+        success: false,
+        message: `Thao tác quá nhiều lần. Vui lòng thử lại sau ${secondsLeft} giây.`,
+      }),
+      {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', ...RedisRateLimiter.getHeaders(rateCheck) },
+      }
+    );
   }
 
   // Validate password length
@@ -223,11 +241,32 @@ async function loginHandler(req: Request): Promise<NextResponse> {
     );
   }
 
-  // Generate Tokens
+  // Generate Device Fingerprint & check if new device
+  const deviceFingerprint = await getDeviceFingerprint(req);
+  const userAgent = (req as any).headers?.get('user-agent') || 'Unknown';
+  const deviceName = parseDeviceName(userAgent);
+  let isNewDevice = false;
+
+  try {
+    const redis = getRedisConnection();
+    const knownDevicesKey = `known_devices:${user.id}`;
+    const isKnown = await redis.sismember(knownDevicesKey, deviceFingerprint);
+    if (!isKnown) {
+      isNewDevice = true;
+      await redis.sadd(knownDevicesKey, deviceFingerprint);
+      await logSecurityEvent('new_device_login', ip, user.id, {
+        deviceName,
+        fingerprint: deviceFingerprint,
+      });
+    }
+  } catch (e) {}
+
+  // Generate Tokens with Device Fingerprint in payload
   const payload = {
     userId: user.id,
     email: realEmail,
     tv: user.tokenVersion ?? 1, // Token Version
+    dfp: deviceFingerprint,
   };
   const accessToken = generateAccessToken(payload);
   const refreshToken = generateRefreshToken(payload);

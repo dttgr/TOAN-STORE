@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
 import {
   productReviews,
@@ -14,6 +15,7 @@ import { checkAdminAuth, verifyAuth, requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { isSafePublicUrl, stripHtmlTags } from '@/lib/security/sanitize';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { notifyNegativeReview } from '@/lib/utils/telegram';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +23,24 @@ const REVIEW_TITLE_MAX_LENGTH = 200;
 const REVIEW_COMMENT_MAX_LENGTH = 2000;
 const REVIEW_MEDIA_MAX_COUNT = 5;
 const REVIEW_STATUSES = new Set(['pending', 'approved', 'rejected']);
+
+/** Zod schema for POST /api/reviews */
+const CreateReviewSchema = z.object({
+  productId: z.coerce.number().int().positive(),
+  rating: z.number().int().min(1).max(5),
+  title: z.string().max(REVIEW_TITLE_MAX_LENGTH).optional().default(''),
+  comment: z.string().max(REVIEW_COMMENT_MAX_LENGTH).optional().default(''),
+  media: z
+    .array(
+      z.object({
+        url: z.string().url().max(2000),
+        type: z.enum(['image', 'video']),
+        size: z.number().finite().nonnegative().optional(),
+      })
+    )
+    .max(REVIEW_MEDIA_MAX_COUNT)
+    .optional(),
+});
 
 function isValidReviewMedia(media: unknown): boolean {
   if (media === undefined || media === null) return true;
@@ -298,40 +318,34 @@ async function createReviewHandler(request: NextRequest) {
     }
     const userId = Number(session.userId);
 
-    let body: any;
+    let body: unknown;
     try {
       body = await request.json();
     } catch {
       return ResponseWrapper.badRequest('JSON body không hợp lệ');
     }
 
-    const { productId, rating, title, comment, media } = body;
-    const numericProductId = Number(productId);
-    const numericRating = Number(rating);
-    const cleanTitle = stripHtmlTags(title || '');
-    const cleanComment = stripHtmlTags(comment || '');
+    // [ZOD-FIX] Replace scattered manual checks with single schema validation
+    const parsed = CreateReviewSchema.safeParse(body);
+    if (!parsed.success) {
+      return ResponseWrapper.error(
+        parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
+        400
+      );
+    }
+    const {
+      productId: numericProductId,
+      rating: numericRating,
+      title,
+      comment,
+      media,
+    } = parsed.data;
+    const cleanTitle = stripHtmlTags(title);
+    const cleanComment = stripHtmlTags(comment);
 
-    // Validate
-    if (!Number.isInteger(numericProductId) || numericProductId <= 0 || !rating) {
-      return ResponseWrapper.error('Thiếu thông tin bắt buộc', 400);
-    }
-    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
-      return ResponseWrapper.error('Điểm đánh giá không hợp lệ', 400);
-    }
-    if (cleanTitle.length > REVIEW_TITLE_MAX_LENGTH) {
-      return ResponseWrapper.error(
-        `Tiêu đề không được vượt quá ${REVIEW_TITLE_MAX_LENGTH} ký tự`,
-        400
-      );
-    }
-    if (cleanComment.length > REVIEW_COMMENT_MAX_LENGTH) {
-      return ResponseWrapper.error(
-        `Nội dung đánh giá không được vượt quá ${REVIEW_COMMENT_MAX_LENGTH} ký tự`,
-        400
-      );
-    }
-    if (!isValidReviewMedia(media)) {
-      return ResponseWrapper.error('Media đánh giá không hợp lệ', 400);
+    // Validate media URLs via isSafePublicUrl (Zod checks format, this checks domain allowlist)
+    if (media && !isValidReviewMedia(media)) {
+      return ResponseWrapper.error('Media đánh giá chứa URL không được phép', 400);
     }
 
     // Check if user has purchased this product
@@ -343,15 +357,18 @@ async function createReviewHandler(request: NextRequest) {
         and(
           eq(ordersTable.userId, userId),
           eq(orderItems.productId, numericProductId),
-          sql`${ordersTable.status} NOT IN ('cancelled', 'failed')`
+          eq(ordersTable.status, 'delivered')
         )
       )
       .limit(1);
 
-    const hasPurchased = purchaseResult.length > 0;
+    const hasPurchasedAndDelivered = purchaseResult.length > 0;
 
-    if (!hasPurchased) {
-      return ResponseWrapper.error('Bạn cần mua sản phẩm này trước khi có thể đánh giá', 403);
+    if (!hasPurchasedAndDelivered) {
+      return ResponseWrapper.error(
+        'Bạn chỉ có thể đánh giá sản phẩm sau khi đơn hàng đã được giao thành công',
+        403
+      );
     }
 
     const existingReview = await db
@@ -395,6 +412,29 @@ async function createReviewHandler(request: NextRequest) {
       }
       return rId;
     });
+
+    // Notify Telegram Admin Bot if negative review (<= 3 stars)
+    if (numericRating <= 3) {
+      (async () => {
+        try {
+          const [prod] = await db
+            .select({ name: productsTable.name })
+            .from(productsTable)
+            .where(eq(productsTable.id, numericProductId))
+            .limit(1);
+
+          await notifyNegativeReview({
+            productName: prod?.name || `Sản phẩm #${numericProductId}`,
+            rating: numericRating,
+            customerName: session.email || `User #${userId}`,
+            comment: cleanComment,
+            reviewId,
+          });
+        } catch (err) {
+          console.error('[Review API] Telegram notify error:', err);
+        }
+      })();
+    }
 
     return ResponseWrapper.success({ reviewId }, 'Đánh giá của bạn đang chờ duyệt');
   } catch (error) {

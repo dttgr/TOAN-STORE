@@ -8,21 +8,70 @@ import { logAdminAction } from '@/lib/db/repositories/audit';
 import { invalidateCache } from '@/lib/redis/cache';
 
 const SYSTEM_KEYS = [
+  // 1. Google Gemini AI
   'GEMINI_API_KEY',
+
+  // 2. SePay & Bank Account (VietQR)
+  'SEPAY_API_TOKEN',
+  'SEPAY_WEBHOOK_SECRET',
+  'NEXT_PUBLIC_BANK_ID',
+  'NEXT_PUBLIC_BANK_ACCOUNT_NUMBER',
+  'NEXT_PUBLIC_BANK_ACCOUNT_NAME',
+
+  // 3. VNPAY Gateway
+  'VNP_TMN_CODE',
+  'VNP_HASH_SECRET',
+  'VNP_URL',
+  'VNP_RETURN_URL',
+
+  // 4. MOMO Gateway
+  'MOMO_PARTNER_CODE',
+  'MOMO_ACCESS_KEY',
+  'MOMO_SECRET_KEY',
+  'MOMO_ENDPOINT',
+  'MOMO_REDIRECT_URL',
+  'MOMO_IPN_URL',
+
+  // 5. MeiliSearch
+  'MEILISEARCH_MASTER_KEY',
+  'MEILISEARCH_HOST',
+
+  // 6. Cloudinary Media Storage
   'CLOUDINARY_CLOUD_NAME',
   'CLOUDINARY_API_KEY',
   'CLOUDINARY_API_SECRET',
-  'SEPAY_WEBHOOK_SECRET',
+
+  // 7. Security & Cronjob
   'CRON_SECRET',
+
+  // 8. Social OAuth
   'GOOGLE_CLIENT_ID',
   'GOOGLE_CLIENT_SECRET',
+  'GOOGLE_CALLBACK_URL',
   'FACEBOOK_APP_ID',
   'FACEBOOK_APP_SECRET',
 ];
 
 function isSecretKey(key: string): boolean {
   const lowerKey = key.toLowerCase();
-  return lowerKey.includes('secret') || lowerKey.includes('key') || lowerKey.includes('token');
+  // Không mask các cấu hình public như Bank ID, Account Name, Public URL, Host
+  if (
+    lowerKey.includes('bank_id') ||
+    lowerKey.includes('bank_account_name') ||
+    lowerKey.includes('bank_account_number') ||
+    lowerKey.includes('url') ||
+    lowerKey.includes('endpoint') ||
+    lowerKey.includes('host') ||
+    lowerKey.includes('cloud_name')
+  ) {
+    return false;
+  }
+  return (
+    lowerKey.includes('secret') ||
+    lowerKey.includes('key') ||
+    lowerKey.includes('token') ||
+    lowerKey.includes('pass')
+  );
 }
 
 function maskValue(key: string, value: string): string {

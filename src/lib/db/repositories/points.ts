@@ -55,10 +55,10 @@ export async function cleanupExpiredPoints() {
             // Update user balance
             await tx.update(users).set({ availablePoints: newBalance }).where(eq(users.id, userId));
 
-            // Log expiration transaction
+            // Log expiration transaction — points must be NEGATIVE (deduction)
             await tx.insert(pointTransactions).values({
               userId,
-              points: actualToExpire,
+              points: -actualToExpire,
               type: 'expire',
               description: 'Điểm thưởng hết hạn sử dụng',
               balanceAfter: newBalance,

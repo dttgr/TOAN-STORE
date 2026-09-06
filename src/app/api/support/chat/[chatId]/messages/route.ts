@@ -125,6 +125,13 @@ async function postMessageHandler(
       return ResponseWrapper.notFound('Chat not found');
     }
 
+    if (chat.status === 'resolved' || chat.status === 'closed') {
+      return ResponseWrapper.error(
+        'Phiên hỗ trợ này đã kết thúc. Quý khách vui lòng bắt đầu phiên hỗ trợ mới.',
+        400
+      );
+    }
+
     // Ownership check
     if (chat.user_id) {
       if (!userId || userId !== chat.user_id) {
@@ -146,6 +153,26 @@ async function postMessageHandler(
       message: cleanMessage,
       imageUrl,
     });
+
+    // Gửi thông báo đến Telegram Admin theo thời gian thực (non-blocking)
+    void (async () => {
+      try {
+        const { notifyNewSupportMessage } = await import('@/lib/utils/telegram');
+        const customerName =
+          [chat.user_first_name, chat.user_last_name].filter(Boolean).join(' ') ||
+          chat.guest_name ||
+          'Khách hàng';
+        await notifyNewSupportMessage({
+          chatId,
+          customerName,
+          email: chat.user_email || (chat.guest_email !== '***' ? chat.guest_email : undefined),
+          phone: chat.user_phone,
+          message: cleanMessage,
+        });
+      } catch (err) {
+        console.error('[SupportChat] Error sending Telegram alert for message:', err);
+      }
+    })();
 
     return ResponseWrapper.success({ messageId });
   } catch (error) {

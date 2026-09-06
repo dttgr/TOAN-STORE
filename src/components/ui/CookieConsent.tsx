@@ -34,9 +34,16 @@ export default function CookieConsent() {
     }
   }, []);
 
+  const notifyConsentUpdated = (prefs: CookiePreferences) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('cookie_consent_updated', { detail: prefs }));
+    }
+  };
+
   const acceptAll = () => {
     const prefs: CookiePreferences = { necessary: true, analytics: true, marketing: true };
     localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify({ ...prefs, timestamp: Date.now() }));
+    notifyConsentUpdated(prefs);
     setVisible(false);
   };
 
@@ -45,12 +52,14 @@ export default function CookieConsent() {
       COOKIE_CONSENT_KEY,
       JSON.stringify({ ...preferences, timestamp: Date.now() })
     );
+    notifyConsentUpdated(preferences);
     setVisible(false);
   };
 
   const rejectAll = () => {
     const prefs: CookiePreferences = { necessary: true, analytics: false, marketing: false };
     localStorage.setItem(COOKIE_CONSENT_KEY, JSON.stringify({ ...prefs, timestamp: Date.now() }));
+    notifyConsentUpdated(prefs);
     setVisible(false);
   };
 

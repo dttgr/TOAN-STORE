@@ -9,10 +9,11 @@ import {
   users,
 } from '@/lib/db/schema';
 import { eq, and, sql } from 'drizzle-orm';
-import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { sendWishlistRestockEmail } from '@/lib/mail/email-templates';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logAdminAction } from '@/lib/db/repositories/audit';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * API Cập nhật số lượng tồn kho cho một bản ghi tồn kho cụ thể (Thường gắn với variant).
@@ -83,7 +84,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         .where(eq(wishlistItems.productId, inventoryItem.productId));
 
       if (interestedUsers.length > 0) {
-        console.log(
+        logger.info(
           `Sending RESTOCK email to ${interestedUsers.length} users for product ${inventoryItem.productName}`
         );
         // Fire and forget emails to not block response
@@ -93,7 +94,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             user.firstName || 'Customer',
             inventoryItem.productName,
             inventoryItem.productId
-          ).catch(console.error);
+          ).catch((e) => logger.error({ err: e }, 'Failed to send restock email'));
         });
       }
     }
@@ -110,7 +111,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     return ResponseWrapper.success(null, 'Inventory updated');
   } catch (error) {
-    console.error('Error updating inventory:', error);
+    logger.error({ err: error }, 'Error updating inventory');
     return ResponseWrapper.serverError('Lỗi server khi cập nhật tồn kho', error);
   }
 }

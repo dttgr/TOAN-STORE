@@ -43,6 +43,7 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -65,10 +66,18 @@ export default function AdminProductsPage() {
     setLogModal({ isOpen: true, productId: id, productName: name });
   };
 
+  // Debounce search input to prevent firing queries on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   useEffect(() => {
     fetchProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, status]);
+  }, [page, debouncedSearch, status]);
 
   const fetchProducts = async () => {
     try {
@@ -79,7 +88,7 @@ export default function AdminProductsPage() {
         t: Date.now().toString(),
       });
 
-      if (search) params.append('search', search);
+      if (debouncedSearch.trim()) params.append('search', debouncedSearch.trim());
       if (status !== 'all') params.append('status', status);
 
       const response = await fetch(`/api/admin/products?${params}`, {
@@ -107,6 +116,10 @@ export default function AdminProductsPage() {
         : 'Bạn có chắc chắn muốn xóa sản phẩm này? Thao tác này không thể hoàn tác.';
     if (!confirm(confirmMsg)) return;
 
+    const previousProducts = products;
+    // 1. Optimistic Update: Xóa dòng khỏi bảng ngay lập tức (0ms)
+    setProducts((prev) => prev.filter((p) => p.id !== productId));
+
     try {
       const response = await fetch(`/api/admin/products/${productId}`, {
         method: 'DELETE',
@@ -116,16 +129,24 @@ export default function AdminProductsPage() {
         toast.success(
           language === 'en' ? 'Product deleted successfully!' : 'Đã xóa sản phẩm thành công!'
         );
-        fetchProducts();
       } else {
+        setProducts(previousProducts);
         toast.error(language === 'en' ? 'Error deleting product' : 'Lỗi khi xóa sản phẩm');
       }
     } catch (error) {
+      setProducts(previousProducts);
       console.error('Error deleting product:', error);
+      toast.error(language === 'en' ? 'Error deleting product' : 'Lỗi khi xóa sản phẩm');
     }
   };
 
   const handleToggleStatus = async (id: number, currentStatus: number) => {
+    const previousProducts = products;
+    // 1. Optimistic Update: Đổi trạng thái hiển thị tức thì (0ms)
+    setProducts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, is_active: currentStatus === 1 ? 0 : 1 } : p))
+    );
+
     try {
       const response = await fetch(`/api/admin/products/${id}`, {
         method: 'PATCH',
@@ -136,9 +157,12 @@ export default function AdminProductsPage() {
         toast.success(
           language === 'en' ? 'Status updated successfully!' : 'Đã cập nhật trạng thái'
         );
-        fetchProducts();
+      } else {
+        setProducts(previousProducts);
+        toast.error(language === 'en' ? 'Error updating status' : 'Lỗi khi cập nhật trạng thái');
       }
     } catch {
+      setProducts(previousProducts);
       toast.error(language === 'en' ? 'Error updating status' : 'Lỗi khi cập nhật trạng thái');
     }
   };
@@ -270,8 +294,8 @@ export default function AdminProductsPage() {
         )}
 
         {/* Filters */}
-        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-8">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 p-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <div>
               <label className="block text-[10px] font-bold text-zinc-400 uppercase tracking-widest mb-2 px-1">
                 {language === 'en' ? 'Search' : 'Tìm kiếm'}
@@ -300,15 +324,16 @@ export default function AdminProductsPage() {
                 <option value="inactive">{language === 'en' ? 'Hidden' : 'Đã ẩn'}</option>
               </select>
             </div>
-            <div className="md:col-span-2 flex items-end">
+            <div>
               <button
                 onClick={() => {
                   setSearch('');
                   setStatus('all');
                   setPage(1);
                 }}
-                className="w-full px-4 py-3 border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all font-bold text-zinc-600"
+                className="w-full px-5 py-3 border border-zinc-200 rounded-2xl hover:bg-zinc-100 transition-all font-bold text-zinc-600 bg-zinc-50 hover:text-black flex items-center justify-center gap-2"
               >
+                <RefreshCw className="w-4 h-4 text-zinc-400" />
                 {language === 'en' ? 'Clear Filters' : 'Xóa bộ lọc'}
               </button>
             </div>

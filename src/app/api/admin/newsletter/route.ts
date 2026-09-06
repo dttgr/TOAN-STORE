@@ -4,9 +4,10 @@ import { getSubscriptions, getActiveSubscriptionEmails } from '@/lib/db/reposito
 import { sendEmail, wrapEmailHtml } from '@/lib/mail/mail';
 import { newsletterCampaigns } from '@/lib/db/schema';
 import { db } from '@/lib/db/drizzle';
-import { desc } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { logger } from '@/lib/utils/logger';
 
 /**
  * API Quản lý Newsletter & Gửi Email hàng loạt.
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    console.log(`Sending broadcast to ${recipients.length} valid users: ${subject}`);
+    logger.info(`Sending broadcast to ${recipients.length} valid users: ${subject}`);
 
     // We'll use the sendEmail helper
     const { sendEmail: mailer } = await import('@/lib/mail/mail');
@@ -100,7 +101,9 @@ export async function POST(req: NextRequest) {
               </p>
             `
           ),
-        }).catch((e: any) => console.error(`Failed to send newsletter to ${subscriber.email}:`, e));
+        }).catch((e: any) =>
+          logger.error({ err: e }, `Failed to send newsletter to ${subscriber.email}`)
+        );
       })
     );
 
@@ -114,7 +117,7 @@ export async function POST(req: NextRequest) {
         adminId: (auth as any).id,
       });
     } catch (e) {
-      console.error('Failed to save campaign history:', e);
+      logger.error({ err: e }, 'Failed to save campaign history');
     }
 
     const result = {
@@ -128,5 +131,42 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('[API_NEWSLETTER_POST] Error:', error);
     return ResponseWrapper.serverError('Lỗi khi gửi email hàng loạt', error);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const auth = await requirePermission('write:newsletter');
+    if (!auth) {
+      return ResponseWrapper.forbidden('Bạn không có quyền xóa chiến dịch');
+    }
+
+    const { searchParams } = new URL(req.url);
+    const idParam = searchParams.get('id');
+    if (!idParam) {
+      return ResponseWrapper.error('ID chiến dịch là bắt buộc', 400);
+    }
+
+    const id = parseInt(idParam);
+    if (isNaN(id)) {
+      return ResponseWrapper.error('ID chiến dịch không hợp lệ', 400);
+    }
+
+    await db.delete(newsletterCampaigns).where(eq(newsletterCampaigns.id, id));
+
+    await logAdminAction(
+      (auth as any).id,
+      'DELETE_NEWSLETTER_CAMPAIGN',
+      'newsletter_campaign',
+      String(id),
+      null,
+      { id },
+      req
+    ).catch(console.error);
+
+    return ResponseWrapper.success(null, 'Đã xóa chiến dịch thành công');
+  } catch (error: any) {
+    console.error('[API_NEWSLETTER_DELETE] Error:', error);
+    return ResponseWrapper.serverError('Lỗi khi xóa chiến dịch', error);
   }
 }

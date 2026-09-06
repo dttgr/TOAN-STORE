@@ -76,26 +76,29 @@ export async function GET(request: Request) {
         .orderBy(asc(sql`date`)),
 
       // 4. Top selling products
-      db
-        .select({
-          id: products.id,
-          name: products.name,
-          imageUrl: sql<string>`(SELECT ${productImages.url} FROM ${productImages} WHERE ${productImages.productId} = ${products.id} AND ${productImages.isMain} = 1 LIMIT 1)`,
-          totalSold: sum(orderItems.quantity),
-          revenue: sum(sql`${orderItems.quantity} * ${orderItems.unitPrice}`),
-        })
-        .from(orderItems)
-        .innerJoin(products, eq(orderItems.productId, products.id))
-        .innerJoin(ordersTable, eq(orderItems.orderId, ordersTable.id))
-        .where(
-          and(
-            inArray(ordersTable.status, ['delivered']),
-            gte(ordersTable.placedAt, sql`DATE_SUB(NOW(), ${interval})`)
+      (() => {
+        const sumTotalSold = sum(orderItems.quantity);
+        return db
+          .select({
+            id: products.id,
+            name: products.name,
+            imageUrl: sql<string>`(SELECT ${productImages.url} FROM ${productImages} WHERE ${productImages.productId} = ${products.id} AND ${productImages.isMain} = 1 LIMIT 1)`,
+            totalSold: sumTotalSold,
+            revenue: sum(sql`${orderItems.quantity} * ${orderItems.unitPrice}`),
+          })
+          .from(orderItems)
+          .innerJoin(products, eq(orderItems.productId, products.id))
+          .innerJoin(ordersTable, eq(orderItems.orderId, ordersTable.id))
+          .where(
+            and(
+              inArray(ordersTable.status, ['delivered']),
+              gte(ordersTable.placedAt, sql`DATE_SUB(NOW(), ${interval})`)
+            )
           )
-        )
-        .groupBy(products.id)
-        .orderBy(desc(sql`totalSold`))
-        .limit(10),
+          .groupBy(products.id, products.name)
+          .orderBy(desc(sumTotalSold))
+          .limit(10);
+      })(),
 
       // 5. New customers
       db
@@ -120,26 +123,29 @@ export async function GET(request: Request) {
         .limit(10),
 
       // 7. Category performance
-      db
-        .select({
-          category: categories.name,
-          orders: count(sql`DISTINCT ${orderItems.orderId}`),
-          itemsSold: sum(orderItems.quantity),
-          revenue: sum(sql`${orderItems.quantity} * ${orderItems.unitPrice}`),
-        })
-        .from(orderItems)
-        .innerJoin(products, eq(orderItems.productId, products.id))
-        .innerJoin(categories, eq(products.categoryId, categories.id))
-        .innerJoin(ordersTable, eq(orderItems.orderId, ordersTable.id))
-        .where(
-          and(
-            inArray(ordersTable.status, ['delivered']),
-            gte(ordersTable.placedAt, sql`DATE_SUB(NOW(), ${interval})`)
+      (() => {
+        const sumCategoryRevenue = sum(sql`${orderItems.quantity} * ${orderItems.unitPrice}`);
+        return db
+          .select({
+            category: categories.name,
+            orders: count(sql`DISTINCT ${orderItems.orderId}`),
+            itemsSold: sum(orderItems.quantity),
+            revenue: sumCategoryRevenue,
+          })
+          .from(orderItems)
+          .innerJoin(products, eq(orderItems.productId, products.id))
+          .innerJoin(categories, eq(products.categoryId, categories.id))
+          .innerJoin(ordersTable, eq(orderItems.orderId, ordersTable.id))
+          .where(
+            and(
+              inArray(ordersTable.status, ['delivered']),
+              gte(ordersTable.placedAt, sql`DATE_SUB(NOW(), ${interval})`)
+            )
           )
-        )
-        .groupBy(categories.id)
-        .orderBy(desc(sql`revenue`))
-        .limit(10),
+          .groupBy(categories.id, categories.name)
+          .orderBy(desc(sumCategoryRevenue))
+          .limit(10);
+      })(),
     ]);
 
     return ResponseWrapper.success({

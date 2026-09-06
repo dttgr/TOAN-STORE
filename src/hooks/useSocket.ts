@@ -29,14 +29,13 @@ export const useSocket = () => {
       });
 
       globalSocket.on('connect', () => {
-        console.log('✅ Real-time Connected:', globalSocket?.id);
         if (activeUserRef.current) {
           globalSocket?.emit('join-user', activeUserRef.current);
         }
       });
 
-      globalSocket.on('connect_error', (error) => {
-        console.warn('Real-time notifications unavailable:', error.message);
+      globalSocket.on('connect_error', () => {
+        // Silently handle connection error
       });
     }
 

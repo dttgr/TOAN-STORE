@@ -5,6 +5,8 @@ import {
   users as usersTable,
   orderItems,
   productImages,
+  productColors,
+  productVariants,
 } from '@/lib/db/schema';
 import { eq, and, or, isNull, sql, desc } from 'drizzle-orm';
 import { hashEmail, decrypt } from '@/lib/security/encryption';
@@ -38,15 +40,17 @@ async function performLookup(orderNumber: string, email: string) {
 
   const o = order.orders;
 
-  // 2. Query order items with main image subquery
+  // 2. Query order items with main image subquery and color fallback
   const items = await db
     .select({
       id: orderItems.id,
       orderId: orderItems.orderId,
       productId: orderItems.productId,
+      productVariantId: orderItems.productVariantId,
       productName: orderItems.productName,
       sku: orderItems.sku,
       size: orderItems.size,
+      color: sql<string>`COALESCE(${orderItems.color}, (SELECT pc.color_name FROM product_colors pc JOIN product_variants pv ON pc.id = pv.color_id WHERE pv.id = ${orderItems.productVariantId} LIMIT 1))`,
       quantity: orderItems.quantity,
       unitPrice: orderItems.unitPrice,
       totalPrice: orderItems.totalPrice,
@@ -89,6 +93,7 @@ async function performLookup(orderNumber: string, email: string) {
       id: item.id,
       product_name: item.productName,
       size: item.size,
+      color: item.color || null,
       quantity: item.quantity,
       unit_price: item.unitPrice,
       image_url: item.imageUrl || null,

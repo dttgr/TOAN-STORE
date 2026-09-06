@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Button } from '@/components/ui/Button';
 import { formatDate, formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
+import { toast } from 'react-hot-toast';
 
 interface Coupon {
   id: number;
@@ -33,6 +34,7 @@ export default function VouchersPage() {
   const { t, language } = useLanguage();
   const { user } = useAuth();
   const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [personalVouchers, setPersonalVouchers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'list' | 'history'>('list');
   const [history, setHistory] = useState<VoucherHistory[]>([]);
@@ -40,6 +42,9 @@ export default function VouchersPage() {
 
   useEffect(() => {
     fetchCoupons();
+    if (user) {
+      fetchPersonalVouchers();
+    }
     if (user && activeTab === 'history') {
       fetchHistory();
     }
@@ -59,9 +64,21 @@ export default function VouchersPage() {
     }
   };
 
+  const fetchPersonalVouchers = async () => {
+    try {
+      const response = await fetch('/api/user/vouchers');
+      const data = await response.json();
+      if (data.success) {
+        setPersonalVouchers(Array.isArray(data.data) ? data.data : []);
+      }
+    } catch (error) {
+      console.error('Error fetching personal vouchers:', error);
+    }
+  };
+
   const copyToClipboard = (code: string) => {
     navigator.clipboard.writeText(code);
-    alert(t.vouchers.copied_alert.replace('{code}', code));
+    toast.success(t.vouchers.copied_alert.replace('{code}', code));
   };
 
   const getDiscountText = (coupon: Coupon) => {
@@ -147,7 +164,69 @@ export default function VouchersPage() {
 
       <div className="toan-container py-8">
         {activeTab === 'list' ? (
-          <>
+          <div className="space-y-8">
+            {/* Personal Vouchers Section */}
+            {personalVouchers.length > 0 && (
+              <div className="bg-zinc-900 rounded-[2rem] p-6 md:p-8 text-white shadow-2xl relative overflow-hidden border border-zinc-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 relative z-10">
+                  <div>
+                    <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 border border-white/15 rounded-full text-[10px] font-black uppercase tracking-widest text-zinc-300 mb-2">
+                      Dành Riêng Cho Bạn
+                    </div>
+                    <h2 className="text-2xl font-black tracking-tight text-white uppercase">
+                      Mã giảm giá cá nhân
+                    </h2>
+                    <p className="text-xs text-zinc-400 font-medium mt-1">
+                      Mã ưu đãi quà tặng đặc biệt được phát hành riêng cho tài khoản của bạn.
+                    </p>
+                  </div>
+                  <Link
+                    href="/account/vouchers"
+                    className="inline-flex items-center justify-center px-5 py-2.5 bg-white text-black text-xs font-black uppercase tracking-wider rounded-full hover:bg-zinc-200 transition-all self-start sm:self-auto shadow-sm"
+                  >
+                    Tủ voucher cá nhân &rarr;
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 relative z-10">
+                  {personalVouchers.map((pv) => (
+                    <div
+                      key={pv.id || pv.code}
+                      className="bg-white/5 border border-white/10 rounded-2xl p-6 flex flex-col justify-between hover:border-white/30 transition-all duration-300"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-start">
+                          <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 bg-emerald-400/10 px-2.5 py-1 rounded-full border border-emerald-400/20">
+                            Đặc quyền thành viên
+                          </span>
+                        </div>
+                        <h3 className="text-3xl font-black tracking-tight text-white">
+                          {pv.discountType === 'percent'
+                            ? `Giảm ${pv.value}%`
+                            : `Giảm ${formatCurrency(pv.value)}`}
+                        </h3>
+                        <p className="text-xs text-zinc-300 font-medium">
+                          {pv.description || 'Ưu đãi đặc quyền dành riêng cho tài khoản của bạn'}
+                        </p>
+                      </div>
+
+                      <div className="pt-5 mt-4 border-t border-white/10 flex items-center justify-between gap-4">
+                        <div className="bg-black/60 border border-white/20 rounded-xl px-4 py-2 font-mono text-base font-black tracking-widest text-white">
+                          {pv.code}
+                        </div>
+                        <button
+                          onClick={() => copyToClipboard(pv.code)}
+                          className="px-5 py-2.5 bg-white text-black hover:bg-zinc-200 text-xs font-black uppercase tracking-wider rounded-xl transition-all shadow-md active:scale-95"
+                        >
+                          Sao chép mã
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {coupons.length === 0 ? (
                 <div className="col-span-full text-center py-12">
@@ -248,7 +327,7 @@ export default function VouchersPage() {
                 </li>
               </ul>
             </div>
-          </>
+          </div>
         ) : (
           <div className="bg-white rounded-lg shadow-sm border p-8">
             <h2 className="text-2xl font-helvetica-medium mb-6">{t.vouchers.history_title}</h2>

@@ -104,8 +104,20 @@ export async function getProducts(filters: {
       .from(categories)
       .where(or(eq(categories.slug, filters.category), eq(categories.name, filters.category)))
       .limit(1);
+
     if (cat) {
-      conditions.push(eq(products.categoryId, cat.id));
+      // Tìm tất cả các danh mục con trực thuộc nếu đây là danh mục cha
+      const childCategories = await db
+        .select({ id: categories.id })
+        .from(categories)
+        .where(eq(categories.parentId, cat.id));
+
+      const allCategoryIds = [cat.id, ...childCategories.map((c) => c.id)];
+      if (allCategoryIds.length === 1) {
+        conditions.push(eq(products.categoryId, cat.id));
+      } else {
+        conditions.push(inArray(products.categoryId, allCategoryIds));
+      }
     } else {
       // Nếu không tìm thấy category, trả về mảng rỗng ngay
       return { items: [], total: 0 };
@@ -545,7 +557,7 @@ export async function formatProductsForChat(productsList: any[]) {
       name: p.name,
       price: price,
       originalPrice: originalPrice,
-      image_url: p.imageUrl || '/images/placeholder.png',
+      image_url: p.imageUrl || '/placeholder.png',
       sizes: availableSizes || 'Hết hàng',
       link: `/products/${p.slug || p.id}`,
     };

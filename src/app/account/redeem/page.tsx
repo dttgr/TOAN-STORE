@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AlertModal from '@/components/ui/AlertModal';
 import { Coins, Ticket, CheckCircle2 } from 'lucide-react';
+import { formatDate } from '@/lib/utils/date-utils';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface Voucher {
   id: number;
@@ -17,6 +19,8 @@ interface Voucher {
 }
 
 export default function RedeemPage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [vouchers, setVouchers] = useState<Voucher[]>([]);
   const [currentPoints, setCurrentPoints] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -49,7 +53,12 @@ export default function RedeemPage() {
 
   const handleRedeemClick = (voucherId: number, pointsRequired: number) => {
     if (currentPoints < pointsRequired) {
-      setMessage({ type: 'error', text: 'Bạn không đủ điểm để đổi voucher này!' });
+      setMessage({
+        type: 'error',
+        text: isEn
+          ? 'You do not have enough points to redeem this voucher!'
+          : 'Bạn không đủ điểm để đổi voucher này!',
+      });
       return;
     }
     setSelectedVoucher({ id: voucherId, points: pointsRequired });
@@ -80,7 +89,10 @@ export default function RedeemPage() {
         setMessage({ type: 'error', text: data.message });
       }
     } catch (error) {
-      setMessage({ type: 'error', text: 'Có lỗi xảy ra, vui lòng thử lại!' });
+      setMessage({
+        type: 'error',
+        text: isEn ? 'An error occurred, please try again!' : 'Có lỗi xảy ra, vui lòng thử lại!',
+      });
     } finally {
       setRedeeming(null);
       setSelectedVoucher(null);
@@ -89,9 +101,11 @@ export default function RedeemPage() {
 
   const formatValue = (voucher: Voucher) => {
     if (voucher.discountType === 'percent') {
-      return `Giảm ${voucher.value}%`;
+      return isEn ? `${voucher.value}% OFF` : `Giảm ${voucher.value}%`;
     }
-    return `Giảm ${Number(voucher.value || 0).toLocaleString('vi-VN')}₫`;
+    return isEn
+      ? `${Number(voucher.value || 0).toLocaleString('vi-VN')}₫ OFF`
+      : `Giảm ${Number(voucher.value || 0).toLocaleString('vi-VN')}₫`;
   };
 
   if (loading) {
@@ -111,21 +125,29 @@ export default function RedeemPage() {
             href="/account/settings"
             className="text-gray-500 hover:text-black text-sm mb-4 inline-block"
           >
-            ← Quay lại Tài khoản
+            {isEn ? '← Back to Account' : '← Quay lại Tài khoản'}
           </Link>
-          <h1 className="text-3xl font-bold text-gray-900">Đổi Điểm Thưởng</h1>
-          <p className="mt-2 text-gray-600">Sử dụng điểm tích lũy để đổi lấy voucher giảm giá</p>
+          <h1 className="text-3xl font-bold text-gray-900">
+            {isEn ? 'Redeem Reward Points' : 'Đổi Điểm Thưởng'}
+          </h1>
+          <p className="mt-2 text-gray-600">
+            {isEn
+              ? 'Use your accumulated reward points to exchange for shopping vouchers'
+              : 'Sử dụng điểm tích lũy để đổi lấy voucher giảm giá'}
+          </p>
         </div>
 
         {/* Points Card */}
         <div className="bg-gradient-to-r from-gray-900 to-gray-700 rounded-2xl p-6 mb-8 text-white shadow-lg">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <p className="text-sm text-gray-300 uppercase tracking-wider">Điểm hiện có</p>
+              <p className="text-sm text-gray-300 uppercase tracking-wider">
+                {isEn ? 'Available Points' : 'Điểm hiện có'}
+              </p>
               <p className="text-4xl font-bold mt-1">
                 {(currentPoints || 0).toLocaleString('vi-VN')}
               </p>
-              <p className="text-sm text-gray-400 mt-1">điểm thưởng</p>
+              <p className="text-sm text-gray-400 mt-1">{isEn ? 'reward points' : 'điểm thưởng'}</p>
             </div>
             <div className="flex flex-col items-end gap-3">
               <div className="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center">
@@ -135,7 +157,7 @@ export default function RedeemPage() {
                 href="/account/transactions?type=points"
                 className="text-sm text-white/80 hover:text-white underline underline-offset-4 decoration-white/30 hover:decoration-white transition-all"
               >
-                Xem lịch sử điểm
+                {isEn ? 'View points history' : 'Xem lịch sử điểm'}
               </Link>
             </div>
           </div>
@@ -158,8 +180,14 @@ export default function RedeemPage() {
         {vouchers.length === 0 ? (
           <div className="text-center py-16 bg-white rounded-xl shadow-sm">
             <Ticket className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-500 text-lg">Hiện chưa có voucher nào để đổi</p>
-            <p className="text-gray-400 text-sm mt-1">Vui lòng quay lại sau!</p>
+            <p className="text-gray-500 text-lg">
+              {isEn
+                ? 'No vouchers currently available to redeem'
+                : 'Hiện chưa có voucher nào để đổi'}
+            </p>
+            <p className="text-gray-400 text-sm mt-1">
+              {isEn ? 'Please check back later!' : 'Vui lòng quay lại sau!'}
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -202,25 +230,31 @@ export default function RedeemPage() {
                       </p>
                     ) : (
                       <p className="text-zinc-400 text-xs mb-4 italic min-h-[32px]">
-                        Áp dụng khi thanh toán đơn hàng tại TOAN Store.
+                        {isEn
+                          ? 'Applicable on orders at TOAN Store.'
+                          : 'Áp dụng khi thanh toán đơn hàng tại TOAN Store.'}
                       </p>
                     )}
 
                     {/* Expiry */}
                     <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-4">
-                      HSD:{' '}
+                      {isEn ? 'EXP:' : 'HSD:'}{' '}
                       {voucher.validUntil
-                        ? new Date(voucher.validUntil).toLocaleDateString('vi-VN')
-                        : 'Vô thời hạn'}
+                        ? formatDate(voucher.validUntil)
+                        : isEn
+                          ? 'No Expiry'
+                          : 'Vô thời hạn'}
                     </p>
 
                     {/* Points & Action */}
                     <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                       <div>
-                        <p className="text-xs text-gray-400 uppercase">Cần</p>
+                        <p className="text-xs text-gray-400 uppercase">
+                          {isEn ? 'Requires' : 'Cần'}
+                        </p>
                         <p className="text-lg font-bold text-gray-900">
                           {(voucher.pointsRequired || 0).toLocaleString('vi-VN')}{' '}
-                          <span className="text-sm font-normal">điểm</span>
+                          <span className="text-sm font-normal">{isEn ? 'pts' : 'điểm'}</span>
                         </p>
                       </div>
                       <button
@@ -235,10 +269,16 @@ export default function RedeemPage() {
                         {isRedeeming ? (
                           <span className="flex items-center gap-2">
                             <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
-                            Đang xử lý...
+                            {isEn ? 'Processing...' : 'Đang xử lý...'}
                           </span>
                         ) : canAfford ? (
-                          'Đổi ngay'
+                          isEn ? (
+                            'Redeem Now'
+                          ) : (
+                            'Đổi ngay'
+                          )
+                        ) : isEn ? (
+                          'Not enough points'
                         ) : (
                           'Không đủ điểm'
                         )}
@@ -253,19 +293,27 @@ export default function RedeemPage() {
 
         {/* Info Section */}
         <div className="mt-10 bg-white rounded-xl shadow-sm p-6 mb-8">
-          <h3 className="text-lg font-semibold text-gray-900 mb-3">Thông tin về đổi điểm</h3>
+          <h3 className="text-lg font-semibold text-gray-900 mb-3">
+            {isEn ? 'Redemption Guidelines' : 'Thông tin về đổi điểm'}
+          </h3>
           <ul className="space-y-2 text-sm text-gray-600">
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-zinc-500 mt-0.5 flex-shrink-0" />
-              Voucher sau khi đổi sẽ xuất hiện trong mục &quot;Voucher của tôi&quot;
+              {isEn
+                ? 'Redeemed vouchers will immediately appear under "My Vouchers".'
+                : 'Voucher sau khi đổi sẽ xuất hiện trong mục "Voucher của tôi"'}
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-zinc-500 mt-0.5 flex-shrink-0" />
-              Điểm sẽ được trừ ngay khi đổi thành công
+              {isEn
+                ? 'Points are deducted instantly upon successful redemption.'
+                : 'Điểm sẽ được trừ ngay khi đổi thành công'}
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-zinc-500 mt-0.5 flex-shrink-0" />
-              Mỗi voucher chỉ được đổi một lần. Không hoàn lại điểm
+              {isEn
+                ? 'Each voucher can only be redeemed once. Points are non-refundable.'
+                : 'Mỗi voucher chỉ được đổi một lần. Không hoàn lại điểm'}
             </li>
           </ul>
         </div>
@@ -274,10 +322,14 @@ export default function RedeemPage() {
           isOpen={modalOpen}
           onClose={() => setModalOpen(false)}
           onConfirm={confirmRedeem}
-          title="Xác nhận đổi điểm"
-          message={`Bạn có chắc muốn dùng ${selectedVoucher?.points} điểm để lấy voucher này không?`}
-          confirmText="Đồng ý, đổi ngay"
-          cancelText="Hủy bỏ"
+          title={isEn ? 'Confirm Points Redemption' : 'Xác nhận đổi điểm'}
+          message={
+            isEn
+              ? `Are you sure you want to spend ${selectedVoucher?.points} points to claim this voucher?`
+              : `Bạn có chắc muốn dùng ${selectedVoucher?.points} điểm để lấy voucher này không?`
+          }
+          confirmText={isEn ? 'Yes, Redeem Now' : 'Đồng ý, đổi ngay'}
+          cancelText={isEn ? 'Cancel' : 'Hủy bỏ'}
         />
       </div>
     </div>

@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { formatDateTime } from '@/lib/utils/date-utils';
 import TableSkeleton from '@/components/admin/TableSkeleton';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -95,12 +96,11 @@ export default function TrashPage() {
           <div>
             <h1 className="text-3xl font-black text-zinc-900 flex items-center gap-2">
               <Trash2 className="w-8 h-8 text-zinc-800" />
-              {isEn ? 'Recycle Bin' : 'Thùng rác'}
+              {isEn ? 'Thùng rác (Recycle Bin)' : 'Thùng rác'}
             </h1>
             <p className="text-zinc-500 mt-1 text-sm">
-              {isEn
-                ? 'Temporary storage for deleted items. You can restore them back to the active list.'
-                : 'Nơi lưu trữ các mục đã xóa tạm thời. Bạn có thể khôi phục hoặc xóa vĩnh viễn chúng.'}
+              Nơi lưu trữ các mục đã xóa tạm thời. Bạn có thể khôi phục hoặc xóa vĩnh viễn khỏi hệ
+              thống.
             </p>
           </div>
 
@@ -134,10 +134,14 @@ export default function TrashPage() {
               <option value="combos">{isEn ? 'Combos' : 'Combos sản phẩm'}</option>
               <option value="faqs">{isEn ? 'FAQs' : 'Hỏi đáp FAQs'}</option>
               <option value="suppliers">{isEn ? 'Suppliers' : 'Nhà cung cấp'}</option>
+              <option value="purchase-orders">
+                {isEn ? 'Purchase Orders (PO)' : 'Đơn nhập hàng (PO)'}
+              </option>
               <option value="careers">{isEn ? 'Careers & Jobs' : 'Tuyển dụng'}</option>
               <option value="stores">{isEn ? 'Stores' : 'Cửa hàng'}</option>
               <option value="warehouses">{isEn ? 'Warehouses' : 'Kho hàng'}</option>
               <option value="brands">{isEn ? 'Brands' : 'Thương hiệu'}</option>
+              <option value="pages">{isEn ? 'Static Pages' : 'Trang nội dung tĩnh'}</option>
             </select>
           </div>
         </div>
@@ -167,7 +171,7 @@ export default function TrashPage() {
         )}
 
         {/* Table */}
-        <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 overflow-x-auto">
           {loading ? (
             <TableSkeleton columns={4} rows={5} />
           ) : (
@@ -218,7 +222,7 @@ export default function TrashPage() {
                     </td>
                     <td className="px-6 py-4 text-sm text-zinc-500">
                       {item.deleted_at || item.deletedAt
-                        ? new Date(item.deleted_at || item.deletedAt).toLocaleString()
+                        ? formatDateTime(item.deleted_at || item.deletedAt)
                         : 'N/A'}
                     </td>
                     <td className="px-6 py-4 text-right">

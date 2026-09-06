@@ -1,11 +1,12 @@
-import Link from 'next/link';
+'use client';
 
-export const metadata = {
-  title: 'Offline | TOAN Store',
-  description: 'Bạn đang ngoại tuyến. Vui lòng kiểm tra lại kết nối mạng của bạn.',
-};
+import Link from 'next/link';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function OfflinePage() {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-4">
       <div className="w-20 h-20 bg-gray-100 dark:bg-zinc-800 rounded-full flex items-center justify-center mb-6 text-gray-500 dark:text-gray-400">
@@ -20,11 +21,12 @@ export default function OfflinePage() {
       </div>
 
       <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white mb-2">
-        Bạn đang Ngoại Tuyến
+        {isEn ? "You're Offline" : 'Bạn đang Ngoại Tuyến'}
       </h1>
       <p className="text-gray-600 dark:text-gray-400 max-w-md mb-8">
-        Không có kết nối Internet. Vui lòng kiểm tra lại Wi-Fi hoặc dữ liệu di động của bạn và thử
-        lại.
+        {isEn
+          ? 'No Internet connection. Please check your Wi-Fi or cellular network and try again.'
+          : 'Không có kết nối Internet. Vui lòng kiểm tra lại Wi-Fi hoặc dữ liệu di động của bạn và thử lại.'}
       </p>
 
       <div className="flex flex-col sm:flex-row gap-4">
@@ -32,13 +34,13 @@ export default function OfflinePage() {
           onClick={() => typeof window !== 'undefined' && window.location.reload()}
           className="px-6 py-3 bg-black dark:bg-white text-white dark:text-black font-semibold rounded-full hover:bg-gray-800 dark:hover:bg-gray-200 transition-colors"
         >
-          Thử Lại
+          {isEn ? 'Try Again' : 'Thử Lại'}
         </button>
         <Link
           href="/"
           className="px-6 py-3 bg-gray-100 dark:bg-zinc-800 text-gray-900 dark:text-white font-semibold rounded-full hover:bg-gray-200 dark:hover:bg-zinc-700 transition-colors"
         >
-          Trang Chủ
+          {isEn ? 'Homepage' : 'Trang Chủ'}
         </Link>
       </div>
     </div>

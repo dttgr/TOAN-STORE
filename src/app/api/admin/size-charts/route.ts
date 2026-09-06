@@ -4,34 +4,17 @@ import { sizeCharts } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { checkAdminAuth } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
-import { eq, desc, sql } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
+import { ensureSizeChartsTableAndSeed } from '@/lib/db/repositories/sizeCharts';
 
 export const dynamic = 'force-dynamic';
-
-async function ensureTableExist() {
-  try {
-    await db.execute(sql`
-      CREATE TABLE IF NOT EXISTS \`size_charts\` (
-        \`id\` INT AUTO_INCREMENT PRIMARY KEY,
-        \`brand\` VARCHAR(100) NOT NULL,
-        \`category\` VARCHAR(100) NOT NULL DEFAULT 'shoes',
-        \`gender\` ENUM('men', 'women', 'unisex', 'kids') NOT NULL DEFAULT 'unisex',
-        \`chart_data\` JSON NOT NULL,
-        \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-  } catch (err) {
-    console.error('Lỗi tạo bảng size_charts:', err);
-  }
-}
 
 export async function GET(req: NextRequest) {
   try {
     const auth = await checkAdminAuth();
     if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
 
-    await ensureTableExist();
+    await ensureSizeChartsTableAndSeed();
 
     const list = await db.select().from(sizeCharts).orderBy(desc(sizeCharts.createdAt));
 
@@ -46,7 +29,7 @@ export async function POST(req: NextRequest) {
     const auth = await checkAdminAuth();
     if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
 
-    await ensureTableExist();
+    await ensureSizeChartsTableAndSeed();
     const body = await req.json();
     const { id, brand, category, gender, chartData } = body;
 
@@ -73,7 +56,7 @@ export async function POST(req: NextRequest) {
         'size_chart',
         String(id),
         null,
-        { brand, gender },
+        { brand, category, gender },
         req
       ).catch(console.error);
 
@@ -93,7 +76,7 @@ export async function POST(req: NextRequest) {
         'size_chart',
         String(inserted.insertId),
         null,
-        { brand, gender },
+        { brand, category, gender },
         req
       ).catch(console.error);
 
@@ -111,7 +94,10 @@ export async function DELETE(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
-    if (!id) return ResponseWrapper.error('ID là bắt buộc', 400);
+
+    if (!id) {
+      return ResponseWrapper.error('ID bảng size là bắt buộc', 400);
+    }
 
     await db.delete(sizeCharts).where(eq(sizeCharts.id, Number(id)));
 
@@ -121,11 +107,11 @@ export async function DELETE(req: NextRequest) {
       'size_chart',
       String(id),
       null,
-      { id },
+      null,
       req
     ).catch(console.error);
 
-    return ResponseWrapper.success(null, 'Đã xóa bảng size');
+    return ResponseWrapper.success(null, 'Xóa bảng size thành công');
   } catch (error: any) {
     return ResponseWrapper.serverError('Lỗi xóa bảng size', error);
   }

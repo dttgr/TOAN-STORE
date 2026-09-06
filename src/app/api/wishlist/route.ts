@@ -1,15 +1,15 @@
 import { db } from '@/lib/db/drizzle';
 import { cartItems as cartItemsTable, carts as cartsTable } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
+import { z } from 'zod';
 import { addToWishlist, getWishlist, removeFromWishlist } from '@/lib/db/repositories/wishlist';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 
-function parseProductId(value: unknown) {
-  const productId = Number(value);
-  return Number.isInteger(productId) && productId > 0 ? productId : null;
-}
+const WishlistSchema = z.object({
+  productId: z.coerce.number().int().positive('productId phải là số nguyên dương'),
+});
 
 // GET - Lấy wishlist
 export async function GET(request: Request) {
@@ -37,14 +37,13 @@ async function addWishlistHandler(request: Request) {
     }
     const userId = Number(session.userId);
 
-    const { productId } = await request.json();
-    const parsedProductId = parseProductId(productId);
-
-    if (!parsedProductId) {
-      return ResponseWrapper.error('Thiếu productId', 400);
+    const body = await request.json();
+    const parsed = WishlistSchema.safeParse(body);
+    if (!parsed.success) {
+      return ResponseWrapper.error(parsed.error.issues.map((e) => e.message).join(', '), 400);
     }
 
-    await addToWishlist(userId, parsedProductId);
+    await addToWishlist(userId, parsed.data.productId);
     return ResponseWrapper.success(null, 'Đã thêm vào danh sách yêu thích');
   } catch (error) {
     console.error('Lỗi thêm vào wishlist:', error);
@@ -62,13 +61,12 @@ async function deleteWishlistHandler(request: Request) {
     const userId = Number(session.userId);
 
     const { searchParams } = new URL(request.url);
-    const productId = parseProductId(searchParams.get('productId'));
-
-    if (!productId) {
-      return ResponseWrapper.error('Thiếu productId', 400);
+    const parsed = WishlistSchema.safeParse({ productId: searchParams.get('productId') });
+    if (!parsed.success) {
+      return ResponseWrapper.error('Thiếu hoặc productId không hợp lệ', 400);
     }
 
-    await removeFromWishlist(userId, productId);
+    await removeFromWishlist(userId, parsed.data.productId);
     return ResponseWrapper.success(null, 'Đã xóa khỏi danh sách yêu thích');
   } catch (error) {
     console.error('Lỗi xóa khỏi wishlist:', error);

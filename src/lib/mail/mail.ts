@@ -65,8 +65,8 @@ const BASE_STYLES = `
   img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; max-width: 100%; }
   body { width: 100% !important; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #09090b; margin: 0; padding: 0; background-color: #ffffff; }
   .wrapper { width: 100%; max-width: 600px; margin: 40px auto; border: 1px solid #e4e4e7; border-radius: 0.5rem; overflow: hidden; background-color: #ffffff; box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); box-sizing: border-box; }
-  .header { background-color: #ffffff; padding: 32px 24px; text-align: center; border-bottom: 1px solid #e4e4e7; }
-  .header h1 { color: #09090b; margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.025em; }
+  .header { background-color: #09090b; padding: 32px 24px; text-align: center; }
+  .header h1, .header-title { color: #ffffff !important; margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; text-decoration: none; }
   
   /* Utility Classes (Tailwind-like) */
   .w-12 { width: 48px; }
@@ -82,18 +82,18 @@ const BASE_STYLES = `
   
   .content { padding: 32px 24px; box-sizing: border-box; max-width: 100%; }
   .content * { box-sizing: border-box; max-width: 100%; }
-  .content p { font-size: 15px; line-height: 1.7; }
+  .content p { font-size: 15px; line-height: 1.7; color: #18181b; }
   .box { background-color: #f4f4f5; padding: 24px; border-radius: 0.5rem; text-align: center; margin: 24px 0; border: 1px solid #e4e4e7; }
   .box h2 { color: #09090b; margin: 8px 0; font-size: 30px; font-weight: 700; letter-spacing: -0.025em; overflow-wrap: anywhere; word-break: break-word; }
-  .box p { margin: 0; color: #71717a; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; }
+  .box p { margin: 0; color: #3f3f46; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
   .btn-container { margin-top: 32px; text-align: center; }
-  .btn { background-color: #18181b; color: #fafafa; padding: 12px 24px; text-decoration: none; border-radius: 0.375rem; font-weight: 500; font-size: 14px; display: inline-block; transition: background-color 0.2s; max-width: 100%; box-sizing: border-box; text-align: center; }
-  .footer { background-color: #ffffff; padding: 24px; text-align: center; font-size: 13px; color: #71717a; border-top: 1px solid #e4e4e7; }
+  .btn { background-color: #18181b; color: #fafafa !important; padding: 12px 24px; text-decoration: none; border-radius: 0.375rem; font-weight: 600; font-size: 14px; display: inline-block; transition: background-color 0.2s; max-width: 100%; box-sizing: border-box; text-align: center; }
+  .footer { background-color: #ffffff; padding: 24px; text-align: center; font-size: 13px; color: #52525b; border-top: 1px solid #e4e4e7; }
   .footer p { margin: 0; }
   .text-highlight { font-weight: 600; color: #18181b; }
   .note-box { background-color: #f4f4f5; padding: 16px; border-radius: 0.5rem; margin-top: 24px; border: 1px solid #e4e4e7; width: 100%; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; word-break: break-word; }
   .note-title { margin: 0 0 8px; font-weight: 600; font-size: 14px; color: #09090b; }
-  .note-list { margin: 0; padding-left: 20px; color: #555; font-size: 13px; }
+  .note-list { margin: 0; padding-left: 20px; color: #27272a; font-size: 13px; }
   .note-list li { margin-bottom: 4px; }
   .fluid-table { width: 100% !important; max-width: 100% !important; }
   .signature-inner { width: 100% !important; max-width: 400px !important; }
@@ -162,11 +162,11 @@ export function wrapEmailHtml(
     <body style="margin: 0; padding: 0; width: 100%; background-color: #ffffff; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
       <center style="width: 100%; background-color: #ffffff;">
       <div class="wrapper" style="width: 100%; max-width: 600px; margin: 40px auto; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden; background-color: #ffffff; box-sizing: border-box;">
-        <table class="fluid-table" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#111111" style="width: 100%; max-width: 100%; background-color: #111; border-collapse: collapse; table-layout: fixed;">
+        <table class="header fluid-table" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#09090b" style="width: 100%; max-width: 100%; background-color: #09090b; border-collapse: collapse; table-layout: fixed;">
           <tr>
-            <td class="header-cell" align="center" style="padding: 32px 24px;">
+            <td class="header-cell" align="center" style="padding: 32px 24px; background-color: #09090b;">
               <img src="${iconUrl}" width="48" height="48" alt="${iconName}" style="display: block; margin-bottom: 12px;">
-              <h1 class="header-title" style="margin: 0; color: white; font-size: 24px; line-height: 1.3; font-weight: 600; font-family: Arial, sans-serif;">${title}</h1>
+              <h1 class="header-title" style="margin: 0; color: #ffffff !important; font-size: 24px; line-height: 1.3; font-weight: 700; font-family: Arial, sans-serif; text-decoration: none;">${title}</h1>
             </td>
           </tr>
         </table>
@@ -601,4 +601,46 @@ export async function sendTierUpgradeEmail(
     subject: subjectText,
     html: wrapEmailHtml('Thăng Hạng Thành Viên', 'star', bodyHtml),
   });
+}
+
+/**
+ * Helper function to query custom HTML email template from MySQL `email_templates` table by slug,
+ * perform dynamic variable replacement {{var}}, and return custom Subject & HTML Body.
+ * If template doesn't exist in DB, falls back to standard default subject & body.
+ */
+export async function getDynamicEmailContent(
+  slug: string,
+  defaultSubject: string,
+  defaultBody: string,
+  replacements: Record<string, string>
+) {
+  let subject = defaultSubject;
+  let bodyHtml = defaultBody;
+
+  try {
+    const { db } = await import('@/lib/db/drizzle');
+    const { emailTemplates } = await import('@/lib/db/schema');
+    const { eq } = await import('drizzle-orm');
+
+    const [dbTemplate] = await db
+      .select()
+      .from(emailTemplates)
+      .where(eq(emailTemplates.slug, slug))
+      .limit(1);
+
+    if (dbTemplate) {
+      subject = dbTemplate.subject || defaultSubject;
+      bodyHtml = dbTemplate.htmlBody || defaultBody;
+
+      for (const [k, v] of Object.entries(replacements)) {
+        const regex = new RegExp(`{{${k}}}`, 'g');
+        subject = subject.replace(regex, v || '');
+        bodyHtml = bodyHtml.replace(regex, v || '');
+      }
+    }
+  } catch (error) {
+    console.error(`Failed to load dynamic email template for ${slug}:`, error);
+  }
+
+  return { subject, bodyHtml };
 }

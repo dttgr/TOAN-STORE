@@ -273,6 +273,7 @@ export const dictionary = {
     footer: {
       get_help: 'HỖ TRỢ',
       about_toan: 'VỀ TOAN STORE',
+      about_us: 'Về chúng tôi',
       promotions: 'KHUYẾN MÃI & ƯU ĐÃI',
       order_status: 'Trạng thái đơn hàng',
       shipping: 'Vận chuyển & Giao hàng',
@@ -2393,6 +2394,7 @@ export const dictionary = {
     footer: {
       get_help: 'GET HELP',
       about_toan: 'ABOUT TOAN Store',
+      about_us: 'About Us',
       promotions: 'PROMOTIONS & DISCOUNTS',
       order_status: 'Order Status',
       shipping: 'Shipping & Delivery',

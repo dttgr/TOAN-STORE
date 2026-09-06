@@ -14,6 +14,40 @@ export async function GET(request: NextRequest) {
     if (!admin) return ResponseWrapper.forbidden();
 
     const { searchParams } = new URL(request.url);
+    const sessionIdParam = searchParams.get('session_id');
+
+    // Single session with messages history
+    if (sessionIdParam) {
+      const [session] = await db
+        .select({
+          id: chatSessions.id,
+          sessionId: chatSessions.sessionId,
+          status: chatSessions.status,
+          satisfactionScore: chatSessions.satisfactionScore,
+          totalMessages: chatSessions.totalMessages,
+          lastMessageAt: chatSessions.lastMessageAt,
+          createdAt: chatSessions.createdAt,
+          takenOverAt: chatSessions.takenOverAt,
+          userName: users.fullName,
+          userEmail: users.email,
+          guestName: chatSessions.guestName,
+        })
+        .from(chatSessions)
+        .leftJoin(users, eq(chatSessions.userId, users.id))
+        .where(eq(chatSessions.sessionId, sessionIdParam))
+        .limit(1);
+
+      if (!session) return ResponseWrapper.notFound('Không tìm thấy phiên chat');
+
+      const messages = await db
+        .select()
+        .from(chatMessages)
+        .where(eq(chatMessages.sessionId, session.id))
+        .orderBy(chatMessages.createdAt);
+
+      return ResponseWrapper.success({ session, messages });
+    }
+
     const page = parseInt(searchParams.get('page') || '1');
     const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100);
     const status = searchParams.get('status');

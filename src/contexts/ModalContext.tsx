@@ -5,9 +5,13 @@ import AlertModal from '@/components/ui/AlertModal';
 
 interface ModalOptions {
   title: string;
+  titleEn?: string;
   message: string;
+  messageEn?: string;
   confirmText?: string;
+  confirmTextEn?: string;
   cancelText?: string;
+  cancelTextEn?: string;
   onConfirm?: () => void;
   type?: 'auth' | 'info' | 'error' | 'success';
 }

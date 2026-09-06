@@ -1,5 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createSupportChat, getUserActiveChat, getGuestActiveChat } from '@/lib/db/supportChat';
+import { NextRequest } from 'next/server';
+import {
+  createSupportChat,
+  getUserActiveChat,
+  getGuestActiveChat,
+  getSupportChat,
+} from '@/lib/db/supportChat';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
@@ -80,6 +85,39 @@ async function startSupportChatHandler(request: NextRequest) {
       guestName: cleanName,
       initialMessage: cleanInitialMessage,
     });
+
+    if (cleanInitialMessage) {
+      void (async () => {
+        try {
+          const { notifyNewSupportMessage } = await import('@/lib/utils/telegram');
+          let customerName = cleanName;
+          let email = cleanEmail;
+          let phone: string | undefined;
+
+          if (userId) {
+            const chatDetails = await getSupportChat(chatId);
+            if (chatDetails) {
+              customerName =
+                [chatDetails.user_first_name, chatDetails.user_last_name]
+                  .filter(Boolean)
+                  .join(' ') || customerName;
+              email = chatDetails.user_email || email;
+              phone = chatDetails.user_phone;
+            }
+          }
+
+          await notifyNewSupportMessage({
+            chatId,
+            customerName: customerName || (userId ? `Khách hàng #${userId}` : 'Khách vãng lai'),
+            email,
+            phone,
+            message: cleanInitialMessage,
+          });
+        } catch (err) {
+          console.error('[SupportChat] Error sending Telegram alert for new chat:', err);
+        }
+      })();
+    }
 
     return ResponseWrapper.success(
       {

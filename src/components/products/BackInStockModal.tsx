@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Bell, X, Check } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface BackInStockModalProps {
   isOpen: boolean;
@@ -19,6 +21,9 @@ export default function BackInStockModal({
   productName,
   size,
 }: BackInStockModalProps) {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -40,11 +45,11 @@ export default function BackInStockModal({
       if (json.success) {
         setSubmitted(true);
       } else {
-        alert(json.error || 'Đăng ký thất bại');
+        toast.error(json.error || (isEn ? 'Subscription failed' : 'Đăng ký thất bại'));
       }
     } catch (err) {
       console.error('Back in stock submit error:', err);
-      alert('Có lỗi xảy ra, vui lòng thử lại');
+      toast.error(isEn ? 'An error occurred, please try again' : 'Có lỗi xảy ra, vui lòng thử lại');
     } finally {
       setLoading(false);
     }
@@ -56,6 +61,7 @@ export default function BackInStockModal({
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-2 text-zinc-400 hover:text-black rounded-full transition"
+          aria-label={isEn ? 'Close' : 'Đóng'}
         >
           <X className="w-5 h-5" />
         </button>
@@ -65,17 +71,29 @@ export default function BackInStockModal({
             <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mb-4">
               <Bell className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-zinc-900 mb-1">Thông Báo Khi Có Hàng</h3>
+            <h3 className="text-lg font-bold text-zinc-900 mb-1">
+              {isEn ? 'Back In Stock Notification' : 'Thông Báo Khi Có Hàng'}
+            </h3>
             <p className="text-xs text-zinc-500 mb-4">
-              Sản phẩm <strong className="text-zinc-800">{productName}</strong>{' '}
-              {size ? `(Size ${size})` : ''} hiện đang hết hàng. Nhập email của bạn để nhận thông
-              báo ngay khi kho hàng được cập nhật!
+              {isEn ? (
+                <>
+                  Product <strong className="text-zinc-800">{productName}</strong>{' '}
+                  {size ? `(Size ${size})` : ''} is currently out of stock. Enter your email to get
+                  notified as soon as it is back!
+                </>
+              ) : (
+                <>
+                  Sản phẩm <strong className="text-zinc-800">{productName}</strong>{' '}
+                  {size ? `(Size ${size})` : ''} hiện đang hết hàng. Nhập email của bạn để nhận
+                  thông báo ngay khi kho hàng được cập nhật!
+                </>
+              )}
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs font-medium text-zinc-700 mb-1">
-                  Email nhận thông báo
+                  {isEn ? 'Notification Email' : 'Email nhận thông báo'}
                 </label>
                 <input
                   type="email"
@@ -91,7 +109,13 @@ export default function BackInStockModal({
                 disabled={loading}
                 className="w-full py-3 bg-black text-white rounded-full font-medium"
               >
-                {loading ? 'Đang đăng ký...' : 'Nhận thông báo'}
+                {loading
+                  ? isEn
+                    ? 'Subscribing...'
+                    : 'Đang đăng ký...'
+                  : isEn
+                    ? 'Notify Me'
+                    : 'Nhận thông báo'}
               </Button>
             </form>
           </div>
@@ -100,13 +124,24 @@ export default function BackInStockModal({
             <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
               <Check className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold text-zinc-900 mb-1">Đăng Ký Thành Công!</h3>
+            <h3 className="text-lg font-bold text-zinc-900 mb-1">
+              {isEn ? 'Subscription Successful!' : 'Đăng Ký Thành Công!'}
+            </h3>
             <p className="text-xs text-zinc-500 mb-6">
-              Hệ thống sẽ tự động gửi email cho <strong>{email}</strong> ngay khi sản phẩm có hàng
-              lại.
+              {isEn ? (
+                <>
+                  We will automatically email <strong>{email}</strong> once this item is back in
+                  stock.
+                </>
+              ) : (
+                <>
+                  Hệ thống sẽ tự động gửi email cho <strong>{email}</strong> ngay khi sản phẩm có
+                  hàng lại.
+                </>
+              )}
             </p>
             <Button onClick={onClose} className="w-full rounded-full bg-black text-white">
-              Đóng
+              {isEn ? 'Close' : 'Đóng'}
             </Button>
           </div>
         )}

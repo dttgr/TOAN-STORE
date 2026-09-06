@@ -44,7 +44,8 @@ export default function ShopTheLook({ currentProduct }: ShopTheLookProps) {
       name: 'Tất Thể Thao Nike Everyday Cushion (3 Đôi)',
       category: 'Tất & Phụ kiện',
       price: 350000,
-      image: '/images/products/nike-socks.jpg',
+      image:
+        'https://static.nike.com/a/images/t_PDP_1728_v1/f_auto,q_auto:eco/e9fa4940-2015-4fa8-b21a-4dc3928a3f5c/everyday-cushion-crew-training-socks-3-pairs-VptZ3P.png',
       size: 'Free Size',
     },
     {
@@ -52,7 +53,8 @@ export default function ShopTheLook({ currentProduct }: ShopTheLookProps) {
       name: 'Áo Hoodie Nike Sportswear Club Fleece',
       category: 'Áo khoác',
       price: 1450000,
-      image: '/images/products/nike-hoodie.jpg',
+      image:
+        'https://static.nike.com/a/images/t_PDP_1728_v1/f_auto,q_auto:eco/a1cb1c98-1e4a-4d2c-9017-d2ee2180556d/sportswear-club-fleece-pullover-hoodie-l4q8kr.png',
       size: 'L',
     },
   ];

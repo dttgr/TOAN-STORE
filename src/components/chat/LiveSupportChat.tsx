@@ -54,7 +54,7 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
       const file = e.target.files[0];
       if (file.size > 20 * 1024 * 1024) {
         // 20MB limit for general files
-        alert('File quá lớn. Vui lòng chọn file nhỏ hơn 20MB.');
+        toast.error('File quá lớn. Vui lòng chọn file nhỏ hơn 20MB.');
         return;
       }
       setSelectedFile(file);
@@ -287,6 +287,12 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
             prev.map((m) => (m.sender_type === 'customer' ? { ...m, is_read: true } : m))
           );
         });
+
+        socketRef.current.on('chat-status-updated', (data: any) => {
+          if (data && (Number(data.chatId) === Number(chatId) || data.status)) {
+            setChatStatus(data.status || data.chatStatus || 'resolved');
+          }
+        });
       } catch (error) {
         console.warn('Socket initialization failed:', error);
       }
@@ -507,8 +513,29 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
     );
   }
 
+  const [csatScore, setCsatScore] = useState<number>(0);
+
   return (
     <div className="flex flex-col h-full">
+      {/* Team Building & Expansion Announcement Banner */}
+      <div className="bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 text-white p-3 border-b border-zinc-800 flex items-center justify-between gap-3 text-xs shadow-sm">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-2 w-2 relative flex-shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <div>
+            <p className="font-black text-[10px] uppercase tracking-wider text-amber-400 flex items-center gap-1">
+              ⚡ Kênh Hỗ Trợ Trực Tiếp (Sắp Ra Mắt Toàn Diện)
+            </p>
+            <p className="text-[10px] text-zinc-300 font-medium leading-normal mt-0.5">
+              Đội ngũ CSNV TOAN Store đang được đào tạo mở rộng ca trực. Bạn có thể để lại lời nhắn
+              bên dưới hoặc dùng <b>Trợ Lý AI Trực Tuyến 24/7</b> để giải đáp tức thì!
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Status Bar */}
       {messages.length > 0 && (
         <div className="p-3 border-b border-gray-200 bg-gray-50">{getStatusBadge()}</div>
@@ -598,9 +625,37 @@ export default function LiveSupportChat({ userId, guestEmail, guestName }: LiveS
             </div>
           </div>
         )}
-        {messages.length === 0 && (
-          <div className="text-center text-gray-400 text-sm py-8">{t.chat.start_chat}</div>
+        {/* CSAT 1-5 Star Rating Box */}
+        {(chatStatus === 'resolved' || chatStatus === 'closed' || messages.length > 2) && (
+          <div className="my-4 p-4 bg-white border border-zinc-200 rounded-2xl shadow-xs text-center space-y-2">
+            <p className="text-[11px] font-black uppercase text-zinc-900 tracking-wider">
+              Đánh giá chất lượng tư vấn CSKH
+            </p>
+            <div className="flex justify-center gap-2 text-2xl">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => {
+                    setCsatScore(star);
+                    toast.success(`Cảm ơn bạn đã đánh giá ${star} sao!`);
+                  }}
+                  className={`transition-transform hover:scale-125 ${
+                    star <= csatScore ? 'text-amber-400 font-bold' : 'text-zinc-200'
+                  }`}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+            {csatScore > 0 && (
+              <p className="text-[10px] font-bold text-emerald-700 bg-emerald-50 py-1 px-3 rounded-full inline-block border border-emerald-200">
+                Đã ghi nhận đánh giá {csatScore}/5 sao. Cảm ơn phản hồi của bạn!
+              </p>
+            )}
+          </div>
         )}
+
         <div ref={messagesEndRef} />
       </div>
 

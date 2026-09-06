@@ -102,57 +102,63 @@
 
 @layer utilities {
   html.dark body {
-    background: #000;
-    color: #fff;
+    background: #09090b;
+    color: #f4f4f5;
   }
 
+  /* Card and surface containers in dark mode */
   html.dark .bg-white {
-    background-color: #000 !important;
+    background-color: #121214 !important;
   }
 
   html.dark .bg-gray-50,
   html.dark .bg-zinc-50 {
-    background-color: #0a0a0a !important;
+    background-color: #18181b !important;
   }
 
   html.dark .bg-gray-100,
   html.dark .bg-zinc-100,
   html.dark .hover\:bg-gray-100:hover,
   html.dark .hover\:bg-zinc-100:hover {
-    background-color: #171717 !important;
+    background-color: #27272a !important;
   }
 
   html.dark .bg-gray-200,
   html.dark .bg-zinc-200,
   html.dark .bg-gray-300,
   html.dark .bg-zinc-300 {
-    background-color: #262626 !important;
+    background-color: #3f3f46 !important;
   }
 
+  /* High contrast text hierarchy */
   html.dark .text-black,
   html.dark .text-gray-900,
   html.dark .text-zinc-900,
   html.dark .text-gray-800,
-  html.dark .text-zinc-800,
+  html.dark .text-zinc-800 {
+    color: #fafafa !important;
+  }
+
   html.dark .text-gray-700,
   html.dark .text-zinc-700 {
-    color: #fff !important;
+    color: #e4e4e7 !important;
   }
 
   html.dark .text-gray-600,
   html.dark .text-zinc-600,
   html.dark .text-gray-500,
   html.dark .text-zinc-500 {
-    color: #d4d4d4 !important;
+    color: #a1a1aa !important;
   }
 
   html.dark .text-gray-400,
   html.dark .text-zinc-400,
   html.dark .text-gray-300,
   html.dark .text-zinc-300 {
-    color: #a3a3a3 !important;
+    color: #71717a !important;
   }
 
+  /* Crisp high-contrast borders */
   html.dark .border-gray-50,
   html.dark .border-gray-100,
   html.dark .border-gray-200,
@@ -161,27 +167,71 @@
   html.dark .border-zinc-100,
   html.dark .border-zinc-200,
   html.dark .border-zinc-300 {
-    border-color: #262626 !important;
+    border-color: #27272a !important;
   }
 
-  html.dark input,
+  /* Form Inputs & Controls in dark mode */
+  html.dark input:not([type='checkbox']):not([type='radio']),
   html.dark select,
   html.dark textarea {
-    background-color: #000 !important;
-    color: #fff !important;
-    border-color: #404040 !important;
+    background-color: #18181b !important;
+    color: #fafafa !important;
+    border-color: #3f3f46 !important;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #71717a !important;
   }
 
   html.dark option {
-    background-color: #000;
-    color: #fff;
+    background-color: #18181b;
+    color: #fafafa;
   }
 
+  /* High contrast status pills in dark mode */
+  html.dark .bg-emerald-50 {
+    background-color: rgba(6, 78, 59, 0.4) !important;
+    border-color: rgba(5, 150, 105, 0.3) !important;
+  }
+  html.dark .text-emerald-700 {
+    color: #6ee7b7 !important;
+  }
+
+  html.dark .bg-amber-50 {
+    background-color: rgba(120, 53, 15, 0.4) !important;
+    border-color: rgba(217, 119, 6, 0.3) !important;
+  }
+  html.dark .text-amber-700 {
+    color: #fcd34d !important;
+  }
+
+  html.dark .bg-rose-50 {
+    background-color: rgba(136, 19, 55, 0.4) !important;
+    border-color: rgba(225, 29, 72, 0.3) !important;
+  }
+  html.dark .text-rose-700 {
+    color: #fda4af !important;
+  }
+
+  html.dark .bg-sky-50,
+  html.dark .bg-blue-50 {
+    background-color: rgba(12, 74, 110, 0.4) !important;
+    border-color: rgba(14, 165, 233, 0.3) !important;
+  }
+  html.dark .text-sky-700,
+  html.dark .text-blue-700 {
+    color: #7dd3fc !important;
+  }
+
+  /* Shadow elevation in dark mode */
   html.dark .shadow-sm,
   html.dark .shadow-md,
   html.dark .shadow-lg,
   html.dark .shadow-2xl {
-    box-shadow: 0 0 0 1px #262626 !important;
+    box-shadow:
+      0 0 0 1px #27272a,
+      0 4px 12px rgba(0, 0, 0, 0.5) !important;
   }
 }
 

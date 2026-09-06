@@ -237,7 +237,10 @@ export async function DELETE(request: NextRequest) {
       .where(eq(bannersTable.id, Number(id)))
       .limit(1);
 
-    await db.delete(bannersTable).where(eq(bannersTable.id, Number(id)));
+    await db
+      .update(bannersTable)
+      .set({ deletedAt: new Date(), isActive: 0 })
+      .where(eq(bannersTable.id, Number(id)));
 
     // Log action
     await logAdminAction(

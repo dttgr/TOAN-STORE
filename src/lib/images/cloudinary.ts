@@ -29,16 +29,25 @@ export function isCloudinaryConfigured(): boolean {
 
 export async function ensureCloudinaryConfigured(): Promise<boolean> {
   try {
-    const cloudName = await getSystemSetting('CLOUDINARY_CLOUD_NAME');
-    const apiKey = await getSystemSetting('CLOUDINARY_API_KEY');
-    const apiSecret = await getSystemSetting('CLOUDINARY_API_SECRET');
+    const dbCloudName = await getSystemSetting('CLOUDINARY_CLOUD_NAME');
+    const dbApiKey = await getSystemSetting('CLOUDINARY_API_KEY');
+    const dbApiSecret = await getSystemSetting('CLOUDINARY_API_SECRET');
+
+    const cloudName = dbCloudName || process.env.CLOUDINARY_CLOUD_NAME || '';
+    const apiKey = dbApiKey || process.env.CLOUDINARY_API_KEY || '';
+    const apiSecret = dbApiSecret || process.env.CLOUDINARY_API_SECRET || '';
 
     if (!cloudName || !apiKey || !apiSecret) {
       isConfiguredInDbOrEnv = false;
       return false;
     }
 
-    if (cloudName !== lastCloudName || apiKey !== lastApiKey || apiSecret !== lastApiSecret) {
+    if (
+      cloudName !== lastCloudName ||
+      apiKey !== lastApiKey ||
+      apiSecret !== lastApiSecret ||
+      !isConfiguredInDbOrEnv
+    ) {
       cloudinary.config({
         cloud_name: cloudName,
         api_key: apiKey,

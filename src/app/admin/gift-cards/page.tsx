@@ -21,6 +21,7 @@ import {
   CheckCircle,
   AlertOctagon,
   DollarSign,
+  Copy,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import AuditLogModal from '@/components/admin/AuditLogModal';
@@ -106,6 +107,11 @@ export default function AdminGiftCardsPage() {
       setLoading(false);
       setRefreshing(false);
     }
+  };
+
+  const copyToClipboard = (text: string, label: string = 'mã') => {
+    navigator.clipboard.writeText(text);
+    toast.success(`Đã sao chép ${label} vào bộ nhớ tạm!`);
   };
 
   const handleDelete = async (id: number) => {
@@ -667,18 +673,38 @@ export default function AdminGiftCardsPage() {
                     <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
                       {isEn ? 'Card Number' : 'Mã số thẻ (16 số)'}
                     </span>
-                    <span className="text-base font-bold text-zinc-900 select-all tracking-wider">
-                      {detailCard.card_number}
-                    </span>
+                    <div className="flex items-center justify-between mt-1">
+                      <span className="text-base font-bold text-zinc-900 select-all tracking-wider">
+                        {detailCard.card_number}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(detailCard.card_number, 'mã số thẻ')}
+                        className="text-xs bg-white px-2.5 py-1 rounded-md border border-zinc-200 hover:bg-zinc-100 font-sans font-semibold text-zinc-700 transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                        Copy Số thẻ
+                      </button>
+                    </div>
                   </div>
                   <div className="h-px bg-zinc-200/50" />
                   <div>
                     <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
                       PIN
                     </span>
-                    <span className="text-base font-bold text-zinc-900 select-all tracking-widest">
-                      {detailCard.pin}
-                    </span>
+                    <div className="flex items-center justify-between mt-1">
+                      <span className="text-base font-bold text-zinc-900 select-all tracking-widest">
+                        {detailCard.pin}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(detailCard.pin, 'mã PIN')}
+                        className="text-xs bg-white px-2.5 py-1 rounded-md border border-zinc-200 hover:bg-zinc-100 font-sans font-semibold text-zinc-700 transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                        Copy PIN
+                      </button>
+                    </div>
                   </div>
                 </div>
 

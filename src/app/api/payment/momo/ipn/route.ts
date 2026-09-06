@@ -57,7 +57,7 @@ async function momoIpnHandler(request: NextRequest) {
         return ResponseWrapper.error('Transaction not found', 404);
       }
 
-      if (existingTx && existingTx.status === 'success') {
+      if (existingTx && (existingTx.status === 'success' || existingTx.status === 'failed')) {
         return ResponseWrapper.success(null, 'Transaction already processed');
       }
 
@@ -136,6 +136,19 @@ async function momoIpnHandler(request: NextRequest) {
           .update(ordersTable)
           .set({ paymentStatus: 'paid' })
           .where(eq(ordersTable.id, numericOrderId));
+
+        // Notify Telegram (Non-blocking)
+        import('@/lib/utils/telegram')
+          .then(({ notifyPaymentReceived }) => {
+            notifyPaymentReceived({
+              orderNumber: order.orderNumber,
+              amount: amountFromIpn,
+              gateway: 'Ví MoMo',
+              transactionId: String(body.transId || ''),
+              content: String(body.orderInfo || ''),
+            }).catch(() => {});
+          })
+          .catch(() => {});
       } else {
         // Failed
         await tx
@@ -155,6 +168,12 @@ async function momoIpnHandler(request: NextRequest) {
           .update(ordersTable)
           .set({ paymentStatus: 'failed' })
           .where(eq(ordersTable.id, numericOrderId));
+
+        // [PERF-FIX] Immediately cancel order and release stock reservation
+        // instead of waiting 30 min for the cron cleanup job.
+        if (order && ['pending', 'pending_payment_confirmation'].includes(order.status || '')) {
+          await updateOrderStatus(order.orderNumber, 'cancelled', tx);
+        }
       }
 
       return ResponseWrapper.success(null, 'IPN received');

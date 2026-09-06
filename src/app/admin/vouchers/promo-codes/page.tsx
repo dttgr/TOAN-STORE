@@ -20,9 +20,12 @@ import {
   Download,
   XCircle,
   RefreshCw,
+  Sparkles,
+  Copy,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
+import AlertModal from '@/components/ui/AlertModal';
 
 interface Coupon {
   id: number;
@@ -106,6 +109,20 @@ export default function AdminCouponsPage() {
     }
   };
 
+  const generateRandomCode = () => {
+    const prefixes = ['NIKE', 'SALE', 'VIP', 'STORE', 'TOAN'];
+    const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const randomStr = Math.random().toString(36).substring(2, 7).toUpperCase();
+    const newCode = `${prefix}-${randomStr}`;
+    setFormData((prev) => ({ ...prev, code: newCode }));
+    toast.success(`Đã tạo mã ngẫu nhiên: ${newCode}`);
+  };
+
+  const copyToClipboard = (code: string) => {
+    navigator.clipboard.writeText(code);
+    toast.success(`Đã sao chép mã ${code} vào bộ nhớ tạm!`);
+  };
+
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
@@ -164,30 +181,67 @@ export default function AdminCouponsPage() {
     }
   };
 
-  const deleteCoupon = async (couponId: number) => {
-    if (!confirm(t.toastDeleteConfirm)) return;
+  const [confirmModalState, setConfirmModalState] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: () => {},
+  });
 
-    try {
-      const response = await fetch(`/api/admin/promo-codes/${couponId}`, {
-        method: 'DELETE',
-      });
+  const deleteCoupon = (couponId: number) => {
+    setConfirmModalState({
+      isOpen: true,
+      title: 'Xóa mã giảm giá',
+      message: t.toastDeleteConfirm,
+      onConfirm: async () => {
+        try {
+          const response = await fetch(`/api/admin/promo-codes/${couponId}`, {
+            method: 'DELETE',
+          });
 
-      if (response.ok) {
-        toast.success(t.toastDeleteSuccess);
-        fetchCoupons();
-      }
-    } catch (error) {
-      console.error('Error deleting coupon:', error);
-      toast.error(t.toastDeleteFail);
-    }
+          if (response.ok) {
+            toast.success(t.toastDeleteSuccess);
+            fetchCoupons();
+          }
+        } catch (error) {
+          console.error('Error deleting coupon:', error);
+          toast.error(t.toastDeleteFail);
+        }
+      },
+    });
   };
 
   const handleBulkAction = async (action: 'delete' | 'extend', value?: any) => {
-    if (
-      action === 'delete' &&
-      !confirm(t.toastBulkConfirm.replace('{count}', String(selectedIds.length)))
-    )
+    if (action === 'delete') {
+      setConfirmModalState({
+        isOpen: true,
+        title: 'Xóa hàng loạt mã giảm giá',
+        message: t.toastBulkConfirm.replace('{count}', String(selectedIds.length)),
+        onConfirm: async () => {
+          try {
+            const response = await fetch('/api/admin/promo-codes/bulk', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ids: selectedIds, action, value }),
+            });
+            if (response.ok) {
+              toast.success(t.toastBulkSuccess);
+              setSelectedIds([]);
+              fetchCoupons();
+            }
+          } catch (error) {
+            console.error('Error bulk action:', error);
+            toast.error(t.toastBulkFail);
+          }
+        },
+      });
       return;
+    }
 
     try {
       const response = await fetch('/api/admin/promo-codes/bulk', {
@@ -201,8 +255,7 @@ export default function AdminCouponsPage() {
         fetchCoupons();
       }
     } catch (error) {
-      console.error('Error in bulk action:', error);
-      toast.error(t.toastBulkFail);
+      console.error('Error bulk action:', error);
     }
   };
 
@@ -388,9 +441,17 @@ export default function AdminCouponsPage() {
             </h2>
             <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-2">
-                  {t.labelCode}
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-medium text-zinc-700">{t.labelCode}</label>
+                  <button
+                    type="button"
+                    onClick={generateRandomCode}
+                    className="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-md border border-indigo-100"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                    Tạo mã ngẫu nhiên
+                  </button>
+                </div>
                 <input
                   type="text"
                   name="code"
@@ -398,7 +459,7 @@ export default function AdminCouponsPage() {
                   value={formData.code}
                   onChange={handleChange}
                   placeholder={t.placeholderCode}
-                  className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent"
+                  className="w-full px-4 py-2 border border-zinc-200 rounded-md focus:ring-2 focus:ring-black focus:border-transparent uppercase font-mono tracking-wider font-bold"
                 />
               </div>
 
@@ -568,7 +629,7 @@ export default function AdminCouponsPage() {
         )}
 
         {/* Coupons Table */}
-        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-x-auto">
           {loading ? (
             <div className="flex items-center justify-center h-64">
               <div className="text-center">
@@ -629,9 +690,21 @@ export default function AdminCouponsPage() {
                       </button>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-zinc-900">{coupon.code}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold font-mono text-zinc-900 bg-zinc-100 px-2 py-0.5 rounded border border-zinc-200 tracking-wide">
+                          {coupon.code}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copyToClipboard(coupon.code)}
+                          className="text-xs text-zinc-500 hover:text-zinc-800 transition-colors p-1 hover:bg-zinc-100 rounded border border-transparent hover:border-zinc-200"
+                          title="Sao chép mã"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                       {coupon.description && (
-                        <div className="text-xs text-zinc-500">{coupon.description}</div>
+                        <div className="text-xs text-zinc-500 mt-1">{coupon.description}</div>
                       )}
                       <div className="mt-1">
                         <span
@@ -913,6 +986,17 @@ export default function AdminCouponsPage() {
         entityType="coupons"
         entityId={logModal.couponId || ''}
         title={`Coupon: ${logModal.couponCode}`}
+      />
+
+      <AlertModal
+        isOpen={confirmModalState.isOpen}
+        onClose={() => setConfirmModalState((prev) => ({ ...prev, isOpen: false }))}
+        title={confirmModalState.title}
+        message={confirmModalState.message}
+        confirmText="Xác nhận"
+        cancelText="Hủy bỏ"
+        onConfirm={confirmModalState.onConfirm}
+        type="error"
       />
     </AdminLayout>
   );

@@ -10,6 +10,7 @@ import { formatDateTime, formatCurrency } from '@/lib/utils/date-utils';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
+import { toast } from 'react-hot-toast';
 
 interface Order {
   id: number | string;
@@ -24,7 +25,7 @@ interface Order {
 }
 
 export default function OrdersPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,14 +94,18 @@ export default function OrdersPage() {
         setLoading(false);
       } catch (error) {
         console.error('Lỗi khi tải danh sách đơn hàng:', error);
-        setError('Có lỗi xảy ra khi tải danh sách đơn hàng');
+        setError(
+          language === 'en'
+            ? 'An error occurred while loading orders'
+            : 'Có lỗi xảy ra khi tải danh sách đơn hàng'
+        );
         setOrders([]);
         setLoading(false);
       }
     };
 
     fetchOrders();
-  }, [page, limit, authUser, isAuthLoading, t.common.error]);
+  }, [page, limit, authUser, isAuthLoading, t.common.error, language]);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -158,13 +163,20 @@ export default function OrdersPage() {
 
       // 1. Lấy chi tiết đơn hàng để có danh sách items (bao gồm size)
       const res = await fetch(`/api/orders/${orderNumber}`);
-      if (!res.ok) throw new Error('Không thể lấy chi tiết đơn hàng');
+      if (!res.ok)
+        throw new Error(
+          language === 'en' ? 'Could not fetch order details' : 'Không thể lấy chi tiết đơn hàng'
+        );
 
       const data = await res.json();
       const orderItems = data.order?.items;
 
       if (!orderItems || orderItems.length === 0) {
-        alert('Không tìm thấy sản phẩm trong đơn hàng này');
+        toast.error(
+          language === 'en'
+            ? 'No products found in this order'
+            : 'Không tìm thấy sản phẩm trong đơn hàng này'
+        );
         return;
       }
 
@@ -173,6 +185,7 @@ export default function OrdersPage() {
         productId: item.product_id,
         quantity: item.quantity,
         size: item.size,
+        color: item.color,
       }));
 
       // 3. Gọi hàm bulk add
@@ -182,11 +195,19 @@ export default function OrdersPage() {
         // Chuyển hướng đến giỏ hàng để người dùng kiểm tra
         router.push('/cart');
       } else {
-        alert('Không thể đặt lại đơn hàng. Có thể sản phẩm đã hết hàng hoặc không còn kinh doanh.');
+        toast.error(
+          language === 'en'
+            ? 'Unable to reorder. Items may be out of stock.'
+            : 'Không thể đặt lại đơn hàng. Có thể sản phẩm đã hết hàng hoặc không còn kinh doanh.'
+        );
       }
     } catch (error) {
       console.error('Lỗi khi Reorder:', error);
-      alert('Có lỗi xảy ra khi đặt lại đơn hàng');
+      toast.error(
+        language === 'en'
+          ? 'An error occurred while reordering'
+          : 'Có lỗi xảy ra khi đặt lại đơn hàng'
+      );
     } finally {
       setReordering(null);
     }
@@ -329,7 +350,7 @@ export default function OrdersPage() {
                           {reordering === order.orderNumber ? (
                             <div className="flex items-center gap-2">
                               <div className="w-3 h-3 border-2 border-gray-400 border-t-transparent rounded-full animate-spin"></div>
-                              <span>Đang xử lý...</span>
+                              <span>{t.common.loading || 'Đang xử lý...'}</span>
                             </div>
                           ) : (
                             t.orders.buy_again

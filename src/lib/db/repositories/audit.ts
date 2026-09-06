@@ -19,14 +19,22 @@ export async function logAdminAction(
 
     const { getClientIp } = await import('../../security/ip-utils');
     const ipAddress = req ? await getClientIp(req) : 'system';
-
     const userAgent = req ? req.headers.get('user-agent') : null;
 
+    const numericAdminId = Number(adminId);
+    if (!numericAdminId || numericAdminId <= 0) {
+      // Bỏ qua nếu adminId không hợp lệ để tránh vi phạm khóa ngoại admin_activity_logs_ibfk_1
+      return;
+    }
+
+    const safeEntityId =
+      referenceId != null && !isNaN(Number(referenceId)) ? String(referenceId) : null;
+
     await db.insert(adminActivityLogs).values({
-      adminUserId: Number(adminId),
+      adminUserId: numericAdminId,
       action,
       entityType: module,
-      entityId: referenceId ? String(referenceId) : null,
+      entityId: safeEntityId,
       oldValues: oldValues || null,
       newValues: newValues || null,
       ipAddress,
@@ -82,7 +90,10 @@ export async function logSecurityEvent(
     | 'admin_2fa_failed'
     | 'rate_limit_hit'
     | 'unauthorized_access'
-    | 'sensitive_change',
+    | 'sensitive_change'
+    | 'new_device_login'
+    | 'admin_revoke_all_sessions'
+    | 'user_revoke_all_sessions',
   ip: string,
   userId: number | string | null = null,
   details: any = null,

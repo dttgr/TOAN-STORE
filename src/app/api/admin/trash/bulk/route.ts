@@ -19,6 +19,8 @@ import {
   stores as storesSchema,
   warehouses as warehousesSchema,
   brands as brandsSchema,
+  purchaseOrders as purchaseOrdersSchema,
+  pages as pagesSchema,
 } from '@/lib/db/schema';
 import { inArray, eq } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
@@ -42,10 +44,12 @@ const SCHEMA_MAP: Record<string, any> = {
   combos: combosSchema,
   faqs: faqsSchema,
   suppliers: suppliersSchema,
+  'purchase-orders': purchaseOrdersSchema,
   careers: jobPositionsSchema,
   stores: storesSchema,
   warehouses: warehousesSchema,
   brands: brandsSchema,
+  pages: pagesSchema,
 };
 
 export async function POST(request: NextRequest) {

@@ -19,7 +19,7 @@ const nextConfig = {
   poweredByHeader: false,
   experimental: {
     workerThreads: false,
-    cpus: 1,
+    cpus: 4,
   },
   serverExternalPackages: ['ioredis', 'bullmq', 'isomorphic-dompurify', 'jsdom'],
   eslint: {
@@ -29,6 +29,8 @@ const nextConfig = {
     ignoreBuildErrors: false,
   },
   images: {
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 86400,
     remotePatterns: [
       { protocol: 'https', hostname: 'source.unsplash.com', pathname: '/**' },
       { protocol: 'https', hostname: 'images.unsplash.com', pathname: '/**' },
@@ -36,6 +38,13 @@ const nextConfig = {
       { protocol: 'https', hostname: 'ugc.same-assets.com', pathname: '/**' },
       { protocol: 'https', hostname: 'static.nike.com', pathname: '/**' },
       { protocol: 'https', hostname: 'res.cloudinary.com', pathname: '/**' },
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com', pathname: '/**' },
+      { protocol: 'https', hostname: 'platform-lookaside.fbsbx.com', pathname: '/**' },
+      { protocol: 'https', hostname: 'qr.sepay.vn', pathname: '/**' },
+      { protocol: 'http', hostname: 'localhost', pathname: '/**' },
+      { protocol: 'https', hostname: 'localhost', pathname: '/**' },
+      { protocol: 'http', hostname: '127.0.0.1', pathname: '/**' },
+      { protocol: 'https', hostname: '127.0.0.1', pathname: '/**' },
     ],
   },
   webpack: (config, { isServer }) => {
@@ -80,10 +89,6 @@ const nextConfig = {
           {
             key: 'X-Frame-Options',
             value: 'DENY',
-          },
-          {
-            key: 'Content-Security-Policy',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: res.cloudinary.com *.unsplash.com static.nike.com ext.same-assets.com ugc.same-assets.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' wss: ws: https://api.vnpayment.vn https://api.momo.vn; frame-src 'self'; object-src 'none';",
           },
           {
             key: 'X-Content-Type-Options',

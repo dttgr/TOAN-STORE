@@ -19,6 +19,8 @@ import {
   stores as storesSchema,
   warehouses as warehousesSchema,
   brands as brandsSchema,
+  purchaseOrders as purchaseOrdersSchema,
+  pages as pagesSchema,
 } from '@/lib/db/schema';
 import { isNotNull, desc } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
@@ -237,8 +239,28 @@ export async function GET(request: NextRequest) {
           deletedAt: brandsSchema.deletedAt,
         })
         .from(brandsSchema)
-        .where(isNotNull(brandsSchema.deletedAt))
-        .orderBy(desc(brandsSchema.deletedAt));
+        .where(isNotNull(brandsSchema.deletedAt));
+    } else if (type === 'purchase-orders') {
+      const rows = await db
+        .select({
+          id: purchaseOrdersSchema.id,
+          poNumber: purchaseOrdersSchema.poNumber,
+          deletedAt: purchaseOrdersSchema.deletedAt,
+        })
+        .from(purchaseOrdersSchema)
+        .where(isNotNull(purchaseOrdersSchema.deletedAt))
+        .orderBy(desc(purchaseOrdersSchema.deletedAt));
+      data = rows.map((r) => ({ id: r.id, name: `PO #${r.poNumber}`, deletedAt: r.deletedAt }));
+    } else if (type === 'pages') {
+      data = await db
+        .select({
+          id: pagesSchema.id,
+          name: pagesSchema.title,
+          deletedAt: pagesSchema.deletedAt,
+        })
+        .from(pagesSchema)
+        .where(isNotNull(pagesSchema.deletedAt))
+        .orderBy(desc(pagesSchema.deletedAt));
     }
 
     return NextResponse.json({ success: true, data });

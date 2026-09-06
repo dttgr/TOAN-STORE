@@ -23,10 +23,10 @@ export const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
     'cancelled',
   ],
   pending_payment_confirmation: ['payment_received', 'confirmed', 'cancelled'],
-  payment_received: ['confirmed', 'processing', 'cancelled'],
-  confirmed: ['processing', 'shipped', 'cancelled'],
-  processing: ['shipped', 'cancelled'],
-  shipped: ['delivered', 'cancelled'], // Can still cancel if delivery fails or refused
+  payment_received: ['confirmed', 'processing', 'cancelled', 'refunded'],
+  confirmed: ['processing', 'shipped', 'cancelled', 'refunded'],
+  processing: ['shipped', 'cancelled', 'refunded'],
+  shipped: ['delivered', 'cancelled', 'refunded'], // Can still cancel if delivery fails or refused
   delivered: ['refunded'], // Once delivered, only refund is a valid next "major" state
   cancelled: [], // Terminal state
   refunded: [], // Terminal state
@@ -76,8 +76,11 @@ export function getStockAction(
     return 'finalize';
   }
 
-  // 5. Refund/Return from Delivered -> restore quantity
-  if (newStatus === 'refunded' && oldStatus === 'delivered') {
+  // 5. Refund/Return -> restore quantity
+  if (
+    newStatus === 'refunded' &&
+    ['delivered', 'payment_received', 'confirmed', 'processing', 'shipped'].includes(oldStatus)
+  ) {
     return 'restore_stock';
   }
 

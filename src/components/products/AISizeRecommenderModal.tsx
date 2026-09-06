@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Sparkles, X, Check, Shirt, Dumbbell } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'react-hot-toast';
 
 interface AISizeRecommenderModalProps {
   isOpen: boolean;
@@ -52,11 +53,11 @@ export default function AISizeRecommenderModal({
       if (json.success) {
         setResult(json.data);
       } else {
-        alert(json.error || t.product.ai_size.api_error);
+        toast.error(json.error || t.product.ai_size.api_error);
       }
     } catch (err) {
-      console.error('Error fetching AI size recommendation:', err);
-      alert(t.product.ai_size.connect_error);
+      console.error('AI Size error:', err);
+      toast.error(t.product.ai_size.connect_error);
     } finally {
       setLoading(false);
     }

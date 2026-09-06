@@ -13,29 +13,42 @@ const emptyMenus = {
   footer_bottom: [],
 };
 
+const PUBLIC_SETTING_KEYS = new Set([
+  'store_name',
+  'store_email',
+  'store_phone',
+  'store_address',
+  'store_city',
+  'store_country',
+  'store_currency',
+  'tax_rate',
+  'shipping_fee',
+  'shipping_cost_domestic',
+  'shipping_cost_international',
+  'free_shipping_threshold',
+  'social_links',
+  'facebook',
+  'instagram',
+  'youtube',
+  'twitter',
+  'gift_wrap_fee',
+  'maintenance_mode',
+  'copyright_text',
+  'copyright_text_en',
+  'store_working_hours',
+  'logo_url',
+]);
+
 /**
  * Public API to fetch site configuration (Menus, Social links).
  */
 export async function GET(request: NextRequest) {
   try {
-    // 1. Fetch Settings (excluding sensitive keys for client safety)
+    // 1. Fetch Settings (Only public storefront settings via strict whitelist)
     const allSettings = await db.select().from(siteSettings);
     const settings: Record<string, any> = {};
     allSettings.forEach((s) => {
-      const lowerKey = s.key.toLowerCase();
-
-      // Exclude credentials, passwords, whitelist, and secret keys
-      const isSensitive =
-        lowerKey.includes('secret') ||
-        lowerKey.includes('password') ||
-        lowerKey.includes('token') ||
-        lowerKey.includes('whitelist') ||
-        lowerKey.includes('credential') ||
-        (lowerKey.includes('key') &&
-          !lowerKey.includes('google_analytics') &&
-          !lowerKey.includes('facebook_pixel'));
-
-      if (!isSensitive) {
+      if (PUBLIC_SETTING_KEYS.has(s.key)) {
         settings[s.key] = s.value;
       }
     });

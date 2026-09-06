@@ -40,16 +40,6 @@ export async function createRefundRequest(
   return result.insertId;
 }
 
-/**
- * Note: I need to verify the columns for refundRequests in schema.ts.
- * Based on step 10724:
- * refundRequests: id, orderId, userId, reason, status, adminNotes, createdAt, updatedAt.
- * There is NO 'amount' or 'images' in that specific schema snippet.
- * However, the repository used them. This means the DB might have them but schema.ts is missing them
- * OR I need to update schema.ts.
- * Let's check the actually used columns in the repository vs schema.
- */
-
 export async function getRefundByOrder(orderId: number): Promise<any | null> {
   const [row] = await db
     .select()
@@ -180,6 +170,7 @@ export async function updateRefundStatus(
       const [request] = await tx
         .select({
           orderId: refundRequests.orderId,
+          userId: refundRequests.userId,
           reason: refundRequests.reason,
           amount: refundRequests.amount,
         })
@@ -188,25 +179,76 @@ export async function updateRefundStatus(
         .limit(1);
 
       if (request) {
-        // Log to refunds table
-        await tx.insert(refunds).values({
-          orderId: request.orderId,
-          requestId: id,
-          amount: request.amount || '0',
-          reason: request.reason,
-          status: 'completed',
-        });
-
+        // Guard: Chỉ refund khi đơn hàng chưa ở trạng thái terminal (cancelled/refunded)
         const [order] = await tx
-          .select({ orderNumber: orders.orderNumber })
+          .select({ orderNumber: orders.orderNumber, status: orders.status })
           .from(orders)
           .where(eq(orders.id, request.orderId))
           .limit(1);
 
-        if (order) {
-          const { updateOrderStatus } = await import('./order');
-          await updateOrderStatus(order.orderNumber, 'refunded', tx);
+        // Guard: Only block if already fully refunded (terminal refunded state).
+        // Allow recording refund log even for cancelled orders (e.g. SePay late-payment refunds).
+        if (order && order.status !== 'refunded') {
+          // Log to refunds table
+          await tx.insert(refunds).values({
+            orderId: request.orderId,
+            requestId: id,
+            amount: request.amount || '0',
+            reason: request.reason,
+            status: 'completed',
+          });
+
+          // Only transition order status to 'refunded' for non-terminal states.
+          // Cancelled is a terminal state — we record the refund log but skip status update.
+          if (order.status !== 'cancelled') {
+            const { updateOrderStatus } = await import('./order');
+            await updateOrderStatus(order.orderNumber, 'refunded', tx);
+          }
         }
+
+        // Send in-app notification to the customer
+        if (request.userId) {
+          const { notifications } = await import('../schema');
+          const refundAmount = parseFloat(request.amount || '0');
+          const formattedAmount = new Intl.NumberFormat('vi-VN', {
+            style: 'currency',
+            currency: 'VND',
+          }).format(refundAmount);
+
+          await tx
+            .insert(notifications)
+            .values({
+              userId: request.userId,
+              type: 'order',
+              title: 'Yêu cầu hoàn tiền đã được duyệt',
+              message: `Yêu cầu hoàn tiền ${formattedAmount} của bạn đã được chấp thuận. Tiền sẽ được hoàn lại trong 3-5 ngày làm việc.`,
+              linkUrl: `/orders`,
+              isRead: 0,
+            })
+            .catch(() => {});
+        }
+      }
+    } else if (status === 'rejected') {
+      // Notify customer of rejection
+      const [request] = await tx
+        .select({ userId: refundRequests.userId })
+        .from(refundRequests)
+        .where(eq(refundRequests.id, id))
+        .limit(1);
+
+      if (request?.userId) {
+        const { notifications } = await import('../schema');
+        await tx
+          .insert(notifications)
+          .values({
+            userId: request.userId,
+            type: 'order',
+            title: 'Yêu cầu hoàn tiền bị từ chối',
+            message: `Yêu cầu hoàn tiền của bạn đã bị từ chối. Lý do: ${response || 'Không đáp ứng điều kiện hoàn tiền'}. Liên hệ hỗ trợ nếu cần thêm thông tin.`,
+            linkUrl: `/orders`,
+            isRead: 0,
+          })
+          .catch(() => {});
       }
     }
 

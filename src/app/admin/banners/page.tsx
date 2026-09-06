@@ -4,8 +4,20 @@ import { useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
-import { History, Edit, Trash2, ToggleLeft, ToggleRight, Eye, Plus, RefreshCw } from 'lucide-react';
+import {
+  History,
+  Edit,
+  Trash2,
+  ToggleLeft,
+  ToggleRight,
+  Eye,
+  Plus,
+  RefreshCw,
+  MapPin,
+  BarChart3,
+} from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'react-hot-toast';
 
 interface Banner {
   id: number;
@@ -27,7 +39,7 @@ interface Banner {
 }
 
 export default function AdminBannersPage() {
-  const { t: globalT } = useLanguage();
+  const { language, t: globalT } = useLanguage();
   const t = globalT.admin.banners;
 
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -108,7 +120,7 @@ export default function AdminBannersPage() {
   };
 
   const deleteBanner = async (bannerId: number) => {
-    if (!confirm(t.toastDeleteConfirm)) return;
+    if (!confirm(t.toastDeleteConfirm || 'Bạn có chắc muốn xóa banner này?')) return;
 
     try {
       const response = await fetch(`/api/admin/banners?id=${bannerId}`, {
@@ -116,29 +128,50 @@ export default function AdminBannersPage() {
       });
 
       if (response.ok) {
+        toast.success(
+          language === 'en'
+            ? 'Banner deleted and moved to Trash'
+            : 'Đã xóa banner và chuyển vào Thùng rác'
+        );
         fetchBanners();
+      } else {
+        toast.error(language === 'en' ? 'Failed to delete banner' : 'Lỗi khi xóa banner');
       }
     } catch (error) {
       console.error('Error deleting banner:', error);
+      toast.error(language === 'en' ? 'Server error' : 'Lỗi kết nối máy chủ');
     }
   };
 
   const toggleBannerStatus = async (bannerId: number, currentStatus: number) => {
     try {
+      const nextStatus = currentStatus === 1 ? 0 : 1;
       const response = await fetch('/api/admin/banners', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id: bannerId,
-          is_active: currentStatus === 1 ? 0 : 1,
+          is_active: nextStatus,
         }),
       });
 
       if (response.ok) {
+        toast.success(
+          nextStatus === 1
+            ? language === 'en'
+              ? 'Banner activated'
+              : 'Đã kích hoạt banner'
+            : language === 'en'
+              ? 'Banner deactivated'
+              : 'Đã ẩn banner'
+        );
         fetchBanners();
+      } else {
+        toast.error(language === 'en' ? 'Failed to update status' : 'Lỗi cập nhật trạng thái');
       }
     } catch (error) {
       console.error('Error updating banner:', error);
+      toast.error(language === 'en' ? 'Server error' : 'Lỗi kết nối máy chủ');
     }
   };
 
@@ -344,18 +377,38 @@ export default function AdminBannersPage() {
                       {banner.description && (
                         <p className="text-sm text-gray-600 mt-1">{banner.description}</p>
                       )}
-                      <div className="flex items-center space-x-4 mt-2">
-                        <span className="text-xs text-zinc-500">
-                          {t.labelOrder}: {banner.display_order}
+                      <div className="flex flex-wrap items-center gap-3 mt-2">
+                        <span className="text-xs text-zinc-500 font-medium">
+                          {t.labelOrder}: #{banner.display_order}
+                        </span>
+                        <span className="text-xs px-2.5 py-0.5 rounded-md bg-zinc-100 text-zinc-700 font-medium border border-zinc-200 inline-flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-zinc-500" />
+                          {banner.position}
                         </span>
                         <span
-                          className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold rounded-full border ${
                             banner.is_active === 1
-                              ? 'bg-zinc-100 text-zinc-800'
-                              : 'bg-zinc-100 text-zinc-800'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-zinc-100 text-zinc-600 border-zinc-200'
                           }`}
                         >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              banner.is_active === 1
+                                ? 'bg-emerald-500 animate-pulse'
+                                : 'bg-zinc-400'
+                            }`}
+                          />
                           {banner.is_active === 1 ? t.statusActive : t.statusInactive}
+                        </span>
+                        <span className="text-xs px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100 inline-flex items-center gap-1">
+                          <BarChart3 className="w-3 h-3 text-indigo-600" />
+                          CTR:{' '}
+                          {banner.impression_count > 0
+                            ? ((banner.click_count / banner.impression_count) * 100).toFixed(1)
+                            : '0.0'}
+                          % ({banner.click_count || 0} clicks / {banner.impression_count || 0}{' '}
+                          views)
                         </span>
                       </div>
                     </div>

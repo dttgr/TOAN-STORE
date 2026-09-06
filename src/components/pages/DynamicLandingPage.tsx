@@ -110,7 +110,9 @@ function HeroCarousel({ slides }: { slides: SectionItem[] }) {
           <div
             key={slide.id}
             className={`absolute inset-0 transition-opacity duration-1000 ${
-              index === currentIndex ? 'opacity-100' : 'opacity-0'
+              index === currentIndex
+                ? 'opacity-100 z-10 pointer-events-auto'
+                : 'opacity-0 z-0 pointer-events-none'
             }`}
           >
             {(slide.image_url || slide.mobile_image_url) && (

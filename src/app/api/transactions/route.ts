@@ -116,13 +116,15 @@ export async function GET(request: NextRequest) {
     const totalCount = Number(countResult[0]?.total || 0);
 
     // 3. Lấy dữ liệu phân trang
+    // Chèn trực tiếp limit và offset số nguyên an toàn để tránh lỗi ER_WRONG_ARGUMENTS của MySQL Prepared Statements
+    const safeLimit = Math.max(1, Math.min(limit, 50));
+    const safeOffset = Math.max(0, offset);
     const dataSql = `
       SELECT * FROM (${unionSql}) as combined 
       ORDER BY created_at DESC 
-      LIMIT ? OFFSET ?
+      LIMIT ${safeLimit} OFFSET ${safeOffset}
     `;
-    const dataParams = [...params, limit, offset];
-    const transactions = await executeQuery<any[]>(dataSql, dataParams);
+    const transactions = await executeQuery<any[]>(dataSql, params);
 
     return ResponseWrapper.success(transactions, 'Lấy lịch sử giao dịch thành công', 200, {
       page,

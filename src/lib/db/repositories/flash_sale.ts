@@ -70,7 +70,7 @@ export async function checkFlashSaleLimit(
       and(
         eq(orders.userId, userId),
         notInArray(orders.status, ['cancelled', 'refunded']),
-        between(orders.createdAt, flashSales.startTime, flashSales.endTime)
+        between(orders.placedAt, flashSales.startTime, flashSales.endTime)
       )
     );
 

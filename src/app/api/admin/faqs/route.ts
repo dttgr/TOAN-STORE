@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { faqs as faqsTable } from '@/lib/db/schema';
-import { eq, desc, asc, count } from 'drizzle-orm';
+import { eq, desc, asc, count, isNull } from 'drizzle-orm';
 import { requirePermission } from '@/lib/auth/auth';
 import { sanitizeRichContent } from '@/lib/security/sanitize';
 import { logAdminAction } from '@/lib/db/repositories/audit';
@@ -34,11 +34,15 @@ export async function GET(request: NextRequest) {
     const faqsData = await db
       .select()
       .from(faqsTable)
+      .where(isNull(faqsTable.deletedAt))
       .orderBy(asc(faqsTable.position), desc(faqsTable.createdAt))
       .limit(limit)
       .offset(offset);
 
-    const [{ total }] = await db.select({ total: count() }).from(faqsTable);
+    const [{ total }] = await db
+      .select({ total: count() })
+      .from(faqsTable)
+      .where(isNull(faqsTable.deletedAt));
 
     const pagination = {
       page,
@@ -48,9 +52,12 @@ export async function GET(request: NextRequest) {
     };
 
     return ResponseWrapper.success(faqsData, undefined, 200, pagination);
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error fetching FAQs:', error);
-    return ResponseWrapper.serverError('Lỗi server khi tải danh sách FAQ', error);
+    return ResponseWrapper.serverError(
+      `Lỗi server khi tải danh sách FAQ: ${error?.message || String(error)}`,
+      error
+    );
   }
 }
 

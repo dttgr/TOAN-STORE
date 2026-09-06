@@ -5,26 +5,27 @@ export default function robots(): MetadataRoute.Robots {
   const baseUrl = rawBaseUrl.replace(/\/$/, '');
 
   return {
-    rules: {
-      userAgent: '*',
-      allow: '/',
-      disallow: [
-        '/admin',
-        '/admin/*',
-        '/profile',
-        '/profile/*',
-        '/account',
-        '/account/*',
-        '/checkout',
-        '/checkout/*',
-        '/cart',
-        '/api',
-        '/api/*',
-        '/compare',
-        '/forgot-password',
-        '/reset-password',
-      ],
-    },
+    rules: [
+      {
+        userAgent: '*',
+        allow: '/',
+        disallow: [
+          '/admin/',
+          '/api/',
+          '/checkout/',
+          '/account/',
+          '/cart/',
+          '/auth/',
+          '/orders/tracking/',
+        ],
+      },
+      {
+        userAgent: 'Googlebot',
+        allow: '/',
+        disallow: ['/admin/', '/api/', '/checkout/', '/account/', '/cart/', '/auth/'],
+      },
+    ],
     sitemap: `${baseUrl}/sitemap.xml`,
+    host: baseUrl,
   };
 }

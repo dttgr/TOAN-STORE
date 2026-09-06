@@ -10,7 +10,7 @@ import {
   wishlists,
   wishlistItems,
 } from '@/lib/db/schema';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, inArray } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { decrypt } from '@/lib/security/encryption';
 import { consumePasswordConfirmation } from '@/lib/auth/password-confirmation';
@@ -107,16 +107,25 @@ export async function GET() {
       return decoded;
     });
 
-    // 3. Get Order Items for each order
-    const orderHistory = await Promise.all(
-      orders.map(async (order) => {
-        const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-        return {
-          ...order,
-          items,
-        };
-      })
-    );
+    // 3. Get Order Items for all orders in a single batched query (Giải quyết N+1 query)
+    const orderIds = orders.map((o) => o.id);
+    const allOrderItems =
+      orderIds.length > 0
+        ? await db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds))
+        : [];
+
+    const orderItemsMap = new Map<number, typeof allOrderItems>();
+    for (const item of allOrderItems) {
+      if (!orderItemsMap.has(item.orderId)) {
+        orderItemsMap.set(item.orderId, []);
+      }
+      orderItemsMap.get(item.orderId)!.push(item);
+    }
+
+    const orderHistory = orders.map((order) => ({
+      ...order,
+      items: orderItemsMap.get(order.id) || [],
+    }));
 
     // Aggregate all data
     const exportData = {

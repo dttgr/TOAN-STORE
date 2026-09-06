@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'react-hot-toast';
 
 export default function ContactPage() {
   const { t } = useLanguage();
@@ -64,7 +65,7 @@ export default function ContactPage() {
       setFormData({ name: '', email: '', subject: '', message: '' });
       setTimeout(() => setSubmitted(false), 5000);
     } catch (err) {
-      alert(err instanceof Error ? err.message : t.contact.error_generic);
+      toast.error(err instanceof Error ? err.message : t.contact.error_generic);
     }
   };
 

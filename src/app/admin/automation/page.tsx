@@ -337,7 +337,7 @@ export default function AutomationPage() {
             <p className="text-zinc-500 mt-2">
               {isEn
                 ? 'Manage and configure background cron jobs for the entire system from a single place.'
-                : 'Quản lý và cấu hình các tác vụ định kỳ của toàn hệ thống tại một nơi duy nhất.'}
+                : 'Quản lý và cấu hình các tác vụ định kỳ (Cron Jobs) chạy ngầm của toàn hệ thống tại một nơi duy nhất.'}
             </p>
           </div>
 

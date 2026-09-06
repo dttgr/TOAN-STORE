@@ -123,12 +123,12 @@ export default function AdminSupportPage() {
           <div>
             <h1 className="text-3xl font-bold text-zinc-900 flex items-center gap-2">
               <MessageSquare className="w-8 h-8 text-zinc-500" />
-              Support Chats
+              {isEn ? 'Support Chats' : 'Hỗ trợ khách hàng (Support Chats)'}
             </h1>
             <p className="mt-1 text-sm text-zinc-500">
               {isEn
                 ? 'Manage customer support chat sessions'
-                : 'Quản lý các cuộc trò chuyện hỗ trợ khách hàng'}
+                : 'Quản lý các cuộc trò chuyện và tư vấn hỗ trợ khách hàng trực tuyến.'}
             </p>
           </div>
           <button

@@ -15,6 +15,7 @@ import {
   cleanSupportText,
   isValidSupportImageUrl,
 } from '@/lib/support/chat-validation';
+import { getRedis } from '@/lib/redis/redis';
 
 /**
  * API Lấy chi tiết lịch sử trò chuyện (Messages) của một phiên chat.
@@ -93,6 +94,12 @@ async function adminChatActionHandler(
         return ResponseWrapper.success(null, 'Chat assigned successfully');
 
       case 'send_message':
+        if (chat.status === 'resolved' || chat.status === 'closed') {
+          return ResponseWrapper.error(
+            'Phiên hỗ trợ này đã kết thúc. Không thể gửi thêm tin nhắn.',
+            400
+          );
+        }
         if ((!message || !message.trim()) && !imageUrl) {
           return ResponseWrapper.error('Message or image is required', 400);
         }
@@ -112,6 +119,31 @@ async function adminChatActionHandler(
           message,
           imageUrl,
         });
+
+        // Publish to Redis support-messages channel for real-time WebSocket delivery
+        void (async () => {
+          try {
+            const redis = getRedis();
+            await redis.publish(
+              'support-messages',
+              JSON.stringify({
+                id: messageId,
+                chatId,
+                sender_type: 'admin',
+                senderType: 'admin',
+                message,
+                image_url: imageUrl || undefined,
+                is_read: false,
+                created_at: new Date().toISOString(),
+                sender_first_name: admin.email?.split('@')[0] || 'Admin',
+                sender_last_name: '',
+              })
+            );
+          } catch (e) {
+            console.error('[AdminSupport] Redis publish error:', e);
+          }
+        })();
+
         await logAdminAction(
           admin.userId,
           'SUPPORT_SEND_MESSAGE',
@@ -125,6 +157,33 @@ async function adminChatActionHandler(
 
       case 'resolve':
         await updateChatStatus(chatId, 'resolved');
+
+        // Bắn realtime để khóa chatbox khách hàng ngay lập tức
+        void (async () => {
+          try {
+            const redis = getRedis();
+            await redis.publish(
+              'support-messages',
+              JSON.stringify({
+                type: 'chat-status-updated',
+                id: Date.now(),
+                chatId,
+                status: 'resolved',
+                chatStatus: 'resolved',
+                sender_type: 'admin',
+                senderType: 'admin',
+                message: '🔔 Phiên hỗ trợ trực tuyến đã hoàn tất. Cảm ơn quý khách đã liên hệ!',
+                is_read: false,
+                created_at: new Date().toISOString(),
+                sender_first_name: 'Hệ thống CSKH',
+                sender_last_name: '',
+              })
+            );
+          } catch (e) {
+            console.error('[AdminSupport] Redis resolve publish error:', e);
+          }
+        })();
+
         await logAdminAction(
           admin.userId,
           'SUPPORT_RESOLVE_CHAT',

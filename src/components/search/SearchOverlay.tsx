@@ -138,7 +138,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
         if (data.success) {
           setVisualResults(data.data);
         } else {
-          alert(data.message || t.common.error);
+          toast.error(data.message || t.common.error);
           setVisualSearchImage(null);
         }
       } catch (error) {
@@ -467,7 +467,7 @@ export default function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
                               >
                                 <div className="relative aspect-square bg-gray-100 dark:bg-zinc-900 rounded-sm overflow-hidden mb-3">
                                   <Image
-                                    src={product.primaryImage || '/images/placeholder.png'}
+                                    src={product.primaryImage || '/placeholder.png'}
                                     alt={product.name}
                                     fill
                                     className="object-cover group-hover:scale-105 transition-transform duration-500"

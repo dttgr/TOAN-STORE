@@ -9,6 +9,7 @@ interface OrderItem {
   id: number;
   product_name: string;
   size: string;
+  color?: string | null;
   quantity: number;
   unit_price: number;
   image_url: string | null;
@@ -258,7 +259,13 @@ export default function OrderLookupPage() {
                         <div className="flex-1">
                           <p className="font-medium line-clamp-2">{item.product_name}</p>
                           <p className="text-sm text-gray-500">
-                            Size: {item.size} | SL: {item.quantity}
+                            {item.color && (
+                              <span>
+                                {t.common.color || 'Màu'}: {item.color} |{' '}
+                              </span>
+                            )}
+                            {item.size && <span>Size: {item.size} | </span>}
+                            {t.cart.quantity || 'SL'}: {item.quantity}
                           </p>
                           <p className="text-sm font-medium mt-1">
                             {formatCurrency(item.unit_price)}

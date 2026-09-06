@@ -21,7 +21,36 @@ import { createOrder } from '@/lib/db/repositories/order';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { hashGiftCard } from '@/lib/security/encryption';
 import { getClientIp } from '@/lib/security/ip-utils';
+import { RedisRateLimiter } from '@/lib/redis/rateLimit';
 import { z } from 'zod';
+
+/** DB row shape returned from ordersTable select */
+interface OrderRow {
+  id: number;
+  orderNumber: string;
+  userId: number | null;
+  total: string;
+  status: string | null;
+  placedAt: Date | null;
+  updatedAt: Date | null;
+  paymentMethod: string | null;
+  paymentStatus: string | null;
+}
+
+/** Validated order item ready to be passed to createOrder() */
+interface ValidatedOrderItem {
+  productId: number;
+  productName: string;
+  productImage: string; // Required by createOrder — default to empty string if not provided
+  size: string;
+  color?: string;
+  quantity: number;
+  price: number;
+  productVariantId: number;
+  sku?: string | undefined;
+  costPrice?: number;
+  flashSaleItemId?: number | null;
+}
 
 // [M-11 FIX] Zod schema validation cho order request
 const orderItemSchema = z.object({
@@ -33,8 +62,9 @@ const orderItemSchema = z.object({
     .union([z.string(), z.number()])
     .transform((v) => parseInt(String(v)))
     .optional(),
-  size: z.string().min(1).max(20),
-  quantity: z.number().int().min(1).max(5),
+  size: z.string().min(1).max(50),
+  color: z.string().max(100).optional(),
+  quantity: z.number().int().min(1).max(20),
   productName: z.string().max(500).optional(),
   name: z.string().max(500).optional(),
   productImage: z.string().max(2000).optional(),
@@ -64,10 +94,10 @@ const createOrderSchema = z
   .refine(
     (data) => {
       const totalQty = data.items.reduce((sum, item) => sum + (item.quantity || 0), 0);
-      return totalQty <= 5;
+      return totalQty <= 20;
     },
     {
-      message: 'Too big: expected total order quantity to be <=5',
+      message: 'Too big: expected total order quantity to be <=20',
       path: ['items'],
     }
   );
@@ -111,7 +141,7 @@ export async function GET(request: NextRequest) {
     }
 
     // [PERF FIX] Batch query tat ca items mot lan thay vi N+1 queries
-    const orderIds = orders.map((o: any) => o.id);
+    const orderIds = orders.map((o: OrderRow) => o.id);
     const allItems = await db
       .select({
         id: orderItems.id,
@@ -120,6 +150,7 @@ export async function GET(request: NextRequest) {
         product_name: orderItems.productName,
         sku: orderItems.sku,
         size: orderItems.size,
+        color: sql<string>`COALESCE(${orderItems.color}, (SELECT pc.color_name FROM product_colors pc JOIN product_variants pv ON pc.id = pv.color_id WHERE pv.id = ${orderItems.productVariantId} LIMIT 1))`,
         quantity: orderItems.quantity,
         unit_price: orderItems.unitPrice,
         total_price: orderItems.totalPrice,
@@ -136,7 +167,7 @@ export async function GET(request: NextRequest) {
       return acc;
     }, {});
 
-    const enrichedOrders = orders.map((order: any) => {
+    const enrichedOrders = orders.map((order: OrderRow) => {
       const items = itemsByOrder[order.id] || [];
       return {
         id: order.id,
@@ -171,6 +202,19 @@ async function createOrderHandler(request: NextRequest) {
   try {
     const session = await verifyAuth();
     const userId = session?.userId || null;
+    const ip = await getClientIp(request);
+
+    // Rate limit checkout
+    const rateCheck = await RedisRateLimiter.checkCheckoutLimit(
+      ip,
+      userId ? String(userId) : 'guest'
+    );
+    if (!rateCheck.success) {
+      return ResponseWrapper.error(
+        'Bạn đang đặt hàng quá nhiều lần liên tiếp. Vui lòng đợi 1 phút trước khi thử lại.',
+        429
+      );
+    }
 
     let rawBody: unknown;
     try {
@@ -211,7 +255,7 @@ async function createOrderHandler(request: NextRequest) {
     const activeFlashSale = await getActiveFlashSale();
     const flashSaleItems = activeFlashSale?.items || [];
 
-    const validatedItems: any[] = [];
+    const validatedItems: ValidatedOrderItem[] = [];
 
     // [STRUCT-04 FIX] Validate sequentially to prevent race condition
     // Use reserveStock (atomic transaction) instead of just checking available count
@@ -234,7 +278,16 @@ async function createOrderHandler(request: NextRequest) {
 
         // 3. Determine Price (Base vs Flash Sale)
         let finalPrice = parseFloat(variant.price.toString());
-        const flashSaleItem = flashSaleItems.find((f: any) => f.productId === productId);
+        const flashSaleItem = flashSaleItems.find(
+          (f: {
+            productId: number;
+            quantitySold?: number;
+            quantityLimit?: number;
+            perUserLimit?: number | null;
+            id: number;
+            flashPrice: number;
+          }) => f.productId === productId
+        );
         let appliedFlashSaleItemId: number | null = null;
 
         if (flashSaleItem) {
@@ -266,9 +319,10 @@ async function createOrderHandler(request: NextRequest) {
 
         validatedItems.push({
           productId,
-          productName: variant.productName || item.productName || item.name,
-          productImage: item.productImage || item.image || item.image_url,
+          productName: variant.productName || item.productName || item.name || String(productId),
+          productImage: item.productImage || item.image || item.image_url || '',
           size,
+          color: item.color || undefined,
           quantity,
           price: finalPrice,
           productVariantId: variant.id,
@@ -285,7 +339,7 @@ async function createOrderHandler(request: NextRequest) {
     const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
     const orderNumber = `NK${Date.now()}_${randomSuffix}`;
 
-    const subtotal = validatedItems.reduce((sum: number, item: any) => {
+    const subtotal = validatedItems.reduce((sum: number, item: ValidatedOrderItem) => {
       return sum + item.price * item.quantity;
     }, 0);
 
@@ -455,7 +509,7 @@ async function createOrderHandler(request: NextRequest) {
         const balance = parseFloat(card.currentBalance);
         const deduction = Math.min(balance, totalAmount);
         if (deduction > 0) {
-          appliedGiftCardNumber = hashedCard; // Store hash in order
+          appliedGiftCardNumber = giftcardNumber; // [CRITICAL FIX] Pass plaintext to createOrder — it will hash once internally
           appliedGiftCardDiscount = deduction;
           totalAmount -= deduction;
         }
@@ -488,6 +542,22 @@ async function createOrderHandler(request: NextRequest) {
       items: validatedItems,
       notes: notes || undefined,
     });
+
+    // Notify Telegram asynchronously (Non-blocking)
+    import('@/lib/utils/telegram')
+      .then(({ notifyNewOrder }) => {
+        notifyNewOrder({
+          orderNumber,
+          totalAmount,
+          paymentMethod: paymentMethod || 'cod',
+          phone,
+          customerName: email ? email.split('@')[0] : undefined,
+          itemCount: validatedItems.reduce((sum, item) => sum + item.quantity, 0),
+          shippingAddress:
+            typeof shippingAddress === 'string' ? shippingAddress : JSON.stringify(shippingAddress),
+        }).catch((tErr) => console.error('[Telegram] Error notifying new order:', tErr));
+      })
+      .catch(() => {});
 
     return ResponseWrapper.success(
       {

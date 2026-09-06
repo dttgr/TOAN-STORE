@@ -11,8 +11,30 @@ import { getClientIp } from './lib/security/ip-utils';
 const AUTH_TOKEN = 'toan_auth_session';
 const ADMIN_TOKEN = 'toan_admin_session';
 const REFRESH_TOKEN = 'toan_refresh_token';
-const DEV_ACCESS_SECRET = 'dev_fallback_access_secret_not_for_production';
-const DEV_REFRESH_SECRET = 'dev_fallback_refresh_secret_not_for_production_different';
+
+/**
+ * Fail-fast nếu thiếu JWT_SECRET — bất kể môi trường.
+ * Xóa bỏ hardcoded fallback secrets để tránh lỗi bảo mật nghiêm trọng.
+ */
+function getJwtSecret(_isProd: boolean): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error(
+      'FATAL: JWT_SECRET is missing or too short (min 32 chars). Set it in your .env file.'
+    );
+  }
+  return secret;
+}
+
+function getRefreshTokenSecret(_isProd: boolean): string {
+  const secret = process.env.REFRESH_TOKEN_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error(
+      'FATAL: REFRESH_TOKEN_SECRET is missing or too short (min 32 chars). Set it in your .env file.'
+    );
+  }
+  return secret;
+}
 
 function normalizeOrigin(value: string): string | null {
   try {
@@ -40,27 +62,12 @@ function redirectUrl(req: NextRequest, pathname: string): URL {
   return new URL(pathname, getRequestOrigin(req));
 }
 
-function getJwtSecret(isProd: boolean): string | null {
-  const secret = process.env.JWT_SECRET;
-  if (secret) return secret;
-  if (isProd) throw new Error('CRITICAL: JWT_SECRET is missing in production environment!');
-  return DEV_ACCESS_SECRET;
-}
-
-function getRefreshTokenSecret(isProd: boolean): string | null {
-  const secret = process.env.REFRESH_TOKEN_SECRET;
-  if (secret) return secret;
-  if (isProd)
-    throw new Error('CRITICAL: REFRESH_TOKEN_SECRET is missing in production environment!');
-  return DEV_REFRESH_SECRET;
-}
-
 async function verifyJwt(
   token: string | undefined,
-  secret: string | null,
+  secret: string,
   options: { issuer?: string; audience?: string; maxTokenAge: string }
 ) {
-  if (!token || !secret) return false;
+  if (!token) return false;
 
   try {
     await jwtVerify(token, new TextEncoder().encode(secret), options);
@@ -73,14 +80,20 @@ async function verifyJwt(
 async function hasValidUserSession(req: NextRequest, isProd: boolean) {
   const accessToken = req.cookies.get(AUTH_TOKEN)?.value;
   const refreshToken = req.cookies.get(REFRESH_TOKEN)?.value;
-  const accessSecret = getJwtSecret(isProd);
-  const refreshSecret = getRefreshTokenSecret(isProd);
 
-  if (await verifyJwt(accessToken, accessSecret, { maxTokenAge: '15m' })) {
-    return true;
+  try {
+    const accessSecret = getJwtSecret(isProd);
+    const refreshSecret = getRefreshTokenSecret(isProd);
+
+    if (await verifyJwt(accessToken, accessSecret, { maxTokenAge: '15m' })) {
+      return true;
+    }
+
+    return verifyJwt(refreshToken, refreshSecret, { maxTokenAge: '7d' });
+  } catch {
+    // Nếu secret không được cấu hình, fail-safe: coi như chưa đăng nhập
+    return false;
   }
-
-  return verifyJwt(refreshToken, refreshSecret, { maxTokenAge: '7d' });
 }
 
 function clearCookie(response: NextResponse, name: string) {
@@ -117,17 +130,30 @@ const MAINTENANCE_EXEMPT_ROUTES = [
   '/_next',
 ];
 
+// Edge-compatible in-memory cache for maintenance mode (TTL: 30s)
+let cachedMaintenanceState: { value: boolean; expiresAt: number } | null = null;
+
 /**
- * Kiểm tra chế độ bảo trì bằng cách gọi internal API.
- * Timeout 800ms để không ảnh hưởng đến performance.
+ * Kiểm tra chế độ bảo trì tương thích 100% với Edge Runtime.
+ * Lưu cache trong Edge RAM 30 giây để triệt tiêu overhead gọi HTTP mỗi request,
+ * đồng thời không import ioredis vào Edge bundle.
  */
 async function isMaintenanceMode(req: NextRequest): Promise<boolean> {
+  if (process.env.NODE_ENV === 'test') {
+    return false;
+  }
+
+  const now = Date.now();
+  if (cachedMaintenanceState && now < cachedMaintenanceState.expiresAt) {
+    return cachedMaintenanceState.value;
+  }
+
   try {
     const baseUrl = req.nextUrl.clone();
     baseUrl.pathname = '/api/maintenance-check';
     baseUrl.search = '';
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 800);
+    const timeoutId = setTimeout(() => controller.abort(), 300);
     const res = await fetch(baseUrl.toString(), {
       signal: controller.signal,
       headers: { 'x-internal-check': '1' },
@@ -135,7 +161,9 @@ async function isMaintenanceMode(req: NextRequest): Promise<boolean> {
     clearTimeout(timeoutId);
     if (!res.ok) return false;
     const json = await res.json();
-    return json?.data?.maintenance === true;
+    const isMaint = json?.data?.maintenance === true;
+    cachedMaintenanceState = { value: isMaint, expiresAt: now + 30000 };
+    return isMaint;
   } catch {
     return false;
   }
@@ -148,18 +176,133 @@ export async function middleware(req: NextRequest) {
   const appOrigin = normalizeOrigin(appUrl) || '';
   const usesHttpsAppUrl = appUrl.startsWith('https://');
 
+  const acceptHeader = req.headers.get('accept') || '';
+  const isHtmlBrowserRequest = acceptHeader.includes('text/html');
+
+  // --- 0. Enterprise Edge WAF & Scanner Blocker ---
+  // A. Block Automated Vulnerability Scanners
+  const userAgent = (req.headers.get('user-agent') || '').toLowerCase();
+  const BLOCKED_SCANNERS = [
+    'sqlmap',
+    'nikto',
+    'wpscan',
+    'acunetix',
+    'dirbuster',
+    'gobuster',
+    'masscan',
+    'zgrab',
+    'nmap',
+    'havij',
+    'hydra',
+    'metasploit',
+    'nessus',
+    'qualys',
+  ];
+  if (BLOCKED_SCANNERS.some((scanner) => userAgent.includes(scanner))) {
+    return new NextResponse('Access Denied: Automated vulnerability scanners are blocked.', {
+      status: 403,
+      headers: {
+        'Content-Type': 'text/plain',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+
+  // B. Sensitive File Probe & Honeypot Traps -> Immediate 404 (Stealth)
+  const SENSITIVE_PROBES = [
+    /^\/(\.env|\.git|\.aws|\.docker|\.ssh|\.svn|\.DS_Store|wp-config|config\.json|web\.config)/i,
+    /^\/(phpmyadmin|pma|adminer|wp-login\.php|xmlrpc\.php|eval-stdin\.php|alfa\.php|wso\.php|shell\.php)/i,
+    /\.(sql|bak|backup|dump|config|ini|log)$/i,
+  ];
+  if (SENSITIVE_PROBES.some((regex) => regex.test(pathname))) {
+    if (isHtmlBrowserRequest) {
+      const notFoundUrl = redirectUrl(req, '/not-found');
+      return NextResponse.rewrite(notFoundUrl, { status: 404 });
+    }
+    return new NextResponse(
+      JSON.stringify({
+        success: false,
+        error: 'Not Found',
+        timestamp: new Date().toISOString(),
+      }),
+      {
+        status: 404,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      }
+    );
+  }
+
+  // C. Stealth 404 for Unauthorized Cron Job Probing (/api/cron/*)
+  if (pathname.startsWith('/api/cron')) {
+    const authHeader = req.headers.get('authorization');
+    const cronSecret = process.env.CRON_SECRET;
+    const isCronAuthorized = cronSecret && authHeader === `Bearer ${cronSecret}`;
+    if (!isCronAuthorized) {
+      if (isHtmlBrowserRequest) {
+        const notFoundUrl = redirectUrl(req, '/not-found');
+        return NextResponse.rewrite(notFoundUrl, { status: 404 });
+      }
+      return new NextResponse(
+        JSON.stringify({
+          success: false,
+          error: 'Not Found',
+          timestamp: new Date().toISOString(),
+        }),
+        {
+          status: 404,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        }
+      );
+    }
+  }
+
+  // C. Malicious Query Payload Filter (SQLi & Path Traversal Edge Filter)
+  const queryString = req.nextUrl.search.toLowerCase();
+  if (
+    queryString.includes('union+select') ||
+    queryString.includes('union%20select') ||
+    queryString.includes('information_schema') ||
+    queryString.includes('waitfor+delay') ||
+    queryString.includes('benchmark(') ||
+    queryString.includes('sleep(') ||
+    queryString.includes('../') ||
+    queryString.includes('..\\') ||
+    queryString.includes('%2e%2e')
+  ) {
+    return new NextResponse(
+      JSON.stringify({
+        success: false,
+        error: 'Bad Request: Malicious payload detected',
+        timestamp: new Date().toISOString(),
+      }),
+      {
+        status: 400,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      }
+    );
+  }
+
   // --- 1. Security Headers & CSP ---
   const scriptSrc = isProd
-    ? "script-src 'self' 'unsafe-inline' https://maps.googleapis.com"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com";
+    ? "script-src 'self' 'unsafe-inline' https://maps.googleapis.com https://www.gstatic.com https://translate.googleapis.com"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://www.gstatic.com https://translate.googleapis.com";
   const cspHeader = `
     default-src 'self';
     ${scriptSrc};
-    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-    img-src 'self' data: https: blob: https://qr.sepay.vn https://*.loca.lt;
-    font-src 'self' https://fonts.gstatic.com;
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com;
+    img-src 'self' data: https: blob: https://qr.sepay.vn https://www.gstatic.com;
+    font-src 'self' https://fonts.gstatic.com https://www.gstatic.com;
     frame-src 'self' https://www.openstreetmap.org https://maps.google.com https://*.google.com https://*.google.com.vn;
-    connect-src 'self' ${appOrigin} https://maps.googleapis.com https://api.toanstore.com https://*.loca.lt ws: wss:;
+    connect-src 'self' ${appOrigin} https://maps.googleapis.com https://api.toanstore.com https://translate.googleapis.com ws: wss:;
     object-src 'none';
     base-uri 'self';
     form-action 'self';
@@ -183,9 +326,11 @@ export async function middleware(req: NextRequest) {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-XSS-Protection', '1; mode=block');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set('X-Permitted-Cross-Domain-Policies', 'none');
+  response.headers.set('X-Download-Options', 'noopen');
   response.headers.set(
     'Permissions-Policy',
-    'camera=(), microphone=(self), geolocation=(), interest-cohort=()'
+    'camera=(), microphone=(), geolocation=(), interest-cohort=(), payment=(self), usb=(), display-capture=()'
   );
 
   // Anti Spectre-type attacks
@@ -195,7 +340,7 @@ export async function middleware(req: NextRequest) {
   if (isProd && usesHttpsAppUrl) {
     response.headers.set(
       'Strict-Transport-Security',
-      'max-age=31536000; includeSubDomains; preload'
+      'max-age=63072000; includeSubDomains; preload'
     );
   }
 
@@ -271,23 +416,54 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // --- 3. Admin Authentication Logic ---
-  // Rất quan trọng: Bỏ qua các route /admin/api để tránh gây lỗi Redirect loop trên API trả về JSON
-  // Trick tối ưu Edge CPU: Chỉ Parse/Verify JWT nếu request yêu cầu nhận HTML (Người dùng duyệt web).
-  // Các file ảnh, css, js tĩnh bên trong /admin sẽ không kích hoạt hàm bảo mật nặng nề này.
-  const acceptHeader = req.headers.get('accept') || '';
-  const isHtmlRequest = req.method === 'GET' && acceptHeader.includes('text/html');
-  if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/api') && isHtmlRequest) {
+  // --- 3. Admin Authentication Logic & Stealth 404 Mode ---
+  // A. Protect Admin API routes (/api/admin/*) -> Return 404 Not Found
+  if (pathname.startsWith('/api/admin')) {
+    const token = req.cookies.get(ADMIN_TOKEN)?.value;
+    const isAdmin = token
+      ? await verifyJwt(token, getJwtSecret(isProd), {
+          issuer: 'toan-store',
+          audience: 'admin',
+          maxTokenAge: '7d',
+        })
+      : false;
+
+    if (!isAdmin) {
+      // If user typed /api/admin/... in browser -> Render 404 HTML Webpage!
+      if (isHtmlBrowserRequest) {
+        const notFoundUrl = redirectUrl(req, '/not-found');
+        return NextResponse.rewrite(notFoundUrl, { status: 404 });
+      }
+
+      // If programmatic API client (fetch / curl / Postman) -> Return 404 JSON
+      return new NextResponse(
+        JSON.stringify({
+          success: false,
+          error: 'Not Found',
+          timestamp: new Date().toISOString(),
+        }),
+        {
+          status: 404,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        }
+      );
+    }
+  }
+
+  // B. Protect Admin UI routes (/admin/*) -> Render 404 Not Found page for unauthorized visitors
+  if (pathname.startsWith('/admin')) {
     const token = req.cookies.get(ADMIN_TOKEN)?.value;
 
-    // IP Whitelisting for Admin panel
+    // IP Whitelisting for Admin panel (if configured)
     const ipWhitelist = process.env.ADMIN_IP_WHITELIST;
     if (ipWhitelist) {
       const allowedIps = ipWhitelist.split(',').map((ip) => ip.trim());
       if (!allowedIps.includes(clientIp) && clientIp !== '127.0.0.1' && clientIp !== '::1') {
-        return new NextResponse('Access Denied: Your IP is not whitelisted for admin access.', {
-          status: 403,
-        });
+        const notFoundUrl = redirectUrl(req, '/not-found');
+        return NextResponse.rewrite(notFoundUrl, { status: 404 });
       }
     }
 
@@ -300,18 +476,27 @@ export async function middleware(req: NextRequest) {
         })
       : false;
 
-    // Already logged in admin -> redirect to dashboard
-    if (pathname.startsWith('/admin/login') && isAdmin) {
-      const url = redirectUrl(req, '/admin/dashboard');
-      return NextResponse.redirect(url);
+    // Already logged in admin accessing login page -> redirect to dashboard
+    if (pathname.startsWith('/admin/login')) {
+      const hasLogoutReason =
+        req.nextUrl.searchParams.has('reason') || req.nextUrl.searchParams.has('logout');
+      if (isAdmin && !hasLogoutReason) {
+        const url = redirectUrl(req, '/admin/dashboard');
+        return NextResponse.redirect(url);
+      }
+      if (hasLogoutReason && token) {
+        const res = NextResponse.next();
+        clearCookie(res, ADMIN_TOKEN);
+        return res;
+      }
     }
 
-    // Not logged in -> redirect to login (Only for non-login pages)
+    // Not logged in accessing any other admin page -> Render 404 Not Found (Stealth Mode)
     if (!pathname.startsWith('/admin/login') && !isAdmin) {
-      const url = redirectUrl(req, '/admin/login');
-      const redirectResponse = NextResponse.redirect(url);
-      if (token) clearCookie(redirectResponse, ADMIN_TOKEN);
-      return redirectResponse;
+      const notFoundUrl = redirectUrl(req, '/not-found');
+      const rewriteResponse = NextResponse.rewrite(notFoundUrl, { status: 404 });
+      if (token) clearCookie(rewriteResponse, ADMIN_TOKEN);
+      return rewriteResponse;
     }
   }
 

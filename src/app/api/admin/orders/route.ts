@@ -34,16 +34,21 @@ export async function GET(request: NextRequest) {
       filters.push(eq(ordersSchema.status, status as any));
     }
 
-    if (search) {
+    if (search && search.trim()) {
+      const term = search.trim();
       const searchConditions = [
-        like(ordersSchema.orderNumber, `%${search}%`),
-        like(users.fullName, `%${search}%`),
+        like(ordersSchema.orderNumber, `%${term}%`),
+        like(users.firstName, `%${term}%`),
+        like(users.lastName, `%${term}%`),
+        like(users.fullName, `%${term}%`),
       ];
 
-      // If search looks like email, try matching hash
-      if (search.includes('@')) {
+      // If search looks like email, try matching hash in both orders and users
+      if (term.includes('@')) {
         const { hashEmail } = await import('@/lib/security/encryption');
-        searchConditions.push(eq(ordersSchema.emailHash, hashEmail(search)));
+        const emailH = hashEmail(term);
+        searchConditions.push(eq(ordersSchema.emailHash, emailH));
+        searchConditions.push(eq(users.emailHash, emailH));
       }
 
       filters.push(or(...searchConditions)!);
@@ -57,14 +62,14 @@ export async function GET(request: NextRequest) {
         total: ordersSchema.total,
         placed_at: ordersSchema.placedAt,
         customer_name: users.firstName,
-        customer_email: users.email,
+        customer_email: users.emailEncrypted,
         item_count: sql<number>`count(${orderItems.id})`,
         phone: ordersSchema.phone,
         email: ordersSchema.email,
       })
       .from(ordersSchema)
       .leftJoin(users, eq(ordersSchema.userId, users.id))
-      .leftJoin(orderItems, eq(ordersSchema.id, orderItems.orderId)) // FIX H1: was orderItems.id
+      .leftJoin(orderItems, eq(ordersSchema.id, orderItems.orderId))
       .where(and(...filters))
       .groupBy(ordersSchema.id)
       .orderBy(desc(ordersSchema.placedAt))
@@ -74,9 +79,14 @@ export async function GET(request: NextRequest) {
     // Decrypt PII data
     const decryptedOrders = data.map((order) => ({
       ...order,
-      phone: order.phone ? decrypt(order.phone) : null,
-      email: order.email ? decrypt(order.email) : null,
-      customer_name: order.customer_name,
+      phone: order.phone && order.phone !== '***' ? decrypt(order.phone) : null,
+      email: order.email && order.email !== '***' ? decrypt(order.email) : null,
+      customer_name: order.customer_name || 'Khách vãng lai',
+      customer_email: order.customer_email
+        ? decrypt(order.customer_email)
+        : order.email && order.email !== '***'
+          ? decrypt(order.email)
+          : '***',
     }));
 
     // Get total count

@@ -3,6 +3,7 @@ import { db } from '@/lib/db/drizzle';
 import { productReviews, reviewMedia } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import path from 'path';
+import fs from 'fs/promises';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { verifyAuth, requirePermission } from '@/lib/auth/auth';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
@@ -88,16 +89,35 @@ async function uploadReviewMediaHandler(request: NextRequest) {
 
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
-      const fileUri = `data:${file.type};base64,${buffer.toString('base64')}`;
-      const folder =
-        validationResult.mediaType === 'video'
-          ? 'toan-store/reviews/videos'
-          : 'toan-store/reviews/images';
-      const cloudinaryResult = await uploadImage(fileUri, folder);
-
-      // Determine media type
       const mediaType = validationResult.mediaType;
-      const mediaUrl = cloudinaryResult.secure_url;
+      let mediaUrl = '';
+
+      if (isCloudinaryConfigured()) {
+        try {
+          const fileUri = `data:${file.type};base64,${buffer.toString('base64')}`;
+          const folder =
+            mediaType === 'video' ? 'toan-store/reviews/videos' : 'toan-store/reviews/images';
+          const cloudinaryResult = await uploadImage(fileUri, folder);
+          if (cloudinaryResult?.secure_url) {
+            mediaUrl = cloudinaryResult.secure_url;
+          }
+        } catch (cloudErr) {
+          console.error(
+            '[MediaUpload] Cloudinary upload failed, falling back to local storage:',
+            cloudErr
+          );
+        }
+      }
+
+      if (!mediaUrl) {
+        const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'reviews');
+        await fs.mkdir(uploadDir, { recursive: true });
+        const sanitizeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const fileName = `${Date.now()}_${sanitizeName}`;
+        const filePath = path.join(uploadDir, fileName);
+        await fs.writeFile(filePath, buffer);
+        mediaUrl = `/api/uploads/reviews/${fileName}`;
+      }
 
       // Insert into database
       await db.insert(reviewMedia).values({

@@ -8,8 +8,6 @@ import { MeiliSearch } from 'meilisearch';
  */
 
 // Initialize the MeiliSearch client lazily to avoid connection errors during build.
-// Server-side code must not depend on NEXT_PUBLIC_* because Docker builds can
-// inline public env values. MEILISEARCH_HOST is resolved at runtime instead.
 const host =
   process.env.MEILISEARCH_HOST ||
   process.env.NEXT_PUBLIC_MEILISEARCH_HOST ||
@@ -44,9 +42,12 @@ export interface ProductDocument {
   current_price: number;
   image_url: string;
   category_name: string;
+  category_slug?: string;
   brand_name: string;
   is_active: boolean;
   is_new_arrival: boolean;
+  colors?: string[];
+  sizes?: string[];
   created_at: number; // Unix timestamp for sorting
 }
 
@@ -58,8 +59,7 @@ export const getProductIndex = () => getMeiliClient().index<ProductDocument>(PRO
 
 /**
  * Đồng bộ Product từ MySQL Database lên bộ nhớ Meilisearch.
- * Hàm này thường được gọi ngầm qua Background Queue (Redis BullMQ)
- * sau mỗi lần Admin Create/Update sản phẩm trong Dashboard.
+ * Bao gồm tên danh mục, bảng màu sắc (Colors) và các kích cỡ (Sizes).
  */
 export async function syncProductToMeilisearch(productId: number | string) {
   try {
@@ -68,37 +68,50 @@ export async function syncProductToMeilisearch(productId: number | string) {
     // Fetch product with category and brand names
     const products = await executeQuery<any[]>(
       `
-            SELECT 
-                p.id, 
-                p.name, 
-                p.slug, 
-                p.description, 
-                p.short_description, 
-                p.price_cache, 
-                p.msrp_price, 
-                p.is_new_arrival, 
-                p.created_at,
-                c.name as category_name,
-                b.name as brand_name,
-                (SELECT url FROM product_images WHERE product_id = p.id AND is_main = 1 LIMIT 1) as main_image,
-                (SELECT url FROM product_images WHERE product_id = p.id LIMIT 1) as fallback_image
-            FROM products p
-            LEFT JOIN categories c ON p.category_id = c.id
-            LEFT JOIN brands b ON p.brand_id = b.id
-            WHERE p.id = ? AND p.deleted_at IS NULL AND p.is_active = 1
-        `,
+        SELECT 
+            p.id, 
+            p.name, 
+            p.slug, 
+            p.description, 
+            p.short_description, 
+            p.price_cache, 
+            p.msrp_price, 
+            p.is_new_arrival, 
+            p.created_at,
+            c.name as category_name,
+            c.slug as category_slug,
+            b.name as brand_name,
+            (SELECT url FROM product_images WHERE product_id = p.id AND is_main = 1 LIMIT 1) as main_image,
+            (SELECT url FROM product_images WHERE product_id = p.id LIMIT 1) as fallback_image
+        FROM products p
+        LEFT JOIN categories c ON p.category_id = c.id
+        LEFT JOIN brands b ON p.brand_id = b.id
+        WHERE p.id = ? AND p.deleted_at IS NULL AND p.is_active = 1
+      `,
       [productId]
     );
 
     if (products.length === 0) {
-      // If product is inactive or soft-deleted, remove from index
       await deleteProductFromMeilisearch(productId);
       return;
     }
 
     const p = products[0];
-    // Base price is the actual selling price (price_cache)
     const price = Number(p.price_cache);
+
+    // Fetch Colors
+    const colorRows = await executeQuery<any[]>(
+      `SELECT color_name FROM product_colors WHERE product_id = ? ORDER BY position ASC`,
+      [productId]
+    ).catch(() => []);
+    const colors = colorRows.map((c) => c.color_name).filter(Boolean);
+
+    // Fetch Sizes
+    const variantRows = await executeQuery<any[]>(
+      `SELECT size FROM product_variants WHERE product_id = ? AND deleted_at IS NULL`,
+      [productId]
+    ).catch(() => []);
+    const sizes = Array.from(new Set(variantRows.map((v) => v.size).filter(Boolean)));
 
     const document: ProductDocument = {
       id: p.id,
@@ -111,9 +124,12 @@ export async function syncProductToMeilisearch(productId: number | string) {
       current_price: price,
       image_url: p.main_image || p.fallback_image || '',
       category_name: p.category_name || 'Uncategorized',
+      category_slug: p.category_slug || '',
       brand_name: p.brand_name || 'No Brand',
       is_active: true,
       is_new_arrival: !!p.is_new_arrival,
+      colors: colors.length > 0 ? colors : undefined,
+      sizes: sizes.length > 0 ? sizes : undefined,
       created_at: new Date(p.created_at).getTime(),
     };
 

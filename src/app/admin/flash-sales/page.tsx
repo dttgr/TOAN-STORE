@@ -543,72 +543,78 @@ export default function FlashSalesAdminPage() {
                             {status.label}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <HasPermission do="write:flash_sales">
-                              <button
-                                onClick={() => toggleStatus(fs.id, fs.is_active)}
-                                className={`p-2 border rounded-xl transition-all ${
-                                  fs.is_active === 1
-                                    ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
-                                    : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
-                                }`}
-                                title={
-                                  fs.is_active === 1
-                                    ? isEn
-                                      ? 'Disable'
-                                      : 'Vô hiệu hóa'
-                                    : isEn
-                                      ? 'Enable'
-                                      : 'Kích hoạt'
-                                }
-                              >
-                                {fs.is_active === 1 ? (
-                                  <ToggleRight className="w-4 h-4" />
-                                ) : (
-                                  <ToggleLeft className="w-4 h-4" />
-                                )}
-                              </button>
-                            </HasPermission>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex flex-col items-end gap-1.5">
+                            {/* Row 1: Status Toggle, Audit Log, View on Web */}
+                            <div className="flex items-center justify-end gap-1.5">
+                              <HasPermission do="write:flash_sales">
+                                <button
+                                  onClick={() => toggleStatus(fs.id, fs.is_active)}
+                                  className={`p-2 border rounded-xl transition-all shadow-xs ${
+                                    fs.is_active === 1
+                                      ? 'bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100 hover:text-emerald-700'
+                                      : 'bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100 hover:text-amber-700'
+                                  }`}
+                                  title={
+                                    fs.is_active === 1
+                                      ? isEn
+                                        ? 'Disable'
+                                        : 'Vô hiệu hóa'
+                                      : isEn
+                                        ? 'Enable'
+                                        : 'Kích hoạt'
+                                  }
+                                >
+                                  {fs.is_active === 1 ? (
+                                    <ToggleRight className="w-4 h-4" />
+                                  ) : (
+                                    <ToggleLeft className="w-4 h-4" />
+                                  )}
+                                </button>
+                              </HasPermission>
 
-                            <HasPermission do="view:audit_logs">
-                              <button
-                                onClick={() => openLogs(fs.id, fs.name)}
-                                className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all"
-                                title={isEn ? 'Audit Logs' : 'Xem nhật ký'}
-                              >
-                                <History className="w-4 h-4" />
-                              </button>
-                            </HasPermission>
+                              <HasPermission do="view:audit_logs">
+                                <button
+                                  onClick={() => openLogs(fs.id, fs.name)}
+                                  className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all shadow-xs"
+                                  title={isEn ? 'Audit Logs' : 'Xem nhật ký'}
+                                >
+                                  <History className="w-4 h-4" />
+                                </button>
+                              </HasPermission>
 
-                            <Link
-                              href={`/flash-sales`}
-                              target="_blank"
-                              className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all"
-                              title={isEn ? 'View on Web' : 'Xem trên website'}
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Link>
-
-                            <HasPermission do="write:flash_sales">
                               <Link
-                                href={`/admin/flash-sales/${fs.id}`}
-                                className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all"
-                                title={isEn ? 'Edit' : 'Chỉnh sửa'}
+                                href={`/flash-sales`}
+                                target="_blank"
+                                className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all shadow-xs"
+                                title={isEn ? 'View on Web' : 'Xem trên website'}
                               >
-                                <Edit className="w-4 h-4" />
+                                <Eye className="w-4 h-4" />
                               </Link>
-                            </HasPermission>
+                            </div>
 
-                            <HasPermission do="delete:flash_sales">
-                              <button
-                                onClick={() => deleteFlashSale(fs.id)}
-                                className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all"
-                                title={isEn ? 'Delete' : 'Xóa'}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </HasPermission>
+                            {/* Row 2: Edit, Delete */}
+                            <div className="flex items-center justify-end gap-1.5">
+                              <HasPermission do="write:flash_sales">
+                                <Link
+                                  href={`/admin/flash-sales/${fs.id}`}
+                                  className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all shadow-xs"
+                                  title={isEn ? 'Edit' : 'Chỉnh sửa'}
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </Link>
+                              </HasPermission>
+
+                              <HasPermission do="delete:flash_sales">
+                                <button
+                                  onClick={() => deleteFlashSale(fs.id)}
+                                  className="p-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 hover:text-red-700 transition-all shadow-xs"
+                                  title={isEn ? 'Delete' : 'Xóa'}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </HasPermission>
+                            </div>
                           </div>
                         </td>
                       </tr>

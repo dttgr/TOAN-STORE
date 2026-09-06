@@ -78,7 +78,10 @@ export async function DELETE(
       );
     }
 
-    await db.delete(warehousesTable).where(eq(warehousesTable.id, id));
+    await db
+      .update(warehousesTable)
+      .set({ deletedAt: new Date(), isActive: 0 })
+      .where(eq(warehousesTable.id, id));
 
     await logAdminAction(
       admin.userId,

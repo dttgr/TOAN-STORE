@@ -7,7 +7,9 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Ưu đãi sinh nhật - TOAN Store',
     description: 'Nhận quà tặng đặc biệt nhân dịp sinh nhật của bạn từ TOAN Store.',
-    images: ['/images/promo-birthday.jpg'], // Hãy đảm bảo có ảnh này hoặc dùng ảnh mặc định
+    images: [
+      'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=1200&h=630&fit=crop&q=80',
+    ],
   },
 };
 

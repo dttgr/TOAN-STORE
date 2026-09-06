@@ -143,8 +143,11 @@ export async function DELETE(
     await db.transaction(async (tx) => {
       // 1. Delete store hours
       await tx.delete(storeHoursTable).where(eq(storeHoursTable.storeId, id));
-      // 2. Delete store
-      await tx.delete(storesTable).where(eq(storesTable.id, id));
+      // 2. Soft delete store
+      await tx
+        .update(storesTable)
+        .set({ deletedAt: new Date(), isActive: 0 })
+        .where(eq(storesTable.id, id));
     });
 
     await logAdminAction(

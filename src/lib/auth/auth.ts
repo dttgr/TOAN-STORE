@@ -25,18 +25,22 @@ export interface JWTPayload {
 // [M-04 FIX] JWT_SECRET cho Access Token & Admin Token
 export function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
-  if (secret) return secret;
+  if (secret && secret.length >= 32) return secret;
   if (process.env.NODE_ENV === 'production')
-    throw new Error('JWT_SECRET is required in production!');
+    throw new Error('FATAL: JWT_SECRET is missing or too short (min 32 chars) in production!');
+  if (secret) return secret;
   return 'dev_fallback_access_secret_not_for_production';
 }
 
 // [M-04 FIX] Secret RIÊNG cho Refresh Token — tránh một secret bị lộ ảnh hưởng cả hai loại token
 export function getRefreshTokenSecret(): string {
   const secret = process.env.REFRESH_TOKEN_SECRET;
-  if (secret) return secret;
+  if (secret && secret.length >= 32) return secret;
   if (process.env.NODE_ENV === 'production')
-    throw new Error('REFRESH_TOKEN_SECRET is required in production!');
+    throw new Error(
+      'FATAL: REFRESH_TOKEN_SECRET is missing or too short (min 32 chars) in production!'
+    );
+  if (secret) return secret;
   // Dev fallback phải KHÁC với JWT_SECRET
   return 'dev_fallback_refresh_secret_not_for_production_different';
 }
@@ -265,7 +269,10 @@ export async function requirePermission(
   if (!admin) return null;
 
   // Super Admin bypass — luôn có mọi quyền
-  if (admin.role === 'super_admin') return admin;
+  const isSuperAdmin =
+    admin.roleId === 1 || admin.role === 'super_admin' || admin.role === 'Super Admin';
+
+  if (isSuperAdmin) return admin;
 
   const allowed = await hasPermission(admin as AdminJWTPayload, permissionName);
   return allowed ? admin : null;
@@ -281,7 +288,10 @@ export async function hasPermission(
   if (!admin || !admin.roleId) return false;
 
   // Super Admin always has all permissions
-  if (admin.role === 'super_admin') return true;
+  const isSuperAdmin =
+    admin.roleId === 1 || admin.role === 'super_admin' || admin.role === 'Super Admin';
+
+  if (isSuperAdmin) return true;
 
   try {
     const { rolePermissions, permissions: permissionsTable } = await import('../db/schema');

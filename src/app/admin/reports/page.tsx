@@ -246,7 +246,18 @@ export default function ReportsPage() {
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val && endDate && val > endDate) {
+                  toast.error(
+                    isEn
+                      ? 'Start date cannot be after end date'
+                      : 'Ngày bắt đầu không được lớn hơn ngày kết thúc'
+                  );
+                  return;
+                }
+                setStartDate(val);
+              }}
               className="border rounded-md px-3 py-1.5 text-sm"
             />
           </div>
@@ -255,7 +266,18 @@ export default function ReportsPage() {
             <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val && startDate && val < startDate) {
+                  toast.error(
+                    isEn
+                      ? 'End date cannot be before start date'
+                      : 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu'
+                  );
+                  return;
+                }
+                setEndDate(val);
+              }}
               className="border rounded-md px-3 py-1.5 text-sm"
             />
           </div>
@@ -292,7 +314,7 @@ export default function ReportsPage() {
         ) : tab === 'audit' ? (
           <AuditTab data={audit} />
         ) : (
-          <CohortTab />
+          <CohortTab startDate={startDate} endDate={endDate} />
         )}
       </div>
     </AdminLayout>
@@ -826,74 +848,193 @@ function AuditTab({ data }: { data: any }) {
   );
 }
 
-function CohortTab() {
-  const cohorts = [
-    { month: 'Tháng 02/2026', totalUsers: 340, rates: [100, 48.5, 42.1, 36.8, 32.4] },
-    { month: 'Tháng 03/2026', totalUsers: 410, rates: [100, 52.3, 44.0, 39.1, 35.0] },
-    { month: 'Tháng 04/2026', totalUsers: 380, rates: [100, 46.8, 40.2, 35.5, 31.0] },
-    { month: 'Tháng 05/2026', totalUsers: 490, rates: [100, 55.1, 47.6, 41.2, 38.2] },
-    { month: 'Tháng 06/2026', totalUsers: 520, rates: [100, 58.4, 50.1, 44.6, 40.5] },
-    { month: 'Tháng 07/2026', totalUsers: 610, rates: [100, 61.2, 53.8, 48.0, 43.1] },
-  ];
+function CohortTab({ startDate, endDate }: { startDate: string; endDate: string }) {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
+  const [cohorts, setCohorts] = useState<
+    Array<{
+      cohortMonth: string;
+      label: string;
+      totalUsers: number;
+      rates: (number | null)[];
+    }>
+  >([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchCohort = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/reports/cohort?start=${startDate}&end=${endDate}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (data.success) {
+        setCohorts(data.data.cohorts);
+      } else {
+        setError(data.error || 'Lỗi không xác định');
+      }
+    } catch (e) {
+      setError('Không thể kết nối API');
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCohort();
+  }, [startDate, endDate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const getCellStyle = (rate: number | null) => {
+    if (rate === null) return 'bg-zinc-100 text-zinc-400';
+    if (rate >= 50) return 'bg-emerald-500 text-white';
+    if (rate >= 40) return 'bg-emerald-300 text-emerald-950';
+    if (rate >= 30) return 'bg-amber-200 text-amber-950';
+    if (rate >= 20) return 'bg-orange-200 text-orange-950';
+    return 'bg-rose-100 text-rose-800';
+  };
+
+  const offsetLabels = isEn
+    ? ['Month 0', 'Month 1', 'Month 2', 'Month 3', 'Month 4', 'Month 5']
+    : ['Tháng 0', 'Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5'];
 
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-6">
-        <div className="flex items-center justify-between mb-4">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
           <div>
             <h3 className="text-xl font-bold text-zinc-900">
-              Phân Tích Retention Rate (Cohort Analysis)
+              {isEn ? 'Cohort Retention Analysis' : 'Phân Tích Retention Rate (Cohort Analysis)'}
             </h3>
-            <p className="text-xs text-zinc-500 mt-1">
-              Tỷ lệ % khách hàng mới quay lại mua hàng tiếp tục theo từng tháng kể từ lần mua đầu
-              tiên.
+            <p className="text-xs text-zinc-500 mt-1 max-w-xl">
+              {isEn
+                ? '% of new customers in each registration cohort who made a purchase in subsequent months.'
+                : 'Tỷ lệ % khách hàng mới (theo tháng đăng ký) quay lại mua hàng trong các tháng tiếp theo.'}
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="w-3 h-3 rounded bg-emerald-500 inline-block"></span> 50%+
-            <span className="w-3 h-3 rounded bg-emerald-300 inline-block"></span> 40-50%
-            <span className="w-3 h-3 rounded bg-amber-200 inline-block"></span> 30-40%
+
+          {/* Refresh button */}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              onClick={() => fetchCohort()}
+              disabled={loading}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-bold rounded-lg transition-colors disabled:opacity-50"
+              title={isEn ? 'Refresh' : 'Làm mới'}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>{isEn ? 'Refresh' : 'Làm mới'}</span>
+            </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-center border-collapse">
-            <thead>
-              <tr className="bg-zinc-50 border-b border-zinc-100 text-xs font-bold text-zinc-600">
-                <th className="p-3 text-left">Nhóm Khách Hàng</th>
-                <th className="p-3">Khách Mới</th>
-                <th className="p-3">Tháng 1</th>
-                <th className="p-3">Tháng 2</th>
-                <th className="p-3">Tháng 3</th>
-                <th className="p-3">Tháng 4</th>
-                <th className="p-3">Tháng 5</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100 font-medium">
-              {cohorts.map((c) => (
-                <tr key={c.month}>
-                  <td className="p-3 text-left font-bold text-zinc-900">{c.month}</td>
-                  <td className="p-3 font-semibold text-zinc-700">{c.totalUsers}</td>
-                  {c.rates.map((rate, i) => {
-                    const bgColor =
-                      rate >= 50
-                        ? 'bg-emerald-500 text-white'
-                        : rate >= 40
-                          ? 'bg-emerald-300 text-emerald-950'
-                          : 'bg-amber-200 text-amber-950';
-                    return (
-                      <td key={i} className="p-2">
-                        <div className={`py-1.5 px-3 rounded-lg text-xs font-extrabold ${bgColor}`}>
-                          {rate}%
+        {/* Legend */}
+        <div className="flex flex-wrap items-center gap-3 mb-4 text-[11px] font-semibold">
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded bg-emerald-500 inline-block" />
+            ≥50%
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded bg-emerald-300 inline-block" />
+            40–50%
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded bg-amber-200 inline-block" />
+            30–40%
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded bg-orange-200 inline-block" />
+            20–30%
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded bg-rose-100 inline-block" />
+            &lt;20%
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-3 rounded bg-zinc-100 inline-block" />
+            {isEn ? 'N/A (future)' : 'Chưa tới'}
+          </span>
+        </div>
+
+        {/* Error */}
+        {error && (
+          <div className="flex items-center gap-2 p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm mb-4">
+            <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+            {error}
+          </div>
+        )}
+
+        {/* Table */}
+        {loading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-10 bg-zinc-100 animate-pulse rounded-lg" />
+            ))}
+          </div>
+        ) : cohorts.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-zinc-400">
+            <Users className="w-12 h-12 mb-3 opacity-30" />
+            <p className="text-sm font-medium">
+              {isEn ? 'No cohort data available' : 'Chưa có dữ liệu cohort'}
+            </p>
+            <p className="text-xs mt-1">
+              {isEn
+                ? 'Users need to register and place orders first.'
+                : 'Cần có user đăng ký và đặt hàng trước.'}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-center border-collapse">
+              <thead>
+                <tr className="bg-zinc-50 border-b border-zinc-100 text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
+                  <th className="p-3 text-left">
+                    {isEn ? 'Cohort (Registration Month)' : 'Cohort (Tháng đăng ký)'}
+                  </th>
+                  <th className="p-3">{isEn ? 'New Users' : 'Khách mới'}</th>
+                  {offsetLabels.map((l, i) => (
+                    <th key={i} className="p-3 min-w-[80px]">
+                      {l}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100 font-medium">
+                {cohorts.map((c) => (
+                  <tr key={c.cohortMonth} className="hover:bg-zinc-50/60 transition-colors">
+                    <td className="p-3 text-left font-bold text-zinc-900 whitespace-nowrap">
+                      {c.label}
+                    </td>
+                    <td className="p-3 font-semibold text-zinc-700">
+                      {c.totalUsers.toLocaleString()}
+                    </td>
+                    {c.rates.map((rate, i) => (
+                      <td key={i} className="p-1.5">
+                        <div
+                          className={`py-1.5 px-2 rounded-lg text-xs font-extrabold ${getCellStyle(rate)}`}
+                        >
+                          {rate === null ? '–' : `${rate}%`}
                         </div>
                       </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Footer note */}
+        {!loading && cohorts.length > 0 && (
+          <p className="text-[11px] text-zinc-400 mt-4">
+            {isEn
+              ? '* Month 0 = registration month (always 100%). Subsequent months show % of users who placed at least 1 paid order.'
+              : '* Tháng 0 = tháng đăng ký (luôn 100%). Các tháng sau là % user có ít nhất 1 đơn hàng đã thanh toán.'}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -1,14 +1,26 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { flashSales as flashSalesTable } from '@/lib/db/schema';
-import { eq, isNull, desc } from 'drizzle-orm';
+import { eq, isNull, desc, and, lt, gt } from 'drizzle-orm';
 import { invalidateCache } from '@/lib/redis/cache';
 import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { parseVietnamDateTime } from '@/lib/utils/date-utils';
+import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
+
+const createFlashSaleSchema = z.object({
+  name: z.string().min(1).max(255),
+  description: z.string().max(1000).optional().nullable(),
+  start_time: z.string().optional(),
+  startTime: z.string().optional(),
+  end_time: z.string().optional(),
+  endTime: z.string().optional(),
+  is_active: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+});
 
 /**
  * API Quản lý chương trình Flash Sale (Admin).
@@ -49,15 +61,26 @@ export async function POST(request: NextRequest) {
       return ResponseWrapper.forbidden('Bạn không có quyền tạo flash sale');
     }
 
-    const body = await request.json();
-    const { name, description, start_time, startTime, end_time, endTime, is_active, isActive } =
-      body;
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return ResponseWrapper.error('Dữ liệu request không hợp lệ', 400);
+    }
 
-    const finalStart = start_time || startTime;
-    const finalEnd = end_time || endTime;
-    const finalIsActive = is_active !== undefined ? is_active : isActive;
+    const parsed = createFlashSaleSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      const errors = parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; ');
+      return ResponseWrapper.error(`Dữ liệu không hợp lệ: ${errors}`, 400);
+    }
 
-    if (!name || !finalStart || !finalEnd) {
+    const body = parsed.data;
+    const { name, description } = body;
+    const finalStart = body.start_time || body.startTime;
+    const finalEnd = body.end_time || body.endTime;
+    const finalIsActive = body.is_active !== undefined ? body.is_active : body.isActive;
+
+    if (!finalStart || !finalEnd) {
       return ResponseWrapper.error('Thiếu các trường bắt buộc (name, startTime, endTime)', 400);
     }
 
@@ -66,6 +89,27 @@ export async function POST(request: NextRequest) {
 
     if (startDate >= endDate) {
       return ResponseWrapper.error('Thời gian kết thúc phải sau thời gian bắt đầu', 400);
+    }
+
+    // Guard: Kiểm tra không có flash sale nào khác đang trùng thời gian
+    const [overlap] = await db
+      .select({ id: flashSalesTable.id, name: flashSalesTable.name })
+      .from(flashSalesTable)
+      .where(
+        and(
+          isNull(flashSalesTable.deletedAt),
+          eq(flashSalesTable.isActive, 1),
+          lt(flashSalesTable.startTime, endDate),
+          gt(flashSalesTable.endTime, startDate)
+        )
+      )
+      .limit(1);
+
+    if (overlap) {
+      return ResponseWrapper.error(
+        `Thời gian Flash Sale bị trùng với chương trình đang chạy: "${overlap.name}" (ID: ${overlap.id}). Vui lòng điều chỉnh thời gian.`,
+        409
+      );
     }
 
     const [result] = await db.insert(flashSalesTable).values({

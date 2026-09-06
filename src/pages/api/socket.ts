@@ -145,10 +145,15 @@ const ioHandler = (_req: NextApiRequest, res: NextApiResponseWithSocket) => {
         password: process.env.REDIS_PASSWORD || undefined,
       });
 
-      redisSubscriber.subscribe('live-notifications', 'stock-updates', (err) => {
-        if (err) console.error('[SOCKET_REDIS] Failed to subscribe:', err.message);
-        else console.log('[SOCKET_REDIS] Subscribed to live channels.');
-      });
+      redisSubscriber.subscribe(
+        'live-notifications',
+        'stock-updates',
+        'support-messages',
+        (err) => {
+          if (err) console.error('[SOCKET_REDIS] Failed to subscribe:', err.message);
+          else console.log('[SOCKET_REDIS] Subscribed to live channels.');
+        }
+      );
 
       redisSubscriber.on('message', (channel, message) => {
         try {
@@ -162,6 +167,14 @@ const ioHandler = (_req: NextApiRequest, res: NextApiResponseWithSocket) => {
             }
           } else if (channel === 'stock-updates') {
             io.emit('stock-update', data);
+          } else if (channel === 'support-messages') {
+            if (data.chatId) {
+              if (data.type === 'chat-status-updated') {
+                io.to(`chat:${data.chatId}`).emit('chat-status-updated', data);
+                io.to(`chat:${data.chatId}`).emit('chat-updated', data);
+              }
+              io.to(`chat:${data.chatId}`).emit('new-message', data);
+            }
           }
         } catch (e) {
           console.error('[SOCKET_REDIS] Parse error:', e);

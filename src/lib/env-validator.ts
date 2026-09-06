@@ -51,10 +51,18 @@ const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().optional().default('http://localhost:3000'),
 
   // CRON — [H-01] Secret phai du manh
-  CRON_SECRET: z.string().optional().default('ts-cron-9f3a7b2e1d4c6h8k0m5n7p9q1r3s5t7u'),
+  CRON_SECRET: z
+    .string()
+    .optional()
+    .default(
+      process.env.NODE_ENV === 'production' ? '' : 'ts-cron-9f3a7b2e1d4c6h8k0m5n7p9q1r3s5t7u'
+    ),
 
   // WEBHOOK — Bat buoc de chong gia mao thanh toan (tùy chọn)
-  SEPAY_WEBHOOK_SECRET: z.string().optional().default('sepay_default_webhook_secret_123456'),
+  SEPAY_WEBHOOK_SECRET: z
+    .string()
+    .optional()
+    .default(process.env.NODE_ENV === 'production' ? '' : 'sepay_default_webhook_secret_123456'),
 });
 
 /**

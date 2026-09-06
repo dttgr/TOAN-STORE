@@ -12,9 +12,11 @@ import crypto from 'crypto';
 import { sendEmail, wrapEmailHtml } from '@/lib/mail/mail';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
+import { NextResponse } from 'next/server';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { IpBlocklistRepository } from '@/lib/db/repositories/ip-blocklist';
 import { getClientIp } from '@/lib/security/ip-utils';
+import { RedisRateLimiter } from '@/lib/redis/rateLimit';
 
 /**
  * API Đăng nhập dành riêng cho quản trị viên (Admin).
@@ -48,6 +50,25 @@ async function loginHandler(req: Request) {
     const password = typeof body.password === 'string' ? body.password : '';
     if (!email || !password) {
       return ResponseWrapper.error('Email và mật khẩu là bắt buộc', 400);
+    }
+
+    // Rate Limit per IP + Email
+    const rateCheck = await RedisRateLimiter.checkLoginLimit(ip, email);
+    if (!rateCheck.success) {
+      const secondsLeft = Math.max(1, Math.ceil((rateCheck.reset - Date.now()) / 1000));
+      return new NextResponse(
+        JSON.stringify({
+          success: false,
+          message: `Thao tác quá nhiều lần. Vui lòng thử lại sau ${secondsLeft} giây.`,
+        }),
+        {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            ...RedisRateLimiter.getHeaders(rateCheck),
+          },
+        }
+      );
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -63,6 +63,14 @@ export default function InventoryPage() {
   const [forecastData, setForecastData] = useState<any[]>([]);
   const [loadingForecast, setLoadingForecast] = useState(false);
 
+  // Transfer Modal State
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [transferItem, setTransferItem] = useState<InventoryItem | null>(null);
+  const [targetWarehouseId, setTargetWarehouseId] = useState<string>('');
+  const [transferQuantity, setTransferQuantity] = useState<number>(1);
+  const [transferNotes, setTransferNotes] = useState<string>('');
+  const [transferring, setTransferring] = useState<boolean>(false);
+
   const [logModal, setLogModal] = useState<{
     isOpen: boolean;
     inventoryId: number | null;
@@ -92,6 +100,7 @@ export default function InventoryPage() {
 
   useEffect(() => {
     fetchInventory();
+    fetchWarehouses();
   }, [page, search]);
 
   useEffect(() => {
@@ -101,18 +110,76 @@ export default function InventoryPage() {
     }
   }, [showAddModal]);
 
-  const fetchWarehouses = async () => {
+  const fetchWarehouses = async (): Promise<any[]> => {
     try {
       const response = await fetch(`/api/admin/warehouses?t=${Date.now()}`, { cache: 'no-store' });
       const data = await response.json();
-      if (data.success) {
+      if (data.success && Array.isArray(data.data)) {
         setWarehouses(data.data);
         if (data.data.length > 0 && !newInventory.warehouse_id) {
           setNewInventory((prev) => ({ ...prev, warehouse_id: data.data[0].id.toString() }));
         }
+        return data.data;
       }
     } catch (error) {
       console.error('Error fetching warehouses:', error);
+    }
+    return [];
+  };
+
+  const handleOpenTransfer = async (item: InventoryItem) => {
+    setTransferItem(item);
+    setTransferQuantity(1);
+    setTransferNotes('');
+
+    let list = warehouses;
+    if (list.length === 0) {
+      list = await fetchWarehouses();
+    }
+
+    const otherWh = list.find((w) => Number(w.id) !== Number(item.warehouse_id));
+    setTargetWarehouseId(otherWh ? String(otherWh.id) : list.length > 0 ? String(list[0].id) : '');
+    setShowTransferModal(true);
+  };
+
+  const handleConfirmTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!transferItem || !targetWarehouseId) {
+      toast.error('Vui lòng chọn kho đích để chuyển');
+      return;
+    }
+
+    if (transferQuantity <= 0 || transferQuantity > transferItem.quantity) {
+      toast.error('Số lượng chuyển phải lớn hơn 0 và không vượt quá tồn kho hiện tại');
+      return;
+    }
+
+    try {
+      setTransferring(true);
+      const res = await fetch('/api/admin/inventory/transfers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fromWarehouseId: transferItem.warehouse_id,
+          toWarehouseId: Number(targetWarehouseId),
+          productVariantId: transferItem.variant_id,
+          quantity: transferQuantity,
+          notes: transferNotes,
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success('Đã tạo lệnh điều chuyển kho thành công!');
+        setShowTransferModal(false);
+        fetchInventory();
+      } else {
+        toast.error(data.error || data.message || 'Lỗi khi tạo điều chuyển kho');
+      }
+    } catch {
+      toast.error('Lỗi kết nối khi gửi yêu cầu điều chuyển kho');
+    } finally {
+      setTransferring(false);
     }
   };
 
@@ -598,8 +665,9 @@ export default function InventoryPage() {
                               </button>
 
                               <button
+                                onClick={() => handleOpenTransfer(item)}
                                 className="p-2 bg-purple-50 text-purple-600 border border-purple-100 rounded-lg hover:bg-purple-100 hover:text-purple-700 transition-colors"
-                                title={t.transferTooltip}
+                                title="Chuyển kho"
                               >
                                 <Truck className="w-4 h-4" />
                               </button>
@@ -624,8 +692,13 @@ export default function InventoryPage() {
                               </button>
 
                               <button
+                                onClick={() => {
+                                  setEditingId(item.id);
+                                  setEditQuantity(item.quantity + 10);
+                                  setEditReason('restock');
+                                }}
                                 className="p-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
-                                title={t.restockTooltip}
+                                title="Nhập thêm hàng"
                               >
                                 <Package className="w-4 h-4" />
                               </button>
@@ -932,6 +1005,138 @@ export default function InventoryPage() {
                 {t.aiClose}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Modal Chuyển Kho (Transfer Stock Modal) */}
+      {showTransferModal && transferItem && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-zinc-100">
+            <div className="p-6 border-b border-zinc-100 flex justify-between items-center bg-zinc-50">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-purple-100 text-purple-600 rounded-xl">
+                  <Truck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-zinc-900 text-lg">Chuyển kho hàng hóa</h3>
+                  <p className="text-xs text-zinc-500 font-medium">
+                    Tạo lệnh điều chuyển hàng giữa các kho
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowTransferModal(false)}
+                className="p-2 text-zinc-400 hover:text-zinc-600 rounded-full hover:bg-zinc-200/50 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmTransfer} className="p-6 space-y-4">
+              <div className="p-4 bg-zinc-50 rounded-2xl border border-zinc-200/80 space-y-2">
+                <div className="text-xs text-zinc-500 font-bold uppercase tracking-wider">
+                  Sản phẩm điều chuyển
+                </div>
+                <div className="font-bold text-zinc-900 text-base">{transferItem.product_name}</div>
+                <div className="flex items-center gap-4 text-xs font-medium text-zinc-600">
+                  <span>
+                    SKU:{' '}
+                    <strong className="font-mono text-zinc-900">{transferItem.product_sku}</strong>
+                  </span>
+                  {transferItem.variant_size && (
+                    <span>
+                      Size: <strong>{transferItem.variant_size}</strong>
+                    </span>
+                  )}
+                  {transferItem.variant_color && (
+                    <span>
+                      Màu: <strong>{transferItem.variant_color}</strong>
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-purple-700 bg-purple-50 px-3 py-1.5 rounded-lg border border-purple-100 font-medium">
+                  Kho hiện tại: <strong>{transferItem.warehouse_name}</strong> (Khả dụng:{' '}
+                  <strong>{transferItem.quantity}</strong>)
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">
+                  Kho đích nhận hàng <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={targetWarehouseId}
+                  onChange={(e) => setTargetWarehouseId(e.target.value)}
+                  required
+                  className="w-full px-4 py-3 border border-zinc-200 rounded-xl font-medium text-sm focus:ring-2 focus:ring-black outline-none"
+                >
+                  <option value="">-- Chọn kho nhận hàng --</option>
+                  {warehouses
+                    .filter((w) => Number(w.id) !== Number(transferItem.warehouse_id))
+                    .map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name} ({w.code || w.location || 'Kho hàng'})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">
+                  Số lượng chuyển <span className="text-red-500">*</span> (Tối đa:{' '}
+                  {transferItem.quantity})
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={transferItem.quantity}
+                  value={transferQuantity}
+                  onChange={(e) => setTransferQuantity(Number(e.target.value))}
+                  required
+                  className="w-full px-4 py-3 border border-zinc-200 rounded-xl font-medium text-sm focus:ring-2 focus:ring-black outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">
+                  Ghi chú điều chuyển
+                </label>
+                <textarea
+                  rows={2}
+                  value={transferNotes}
+                  onChange={(e) => setTransferNotes(e.target.value)}
+                  placeholder="Ví dụ: Chuyển bổ sung tồn kho chi nhánh mới..."
+                  className="w-full px-4 py-3 border border-zinc-200 rounded-xl font-medium text-sm focus:ring-2 focus:ring-black outline-none resize-none"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="submit"
+                  disabled={transferring}
+                  className="flex-1 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {transferring ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      Đang xử lý...
+                    </>
+                  ) : (
+                    <>
+                      <Truck className="w-4 h-4" />
+                      Xác nhận điều chuyển
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowTransferModal(false)}
+                  className="px-6 py-3 border border-zinc-200 text-zinc-700 rounded-xl hover:bg-zinc-100 font-bold transition-all"
+                >
+                  Hủy
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

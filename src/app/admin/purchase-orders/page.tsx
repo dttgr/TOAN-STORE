@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import AdminLayout from '@/components/admin/AdminLayout';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import {
@@ -13,9 +14,11 @@ import {
   FileText,
   X,
   RefreshCw,
+  Eye,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { formatDate } from '@/lib/utils/date-utils';
 
 interface PurchaseOrder {
   id: number;
@@ -243,7 +246,7 @@ export default function PurchaseOrdersPage() {
                           {item.poNumber}
                         </span>
                         <span className="text-[11px] text-zinc-400">
-                          {new Date(item.createdAt).toLocaleDateString('vi-VN')}
+                          {formatDate(item.createdAt)}
                         </span>
                       </td>
                       <td className="p-4 font-bold text-zinc-800">
@@ -253,40 +256,145 @@ export default function PurchaseOrdersPage() {
                         {formatCurrency(Number(item.totalAmount))}
                       </td>
                       <td className="p-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                            item.status === 'received'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : item.status === 'shipping'
-                                ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                                : item.status === 'cancelled'
-                                  ? 'bg-rose-50 text-rose-700'
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-                          }`}
-                        >
-                          {item.status === 'received' ? (
-                            <>
-                              <PackageCheck className="w-3.5 h-3.5" /> {t.statusReceived}
-                            </>
-                          ) : item.status === 'shipping' ? (
-                            <>
-                              <Clock className="w-3.5 h-3.5" /> {t.statusShipping}
-                            </>
-                          ) : item.status === 'cancelled' ? (
-                            t.statusCancelled
-                          ) : (
-                            t.statusDraftSent
-                          )}
-                        </span>
+                        {item.status === 'cancelled' ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                            <X className="w-3.5 h-3.5" /> {t.statusCancelled}
+                          </span>
+                        ) : (
+                          <div className="space-y-2 min-w-[280px]">
+                            {/* Visual Timeline Stepper Matching Customer Orders Style */}
+                            <div className="relative flex items-center justify-between px-1">
+                              {/* Background Connecting Line */}
+                              <div className="absolute left-2 right-2 top-1/2 -translate-y-1/2 h-0.5 bg-zinc-200 -z-0" />
+                              {/* Progress Active Line */}
+                              <div
+                                className="absolute left-2 top-1/2 -translate-y-1/2 h-0.5 bg-zinc-900 transition-all duration-500 -z-0"
+                                style={{
+                                  width:
+                                    item.status === 'received'
+                                      ? 'calc(100% - 16px)'
+                                      : item.status === 'shipping'
+                                        ? '66%'
+                                        : item.status === 'sent'
+                                          ? '33%'
+                                          : '0%',
+                                }}
+                              />
+
+                              {/* Step 1: Draft / Nháp */}
+                              <div className="relative z-10 flex flex-col items-center">
+                                <div className="w-5 h-5 rounded-full bg-zinc-900 text-white flex items-center justify-center text-[10px] font-bold ring-2 ring-white">
+                                  ✓
+                                </div>
+                                <span className="text-[10px] font-bold text-zinc-900 mt-1">
+                                  Nháp
+                                </span>
+                              </div>
+
+                              {/* Step 2: Sent / Đã gửi */}
+                              <div className="relative z-10 flex flex-col items-center">
+                                <div
+                                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white transition-colors ${
+                                    ['sent', 'shipping', 'received'].includes(item.status)
+                                      ? 'bg-zinc-900 text-white'
+                                      : 'bg-zinc-100 text-zinc-400 border border-zinc-300'
+                                  }`}
+                                >
+                                  {['sent', 'shipping', 'received'].includes(item.status)
+                                    ? '✓'
+                                    : '2'}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-bold mt-1 ${
+                                    ['sent', 'shipping', 'received'].includes(item.status)
+                                      ? 'text-zinc-900'
+                                      : 'text-zinc-400'
+                                  }`}
+                                >
+                                  Đã gửi
+                                </span>
+                              </div>
+
+                              {/* Step 3: Shipping / Vận chuyển */}
+                              <div className="relative z-10 flex flex-col items-center">
+                                <div
+                                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white transition-colors ${
+                                    ['shipping', 'received'].includes(item.status)
+                                      ? 'bg-zinc-900 text-white'
+                                      : 'bg-zinc-100 text-zinc-400 border border-zinc-300'
+                                  }`}
+                                >
+                                  {['shipping', 'received'].includes(item.status) ? '✓' : '3'}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-bold mt-1 ${
+                                    ['shipping', 'received'].includes(item.status)
+                                      ? 'text-zinc-900'
+                                      : 'text-zinc-400'
+                                  }`}
+                                >
+                                  Vận chuyển
+                                </span>
+                              </div>
+
+                              {/* Step 4: Received / Nhập kho */}
+                              <div className="relative z-10 flex flex-col items-center">
+                                <div
+                                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ring-2 ring-white transition-colors ${
+                                    item.status === 'received'
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-zinc-100 text-zinc-400 border border-zinc-300'
+                                  }`}
+                                >
+                                  {item.status === 'received' ? '✓' : '4'}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-bold mt-1 ${
+                                    item.status === 'received'
+                                      ? 'text-emerald-600'
+                                      : 'text-zinc-400'
+                                  }`}
+                                >
+                                  Nhập kho
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </td>
                       <td className="p-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          {item.status !== 'received' && item.status !== 'cancelled' && (
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Link
+                            href={`/admin/purchase-orders/${item.id}`}
+                            className="p-1.5 bg-zinc-100 text-zinc-700 hover:bg-zinc-200 border border-zinc-200 rounded-lg transition-all font-bold"
+                            title="Xem chi tiết đơn nhập hàng"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Link>
+                          {item.status === 'draft' && (
+                            <button
+                              onClick={() => handleUpdateStatus(item.id, 'sent')}
+                              className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold transition-all"
+                            >
+                              Gửi NCC &rarr;
+                            </button>
+                          )}
+                          {item.status === 'sent' && (
+                            <button
+                              onClick={() => handleUpdateStatus(item.id, 'shipping')}
+                              className="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg text-xs font-bold transition-all"
+                            >
+                              Vận chuyển &rarr;
+                            </button>
+                          )}
+                          {(item.status === 'shipping' ||
+                            item.status === 'sent' ||
+                            item.status === 'draft') && (
                             <button
                               onClick={() => handleUpdateStatus(item.id, 'received')}
-                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1 transition-all"
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm flex items-center gap-1 transition-all"
                             >
-                              <CheckCircle className="w-3.5 h-3.5" /> {t.btnReceive}
+                              <PackageCheck className="w-3.5 h-3.5" /> {t.btnReceive}
                             </button>
                           )}
                           <button
@@ -294,7 +402,7 @@ export default function PurchaseOrdersPage() {
                               setAuditTarget({ id: item.id, name: item.poNumber });
                               setAuditOpen(true);
                             }}
-                            className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 transition-all"
+                            className="p-1.5 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-lg hover:bg-indigo-100 transition-all"
                             title={t.historyTooltip}
                           >
                             <History className="w-4 h-4" />

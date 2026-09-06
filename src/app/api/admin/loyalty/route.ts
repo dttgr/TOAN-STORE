@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { pointTransactions, users } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { eq, desc, sql, or, and, like } from 'drizzle-orm';
 
@@ -28,7 +28,7 @@ async function ensureTableExist() {
 
 export async function GET(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission(['read:customers', 'read:settings', 'manage:loyalty']);
     if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
 
     await ensureTableExist();
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission(['write:customers', 'write:settings', 'manage:loyalty']);
     if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
 
     await ensureTableExist();
@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
+    const auth = await requirePermission(['write:customers', 'write:settings', 'manage:loyalty']);
     if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
 
     const { searchParams } = new URL(req.url);

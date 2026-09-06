@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
-import { HasPermission } from '@/contexts/AdminAuthContext';
+import { HasPermission, useAdminAuth } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import {
   History,
@@ -14,6 +14,12 @@ import {
   Edit,
   Trash2,
   RefreshCw,
+  Search,
+  Filter,
+  Loader2,
+  UserCheck,
+  Shield,
+  X,
 } from 'lucide-react';
 import TableSkeleton from '@/components/admin/TableSkeleton';
 import { toast } from 'react-hot-toast';
@@ -29,6 +35,8 @@ interface AdminUser {
   roleName: string;
   twoFactorEnabled: number;
   twoFactorType: string;
+  isOnline?: boolean;
+  lastLogin?: string | null;
 }
 
 interface Role {
@@ -40,6 +48,7 @@ interface Role {
 export default function AdminsPage() {
   const { t: globalT } = useLanguage();
   const t = globalT.admin.staff;
+  const { admin: currentAdmin } = useAdminAuth();
 
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
@@ -47,6 +56,97 @@ export default function AdminsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingAdmin, setEditingAdmin] = useState<AdminUser | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const [twoFaModal, setTwoFaModal] = useState<{
+    open: boolean;
+    adminId: number | null;
+    isSelf: boolean;
+    secret: string;
+    qrCode: string;
+    otp: string;
+    loading: boolean;
+  }>({
+    open: false,
+    adminId: null,
+    isSelf: false,
+    secret: '',
+    qrCode: '',
+    otp: '',
+    loading: false,
+  });
+
+  const handleToggle2FA = async (targetAdmin: AdminUser) => {
+    const isSelf = currentAdmin?.id === targetAdmin.id;
+
+    if (targetAdmin.twoFactorEnabled) {
+      if (isSelf) {
+        if (confirm('Bạn có chắc chắn muốn TẮT xác thực 2 lớp (2FA) cho tài khoản của mình?')) {
+          try {
+            await updateAdmin(targetAdmin.id, {
+              two_factor_enabled: 0,
+              two_factor_secret: null,
+              two_factor_type: null,
+            });
+          } catch {
+            toast.error('Lỗi khi tắt 2FA');
+          }
+        }
+      } else {
+        if (
+          confirm(
+            `Bạn có chắc muốn RESET / TẮT 2FA cho nhân viên "${targetAdmin.fullName}"? Thao tác này giúp khôi phục quyền truy cập nếu nhân viên bị mất điện thoại.`
+          )
+        ) {
+          updateAdmin(targetAdmin.id, {
+            two_factor_enabled: 0,
+            two_factor_secret: null,
+            two_factor_type: null,
+          });
+        }
+      }
+    } else {
+      if (isSelf) {
+        try {
+          toast.loading('Đang khởi tạo mã QR 2FA...', { id: '2fa-init' });
+          const res = await fetch('/api/admin/auth/2fa/setup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'generate' }),
+          });
+          const data = await res.json();
+          toast.dismiss('2fa-init');
+          if (res.ok && data.data) {
+            setTwoFaModal({
+              open: true,
+              adminId: targetAdmin.id,
+              isSelf: true,
+              secret: data.data.secret,
+              qrCode: data.data.qrCode,
+              otp: '',
+              loading: false,
+            });
+          } else {
+            toast.error(data.error || 'Không thể khởi tạo mã QR 2FA');
+          }
+        } catch {
+          toast.dismiss('2fa-init');
+          toast.error('Lỗi kết nối khi tạo 2FA');
+        }
+      } else {
+        if (
+          confirm(
+            `Kích hoạt 2FA qua Email cho nhân viên "${targetAdmin.fullName}"? Mã xác thực 6 số sẽ được gửi trực tiếp đến Email ${targetAdmin.email} khi đăng nhập.`
+          )
+        ) {
+          updateAdmin(targetAdmin.id, { two_factor_enabled: 1, two_factor_type: 'email' });
+        }
+      }
+    }
+  };
   const [newAdmin, setNewAdmin] = useState({
     username: '',
     email: '',
@@ -103,6 +203,7 @@ export default function AdminsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaving(true);
     try {
       const url = editingAdmin ? `/api/admin/staff/${editingAdmin.id}` : '/api/admin/staff';
       const method = editingAdmin ? 'PUT' : 'POST';
@@ -124,6 +225,8 @@ export default function AdminsPage() {
     } catch (error) {
       console.error('Error saving admin:', error);
       toast.error(t.toastConnFail);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -136,14 +239,32 @@ export default function AdminsPage() {
       });
 
       if (response.ok) {
+        toast.success(t.toastUpdateSuccess || 'Đã cập nhật nhân viên');
         fetchData();
       } else {
-        alert(t.toastUpdateFail);
+        toast.error(t.toastUpdateFail);
       }
     } catch (error) {
       console.error('Error updating admin:', error);
+      toast.error(t.toastUpdateFail);
     }
   };
+
+  const filteredAdmins = admins.filter((admin) => {
+    const matchesSearch =
+      !search ||
+      admin.fullName.toLowerCase().includes(search.toLowerCase()) ||
+      admin.username.toLowerCase().includes(search.toLowerCase()) ||
+      admin.email.toLowerCase().includes(search.toLowerCase());
+
+    const matchesRole = roleFilter === 'all' || String(admin.roleId) === roleFilter;
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'active' && admin.isActive === 1) ||
+      (statusFilter === 'suspended' && admin.isActive === 0);
+
+    return matchesSearch && matchesRole && matchesStatus;
+  });
 
   return (
     <AdminLayout>
@@ -162,6 +283,9 @@ export default function AdminsPage() {
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
               Làm mới
             </button>
+            <div className="text-sm font-bold bg-zinc-100 text-zinc-900 px-4 py-2 rounded-xl border border-zinc-200">
+              Tổng số: <span className="text-black ml-1">{admins.length}</span>
+            </div>
             <HasPermission do="write:staff">
               <button
                 onClick={() => setShowAddModal(true)}
@@ -171,6 +295,46 @@ export default function AdminsPage() {
                 {t.btnAddNew}
               </button>
             </HasPermission>
+          </div>
+        </div>
+
+        {/* Search & Filter Bar */}
+        <div className="bg-white p-4 rounded-2xl shadow-sm border border-zinc-100 flex flex-col md:flex-row gap-4 items-center justify-between">
+          <div className="relative flex-1 w-full">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm kiếm nhân viên theo tên, username, email..."
+              className="w-full pl-10 pr-4 py-2.5 bg-zinc-50 border border-zinc-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-black transition-all"
+            />
+          </div>
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-zinc-400" />
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-black"
+              >
+                <option value="all">Tất cả vai trò</option>
+                {roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-black"
+            >
+              <option value="all">Tất cả trạng thái</option>
+              <option value="active">{t.statusActive}</option>
+              <option value="suspended">{t.statusSuspended}</option>
+            </select>
           </div>
         </div>
 
@@ -194,6 +358,9 @@ export default function AdminsPage() {
                     {t.col2fa}
                   </th>
                   <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
+                    Hoạt động
+                  </th>
+                  <th className="px-6 py-4 text-left text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
                     {t.colStatus}
                   </th>
                   <th className="px-6 py-4 text-right text-[11px] font-bold text-zinc-500 uppercase tracking-widest">
@@ -202,7 +369,7 @@ export default function AdminsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
-                {admins.map((admin) => (
+                {filteredAdmins.map((admin) => (
                   <tr key={admin.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-zinc-900">{admin.fullName}</div>
@@ -238,21 +405,42 @@ export default function AdminsPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <button
-                        onClick={() =>
-                          updateAdmin(admin.id, { two_factor_enabled: !admin.twoFactorEnabled })
-                        }
-                        className={`px-3 py-1 text-[10px] font-bold uppercase rounded border ${
+                        onClick={() => handleToggle2FA(admin)}
+                        className={`px-3 py-1 text-[10px] font-bold uppercase rounded-lg border transition-all ${
                           admin.twoFactorEnabled
-                            ? 'bg-zinc-50 text-zinc-700 border-zinc-200'
-                            : 'bg-gray-50 text-zinc-500 border-zinc-200'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-zinc-50 text-zinc-500 border-zinc-200 hover:bg-zinc-100'
                         }`}
+                        title={
+                          admin.twoFactorEnabled
+                            ? 'Click để Tắt / Reset 2FA'
+                            : 'Click để Bật / Thiết lập 2FA'
+                        }
                       >
                         {admin.twoFactorEnabled
                           ? admin.twoFactorType === 'totp'
-                            ? 'APP'
-                            : 'OTP'
-                          : 'OFF'}
+                            ? 'APP (TOTP)'
+                            : 'EMAIL OTP'
+                          : 'OFF (TẮT)'}
                       </button>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {admin.isOnline ? (
+                        <div className="flex items-center gap-2">
+                          <span className="relative flex h-2.5 w-2.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                          </span>
+                          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shadow-xs">
+                            Trực tuyến
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
+                          <span className="h-2 w-2 rounded-full bg-zinc-300"></span>
+                          <span>Ngoại tuyến</span>
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <HasPermission do="write:staff">
@@ -366,8 +554,15 @@ export default function AdminsPage() {
                               onClick={async () => {
                                 if (!confirm(t.toastConfirmDelete)) return;
                                 try {
-                                  await fetch(`/api/admin/staff/${admin.id}`, { method: 'DELETE' });
-                                  fetchData();
+                                  const res = await fetch(`/api/admin/staff/${admin.id}`, {
+                                    method: 'DELETE',
+                                  });
+                                  if (res.ok) {
+                                    toast.success('Đã xóa nhân viên');
+                                    fetchData();
+                                  } else {
+                                    toast.error(t.toastDeleteFail);
+                                  }
                                 } catch (error) {
                                   console.error('Error deleting admin:', error);
                                   toast.error(t.toastDeleteFail);
@@ -480,12 +675,134 @@ export default function AdminsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200"
+                  disabled={saving}
+                  className="flex-1 px-6 py-3 bg-black text-white rounded-xl hover:bg-zinc-800 transition-all font-bold shadow-lg shadow-zinc-200 disabled:opacity-50 flex items-center justify-center gap-2"
                 >
+                  {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                   {editingAdmin ? t.btnSubmitSave : t.btnSubmitCreate}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 2FA Setup Modal for Current Admin / Self */}
+      {twoFaModal.open && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-zinc-100 animate-in fade-in zoom-in duration-200">
+            <div className="flex items-center justify-between pb-4 border-b border-zinc-100">
+              <div className="flex items-center gap-2 text-zinc-900 font-bold text-lg">
+                <Shield className="w-5 h-5 text-emerald-600" />
+                Thiết lập Bảo mật 2FA (Google Authenticator)
+              </div>
+              <button
+                onClick={() => setTwoFaModal({ ...twoFaModal, open: false })}
+                className="p-2 hover:bg-zinc-100 rounded-xl text-zinc-400 hover:text-zinc-600 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {twoFaModal.qrCode ? (
+              <div className="py-4 space-y-4">
+                <p className="text-xs text-zinc-600 text-center leading-relaxed">
+                  Dùng ứng dụng <strong className="text-zinc-900">Google Authenticator</strong> hoặc{' '}
+                  <strong className="text-zinc-900">Microsoft Authenticator</strong> trên điện thoại
+                  để quét mã QR dưới đây:
+                </p>
+
+                <div className="flex justify-center p-3 bg-zinc-50 rounded-2xl border border-zinc-200">
+                  <img
+                    src={twoFaModal.qrCode}
+                    alt="2FA QR Code"
+                    className="w-48 h-48 rounded-xl shadow-xs"
+                  />
+                </div>
+
+                <div className="bg-zinc-100 p-3 rounded-xl">
+                  <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-1">
+                    Mã Secret Key (Sao chép nếu không quét được QR):
+                  </div>
+                  <div className="font-mono text-sm font-bold text-zinc-800 break-all select-all flex items-center justify-between">
+                    <span>{twoFaModal.secret}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(twoFaModal.secret);
+                        toast.success('Đã sao chép Secret Key!');
+                      }}
+                      className="text-xs text-emerald-600 hover:text-emerald-700 font-bold underline ml-2 shrink-0"
+                    >
+                      Sao chép
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    Nhập mã 6 chữ số hiển thị trên app Authenticator để xác nhận:
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={twoFaModal.otp}
+                    onChange={(e) =>
+                      setTwoFaModal({ ...twoFaModal, otp: e.target.value.replace(/\D/g, '') })
+                    }
+                    placeholder="VD: 123456"
+                    className="w-full text-center tracking-[0.5em] font-mono text-xl font-bold px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:ring-2 focus:ring-black outline-none"
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setTwoFaModal({ ...twoFaModal, open: false })}
+                    className="flex-1 px-4 py-3 border border-zinc-200 rounded-xl font-bold text-zinc-600 hover:bg-zinc-50"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    disabled={twoFaModal.otp.length !== 6 || twoFaModal.loading}
+                    onClick={async () => {
+                      setTwoFaModal((prev) => ({ ...prev, loading: true }));
+                      try {
+                        const res = await fetch('/api/admin/auth/2fa/setup', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            action: 'enable',
+                            secret: twoFaModal.secret,
+                            otp: twoFaModal.otp,
+                          }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                          toast.success('Kích hoạt 2FA thành công!');
+                          setTwoFaModal({ ...twoFaModal, open: false });
+                          fetchData();
+                        } else {
+                          toast.error(data.error || 'Mã xác thực không chính xác!');
+                        }
+                      } catch {
+                        toast.error('Lỗi khi kích hoạt 2FA');
+                      } finally {
+                        setTwoFaModal((prev) => ({ ...prev, loading: false }));
+                      }
+                    }}
+                    className="flex-1 px-4 py-3 bg-black text-white rounded-xl font-bold hover:bg-zinc-800 disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {twoFaModal.loading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      'Xác nhận & Bật'
+                    )}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

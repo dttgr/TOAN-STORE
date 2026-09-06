@@ -29,6 +29,7 @@ import {
   Clock,
   CheckCircle,
   UserCheck,
+  User,
 } from 'lucide-react';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -302,6 +303,219 @@ function DocFormModal({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Chat History Detail Modal
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface ChatMessageItem {
+  id: number;
+  role: 'user' | 'assistant' | 'admin';
+  content: string;
+  isRead: number;
+  createdAt: string;
+}
+
+function ChatHistoryModal({
+  sessionId,
+  isEn,
+  onClose,
+  onAction,
+}: {
+  sessionId: string;
+  isEn: boolean;
+  onClose: () => void;
+  onAction?: (sessionId: string, action: 'takeover' | 'close') => void;
+}) {
+  const [session, setSession] = useState<ChatSession | null>(null);
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchChatDetail = async () => {
+      try {
+        setLoading(true);
+        const res = await fetch(`/api/admin/ai/chat-sessions?session_id=${sessionId}`, {
+          cache: 'no-store',
+        });
+        const data = await res.json();
+        if (data.success) {
+          setSession(data.data.session);
+          setMessages(data.data.messages || []);
+        } else {
+          toast.error(
+            data.message || (isEn ? 'Failed to load conversation' : 'Lỗi tải cuộc hội thoại')
+          );
+        }
+      } catch {
+        toast.error(isEn ? 'Error loading chat history' : 'Lỗi khi tải lịch sử chat');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchChatDetail();
+  }, [sessionId, isEn]);
+
+  const displayName =
+    session?.userName || session?.guestName || (isEn ? 'Guest' : 'Khách vãng lai');
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-zinc-100">
+        {/* Header */}
+        <div className="flex items-center justify-between p-5 border-b border-zinc-100 bg-zinc-50/80">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-black text-white rounded-2xl">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-zinc-900 text-base">{displayName}</h3>
+                {session?.status && (
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${SESSION_STATUS_CONFIG[session.status]?.color}`}
+                  >
+                    {isEn
+                      ? SESSION_STATUS_CONFIG[session.status]?.labelEn
+                      : SESSION_STATUS_CONFIG[session.status]?.label}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-zinc-500 font-mono mt-0.5">
+                Session: {sessionId} {session?.userEmail ? `• ${session.userEmail}` : ''}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 rounded-xl hover:bg-zinc-200/60 transition-colors"
+          >
+            <X className="w-5 h-5 text-zinc-500" />
+          </button>
+        </div>
+
+        {/* Messages Stream */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-zinc-50/40">
+          {loading ? (
+            <div className="py-16 text-center">
+              <RefreshCw className="w-8 h-8 animate-spin text-zinc-400 mx-auto mb-2" />
+              <p className="text-xs text-zinc-500">
+                {isEn ? 'Loading chat history...' : 'Đang tải lịch sử tin nhắn...'}
+              </p>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="py-16 text-center text-zinc-400">
+              <MessageCircle className="w-10 h-10 mx-auto mb-2 text-zinc-300" />
+              <p className="text-sm font-medium">
+                {isEn ? 'No messages recorded yet.' : 'Chưa có tin nhắn nào trong phiên này.'}
+              </p>
+            </div>
+          ) : (
+            messages.map((msg) => {
+              const isUser = msg.role === 'user';
+              const isAdmin = msg.role === 'admin';
+
+              return (
+                <div
+                  key={msg.id}
+                  className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}
+                >
+                  {!isUser && (
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                        isAdmin ? 'bg-blue-600 text-white' : 'bg-zinc-900 text-white'
+                      }`}
+                    >
+                      {isAdmin ? <UserCheck className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+                    </div>
+                  )}
+                  <div
+                    className={`max-w-[78%] rounded-2xl p-4 text-sm ${
+                      isUser
+                        ? 'bg-zinc-950 text-white rounded-br-xs'
+                        : isAdmin
+                          ? 'bg-blue-50 border border-blue-200 text-zinc-900 rounded-bl-xs'
+                          : 'bg-white border border-zinc-200 text-zinc-800 rounded-bl-xs shadow-xs'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-4 mb-1">
+                      <span
+                        className={`text-[11px] font-bold ${
+                          isUser ? 'text-zinc-400' : isAdmin ? 'text-blue-700' : 'text-zinc-600'
+                        }`}
+                      >
+                        {isUser
+                          ? isEn
+                            ? 'Customer'
+                            : 'Khách hàng'
+                          : isAdmin
+                            ? isEn
+                              ? 'Support Staff'
+                              : 'Nhân viên CSKH'
+                            : isEn
+                              ? 'AI Assistant'
+                              : 'Trợ lý ảo AI'}
+                      </span>
+                      <span className="text-[10px] text-zinc-400">
+                        {formatDateTime(msg.createdAt)}
+                      </span>
+                    </div>
+                    <p className="whitespace-pre-wrap leading-relaxed break-words">{msg.content}</p>
+                  </div>
+                  {isUser && (
+                    <div className="w-8 h-8 rounded-full bg-zinc-200 text-zinc-700 flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4" />
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Footer actions */}
+        <div className="p-4 border-t border-zinc-100 bg-white flex items-center justify-between gap-3">
+          <div className="text-xs text-zinc-500">
+            {isEn ? `Total ${messages.length} messages` : `Tổng cộng ${messages.length} tin nhắn`}
+          </div>
+          <div className="flex items-center gap-2">
+            {session?.status === 'active' && onAction && (
+              <button
+                onClick={() => {
+                  onAction(sessionId, 'takeover');
+                  onClose();
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors"
+              >
+                <PhoneCall className="w-3.5 h-3.5" />
+                {isEn ? 'Takeover Chat' : 'Tiếp quản phiên chat'}
+              </button>
+            )}
+            {session?.status !== 'closed' && onAction && (
+              <button
+                onClick={() => {
+                  onAction(sessionId, 'close');
+                  onClose();
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-bold rounded-xl transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+                {isEn ? 'Close Session' : 'Đóng phiên'}
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold rounded-xl transition-colors"
+            >
+              {isEn ? 'Done' : 'Đóng'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Knowledge Base Tab
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -532,6 +746,7 @@ function ConversationMonitorTab({ isEn }: { isEn: boolean }) {
   const [totalPages, setTotalPages] = useState(1);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
 
   const fetchSessions = useCallback(async () => {
     setRefreshing(true);
@@ -740,8 +955,17 @@ function ConversationMonitorTab({ isEn }: { isEn: boolean }) {
                         {session.lastMessageAt ? formatDateTime(session.lastMessageAt) : '—'}
                       </td>
                       <td className="px-4 py-3">
-                        <HasPermission do="write:ai_knowledge">
-                          <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => setSelectedSessionId(session.sessionId)}
+                            className="flex items-center gap-1 px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold rounded-lg transition-colors"
+                            title={isEn ? 'View Chat History' : 'Xem lịch sử tin nhắn'}
+                          >
+                            <Eye className="w-3.5 h-3.5 text-zinc-600" />
+                            <span>{isEn ? 'View' : 'Xem'}</span>
+                          </button>
+
+                          <HasPermission do="write:ai_knowledge">
                             {session.status === 'active' && (
                               <button
                                 onClick={() => handleAction(session.sessionId, 'takeover')}
@@ -756,14 +980,14 @@ function ConversationMonitorTab({ isEn }: { isEn: boolean }) {
                               <button
                                 onClick={() => handleAction(session.sessionId, 'close')}
                                 disabled={actionLoading === session.sessionId}
-                                className="flex items-center gap-1 px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-600 text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
+                                className="flex items-center gap-1 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold rounded-lg transition-colors disabled:opacity-60"
                               >
                                 <X className="w-3 h-3" />
                                 {isEn ? 'Close' : 'Đóng'}
                               </button>
                             )}
-                          </div>
-                        </HasPermission>
+                          </HasPermission>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -773,6 +997,16 @@ function ConversationMonitorTab({ isEn }: { isEn: boolean }) {
           </div>
         )}
       </div>
+
+      {/* Chat History Detail Modal */}
+      {selectedSessionId && (
+        <ChatHistoryModal
+          sessionId={selectedSessionId}
+          isEn={isEn}
+          onClose={() => setSelectedSessionId(null)}
+          onAction={handleAction}
+        />
+      )}
     </div>
   );
 }

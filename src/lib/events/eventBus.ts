@@ -90,13 +90,86 @@ class EventBus {
   }
 
   private getEventMessage(type: EventType, payload: any): string {
+    const lang = (payload as any)?.language || (payload as any)?.lang || 'vi';
+
+    if (lang === 'en') {
+      const statusMapEn: Record<string, string> = {
+        pending: 'Pending',
+        pending_payment_confirmation: 'Pending Payment Confirmation',
+        payment_received: 'Payment Received',
+        confirmed: 'Confirmed',
+        processing: 'Processing',
+        shipped: 'Shipped',
+        delivered: 'Delivered',
+        cancelled: 'Cancelled',
+        refunded: 'Refunded',
+      };
+      const tierMapEn: Record<string, string> = {
+        bronze: 'Bronze',
+        silver: 'Silver',
+        gold: 'Gold',
+        platinum: 'Platinum',
+        diamond: 'Diamond',
+      };
+
+      switch (type) {
+        case 'order.created':
+          return `New order #${payload.orderNumber} has been placed successfully.`;
+        case 'order.updated': {
+          const rawStatus = String(payload.newStatus || '').toLowerCase();
+          const st = statusMapEn[rawStatus] || payload.newStatus;
+          return `Order #${payload.orderNumber} status has changed to ${st}.`;
+        }
+        case 'order.cancelled':
+          return `Order #${payload.orderNumber} has been cancelled.`;
+        case 'order.paid':
+          return `Order #${payload.orderNumber} has been paid successfully.`;
+        case 'tier.upgraded': {
+          const rawTier = String(payload.newTier || '').toLowerCase();
+          const tr = tierMapEn[rawTier] || payload.newTier;
+          return `Congratulations! You have reached ${tr} tier.`;
+        }
+        default:
+          return 'New system notification.';
+      }
+    }
+
+    const statusMapVi: Record<string, string> = {
+      pending: 'chờ xử lý',
+      pending_payment_confirmation: 'chờ xác nhận thanh toán',
+      payment_received: 'đã nhận thanh toán',
+      confirmed: 'đã xác nhận',
+      processing: 'đang xử lý và đóng gói',
+      shipped: 'đang giao hàng',
+      delivered: 'đã giao thành công',
+      cancelled: 'đã hủy',
+      refunded: 'đã hoàn tiền',
+    };
+    const tierMapVi: Record<string, string> = {
+      bronze: 'Đồng',
+      silver: 'Bạc',
+      gold: 'Vàng',
+      platinum: 'Bạch Kim',
+      diamond: 'Kim Cương',
+    };
+
     switch (type) {
       case 'order.created':
-        return `Đơn hàng mới #${payload.orderNumber} đã được tạo.`;
-      case 'order.updated':
-        return `Đơn hàng #${payload.orderNumber} đã chuyển sang trạng thái ${payload.newStatus}.`;
-      case 'tier.upgraded':
-        return `Chúc mừng! Bạn đã thăng hạng lên ${payload.newTier}.`;
+        return `Đơn hàng mới #${payload.orderNumber} đã được tạo thành công.`;
+      case 'order.updated': {
+        const rawStatus = String(payload.newStatus || '').toLowerCase();
+        const st = statusMapVi[rawStatus] || payload.newStatus;
+        return `Đơn hàng #${payload.orderNumber} đã chuyển sang trạng thái ${st}.`;
+      }
+      case 'order.cancelled':
+        return `Đơn hàng #${payload.orderNumber} đã bị hủy.`;
+      case 'order.paid':
+        return `Đơn hàng #${payload.orderNumber} đã được thanh toán thành công.`;
+      case 'tier.upgraded': {
+        const rawTier = String(payload.newTier || '').toLowerCase();
+        const tr = tierMapVi[rawTier] || payload.newTier;
+        return `Chúc mừng! Bạn đã thăng hạng thành viên lên hạng ${tr}.`;
+      }
       default:
         return 'Có thông báo mới từ hệ thống.';
     }

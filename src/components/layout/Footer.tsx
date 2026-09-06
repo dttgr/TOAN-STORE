@@ -166,10 +166,6 @@ const Footer = () => {
     ],
   };
 
-  if (!isMounted) {
-    return <footer className="bg-[#111] min-h-[400px]" />;
-  }
-
   return (
     <footer className="bg-[#111] text-white pt-10">
       <div className="toan-container">
@@ -197,7 +193,7 @@ const Footer = () => {
                     {t.footer.join_member}
                   </Link>
                   <Link href="/about" className="text-white font-helvetica-medium text-sm">
-                    {t.footer.about_toan}
+                    {t.footer.about_us}
                   </Link>
                   <Link href="/help/contact" className="text-white font-helvetica-medium text-sm">
                     {t.footer.feedback}

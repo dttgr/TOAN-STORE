@@ -1,48 +1,20 @@
-const sentryDsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+import * as Sentry from '@sentry/nextjs';
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    if (sentryDsn) {
-      const Sentry = await import('@sentry/nextjs');
-      Sentry.init({
-        dsn: sentryDsn,
-        tracesSampleRate: 1.0,
-        debug: false,
+    await import('../sentry.server.config');
+
+    // Tự động đồng bộ Webhook Telegram khi server khởi động lại (chạy nền non-blocking)
+    import('@/lib/telegram/webhook-manager')
+      .then((m) => m.syncWebhookWithTelegram())
+      .catch((err) => {
+        console.warn('[Instrumentation] Telegram webhook sync warning:', err?.message);
       });
-      console.log('[SERVICE_INITIALIZATION] Sentry initialized for Node.js runtime');
-    }
-
-    // [M-07 FIX] Khoi dong BullMQ workers tu dong khi server start
-    // Next.js instrumentation.ts chay 1 lan duy nhat khi server khoi tao
-    // Dam bao email queue duoc xu ly ngay ca khi khong co process rieng
-    const shouldStartWorkers =
-      process.env.ENABLE_WORKERS === 'true' ||
-      (process.env.NODE_ENV === 'production' && process.env.DISABLE_WORKERS !== 'true');
-
-    if (shouldStartWorkers) {
-      try {
-        await import('@/lib/queues/worker');
-        console.log('[SERVICE_INITIALIZATION] BullMQ workers started successfully');
-      } catch (error) {
-        console.error('[SERVICE_INITIALIZATION] Failed to start BullMQ workers:', error);
-        // Khong throw de tranh server crash neu Redis chua san sang
-      }
-    }
   }
 
-  if (process.env.NEXT_RUNTIME === 'edge' && sentryDsn) {
-    const Sentry = await import('@sentry/nextjs');
-    Sentry.init({
-      dsn: sentryDsn,
-      tracesSampleRate: 1.0,
-      debug: false,
-    });
-    console.log('[SERVICE_INITIALIZATION] Sentry initialized for Edge runtime');
+  if (process.env.NEXT_RUNTIME === 'edge') {
+    await import('../sentry.edge.config');
   }
 }
 
-export const onRequestError = async (...args: any[]) => {
-  if (!sentryDsn) return;
-  const Sentry = await import('@sentry/nextjs');
-  return (Sentry.captureRequestError as (...requestArgs: any[]) => unknown)(...args);
-};
+export const onRequestError = Sentry.captureRequestError;

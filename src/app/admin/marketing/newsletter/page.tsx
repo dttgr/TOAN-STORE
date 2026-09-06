@@ -18,7 +18,10 @@ import {
   Monitor,
   Zap,
   Sparkles,
+  History,
+  Trash2,
 } from 'lucide-react';
+import { formatDate } from '@/lib/utils/date-utils';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -79,6 +82,22 @@ export default function NewsletterMarketingPage() {
       toast.error('Lỗi khi tải dữ liệu');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDeleteCampaign = async (id: number) => {
+    if (!confirm('Bạn có chắc chắn muốn xóa chiến dịch này khỏi lịch sử không?')) return;
+    try {
+      const res = await fetch(`/api/admin/newsletter?id=${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.success) {
+        toast.success('Đã xóa chiến dịch');
+        setCampaigns((prev) => prev.filter((c) => c.id !== id));
+      } else {
+        toast.error(data.message || 'Lỗi khi xóa chiến dịch');
+      }
+    } catch (err) {
+      toast.error('Lỗi kết nối server');
     }
   };
 
@@ -366,10 +385,18 @@ export default function NewsletterMarketingPage() {
                             You are receiving this because you subscribed via our site.
                           </div>
                           <div className="flex justify-center gap-4 text-[10px] font-bold text-gray-400">
-                            <a href="#" className="underline">
+                            <a
+                              href="/unsubscribe"
+                              target="_blank"
+                              className="underline hover:text-zinc-600"
+                            >
                               Unsubscribe
                             </a>
-                            <a href="#" className="underline">
+                            <a
+                              href="/privacy-policy"
+                              target="_blank"
+                              className="underline hover:text-zinc-600"
+                            >
                               Privacy Policy
                             </a>
                           </div>
@@ -433,15 +460,24 @@ export default function NewsletterMarketingPage() {
                       campaigns.map((item) => (
                         <div
                           key={item.id}
-                          className="p-4 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition-all group"
+                          className="p-4 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition-all group relative"
                         >
                           <div className="flex justify-between items-start mb-2">
-                            <span className="text-xs font-bold truncate pr-4" title={item.title}>
+                            <span className="text-xs font-bold truncate pr-2" title={item.title}>
                               {item.title}
                             </span>
-                            <span className="text-[10px] text-zinc-500 font-mono">
-                              {new Date(item.sentAt).toLocaleDateString('vi-VN')}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-zinc-500 font-mono">
+                                {formatDate(item.sentAt)}
+                              </span>
+                              <button
+                                onClick={() => handleDeleteCampaign(item.id)}
+                                className="text-zinc-500 hover:text-rose-400 p-1 rounded-lg transition-colors"
+                                title="Xóa chiến dịch khỏi lịch sử"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
                           </div>
                           <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 font-black tracking-widest uppercase">
                             <Users size={10} /> {item.recipientCount} users

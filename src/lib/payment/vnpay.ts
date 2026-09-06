@@ -44,7 +44,8 @@ export const buildPaymentUrl = (
   vnp_Params['vnp_TmnCode'] = config.tmnCode;
   vnp_Params['vnp_Locale'] = 'vn';
   vnp_Params['vnp_CurrCode'] = 'VND';
-  vnp_Params['vnp_TxnRef'] = orderId.toString();
+  // Append timestamp to prevent duplicate TxnRef on payment retry
+  vnp_Params['vnp_TxnRef'] = `${orderId}_${Date.now()}`;
   vnp_Params['vnp_OrderInfo'] = orderInfo;
   vnp_Params['vnp_OrderType'] = 'other';
   vnp_Params['vnp_Amount'] = amount * 100; // VNPay uses input * 100
@@ -98,9 +99,12 @@ export const verifyReturnUrl = (query: any) => {
     received.length === expected.length && crypto.timingSafeEqual(received, expected);
 
   if (signatureValid) {
+    // vnp_TxnRef is formatted as "orderId_timestamp" — extract just the orderId part
+    const rawTxnRef: string = query['vnp_TxnRef'] || '';
+    const orderId = rawTxnRef.includes('_') ? rawTxnRef.split('_')[0] : rawTxnRef;
     return {
       isSuccess: query['vnp_ResponseCode'] === '00',
-      orderId: query['vnp_TxnRef'],
+      orderId,
       amount: parseInt(query['vnp_Amount']) / 100,
       transactionNo: query['vnp_TransactionNo'],
       responseCode: query['vnp_ResponseCode'],

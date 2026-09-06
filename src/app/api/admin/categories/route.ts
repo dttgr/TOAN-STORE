@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { z } from 'zod';
 import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { db } from '@/lib/db/drizzle';
@@ -7,6 +8,15 @@ import { eq, sql, asc } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
 import { invalidateCache } from '@/lib/redis/cache';
+
+const CategoryCreateSchema = z.object({
+  name: z.string().min(1, 'Tên danh mục không được để trống').max(255),
+  slug: z.string().min(1, 'Slug không được để trống').max(255),
+  description: z.string().max(1000).optional().default(''),
+  image_url: z.string().max(2000).optional().nullable(),
+  imageUrl: z.string().max(2000).optional().nullable(),
+  position: z.coerce.number().int().min(0).default(0),
+});
 
 export const dynamic = 'force-dynamic';
 
@@ -57,7 +67,13 @@ export async function POST(request: NextRequest) {
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền tạo danh mục');
 
     const body = await request.json();
-    const { name, slug, description, image_url, imageUrl, position } = body;
+    const parsed = CategoryCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return ResponseWrapper.badRequest(
+        parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ')
+      );
+    }
+    const { name, slug, description, image_url, imageUrl, position } = parsed.data;
 
     const [result] = await db.insert(categoriesSchema).values({
       name,

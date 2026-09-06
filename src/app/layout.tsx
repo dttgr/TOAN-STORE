@@ -25,6 +25,7 @@ import AccessibilityWidget from '@/components/ui/AccessibilityWidget';
 import ComparisonBar from '@/components/ui/ComparisonBar';
 import PushNotificationBanner from '@/components/ui/PushNotificationBanner';
 import AppInstallBanner from '@/components/ui/AppInstallBanner';
+import RouteProgressBar from '@/components/ui/RouteProgressBar';
 
 /**
  * Định nghĩa Global Metadata cho SEO (Search Engine Optimization)
@@ -64,6 +65,14 @@ export const metadata: Metadata = {
     'thời trang thể thao',
     'TOAN Store vietnam',
   ],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'TOAN Store',
+  },
+  other: {
+    'mobile-web-app-capable': 'yes',
+  },
 };
 
 /**
@@ -81,16 +90,49 @@ export default async function RootLayout({
 
   return (
     // suppressHydrationWarning giúp bỏ qua lỗi chênh lệch giao diện SSR và CSR ban đầu
-    <html lang="vi" suppressHydrationWarning>
+    <html lang={defaultLanguage === 'en' ? 'en' : 'vi'} suppressHydrationWarning>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
         <meta httpEquiv="x-ua-compatible" content="ie=edge" />
         <meta name="theme-color" content="#000000" />
+        <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="TOAN Store" />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@graph': [
+                {
+                  '@type': 'Organization',
+                  '@id': `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/#organization`,
+                  name: 'TOAN Store',
+                  url: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+                  logo: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/icons/icon-512x512.png`,
+                  sameAs: ['https://facebook.com', 'https://instagram.com'],
+                },
+                {
+                  '@type': 'WebSite',
+                  '@id': `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/#website`,
+                  url: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+                  name: 'TOAN Store',
+                  publisher: {
+                    '@id': `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/#organization`,
+                  },
+                  potentialAction: {
+                    '@type': 'SearchAction',
+                    target: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/search?q={search_term_string}`,
+                    'query-input': 'required name=search_term_string',
+                  },
+                },
+              ],
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -152,16 +194,16 @@ export default async function RootLayout({
       <body className="overflow-x-hidden" suppressHydrationWarning>
         {/* Lớp bọc bảo mật và quản lý thông tin User */}
         <AuthProvider>
-          {/* Lớp bọc quản lý Modal toàn cục */}
-          <ModalProvider>
-            {/* Lớp bọc quản lý Fetching/Caching data của React Query */}
-            <QueryProvider>
-              {/* Lớp bọc quản lý trạng thái Giỏ Hàng (Cart) */}
-              <CartProvider>
-                {/* Lớp bọc quản lý Yêu thích (Wishlist) */}
-                <WishlistProvider>
-                  {/* Lớp bọc Đa Ngôn Ngữ (VI/EN) */}
-                  <LanguageProvider defaultLanguage={defaultLanguage}>
+          {/* Lớp bọc Đa Ngôn Ngữ (VI/EN) */}
+          <LanguageProvider defaultLanguage={defaultLanguage}>
+            {/* Lớp bọc quản lý Modal toàn cục */}
+            <ModalProvider>
+              {/* Lớp bọc quản lý Fetching/Caching data của React Query */}
+              <QueryProvider>
+                {/* Lớp bọc quản lý trạng thái Giỏ Hàng (Cart) */}
+                <CartProvider>
+                  {/* Lớp bọc quản lý Yêu thích (Wishlist) */}
+                  <WishlistProvider>
                     {/* Lớp bọc tính năng So sánh sản phẩm (Tối đa 4 sản phẩm) */}
                     <ComparisonProvider>
                       {/* Shell Component chứa Header và Footer chung */}
@@ -171,7 +213,9 @@ export default async function RootLayout({
                       </RootLayoutWrapper>
 
                       {/* Các công cụ / UI gắn fixed (Toàn cục) */}
-                      <ChatWidget />
+                      <Suspense fallback={null}>
+                        <ChatWidget />
+                      </Suspense>
 
                       {/* Lazy-load logic đo lường Analytics (Meta Pixel / Google) */}
                       <Suspense fallback={null}>
@@ -184,6 +228,7 @@ export default async function RootLayout({
                       <AccessibilityWidget />
                       <PushNotificationBanner />
                       <AppInstallBanner />
+                      <RouteProgressBar />
 
                       {/* Thanh nổi chức năng So sánh hiển thị ở cuối màn hình */}
                       <ComparisonBar />
@@ -191,11 +236,11 @@ export default async function RootLayout({
                       {/* Toaster cho các thông báo popup */}
                       <Toaster position="top-right" reverseOrder={false} />
                     </ComparisonProvider>
-                  </LanguageProvider>
-                </WishlistProvider>
-              </CartProvider>
-            </QueryProvider>
-          </ModalProvider>
+                  </WishlistProvider>
+                </CartProvider>
+              </QueryProvider>
+            </ModalProvider>
+          </LanguageProvider>
         </AuthProvider>
       </body>
     </html>

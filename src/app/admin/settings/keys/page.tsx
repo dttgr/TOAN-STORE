@@ -16,6 +16,13 @@ import {
   Check,
   RotateCcw,
   AlertTriangle,
+  CreditCard,
+  Bot,
+  Image as ImageIcon,
+  Search,
+  Share2,
+  Sliders,
+  Filter,
 } from 'lucide-react';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 
@@ -38,44 +45,154 @@ interface ExternalKey {
   createdAt: string;
 }
 
-const KEY_DESCRIPTIONS: Record<string, { vi: string; en: string }> = {
+const KEY_DESCRIPTIONS: Record<string, { vi: string; en: string; category: string }> = {
+  // AI
   GEMINI_API_KEY: {
+    category: 'ai',
     vi: 'Khóa API Google Gemini. Hỗ trợ cấu hình nhiều API Key, phân cách bằng dấu phẩy (,) để tự động xoay vòng phòng tránh lỗi giới hạn quota 429.',
     en: 'Google Gemini API Key. Supports configuring multiple API keys, separated by commas (,) for automatic key rotation to prevent 429 rate limit errors.',
   },
+
+  // Payments & Banking (VietQR / SePay)
+  SEPAY_API_TOKEN: {
+    category: 'payment',
+    vi: 'API Token SePay dùng để gọi API tra cứu lịch sử và tự động đối soát giao dịch ngân hàng.',
+    en: 'SePay API Token used for automated bank transaction verification and reconciliation.',
+  },
+  SEPAY_WEBHOOK_SECRET: {
+    category: 'payment',
+    vi: 'Mã bảo mật chữ ký webhook từ cổng SePay (dùng để xác thực giao dịch chuyển khoản gửi về).',
+    en: 'Webhook signature security key from SePay gateway (verifies incoming bank transfer notifications).',
+  },
+  NEXT_PUBLIC_BANK_ID: {
+    category: 'payment',
+    vi: 'Mã định danh ngân hàng nhận thanh toán VietQR (ví dụ: MB, VCB, ACB, TPB, VPB, TCB, CTG, STB, VIB...).',
+    en: 'Bank ID for VietQR payments (e.g. MB, VCB, ACB, TPB, VPB, TCB...).',
+  },
+  NEXT_PUBLIC_BANK_ACCOUNT_NUMBER: {
+    category: 'payment',
+    vi: 'Số tài khoản ngân hàng nhận tiền thanh toán đơn hàng.',
+    en: 'Bank account number for receiving order payments.',
+  },
+  NEXT_PUBLIC_BANK_ACCOUNT_NAME: {
+    category: 'payment',
+    vi: 'Tên chủ tài khoản ngân hàng thụ hưởng (In hoa không dấu, ví dụ: TOAN STORE).',
+    en: 'Bank account holder name (uppercase without accents, e.g. TOAN STORE).',
+  },
+
+  // VNPAY
+  VNP_TMN_CODE: {
+    category: 'payment',
+    vi: 'Mã Website (Terminal ID / TMN Code) do VNPAY cấp khi đăng ký tích hợp cổng thanh toán.',
+    en: 'Terminal ID / TMN Code provided by VNPAY for website merchant integration.',
+  },
+  VNP_HASH_SECRET: {
+    category: 'payment',
+    vi: 'Chuỗi khóa bí mật (Secret Key) do VNPAY cấp để tạo chữ ký checksum bảo mật SHA512.',
+    en: 'Secret Key provided by VNPAY for creating secure SHA512 checksum signatures.',
+  },
+  VNP_URL: {
+    category: 'payment',
+    vi: 'URL cổng thanh toán VNPAY (Sandbox hoặc Production).',
+    en: 'VNPAY payment gateway URL (Sandbox or Production).',
+  },
+  VNP_RETURN_URL: {
+    category: 'payment',
+    vi: 'URL nhận kết quả phản hồi của khách hàng sau khi hoàn tất giao dịch VNPAY.',
+    en: 'Return URL for customer redirection after completing VNPAY payment.',
+  },
+
+  // MOMO
+  MOMO_PARTNER_CODE: {
+    category: 'payment',
+    vi: 'Mã đối tác (Partner Code) do MoMo cấp cho doanh nghiệp.',
+    en: 'Partner Code provided by MoMo for merchant integration.',
+  },
+  MOMO_ACCESS_KEY: {
+    category: 'payment',
+    vi: 'Khóa truy cập API (Access Key) của cổng thanh toán MoMo.',
+    en: 'API Access Key for MoMo payment gateway.',
+  },
+  MOMO_SECRET_KEY: {
+    category: 'payment',
+    vi: 'Khóa bí mật (Secret Key) của cổng thanh toán MoMo dùng để ký số HMAC-SHA256.',
+    en: 'Secret Key for MoMo payment gateway used for HMAC-SHA256 signature generation.',
+  },
+  MOMO_ENDPOINT: {
+    category: 'payment',
+    vi: 'URL API Gateway tạo giao dịch thanh toán MoMo.',
+    en: 'API Gateway endpoint for creating MoMo payment transactions.',
+  },
+  MOMO_REDIRECT_URL: {
+    category: 'payment',
+    vi: 'URL điều hướng khách hàng sau khi hoàn tất giao dịch trên ví MoMo.',
+    en: 'Redirect URL for customer after completing payment on MoMo app.',
+  },
+  MOMO_IPN_URL: {
+    category: 'payment',
+    vi: 'URL máy chủ nhận thông báo kết quả tức thì (Instant Payment Notification) từ MoMo.',
+    en: 'Instant Payment Notification (IPN) webhook URL from MoMo.',
+  },
+
+  // Search Engine
+  MEILISEARCH_MASTER_KEY: {
+    category: 'search',
+    vi: 'Master Key quản trị và lập chỉ mục bộ máy tìm kiếm toàn văn MeiliSearch.',
+    en: 'Master Key for administering and indexing the MeiliSearch full-text search engine.',
+  },
+  MEILISEARCH_HOST: {
+    category: 'search',
+    vi: 'Địa chỉ URL máy chủ tìm kiếm MeiliSearch (ví dụ: http://meilisearch:7700).',
+    en: 'MeiliSearch server URL endpoint (e.g. http://meilisearch:7700).',
+  },
+
+  // Media
   CLOUDINARY_CLOUD_NAME: {
+    category: 'media',
     vi: 'Cloud Name của tài khoản Cloudinary dùng để lưu trữ ảnh sản phẩm.',
     en: 'Cloud Name of the Cloudinary account used for storing product images.',
   },
   CLOUDINARY_API_KEY: {
+    category: 'media',
     vi: 'API Key kết nối Cloudinary.',
     en: 'API Key to connect to Cloudinary.',
   },
   CLOUDINARY_API_SECRET: {
+    category: 'media',
     vi: 'API Secret kết nối bảo mật Cloudinary.',
     en: 'API Secret for secure connection to Cloudinary.',
   },
-  SEPAY_WEBHOOK_SECRET: {
-    vi: 'Mã bảo mật chữ ký webhook từ cổng SePay (tự động điền/kiểm tra).',
-    en: 'Webhook signature security key from SePay gateway (auto-filled/verified).',
-  },
+
+  // System & Cron
   CRON_SECRET: {
+    category: 'system',
     vi: 'Mã bảo mật Bearer token dùng để trigger các API Cron Jobs chạy ngầm của hệ thống.',
     en: 'Security Bearer token used to trigger background Cron Jobs API.',
   },
+
+  // OAuth
   GOOGLE_CLIENT_ID: {
+    category: 'oauth',
     vi: 'Client ID đăng nhập bằng tài khoản Google (OAuth 2.0).',
     en: 'Google Sign-In Client ID (OAuth 2.0).',
   },
   GOOGLE_CLIENT_SECRET: {
+    category: 'oauth',
     vi: 'Client Secret đăng nhập bằng tài khoản Google (OAuth 2.0).',
     en: 'Google Sign-In Client Secret (OAuth 2.0).',
   },
+  GOOGLE_CALLBACK_URL: {
+    category: 'oauth',
+    vi: 'URL Redirect URI nhận phản hồi sau khi người dùng xác thực Google OAuth.',
+    en: 'Redirect URI callback for Google OAuth authentication.',
+  },
   FACEBOOK_APP_ID: {
+    category: 'oauth',
     vi: 'App ID đăng nhập bằng tài khoản Facebook.',
     en: 'Facebook Sign-In App ID.',
   },
   FACEBOOK_APP_SECRET: {
+    category: 'oauth',
     vi: 'App Secret đăng nhập bằng tài khoản Facebook.',
     en: 'Facebook Sign-In App Secret.',
   },
@@ -99,6 +216,21 @@ const AVAILABLE_SCOPES_LOC: Record<string, { vi: string; en: string }> = {
   },
 };
 
+const CATEGORIES = [
+  { id: 'all', labelVi: 'Tất cả cấu hình', labelEn: 'All Keys', icon: Sliders },
+  {
+    id: 'payment',
+    labelVi: 'Cổng thanh toán & VietQR',
+    labelEn: 'Payments & Banking',
+    icon: CreditCard,
+  },
+  { id: 'ai', labelVi: 'Trí tuệ nhân tạo (AI)', labelEn: 'AI & Gemini', icon: Bot },
+  { id: 'search', labelVi: 'Tìm kiếm MeiliSearch', labelEn: 'MeiliSearch', icon: Search },
+  { id: 'media', labelVi: 'Lưu trữ Cloudinary', labelEn: 'Cloudinary Media', icon: ImageIcon },
+  { id: 'oauth', labelVi: 'Mạng xã hội OAuth', labelEn: 'Social OAuth', icon: Share2 },
+  { id: 'system', labelVi: 'Hệ thống & Cronjob', labelEn: 'System & Cron', icon: Key },
+];
+
 export default function ApiKeysPage() {
   const { t: globalT, language } = useLanguage();
   const t = globalT.admin.apiKeys;
@@ -107,6 +239,21 @@ export default function ApiKeysPage() {
   const [systemKeys, setSystemKeys] = useState<SystemKey[]>([]);
   const [externalKeys, setExternalKeys] = useState<ExternalKey[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+
+  // Filtered system keys
+  const filteredSystemKeys = systemKeys.filter((item) => {
+    const desc = KEY_DESCRIPTIONS[item.key];
+    const category = desc?.category || 'system';
+    const matchesCategory = selectedCategory === 'all' || category === selectedCategory;
+    const matchesSearch =
+      !searchQuery ||
+      item.key.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (desc?.vi && desc.vi.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (desc?.en && desc.en.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesCategory && matchesSearch;
+  });
 
   // System key states
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -325,108 +472,179 @@ export default function ApiKeysPage() {
           </div>
         ) : activeTab === 'system' ? (
           /* SYSTEM TAB */
-          <div className="bg-white rounded-xl border border-zinc-200 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-zinc-100 bg-zinc-50 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-zinc-900">{t.overrideTitle}</h3>
-                <p className="text-xs text-zinc-500 mt-1">{t.overrideDesc}</p>
+          <div className="space-y-4">
+            {/* Category Filter Pills & Search */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-zinc-200 shadow-xs">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+                {CATEGORIES.map((cat) => {
+                  const Icon = cat.icon;
+                  const isActive = selectedCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                        isActive
+                          ? 'bg-zinc-950 text-white shadow-xs'
+                          : 'bg-zinc-50 hover:bg-zinc-100 text-zinc-600 border border-zinc-100'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{language === 'en' ? cat.labelEn : cat.labelVi}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <ShieldAlert className="text-amber-500 w-5 h-5" />
+
+              <div className="relative min-w-[240px]">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+                <input
+                  type="text"
+                  placeholder={language === 'en' ? 'Search API keys...' : 'Tìm kiếm cấu hình...'}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-xs outline-none focus:bg-white focus:ring-1 focus:ring-black"
+                />
+              </div>
             </div>
 
-            <div className="divide-y divide-zinc-200">
-              {systemKeys.map((item) => (
-                <div
-                  key={item.key}
-                  className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <span className="text-sm font-mono font-bold text-zinc-800">{item.key}</span>
-                    <p className="text-xs text-zinc-500 max-w-sm mt-0.5">
-                      {KEY_DESCRIPTIONS[item.key]
-                        ? KEY_DESCRIPTIONS[item.key][language === 'en' ? 'en' : 'vi']
-                        : t.defaultDesc}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1.5">
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          item.source === 'database'
-                            ? 'bg-purple-100 text-purple-700'
-                            : 'bg-zinc-100 text-zinc-700'
-                        }`}
-                      >
-                        {t.source}:{' '}
-                        {item.source === 'database' ? 'Database override' : 'Default .env'}
-                      </span>
-                      {item.isConfigured ? (
-                        <span className="text-xs text-emerald-600 font-medium">● {t.active}</span>
-                      ) : (
-                        <span className="text-xs text-rose-500 font-medium">○ {t.inactive}</span>
-                      )}
-                    </div>
-                  </div>
+            <div className="bg-white rounded-2xl border border-zinc-200 shadow-sm overflow-hidden">
+              <div className="p-6 border-b border-zinc-100 bg-zinc-50/60 flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-bold text-zinc-900">{t.overrideTitle}</h3>
+                  <p className="text-xs text-zinc-500 mt-1">{t.overrideDesc}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold px-2.5 py-1 bg-zinc-100 text-zinc-600 rounded-lg">
+                    {filteredSystemKeys.length} / {systemKeys.length}{' '}
+                    {language === 'en' ? 'keys' : 'cấu hình'}
+                  </span>
+                  <ShieldAlert className="text-amber-500 w-5 h-5" />
+                </div>
+              </div>
 
-                  <div className="flex-1 max-w-md">
-                    {editingKey === item.key ? (
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={editValue}
-                          onChange={(e) => setEditValue(e.target.value)}
-                          placeholder={t.placeholder}
-                          className="w-full text-xs font-mono px-3 py-2 border border-zinc-300 rounded-lg focus:ring-1 focus:ring-black focus:border-black outline-none"
-                          autoFocus
-                        />
-                        <button
-                          onClick={() => handleUpdateSystemKey(item.key)}
-                          disabled={savingKey === item.key}
-                          className="p-2 bg-black text-white rounded-lg hover:bg-zinc-800 disabled:opacity-50 transition-colors"
-                          title={t.saveTitle}
-                        >
-                          <Save size={16} />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setEditingKey(null);
-                            setEditValue('');
-                          }}
-                          className="p-2 border border-zinc-300 text-zinc-700 rounded-lg hover:bg-zinc-50 transition-colors"
-                          title={t.cancelTitle}
-                        >
-                          <EyeOff size={16} />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between bg-zinc-50 border border-zinc-200 px-3 py-2 rounded-lg text-xs font-mono text-zinc-600 w-full overflow-hidden">
-                        <span className="break-all pr-2">{item.displayValue}</span>
-                        <HasPermission do="write:settings">
-                          <div className="flex items-center gap-1 shrink-0 ml-2">
-                            <button
-                              onClick={() => {
-                                setEditingKey(item.key);
-                                setEditValue('');
-                              }}
-                              className="px-2.5 py-1 bg-blue-50 text-blue-600 border border-blue-100 rounded-md hover:bg-blue-100 hover:text-blue-700 transition-colors font-semibold text-[11px] shadow-xs"
-                            >
-                              {t.edit}
-                            </button>
-                            {item.isOverride && (
-                              <button
-                                onClick={() => handleUpdateSystemKey(item.key, true)}
-                                disabled={savingKey === item.key}
-                                className="p-1 bg-red-50 text-red-600 border border-red-100 rounded-md hover:bg-red-100 hover:text-red-700 transition-colors shadow-xs"
-                                title={t.resetDesc}
-                              >
-                                <RotateCcw size={13} />
-                              </button>
+              <div className="divide-y divide-zinc-200">
+                {filteredSystemKeys.length === 0 ? (
+                  <div className="p-12 text-center text-zinc-500">
+                    <Sliders className="w-10 h-10 mx-auto text-zinc-300 mb-2" />
+                    <p className="font-medium text-sm">
+                      {language === 'en'
+                        ? 'No configuration keys found'
+                        : 'Không tìm thấy cấu hình phù hợp'}
+                    </p>
+                  </div>
+                ) : (
+                  filteredSystemKeys.map((item) => {
+                    const descObj = KEY_DESCRIPTIONS[item.key];
+                    const categoryId = descObj?.category || 'system';
+                    const categoryInfo = CATEGORIES.find((c) => c.id === categoryId);
+
+                    return (
+                      <div
+                        key={item.key}
+                        className="p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-zinc-50/40 transition-colors"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-mono font-bold text-zinc-800">
+                              {item.key}
+                            </span>
+                            {categoryInfo && (
+                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200">
+                                {language === 'en' ? categoryInfo.labelEn : categoryInfo.labelVi}
+                              </span>
                             )}
                           </div>
-                        </HasPermission>
+                          <p className="text-xs text-zinc-500 max-w-lg mt-0.5 leading-relaxed">
+                            {descObj ? descObj[language === 'en' ? 'en' : 'vi'] : t.defaultDesc}
+                          </p>
+                          <div className="flex items-center gap-2 mt-1.5">
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                item.source === 'database'
+                                  ? 'bg-purple-100 text-purple-700'
+                                  : 'bg-zinc-100 text-zinc-700'
+                              }`}
+                            >
+                              {t.source}:{' '}
+                              {item.source === 'database' ? 'Database override' : 'Default .env'}
+                            </span>
+                            {item.isConfigured ? (
+                              <span className="text-xs text-emerald-600 font-medium">
+                                ● {t.active}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-rose-500 font-medium">
+                                ○ {t.inactive}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex-1 max-w-md">
+                          {editingKey === item.key ? (
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                value={editValue}
+                                onChange={(e) => setEditValue(e.target.value)}
+                                placeholder={t.placeholder}
+                                className="w-full text-xs font-mono px-3 py-2 border border-zinc-300 rounded-lg focus:ring-1 focus:ring-black focus:border-black outline-none"
+                                autoFocus
+                              />
+                              <button
+                                onClick={() => handleUpdateSystemKey(item.key)}
+                                disabled={savingKey === item.key}
+                                className="p-2 bg-black text-white rounded-lg hover:bg-zinc-800 disabled:opacity-50 transition-colors"
+                                title={t.saveTitle}
+                              >
+                                <Save size={16} />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setEditingKey(null);
+                                  setEditValue('');
+                                }}
+                                className="p-2 border border-zinc-300 text-zinc-700 rounded-lg hover:bg-zinc-50 transition-colors"
+                                title={t.cancelTitle}
+                              >
+                                <EyeOff size={16} />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between bg-zinc-50 border border-zinc-200 px-3 py-2 rounded-lg text-xs font-mono text-zinc-600 w-full overflow-hidden">
+                              <span className="break-all pr-2">{item.displayValue}</span>
+                              <HasPermission do="write:settings">
+                                <div className="flex items-center gap-1 shrink-0 ml-2">
+                                  <button
+                                    onClick={() => {
+                                      setEditingKey(item.key);
+                                      setEditValue('');
+                                    }}
+                                    className="px-2.5 py-1 bg-blue-50 text-blue-600 border border-blue-100 rounded-md hover:bg-blue-100 hover:text-blue-700 transition-colors font-semibold text-[11px] shadow-xs"
+                                  >
+                                    {t.edit}
+                                  </button>
+                                  {item.isOverride && (
+                                    <button
+                                      onClick={() => handleUpdateSystemKey(item.key, true)}
+                                      disabled={savingKey === item.key}
+                                      className="p-1 bg-red-50 text-red-600 border border-red-100 rounded-md hover:bg-red-100 hover:text-red-700 transition-colors shadow-xs"
+                                      title={t.resetDesc}
+                                    >
+                                      <RotateCcw size={13} />
+                                    </button>
+                                  )}
+                                </div>
+                              </HasPermission>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                </div>
-              ))}
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
         ) : (

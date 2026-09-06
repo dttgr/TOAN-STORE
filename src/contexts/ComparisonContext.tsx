@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { toast } from 'react-hot-toast';
 
 /**
  * CompareProduct: Giao diện chuẩn cho 1 sản phẩm nằm trong danh sách So Sánh.
@@ -78,7 +79,7 @@ export function ComparisonProvider({ children }: { children: ReactNode }) {
     setItems((prev) => {
       if (prev.find((p) => p.id === product.id)) return prev;
       if (prev.length >= 4) {
-        alert('Bạn chỉ có thể so sánh tối đa 4 sản phẩm cùng lúc.');
+        toast.error('Bạn chỉ có thể so sánh tối đa 4 sản phẩm cùng lúc.');
         return prev;
       }
 

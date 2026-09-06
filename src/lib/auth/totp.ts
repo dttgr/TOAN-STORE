@@ -1,4 +1,4 @@
-import { generateSecret, generateURI, verifySync } from 'otplib';
+import { generateSecret, generateURI } from 'otplib';
 import QRCode from 'qrcode';
 
 /**
@@ -56,21 +56,12 @@ export async function generateQRCodeDataURL(uri: string) {
  * @param token 6-digit code from app
  * @param secret User's stored secret
  */
-export function verifyTOTPToken(token: string, secret: string) {
+export function verifyTOTPToken(token: string, secret: string): boolean {
   try {
-    const result: any = verifySync({
-      token,
-      secret,
-    });
-    console.log('[TOTP] Verification result:', result);
-
-    // In otplib v13, it may return a { valid: boolean } object
-    if (result && typeof result === 'object' && 'valid' in result) {
-      return result.valid === true;
-    }
-
-    // Default to handling it as a boolean if it's not an object
-    return result === true;
+    // otplib v12+: verify() returns boolean directly
+    const { totp } = require('otplib');
+    const isValid: boolean = totp.verify({ token, secret });
+    return isValid === true;
   } catch (err) {
     console.error('[TOTP] Error verifying token:', err);
     return false;

@@ -13,6 +13,7 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
+import { formatDate } from '@/lib/utils/date-utils';
 import Image from 'next/image';
 import { toast } from 'react-hot-toast';
 import { HasPermission } from '@/contexts/AdminAuthContext';
@@ -371,8 +372,8 @@ export default function MediaManagerPage() {
                 ))}
               </div>
             ) : (
-              <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-                <table className="w-full text-left">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
+                <table className="w-full text-left min-w-[650px]">
                   <thead className="bg-gray-50 text-xs text-zinc-500">
                     <tr>
                       <th className="px-6 py-3 font-semibold">{isEn ? 'File name' : 'Tên tệp'}</th>
@@ -411,7 +412,7 @@ export default function MediaManagerPage() {
                           {formatFileSize(item.fileSize)}
                         </td>
                         <td className="px-6 py-4 text-xs text-gray-600">
-                          {new Date(item.createdAt).toLocaleDateString('vi-VN')}
+                          {formatDate(item.createdAt)}
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="flex justify-end gap-2">

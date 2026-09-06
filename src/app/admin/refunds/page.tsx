@@ -197,9 +197,9 @@ export default function AdminRefundsPage() {
                 onChange={(e) => setFilterStatus(e.target.value)}
               >
                 <option value="">{isEn ? 'All requests' : 'Tất cả yêu cầu'}</option>
-                <option value="pending">{isEn ? 'Pending' : 'Chờ xử lý (Pending)'}</option>
-                <option value="approved">{isEn ? 'Approved' : 'Đã duyệt (Approved)'}</option>
-                <option value="rejected">{isEn ? 'Rejected' : 'Đã từ chối (Rejected)'}</option>
+                <option value="pending">{isEn ? 'Pending' : 'Chờ xử lý'}</option>
+                <option value="approved">{isEn ? 'Approved' : 'Đã duyệt'}</option>
+                <option value="rejected">{isEn ? 'Rejected' : 'Đã từ chối'}</option>
               </select>
             </div>
           </div>

@@ -108,17 +108,6 @@ const ProductCard = ({
     e.preventDefault();
     e.stopPropagation();
 
-    // Debugging comparison values
-    console.log('Adding to compare:', {
-      id,
-      name,
-      category,
-      price,
-      sale_price,
-      image_url,
-      is_new_arrival,
-    });
-
     if (inCompare) {
       removeFromCompare(id);
     } else {

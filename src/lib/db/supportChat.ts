@@ -2,7 +2,7 @@ import { db } from './drizzle';
 import { supportChats, supportMessages, users, adminUsers } from './schema';
 import { eq, and, or, inArray, sql, desc, asc, count } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
-import { hashEmail } from '../security/encryption';
+import { hashEmail, decrypt } from '../security/encryption';
 
 // ==================== SUPPORT CHAT FUNCTIONS ====================
 
@@ -64,8 +64,12 @@ export async function getSupportChat(chatId: number): Promise<any> {
       last_message_at: supportChats.lastMessageAt,
       created_at: supportChats.createdAt,
       user_email: users.email,
+      user_email_encrypted: users.emailEncrypted,
+      user_is_encrypted: users.isEncrypted,
       user_first_name: users.firstName,
       user_last_name: users.lastName,
+      user_phone: users.phone,
+      user_phone_encrypted: users.phoneEncrypted,
       user_created_at: users.createdAt,
       admin_email: adminUsers.email,
       admin_full_name: adminUsers.fullName,
@@ -76,7 +80,21 @@ export async function getSupportChat(chatId: number): Promise<any> {
     .where(eq(supportChats.id, chatId))
     .limit(1);
 
-  return row || null;
+  if (!row) return null;
+  return {
+    ...row,
+    user_email:
+      row.user_is_encrypted && row.user_email_encrypted
+        ? decrypt(row.user_email_encrypted)
+        : row.user_email,
+    user_phone:
+      row.user_is_encrypted && row.user_phone_encrypted
+        ? decrypt(row.user_phone_encrypted)
+        : row.user_phone,
+    user_email_encrypted: undefined,
+    user_phone_encrypted: undefined,
+    user_is_encrypted: undefined,
+  };
 }
 
 /**
@@ -292,6 +310,8 @@ export async function getAdminChats(filters: {
       first_response_at: supportChats.firstResponseAt,
       createdAt: supportChats.createdAt,
       user_email: users.email,
+      user_email_encrypted: users.emailEncrypted,
+      user_is_encrypted: users.isEncrypted,
       user_first_name: users.firstName,
       user_last_name: users.lastName,
       admin_email: adminUsers.email,
@@ -312,7 +332,17 @@ export async function getAdminChats(filters: {
     .from(supportChats)
     .where(and(...whereClauses));
 
-  return { chats, total: totalResult?.total || 0 };
+  const resolvedChats = chats.map((c) => ({
+    ...c,
+    user_email:
+      c.user_is_encrypted && c.user_email_encrypted
+        ? decrypt(c.user_email_encrypted)
+        : c.user_email,
+    user_email_encrypted: undefined,
+    user_is_encrypted: undefined,
+  }));
+
+  return { chats: resolvedChats, total: totalResult?.total || 0 };
 }
 
 /**

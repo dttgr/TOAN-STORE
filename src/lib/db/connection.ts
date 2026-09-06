@@ -1,4 +1,4 @@
-import mysql from 'mysql2/promise';
+import mysql, { type PoolOptions } from 'mysql2/promise';
 import { validateEnv } from '../env-validator';
 
 // Tự động kiểm tra các biến môi trường khi khởi tạo hệ thống DB
@@ -12,17 +12,21 @@ const dbPassword =
     : undefined;
 
 // Tạo config object, chỉ thêm password nếu có giá trị
-const poolConfig: any = {
+const poolConfig: PoolOptions = {
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
   database: process.env.DB_NAME || 'toan_store',
   port: Number(process.env.DB_PORT) || 3306,
   waitForConnections: true,
-  connectionLimit: Number(process.env.DB_CONNECTION_LIMIT) || 100,
+  // [PERF-FIX] Default pool limit lowered from 100 → 15.
+  // Next.js creates one pool per process instance. Setting 100+ per instance risks
+  // exhausting MySQL max_connections when scaled horizontally.
+  // Override via DB_CONNECTION_LIMIT env var for dedicated servers.
+  connectionLimit: Number(process.env.DB_CONNECTION_LIMIT) || 15,
   queueLimit: 0,
   connectTimeout: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 3000,
   charset: 'utf8mb4',
-  timezone: '+07:00',
+  timezone: process.env.DB_TIMEZONE || 'local',
 };
 
 // Declare a global variable to store the connection pool

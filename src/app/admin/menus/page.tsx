@@ -165,7 +165,7 @@ export default function AdminMenuManager() {
             <p className="text-zinc-500">
               {isEn
                 ? 'Manage navigation links on Header and Footer'
-                : 'Quản lý các liên kết điều hướng trên Header và Footer'}
+                : 'Quản lý các liên kết điều hướng trên Header và Footer hệ thống.'}
             </p>
           </div>
           <div className="flex items-center gap-2">

@@ -24,6 +24,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     // Fetch old data for audit logging
     const [oldRole] = await db.select().from(roles).where(eq(roles.id, id)).limit(1);
+
+    // HIERARCHY SECURITY: Non-Super Admins CANNOT modify Super Admin role permissions (roleId === 1 or name === 'super_admin')
+    const isOperatorSuperAdmin =
+      admin.roleId === 1 ||
+      admin.role === 'super_admin' ||
+      (admin.role && admin.role.toLowerCase().includes('super'));
+
+    if ((id === 1 || oldRole?.name === 'super_admin') && !isOperatorSuperAdmin) {
+      return ResponseWrapper.forbidden(
+        'Chỉ Quản trị viên Tối cao (Super Admin) mới có quyền thay đổi thông tin hoặc phân quyền của vai trò Super Admin.'
+      );
+    }
+
     const oldPerms = await db
       .select({ id: rolePermissions.permissionId })
       .from(rolePermissions)

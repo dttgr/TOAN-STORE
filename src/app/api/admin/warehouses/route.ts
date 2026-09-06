@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await requirePermission('read:warehouses');
+    const admin = await requirePermission(['read:warehouses', 'read:inventory']);
     if (!admin) {
       return ResponseWrapper.forbidden('Bạn không có quyền xem danh sách kho');
     }

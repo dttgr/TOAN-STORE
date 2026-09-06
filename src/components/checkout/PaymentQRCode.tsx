@@ -1,5 +1,9 @@
+'use client';
+
 import React from 'react';
 import Image from 'next/image';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { formatCurrency } from '@/lib/utils/date-utils';
 
 interface PaymentQRCodeProps {
   amount: number;
@@ -16,10 +20,13 @@ export default function PaymentQRCode({
   accountNumber = process.env.NEXT_PUBLIC_BANK_ACCOUNT_NUMBER || '',
   bankId = process.env.NEXT_PUBLIC_BANK_ID || 'MB',
 }: PaymentQRCodeProps) {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
+
   if (!accountNumber || !bankId) {
     return (
       <div className="p-4 bg-zinc-50 border border-zinc-200 rounded-lg text-sm text-zinc-700">
-        Chưa cấu hình thông tin chuyển khoản.
+        {isEn ? 'Bank transfer details not configured.' : 'Chưa cấu hình thông tin chuyển khoản.'}
       </div>
     );
   }
@@ -45,28 +52,31 @@ export default function PaymentQRCode({
           unoptimized // VietQR images might not be optimizable by Next.js default loader
         />
       </div>
-      <p className="text-sm text-gray-500 mb-2">Quét mã để thanh toán</p>
-      <div className="text-center text-sm">
+      <p className="text-sm text-gray-500 mb-2">
+        {isEn ? 'Scan QR to pay' : 'Quét mã để thanh toán'}
+      </p>
+      <div className="text-center text-sm space-y-1">
         <p>
-          <strong>Ngân hàng:</strong> {bankId}
+          <strong>{isEn ? 'Bank:' : 'Ngân hàng:'}</strong> {bankId}
         </p>
         <p>
-          <strong>Số tài khoản:</strong> {accountNumber}
+          <strong>{isEn ? 'Account Number:' : 'Số tài khoản:'}</strong> {accountNumber}
         </p>
         <p>
-          <strong>Chủ tài khoản:</strong> {accountName}
+          <strong>{isEn ? 'Account Holder:' : 'Chủ tài khoản:'}</strong> {accountName}
         </p>
         <p>
-          <strong>Số tiền:</strong>{' '}
-          {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount)}
+          <strong>{isEn ? 'Amount:' : 'Số tiền:'}</strong> {formatCurrency(amount)}
         </p>
         <p>
-          <strong>Nội dung:</strong> {description}
+          <strong>{isEn ? 'Memo / Content:' : 'Nội dung:'}</strong> {description}
         </p>
       </div>
       {process.env.NODE_ENV !== 'production' && (
         <div className="mt-4 p-3 bg-zinc-50 text-zinc-800 text-xs rounded border border-zinc-200">
-          Lưu ý: Đây là mã demo. Không chuyển tiền thật!
+          {isEn
+            ? 'Note: This is a demo QR code. Do not transfer real funds!'
+            : 'Lưu ý: Đây là mã demo. Không chuyển tiền thật!'}
         </div>
       )}
     </div>

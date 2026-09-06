@@ -464,39 +464,46 @@ export default function AdminCareersPage() {
                           </button>
                         </td>
                         <td className="py-4 px-6 text-right whitespace-nowrap">
-                          {/* Standard Admin Actions Buttons */}
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => setViewingJob(job)}
-                              className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all shadow-xs"
-                              title="Xem chi tiết công việc"
-                            >
-                              <Eye className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleOpenEdit(job)}
-                              className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all shadow-xs"
-                              title="Chỉnh sửa vị trí"
-                            >
-                              <Edit3 className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                setAuditTarget({ id: job.id, name: job.title });
-                                setAuditOpen(true);
-                              }}
-                              className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all shadow-xs"
-                              title="Xem nhật ký thao tác vị trí này"
-                            >
-                              <History className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(job.id)}
-                              className="p-2 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl hover:bg-rose-100 hover:text-rose-700 transition-all shadow-xs"
-                              title="Xóa vị trí"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                          {/* Standard 2-Tier Admin Actions Buttons */}
+                          <div className="flex flex-col items-end gap-1.5">
+                            {/* Row 1: View Details, Audit Log */}
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => setViewingJob(job)}
+                                className="p-2 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:text-sky-700 transition-all shadow-xs"
+                                title="Xem chi tiết công việc"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setAuditTarget({ id: job.id, name: job.title });
+                                  setAuditOpen(true);
+                                }}
+                                className="p-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-100 hover:text-indigo-700 transition-all shadow-xs"
+                                title="Xem nhật ký thao tác vị trí này"
+                              >
+                                <History className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            {/* Row 2: Edit, Delete */}
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => handleOpenEdit(job)}
+                                className="p-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl hover:bg-blue-100 hover:text-blue-700 transition-all shadow-xs"
+                                title="Chỉnh sửa vị trí"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDelete(job.id)}
+                                className="p-2 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl hover:bg-rose-100 hover:text-rose-700 transition-all shadow-xs"
+                                title="Xóa vị trí"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
                         </td>
                       </tr>
@@ -574,11 +581,13 @@ export default function AdminCareersPage() {
                             onChange={(e) => handleUpdateAppStatus(app.id, e.target.value)}
                             className="text-xs font-bold px-3 py-1.5 rounded-xl border border-gray-200 bg-white focus:outline-none cursor-pointer shadow-xs"
                           >
-                            <option value="pending">Chờ duyệt (Pending)</option>
-                            <option value="reviewed">Đã xem (Reviewed)</option>
-                            <option value="interviewed">Phỏng vấn (Interviewed)</option>
-                            <option value="accepted">Nhận việc (Accepted)</option>
-                            <option value="rejected">Từ chối (Rejected)</option>
+                            <option value="pending">{isEn ? 'Pending' : 'Chờ duyệt'}</option>
+                            <option value="reviewed">{isEn ? 'Reviewed' : 'Đã xem'}</option>
+                            <option value="interviewed">
+                              {isEn ? 'Interviewed' : 'Phỏng vấn'}
+                            </option>
+                            <option value="accepted">{isEn ? 'Accepted' : 'Nhận việc'}</option>
+                            <option value="rejected">{isEn ? 'Rejected' : 'Từ chối'}</option>
                           </select>
                         </div>
                       </div>

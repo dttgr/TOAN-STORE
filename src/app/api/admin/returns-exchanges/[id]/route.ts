@@ -85,6 +85,64 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       .set(updateData)
       .where(eq(returnExchangeRequests.id, id));
 
+    // [RMA-FIX] Restock inventory when RMA is approved or completed
+    // Previously, approving/completing an RMA only updated status without restocking goods.
+    if (status === 'approved' || status === 'completed') {
+      try {
+        const { inventory, inventoryLogs } = await import('@/lib/db/schema');
+        const { sql } = await import('drizzle-orm');
+
+        // Get all items in this RMA request
+        const rmaItems = await db
+          .select()
+          .from(returnExchangeItems)
+          .where(eq(returnExchangeItems.requestId, id));
+
+        // Look up the order to get variant IDs for restock
+        const [requestWithOrder] = await db
+          .select({ orderId: returnExchangeRequests.orderId })
+          .from(returnExchangeRequests)
+          .where(eq(returnExchangeRequests.id, id))
+          .limit(1);
+
+        if (rmaItems.length > 0 && requestWithOrder?.orderId) {
+          const { orderItems } = await import('@/lib/db/schema');
+
+          for (const rmaItem of rmaItems) {
+            // Find the matching order item to get inventory ID
+            const [orderItem] = await db
+              .select({ inventoryId: orderItems.inventoryId, quantity: orderItems.quantity })
+              .from(orderItems)
+              .where(eq(orderItems.orderId, requestWithOrder.orderId))
+              .limit(1);
+
+            if (orderItem?.inventoryId) {
+              const restockQty = rmaItem.quantity || 1;
+
+              // Restock inventory
+              await db
+                .update(inventory)
+                .set({ quantity: sql`${inventory.quantity} + ${restockQty}` })
+                .where(eq(inventory.id, orderItem.inventoryId));
+
+              // Log the restock for traceability
+              await db.insert(inventoryLogs).values({
+                inventoryId: orderItem.inventoryId,
+                adminId: admin.userId,
+                quantityChange: restockQty,
+                reason: 'return',
+                referenceId: String(id),
+                notes: `Hoàn kho từ yêu cầu đổi/trả #${id} (${status})`,
+              });
+            }
+          }
+        }
+      } catch (restockErr) {
+        // Log error but don't fail the status update — admin can adjust manually
+        console.error('[RMA] Restock error for request', id, restockErr);
+      }
+    }
+
     await logAdminAction(
       admin.userId,
       'UPDATE_RMA_STATUS',

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import path from 'path';
+import fs from 'fs/promises';
 import { verifyAuth } from '@/lib/auth/auth';
 import {
   CloudinaryConfigError,
@@ -8,6 +9,7 @@ import {
 } from '@/lib/images/cloudinary';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
+import { isValidMediaMagicBytes } from '@/lib/security/sanitize';
 
 const ALLOWED_IMAGE_TYPES = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
 const ALLOWED_VIDEO_TYPES = ['.mp4', '.webm', '.mov'];
@@ -69,35 +71,51 @@ async function reviewUploadHandler(request: NextRequest) {
       mediaType = 'video';
     }
 
-    if (!isCloudinaryConfigured()) {
-      return ResponseWrapper.error(
-        'Upload service is not configured. Please configure Cloudinary credentials.',
-        503
-      );
-    }
-
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    const base64Image = `data:${file.type};base64,${buffer.toString('base64')}`;
 
-    // 3. Upload to Cloudinary
-    const folder =
-      mediaType === 'video' ? 'toan-store/reviews/videos' : 'toan-store/reviews/images';
-    const result = await uploadImage(base64Image, folder);
+    // [VAL-MED-01 FIX] Kiểm tra Magic Bytes chống giả mạo đuôi file
+    if (!isValidMediaMagicBytes(buffer)) {
+      return ResponseWrapper.error('Tệp tin không đúng định dạng ảnh hoặc video hợp lệ', 400);
+    }
+
+    let finalUrl = '';
+
+    // 3. Upload to Cloudinary if configured, fallback to local disk storage
+    if (isCloudinaryConfigured()) {
+      try {
+        const base64Image = `data:${file.type};base64,${buffer.toString('base64')}`;
+        const folder =
+          mediaType === 'video' ? 'toan-store/reviews/videos' : 'toan-store/reviews/images';
+        const result = await uploadImage(base64Image, folder);
+        if (result?.secure_url) {
+          finalUrl = result.secure_url;
+        }
+      } catch (cloudErr) {
+        console.error(
+          '[Upload] Cloudinary upload failed, falling back to local storage:',
+          cloudErr
+        );
+      }
+    }
+
+    if (!finalUrl) {
+      const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'reviews');
+      await fs.mkdir(uploadDir, { recursive: true });
+      const sanitizeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const fileName = `${Date.now()}_${sanitizeName}`;
+      const filePath = path.join(uploadDir, fileName);
+      await fs.writeFile(filePath, buffer);
+      finalUrl = `/api/uploads/reviews/${fileName}`;
+    }
 
     return ResponseWrapper.success({
-      url: result.secure_url,
+      url: finalUrl,
       type: mediaType,
       size: file.size,
     });
   } catch (error) {
     console.error('Review upload error:', error);
-    if (error instanceof CloudinaryConfigError) {
-      return ResponseWrapper.error(
-        'Upload service is not configured. Please configure Cloudinary credentials.',
-        503
-      );
-    }
     return ResponseWrapper.serverError('Upload failed', error);
   }
 }

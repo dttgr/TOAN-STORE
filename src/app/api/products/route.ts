@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { getProducts } from '@/lib/db/mysql';
 import { getCache, setCache } from '@/lib/redis/cache';
@@ -7,6 +8,30 @@ import {
   applyBulkDiscount,
   getActiveFlashSaleItems,
 } from '@/lib/marketing/discounts';
+
+/** Zod schema validates & sanitizes all query params before reaching DB */
+const ProductsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+  sort: z
+    .enum(['newest', 'oldest', 'price_asc', 'price_desc', 'name_asc', 'name_desc', 'discount'])
+    .default('newest'),
+  gender: z.string().max(20).optional(),
+  category: z.string().max(100).optional(),
+  sport: z.string().max(100).optional(),
+  color: z.string().max(50).optional(),
+  brand: z.string().max(100).optional(),
+  size: z.string().max(20).optional(),
+  material: z.string().max(100).optional(),
+  technology: z.string().max(100).optional(),
+  inStock: z.coerce.boolean().default(false),
+  onSale: z.coerce.boolean().default(false),
+  isNewArrival: z.coerce.boolean().default(false),
+  search: z.string().max(200).optional(),
+  minPrice: z.coerce.number().min(0).optional(),
+  maxPrice: z.coerce.number().min(0).optional(),
+  price: z.string().max(50).optional(),
+});
 
 /**
  * API Lấy danh sách sản phẩm (Product Catalog).
@@ -19,27 +44,36 @@ import {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
-  try {
-    const page = Math.max(1, Number(searchParams.get('page')) || 1);
-    const rawLimit = Number(searchParams.get('limit')) || 12;
-    const limit = Math.min(Math.max(1, rawLimit), 50);
-    const sort = searchParams.get('sort') || 'newest';
-    const gender = searchParams.get('gender');
-    const category = searchParams.get('category');
-    const sport = searchParams.get('sport');
-    const color = searchParams.get('color');
-    const brand = searchParams.get('brand');
-    const size = searchParams.get('size');
-    const material = searchParams.get('material');
-    const technology = searchParams.get('technology');
-    const inStock = searchParams.get('inStock') === 'true';
-    const onSale = searchParams.get('onSale') === 'true';
-    const price = searchParams.get('price');
-    const search = searchParams.get('search');
-    const minPrice = searchParams.get('minPrice');
-    const maxPrice = searchParams.get('maxPrice');
-    const isNewArrival = searchParams.get('isNewArrival') === 'true';
+  // [ZOD-FIX] Validate and sanitize all query params before any DB access
+  const parsed = ProductsQuerySchema.safeParse(Object.fromEntries(searchParams));
+  if (!parsed.success) {
+    return ResponseWrapper.badRequest(
+      parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ')
+    );
+  }
 
+  const {
+    page,
+    limit,
+    sort,
+    gender,
+    category,
+    sport,
+    color,
+    brand,
+    size,
+    material,
+    technology,
+    inStock,
+    onSale,
+    isNewArrival,
+    search,
+    minPrice,
+    maxPrice,
+    price,
+  } = parsed.data;
+
+  try {
     const offset = (page - 1) * limit;
 
     // Cache key based on search params
@@ -97,12 +131,12 @@ export async function GET(request: Request) {
       filters.onSale = true;
     }
 
-    if (minPrice) {
-      filters.minPrice = parseFloat(minPrice);
+    if (minPrice !== undefined) {
+      filters.minPrice = minPrice; // Already a number from Zod coercion
     }
 
-    if (maxPrice) {
-      filters.maxPrice = parseFloat(maxPrice);
+    if (maxPrice !== undefined) {
+      filters.maxPrice = maxPrice; // Already a number from Zod coercion
     }
 
     if (price) {

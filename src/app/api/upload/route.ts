@@ -8,6 +8,7 @@ import {
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { getSupportChat } from '@/lib/db/supportChat';
+import { isValidMediaMagicBytes } from '@/lib/security/sanitize';
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
@@ -90,6 +91,12 @@ async function uploadHandler(request: NextRequest) {
     // 3. Convert to Base64 for Cloudinary (Server-side)
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
+
+    // [VAL-MED-01 FIX] Kiểm tra Magic Bytes chống giả mạo đuôi file
+    if (!isValidMediaMagicBytes(buffer)) {
+      return ResponseWrapper.error('Tệp tin không đúng định dạng ảnh hoặc video hợp lệ', 400);
+    }
+
     const base64Image = `data:${file.type};base64,${buffer.toString('base64')}`;
 
     // 4. Upload to Cloudinary with metadata

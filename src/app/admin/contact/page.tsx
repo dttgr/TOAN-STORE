@@ -5,8 +5,9 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { formatDate } from '@/lib/utils/date-utils';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
-import { History, Trash2, RefreshCw } from 'lucide-react';
+import { History, Trash2, RefreshCw, Mail, Send } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'react-hot-toast';
 
 interface Contact {
   id: number;
@@ -32,6 +33,9 @@ export default function AdminContactPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [replyTexts, setReplyTexts] = useState<Record<number, string>>({});
+  const [sendingEmailId, setSendingEmailId] = useState<number | null>(null);
+
   const [logModal, setLogModal] = useState<{
     isOpen: boolean;
     contactId: number | null;
@@ -80,36 +84,64 @@ export default function AdminContactPage() {
       });
 
       if (response.ok) {
+        toast.success(isEn ? 'Status updated' : 'Đã cập nhật trạng thái');
         fetchContacts();
-      } else {
-        const data = await response.json().catch(() => null);
-        alert(data?.message || 'Không thể cập nhật trạng thái yêu cầu');
       }
     } catch (error) {
-      console.error('Error updating contact:', error);
-      alert('Lỗi khi cập nhật trạng thái yêu cầu');
+      console.error('Error updating contact status:', error);
+    }
+  };
+
+  const handleSendEmailReply = async (contactId: number, email: string) => {
+    const text = replyTexts[contactId]?.trim();
+    if (!text) {
+      toast.error('Vui lòng nhập nội dung câu trả lời trước khi gửi Email');
+      return;
+    }
+    setSendingEmailId(contactId);
+    try {
+      const response = await fetch(`/api/admin/contact/${contactId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'replied', replyMessage: text }),
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        toast.success(`Đã bắn Email phản hồi tới ${email} thành công!`);
+        setReplyTexts({ ...replyTexts, [contactId]: '' });
+        fetchContacts();
+      } else {
+        toast.error(data.message || 'Lỗi khi gửi Email phản hồi');
+      }
+    } catch {
+      toast.error('Lỗi kết nối server');
+    } finally {
+      setSendingEmailId(null);
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Xóa yêu cầu liên hệ này?')) return;
+    if (
+      !confirm(
+        isEn
+          ? 'Are you sure you want to delete this contact message?'
+          : 'Bạn có chắc chắn muốn xóa tin nhắn này?'
+      )
+    ) {
+      return;
+    }
 
     try {
       const response = await fetch(`/api/admin/contact/${id}`, {
         method: 'DELETE',
       });
-      const data = await response.json().catch(() => null);
 
-      if (!response.ok || !data?.success) {
-        alert(data?.message || 'Không thể xóa yêu cầu liên hệ');
-        return;
+      if (response.ok) {
+        toast.success(isEn ? 'Deleted successfully' : 'Xóa thành công');
+        fetchContacts();
       }
-
-      if (selectedId === id) setSelectedId(null);
-      fetchContacts();
     } catch (error) {
       console.error('Error deleting contact:', error);
-      alert('Lỗi khi xóa yêu cầu liên hệ');
     }
   };
 
@@ -270,11 +302,59 @@ export default function AdminContactPage() {
                   </div>
 
                   {selectedId === contact.id && (
-                    <div className="mt-4 pt-4 border-t">
-                      <p className="text-sm text-zinc-700 whitespace-pre-wrap">{contact.message}</p>
-                      {contact.phone && (
-                        <p className="text-sm text-gray-600 mt-2">Điện thoại: {contact.phone}</p>
-                      )}
+                    <div
+                      className="mt-4 pt-4 border-t border-zinc-100 space-y-4"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div>
+                        <div className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-1">
+                          Nội dung tin nhắn khách hàng gửi:
+                        </div>
+                        <p className="text-sm text-zinc-800 whitespace-pre-wrap bg-zinc-50 p-4 rounded-2xl border border-zinc-100">
+                          {contact.message}
+                        </p>
+                        {contact.phone && (
+                          <p className="text-xs font-medium text-zinc-500 mt-2">
+                            📞 Số điện thoại:{' '}
+                            <span className="text-zinc-900 font-bold">{contact.phone}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Email Reply Section */}
+                      <HasPermission do="write:contact">
+                        <div className="bg-sky-50/60 p-4 rounded-2xl border border-sky-100 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-sky-900 uppercase tracking-wider flex items-center gap-1.5">
+                              <Mail className="w-4 h-4 text-sky-600" />
+                              Trả lời qua Email cho khách hàng ({contact.email})
+                            </span>
+                          </div>
+                          <textarea
+                            rows={3}
+                            value={replyTexts[contact.id] || ''}
+                            onChange={(e) =>
+                              setReplyTexts({ ...replyTexts, [contact.id]: e.target.value })
+                            }
+                            placeholder="Nhập nội dung câu trả lời gửi đến Email của khách hàng..."
+                            className="w-full p-3 bg-white border border-sky-200 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none transition-all"
+                          />
+                          <div className="flex justify-end">
+                            <button
+                              onClick={() => handleSendEmailReply(contact.id, contact.email)}
+                              disabled={sendingEmailId === contact.id}
+                              className="flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all disabled:opacity-50"
+                            >
+                              <Send className="w-3.5 h-3.5" />
+                              <span>
+                                {sendingEmailId === contact.id
+                                  ? 'Đang gửi Email...'
+                                  : 'Bắn Email phản hồi ngay'}
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                      </HasPermission>
                     </div>
                   )}
                 </div>

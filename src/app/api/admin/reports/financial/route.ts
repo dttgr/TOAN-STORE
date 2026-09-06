@@ -45,9 +45,16 @@ export async function GET(request: NextRequest) {
     if (groupBy === 'month') dateFormat = '%Y-%m';
     const topProductRevenueExpr = sql<number>`SUM(${orderItems.quantity} * ${orderItems.unitPrice})`;
 
-    // Tính khoảng thời gian kỳ trước (để so sánh)
     const startMs = new Date(startDate).getTime();
     const endMs = new Date(endDate).getTime();
+
+    if (isNaN(startMs) || isNaN(endMs)) {
+      return ResponseWrapper.error('Định dạng ngày tháng không hợp lệ (YYYY-MM-DD)', 400);
+    }
+    if (endMs < startMs) {
+      return ResponseWrapper.error('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu', 400);
+    }
+
     const periodLength = endMs - startMs;
     const prevStart = new Date(startMs - periodLength).toISOString().split('T')[0];
     const prevEnd = new Date(startMs - 1).toISOString().split('T')[0];
@@ -63,32 +70,35 @@ export async function GET(request: NextRequest) {
       paymentMethodBreakdown,
     ] = await Promise.all([
       // 1. Doanh thu theo ngày/tuần/tháng
-      db
-        .select({
-          period: sql<string>`DATE_FORMAT(${ordersTable.placedAt}, ${dateFormat})`.as('period'),
-          totalRevenue: sum(ordersTable.total),
-          netRevenue: sql<number>`
-            SUM(
-              ${ordersTable.subtotal}
-              - ${ordersTable.discount}
-              - ${ordersTable.giftcardDiscount}
+      (() => {
+        const periodExpr = sql<string>`DATE_FORMAT(${ordersTable.placedAt}, ${dateFormat})`;
+        return db
+          .select({
+            period: periodExpr.as('period'),
+            totalRevenue: sum(ordersTable.total),
+            netRevenue: sql<number>`
+              SUM(
+                ${ordersTable.subtotal}
+                - ${ordersTable.discount}
+                - ${ordersTable.giftcardDiscount}
+              )
+            `,
+            orderCount: count(ordersTable.id),
+            avgOrderValue: sql<number>`AVG(${ordersTable.total})`,
+            totalTax: sum(ordersTable.tax),
+            totalShipping: sum(ordersTable.shippingFee),
+          })
+          .from(ordersTable)
+          .where(
+            and(
+              gte(ordersTable.placedAt, sql`${startDate}`),
+              lte(ordersTable.placedAt, sql`DATE_ADD(${endDate}, INTERVAL 1 DAY)`),
+              REVENUE_STATUS_FILTER
             )
-          `,
-          orderCount: count(ordersTable.id),
-          avgOrderValue: sql<number>`AVG(${ordersTable.total})`,
-          totalTax: sum(ordersTable.tax),
-          totalShipping: sum(ordersTable.shippingFee),
-        })
-        .from(ordersTable)
-        .where(
-          and(
-            gte(ordersTable.placedAt, sql`${startDate}`),
-            lte(ordersTable.placedAt, sql`DATE_ADD(${endDate}, INTERVAL 1 DAY)`),
-            REVENUE_STATUS_FILTER
           )
-        )
-        .groupBy(sql`period`)
-        .orderBy(asc(sql`period`)),
+          .groupBy(periodExpr)
+          .orderBy(asc(periodExpr));
+      })(),
 
       // 2. Tổng hợp tài chính cho kỳ hiện tại
       db

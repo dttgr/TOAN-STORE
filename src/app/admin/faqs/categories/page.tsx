@@ -5,6 +5,7 @@ import AdminLayout from '@/components/admin/AdminLayout';
 import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { Eye, History, Edit, Trash2, Plus, X, ToggleLeft, ToggleRight } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 interface HelpLink {
   name: string;
@@ -126,14 +127,14 @@ export default function AdminFAQCategoriesPage() {
       const data = await response.json().catch(() => null);
 
       if (!response.ok || !data?.success) {
-        alert(data?.message || 'Không thể xóa danh mục FAQ');
+        toast.error(data?.message || 'Không thể xóa danh mục FAQ');
         return;
       }
 
       fetchCategories();
     } catch (error) {
       console.error('Error deleting FAQ category:', error);
-      alert('Lỗi khi xóa danh mục FAQ');
+      toast.error('Lỗi khi xóa danh mục FAQ');
     }
   };
 
@@ -147,11 +148,11 @@ export default function AdminFAQCategoriesPage() {
       if (response.ok) {
         fetchCategories();
       } else {
-        alert('Lỗi khi cập nhật trạng thái');
+        toast.error('Lỗi khi cập nhật trạng thái');
       }
     } catch (error) {
       console.error('Error toggling status:', error);
-      alert('Lỗi khi cập nhật trạng thái');
+      toast.error('Lỗi khi cập nhật trạng thái');
     }
   };
 
@@ -314,11 +315,11 @@ export default function AdminFAQCategoriesPage() {
           </div>
         )}
 
-        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
+        <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-x-auto">
           {loading ? (
             <div className="p-8 text-center">Đang tải...</div>
           ) : (
-            <table className="min-w-full divide-y divide-zinc-100">
+            <table className="min-w-full divide-y divide-zinc-100 min-w-[600px]">
               <thead className="bg-zinc-50/50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-semibold uppercase text-zinc-500">

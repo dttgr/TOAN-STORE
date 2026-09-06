@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { vouchers as vouchersTable } from '@/lib/db/schema';
-import { eq, and, isNull, desc, or, lte, gt } from 'drizzle-orm';
+import { eq, and, isNull, desc, or, lte, gt, sql } from 'drizzle-orm';
 import { verifyAuth } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
@@ -15,22 +15,26 @@ export async function GET(request: NextRequest) {
       return ResponseWrapper.unauthorized();
     }
 
+    const userId = Number(auth.userId);
+
     const vouchers = await db
       .select({
+        id: vouchersTable.id,
         code: vouchersTable.code,
         value: vouchersTable.value,
         discountType: vouchersTable.discountType,
         description: vouchersTable.description,
+        minOrderValue: vouchersTable.minOrderValue,
         validUntil: vouchersTable.validUntil,
         status: vouchersTable.status,
       })
       .from(vouchersTable)
       .where(
         and(
-          eq(vouchersTable.recipientUserId, Number(auth.userId)),
+          eq(vouchersTable.recipientUserId, userId),
           eq(vouchersTable.status, 'active'),
-          or(isNull(vouchersTable.validFrom), lte(vouchersTable.validFrom, new Date())),
-          or(isNull(vouchersTable.validUntil), gt(vouchersTable.validUntil, new Date())),
+          sql`(${vouchersTable.validFrom} IS NULL OR ${vouchersTable.validFrom} <= NOW())`,
+          sql`(${vouchersTable.validUntil} IS NULL OR ${vouchersTable.validUntil} > NOW())`,
           isNull(vouchersTable.deletedAt)
         )
       )

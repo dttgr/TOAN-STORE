@@ -131,3 +131,40 @@ export function isSafePublicUrl(value: unknown, allowRelative: boolean = true): 
     return false;
   }
 }
+
+/**
+ * Kiểm tra file signatures (Magic Bytes) để ngăn chặn việc đổi đuôi file độc hại thành ảnh/video.
+ */
+export function isValidMediaMagicBytes(buffer: Buffer): boolean {
+  if (!buffer || buffer.length < 12) return false;
+
+  // JPEG: FF D8 FF
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return true;
+
+  // PNG: 89 50 4E 47
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47)
+    return true;
+
+  // GIF: GIF87a or GIF89a
+  if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) return true;
+
+  // WebP: RIFF....WEBP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return true;
+  }
+
+  // MP4 / QuickTime / MOV: contains 'ftyp' in first 16 bytes
+  const headerStr = buffer.subarray(4, 16).toString('ascii');
+  if (headerStr.includes('ftyp') || headerStr.includes('moov') || headerStr.includes('qt  '))
+    return true;
+
+  // WebM / Matroska: 1A 45 DF A3
+  if (buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) {
+    return true;
+  }
+
+  return false;
+}

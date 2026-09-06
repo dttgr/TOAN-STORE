@@ -2,7 +2,17 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { MessageSquare, X, Send, Loader2, Sparkles, Headphones } from 'lucide-react';
+import {
+  MessageSquare,
+  X,
+  Send,
+  Loader2,
+  Sparkles,
+  Headphones,
+  Mic,
+  Ruler,
+  Truck,
+} from 'lucide-react';
 import LiveSupportChat from './LiveSupportChat';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -13,6 +23,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { usePathname } from 'next/navigation';
+import { toast } from 'react-hot-toast';
 
 type ChatMode = 'ai' | 'live';
 
@@ -59,44 +70,87 @@ const ProductCard = ({ product }: { product: any }) => (
   </div>
 );
 
-const OrderStatus = ({ order }: { order: any }) => (
-  <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex flex-col gap-3 shadow-inner">
-    <div className="flex justify-between items-start border-b border-gray-200 pb-2">
-      <div>
-        <p className="text-[10px] text-gray-500 uppercase font-bold">Mã đơn hàng</p>
-        <p className="text-sm font-black text-black">{order.order_number}</p>
+const OrderStatus = ({ order }: { order: any }) => {
+  if (!order) return null;
+
+  const orderNumber = order.order_number || order.orderNumber || order.id || 'N/A';
+  const rawDate = order.placed_at || order.placedAt || order.created_at || order.createdAt;
+  const formattedDate = (() => {
+    if (!rawDate) return 'Vừa mới đặt';
+    const dateObj = new Date(rawDate);
+    return isNaN(dateObj.getTime()) ? 'Vừa mới đặt' : dateObj.toLocaleDateString('vi-VN');
+  })();
+
+  const rawPayment =
+    order.payment_status ||
+    order.paymentStatus ||
+    order.payment_method ||
+    order.paymentMethod ||
+    'paid';
+  const paymentText =
+    rawPayment === 'paid' || rawPayment === 'confirmed' || rawPayment === 'payment_received'
+      ? 'Đã thanh toán'
+      : rawPayment === 'pending'
+        ? 'Chờ thanh toán'
+        : rawPayment === 'cod'
+          ? 'COD (Thanh toán khi nhận hàng)'
+          : String(rawPayment);
+
+  const rawStatus = order.status || 'processing';
+  const statusText =
+    rawStatus === 'delivered' || rawStatus === 'completed'
+      ? 'Đã giao hàng'
+      : rawStatus === 'shipped'
+        ? 'Đang vận chuyển'
+        : rawStatus === 'confirmed' || rawStatus === 'processing'
+          ? 'Đang xử lý'
+          : rawStatus === 'cancelled'
+            ? 'Đã hủy'
+            : rawStatus === 'pending'
+              ? 'Chờ xử lý'
+              : String(rawStatus);
+
+  return (
+    <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex flex-col gap-3 shadow-xs text-left">
+      <div className="flex justify-between items-start border-b border-gray-200 pb-2">
+        <div>
+          <p className="text-[10px] text-gray-500 uppercase font-bold">Mã đơn hàng</p>
+          <p className="text-sm font-black text-black">#{orderNumber}</p>
+        </div>
+        <div
+          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+            rawStatus === 'delivered' || rawStatus === 'completed'
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : rawStatus === 'cancelled'
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : 'bg-amber-50 text-amber-700 border-amber-200'
+          }`}
+        >
+          {statusText}
+        </div>
       </div>
-      <div
-        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-          order.status === 'delivered'
-            ? 'bg-zinc-100 text-zinc-700'
-            : order.status === 'cancelled'
-              ? 'bg-zinc-100 text-zinc-700'
-              : 'bg-zinc-100 text-zinc-700'
-        }`}
-      >
-        {order.status}
+      <div className="space-y-1">
+        <p className="text-[10px] text-gray-500 uppercase font-bold">Tóm tắt đơn hàng</p>
+        <div className="text-xs text-gray-700 space-y-1">
+          <p>
+            Tổng tiền:{' '}
+            <span className="font-bold text-zinc-900">
+              {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
+                Number(order.total || order.totalAmount || order.total_amount || 0)
+              )}
+            </span>
+          </p>
+          <p>
+            Thanh toán: <span className="font-semibold text-zinc-800">{paymentText}</span>
+          </p>
+          <p>
+            Ngày đặt: <span className="font-medium text-zinc-800">{formattedDate}</span>
+          </p>
+        </div>
       </div>
     </div>
-    <div className="space-y-1">
-      <p className="text-[10px] text-gray-500 uppercase font-bold">Tóm tắt</p>
-      <div className="text-xs text-gray-700">
-        <p>
-          Tổng tiền:{' '}
-          <span className="font-bold">
-            {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(
-              order.total
-            )}
-          </span>
-        </p>
-        <p>
-          Thanh toán: <span className="capitalize font-medium">{order.payment_status}</span>
-        </p>
-        <p>Ngày đặt: {new Date(order.placed_at).toLocaleDateString('vi-VN')}</p>
-      </div>
-    </div>
-  </div>
-);
+  );
+};
 
 const IntentCard = ({
   product,
@@ -214,7 +268,42 @@ export default function ChatWidget() {
   }, [t.chat.welcome]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const handleVoiceInput = () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      toast.error('Trình duyệt không hỗ trợ Nhập giọng nói.');
+      return;
+    }
+    try {
+      const SpeechRecognition =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'vi-VN';
+      recognition.interimResults = false;
+
+      recognition.onstart = () => setIsListening(true);
+      recognition.onend = () => setIsListening(false);
+      recognition.onerror = () => setIsListening(false);
+
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        if (transcript) {
+          setInputValue(transcript);
+        }
+      };
+
+      recognition.start();
+    } catch (err) {
+      console.error(err);
+      setIsListening(false);
+    }
+  };
+
+  const handleQuickSend = (text: string) => {
+    setInputValue(text);
+  };
 
   const scrollToBottom = () => {
     setTimeout(() => {
@@ -451,26 +540,61 @@ export default function ChatWidget() {
                   <div ref={messagesEndRef} />
                 </div>
 
-                {/* AI Input */}
-                <div className="p-4 bg-white border-t border-gray-100">
+                {/* AI Input & Quick Suggestion Chips */}
+                <div className="p-4 bg-white border-t border-gray-100 space-y-2">
+                  {/* Quick Chips */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickSend('Cho tôi xem mẫu giày chạy bộ hot nhất')}
+                      className="px-2.5 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-bold rounded-full whitespace-nowrap transition-colors inline-flex items-center gap-1"
+                    >
+                      <Sparkles className="w-3 h-3 text-zinc-900" /> Giày hot nhất
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickSend('Tư vấn size giày cho tôi: Chân dài 25.5cm')}
+                      className="px-2.5 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-bold rounded-full whitespace-nowrap transition-colors inline-flex items-center gap-1"
+                    >
+                      <Ruler className="w-3 h-3 text-zinc-900" /> Tính size chân
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickSend('Tôi muốn tra cứu tình trạng đơn hàng')}
+                      className="px-2.5 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-bold rounded-full whitespace-nowrap transition-colors inline-flex items-center gap-1"
+                    >
+                      <Truck className="w-3 h-3 text-zinc-900" /> Tra cứu đơn
+                    </button>
+                  </div>
+
                   <form onSubmit={handleSubmit} className="relative flex items-center">
                     <input
                       type="text"
                       value={inputValue}
                       onChange={(e) => setInputValue(e.target.value)}
                       placeholder={t.chat.placeholder}
-                      className="w-full pl-5 pr-12 py-3 bg-gray-100 border-none rounded-2xl focus:ring-2 focus:ring-black/5 text-sm font-medium placeholder:text-gray-400 transition-all"
+                      className="w-full pl-4 pr-20 py-3 bg-gray-100 border-none rounded-2xl focus:ring-2 focus:ring-black/5 text-sm font-medium placeholder:text-gray-400 transition-all"
                       disabled={isLoading}
                     />
-                    <button
-                      type="submit"
-                      disabled={!inputValue.trim() || isLoading}
-                      className="absolute right-2 p-1.5 bg-black text-white rounded-xl hover:bg-gray-800 disabled:opacity-20 disabled:grayscale transition-all"
-                    >
-                      <Send size={16} />
-                    </button>
+                    <div className="absolute right-2 flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={handleVoiceInput}
+                        className={`p-1.5 rounded-xl transition-all ${isListening ? 'bg-rose-500 text-white animate-pulse' : 'bg-gray-200 text-gray-600 hover:bg-gray-300'}`}
+                        title="Nói để nhập câu hỏi"
+                      >
+                        <Mic size={14} />
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={!inputValue.trim() || isLoading}
+                        className="p-1.5 bg-black text-white rounded-xl hover:bg-gray-800 disabled:opacity-20 disabled:grayscale transition-all"
+                      >
+                        <Send size={14} />
+                      </button>
+                    </div>
                   </form>
-                  <p className="text-center text-[8px] text-gray-400 mt-1.5 font-medium uppercase tracking-tighter">
+                  <p className="text-center text-[8px] text-gray-400 mt-1 font-medium uppercase tracking-tighter">
                     {t.chat.powered}
                   </p>
                 </div>

@@ -12,7 +12,7 @@ import {
 import { eq, and, sql, desc, or, lte, gte, isNull } from 'drizzle-orm';
 
 /** Tổng số lượng tối đa trong một giỏ hàng */
-const MAX_CART_TOTAL_QUANTITY = 5;
+const MAX_CART_TOTAL_QUANTITY = 20;
 
 /**
  * Thêm sản phẩm vào giỏ hàng của user.
@@ -21,7 +21,8 @@ export async function addToCart(
   userId: number,
   productId: number,
   size: string,
-  quantity: number = 1
+  quantity: number = 1,
+  color?: string
 ) {
   // Tìm hoặc tạo cart cho user
   const [cart] = await db
@@ -39,14 +40,29 @@ export async function addToCart(
   }
 
   // Find the product variant by size
-  const [variant] = await db
-    .select({ id: productVariants.id, price: productVariants.price })
-    .from(productVariants)
-    .where(and(eq(productVariants.productId, productId), eq(productVariants.size, size)))
-    .limit(1);
+  let [variant] = size
+    ? await db
+        .select({
+          id: productVariants.id,
+          price: productVariants.price,
+          size: productVariants.size,
+        })
+        .from(productVariants)
+        .where(and(eq(productVariants.productId, productId), eq(productVariants.size, size)))
+        .limit(1)
+    : [undefined];
+
+  // If not found by size, fallback to the first variant of this product
+  if (!variant) {
+    [variant] = await db
+      .select({ id: productVariants.id, price: productVariants.price, size: productVariants.size })
+      .from(productVariants)
+      .where(eq(productVariants.productId, productId))
+      .limit(1);
+  }
 
   if (!variant) {
-    throw new Error('Size không tồn tại');
+    throw new Error('Sản phẩm chưa có biến thể khả dụng hoặc Size không tồn tại');
   }
 
   const variantId = variant.id;
@@ -56,19 +72,7 @@ export async function addToCart(
   const [existing] = await db
     .select({ id: cartItems.id, quantity: cartItems.quantity })
     .from(cartItems)
-    .where(
-      and(
-        eq(cartItems.cartId, cartId),
-        or(
-          eq(cartItems.productVariantId, variantId),
-          and(
-            sql`${cartItems.productVariantId} IS NULL`,
-            eq(cartItems.productId, productId),
-            eq(cartItems.size, size)
-          )
-        )
-      )
-    )
+    .where(and(eq(cartItems.cartId, cartId), eq(cartItems.productVariantId, variantId)))
     .limit(1);
 
   // Kiểm tra giới hạn tổng giỏ hàng (MAX_CART_TOTAL_QUANTITY)
@@ -125,6 +129,7 @@ export async function addToCart(
       .set({
         quantity: sql`${cartItems.quantity} + ${quantity}`,
         productVariantId: variantId,
+        ...(color ? { color } : {}),
       })
       .where(eq(cartItems.id, existing.id));
   } else {
@@ -134,6 +139,7 @@ export async function addToCart(
       productId,
       productVariantId: variantId,
       size,
+      color: color || null,
       quantity,
       price: variantPrice ? String(variantPrice) : '0',
     });
@@ -185,6 +191,7 @@ export async function getCart(userId: number) {
       salePrice: products.msrpPrice,
       imageUrl: sql<string>`(SELECT url FROM ${productImages} WHERE product_id = ${products.id} AND is_main = 1 LIMIT 1)`,
       size: cartItems.size,
+      color: sql<string>`COALESCE(${cartItems.color}, (SELECT pc.color_name FROM product_colors pc JOIN product_variants pv ON pc.id = pv.color_id WHERE pv.id = ${cartItems.productVariantId} LIMIT 1))`,
       quantity: cartItems.quantity,
       itemPrice: cartItems.price,
       productVariantId: cartItems.productVariantId,

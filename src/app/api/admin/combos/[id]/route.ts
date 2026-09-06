@@ -113,8 +113,7 @@ export async function DELETE(
     const [existing] = await db.select().from(combos).where(eq(combos.id, id)).limit(1);
     if (!existing) return ResponseWrapper.notFound();
 
-    await db.delete(comboItems).where(eq(comboItems.comboId, id));
-    await db.delete(combos).where(eq(combos.id, id));
+    await db.update(combos).set({ deletedAt: new Date(), isActive: 0 }).where(eq(combos.id, id));
 
     await logAdminAction(admin.userId, 'DELETE_COMBO', 'combos', id, existing, null, request);
     return ResponseWrapper.success(null, 'Đã xóa combo');

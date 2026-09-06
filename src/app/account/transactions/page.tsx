@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Filter,
 } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 interface Transaction {
   id: number;
@@ -130,7 +131,7 @@ function TransactionsPageContent() {
       a.click();
       a.remove();
     } catch (err) {
-      alert(isVi ? 'Không thể xuất file CSV' : 'Failed to export CSV');
+      toast.error(isVi ? 'Không thể xuất file CSV' : 'Failed to export CSV');
     }
   };
 

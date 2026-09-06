@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
+import { RedisRateLimiter } from '@/lib/redis/rateLimit';
 
 /**
  * API Yêu cầu khôi phục mật khẩu.
@@ -18,6 +19,24 @@ async function forgotPasswordHandler(req: Request) {
 
     if (!email) {
       return ResponseWrapper.error('Vui lòng nhập email', 400);
+    }
+
+    const rateCheck = await RedisRateLimiter.checkForgotPasswordLimit(email);
+    if (!rateCheck.success) {
+      const minutesLeft = Math.max(1, Math.ceil((rateCheck.reset - Date.now()) / (60 * 1000)));
+      return new NextResponse(
+        JSON.stringify({
+          success: false,
+          message: `Bạn đã yêu cầu khôi phục quá nhiều lần. Vui lòng thử lại sau ${minutesLeft} phút.`,
+        }),
+        {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            ...RedisRateLimiter.getHeaders(rateCheck),
+          },
+        }
+      );
     }
 
     // Check if user exists (Sử dụng Blind Index)

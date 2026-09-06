@@ -23,6 +23,15 @@ export async function GET() {
       return ResponseWrapper.unauthorized();
     }
 
+    // Touch real-time online status in Redis (TTL 30s)
+    try {
+      const { getRedisConnection } = await import('@/lib/redis/redis');
+      const redis = getRedisConnection();
+      await redis.set(`admin_online:${session.userId}`, '1', 'EX', 30);
+    } catch {
+      // Ignore Redis error
+    }
+
     // 1. Lấy thông tin cơ bản của Admin
     const [admin] = await db
       .select({
@@ -45,7 +54,10 @@ export async function GET() {
     // 2. Lấy danh sách quyền hạn (Permissions)
     let permissions: string[] = [];
 
-    if (admin.roleName === 'super_admin') {
+    const isSuperAdmin =
+      admin.roleId === 1 || (admin.roleName && admin.roleName.toLowerCase().includes('super'));
+
+    if (isSuperAdmin) {
       // Super Admin có mọi quyền ứng với các hành động hệ thống
       permissions = ['*'];
     } else if (admin.roleId) {

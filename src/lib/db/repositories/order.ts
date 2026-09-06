@@ -19,7 +19,7 @@ import {
   productColors,
   inventoryLogs,
 } from '../schema';
-import { eq, and, sql, desc, lt, count, isNull } from 'drizzle-orm';
+import { eq, and, ne, sql, desc, lt, count, isNull } from 'drizzle-orm';
 import { eventBus } from '@/lib/events/eventBus';
 import { encrypt, decrypt, hashEmail, hashGiftCard } from '@/lib/security/encryption';
 import { logger } from '@/lib/utils/logger';
@@ -197,6 +197,7 @@ export async function createOrder(orderData: {
     productName: string;
     productImage: string;
     size: string;
+    color?: string;
     quantity: number;
     price: number;
     productVariantId: number;
@@ -211,18 +212,30 @@ export async function createOrder(orderData: {
     // Automatic 10% VAT calculation if not provided by client, for financial consistency
     const taxValue = orderData.tax !== undefined ? orderData.tax : Math.round(subtotal * 0.1);
 
-    const totalAmount =
+    const totalAmount = Math.max(
+      0,
       subtotal +
-      shippingFee +
-      taxValue +
-      (orderData.giftWrapCost || 0) -
-      (orderData.discount || 0) -
-      (orderData.giftcardDiscount || 0);
+        shippingFee +
+        taxValue +
+        (orderData.giftWrapCost || 0) -
+        (orderData.discount || 0) -
+        (orderData.giftcardDiscount || 0)
+    );
 
-    const shippingAddr =
-      typeof orderData.shippingAddress === 'string'
-        ? JSON.parse(orderData.shippingAddress)
-        : orderData.shippingAddress;
+    let shippingAddr: any = {};
+    if (typeof orderData.shippingAddress === 'string') {
+      try {
+        shippingAddr = JSON.parse(orderData.shippingAddress);
+      } catch (e) {
+        shippingAddr = {
+          address: orderData.shippingAddress,
+          phone: orderData.phone,
+          email: orderData.email,
+        };
+      }
+    } else if (orderData.shippingAddress) {
+      shippingAddr = orderData.shippingAddress;
+    }
 
     const emailHash = hashEmail(shippingAddr.email || orderData.email);
     const snapshot = {
@@ -362,7 +375,13 @@ export async function createOrder(orderData: {
     }
 
     // 4. Create Order Items & stock reservation
-    for (const item of orderData.items) {
+    // [LOGIC-HIGH-01 FIX] Sắp xếp các mặt hàng theo productVariantId tăng dần để triệt tiêu Deadlock
+    // Đảm bảo mọi giao dịch đồng thời đều khóa theo cùng 1 thứ tự đơn điệu trong InnoDB
+    const sortedOrderItems = [...orderData.items].sort(
+      (a, b) => a.productVariantId - b.productVariantId
+    );
+
+    for (const item of sortedOrderItems) {
       const variantId = item.productVariantId;
       const costPrice = item.costPrice || 0;
 
@@ -484,6 +503,7 @@ export async function createOrder(orderData: {
         productName: item.productName,
         sku: item.sku || null,
         size: item.size,
+        color: item.color || null,
         quantity: item.quantity,
         unitPrice: String(item.price),
         costPrice: String(costPrice),
@@ -599,9 +619,13 @@ export async function getOrderById(id: number) {
           : order.shipping_address_snapshot;
 
       deliveryInfo = {
-        delivery_name: snapshot.recipientName || snapshot.fullName || '',
+        delivery_name: snapshot.recipientName || snapshot.fullName || snapshot.name || '',
         delivery_phone: snapshot.phone ? decrypt(snapshot.phone) : snapshot.phoneNumber || '',
-        delivery_address: snapshot.address ? decrypt(snapshot.address) : snapshot.street || '',
+        delivery_address: snapshot.address
+          ? decrypt(snapshot.address)
+          : snapshot.addressLine
+            ? decrypt(snapshot.addressLine)
+            : snapshot.street || '',
         delivery_city: snapshot.city || '',
         delivery_district: snapshot.district || '',
         delivery_ward: snapshot.ward || '',
@@ -620,7 +644,7 @@ export async function getOrderById(id: number) {
       product_name: orderItems.productName,
       sku: orderItems.sku,
       size: orderItems.size,
-      color: sql<string>`(SELECT ${productColors.colorName} FROM ${productColors} AS pc JOIN ${productVariants} AS pv ON pc.${productColors.id} = pv.${productVariants.colorId} WHERE pv.${productVariants.id} = ${orderItems.productVariantId} LIMIT 1)`,
+      color: sql<string>`COALESCE(${orderItems.color}, (SELECT pc.color_name FROM product_colors pc JOIN product_variants pv ON pc.id = pv.color_id WHERE pv.id = ${orderItems.productVariantId} LIMIT 1))`,
       quantity: orderItems.quantity,
       unit_price: orderItems.unitPrice,
       total_price: orderItems.totalPrice,
@@ -764,12 +788,17 @@ export async function updateOrderStatus(orderNumber: string, status: string, exi
     const updateData: any = { status };
     if (status === 'cancelled') {
       updateData.cancelledAt = new Date();
-    } else if (['payment_received', 'confirmed', 'processing'].includes(status)) {
+    } else if (status === 'payment_received') {
+      updateData.paymentStatus = 'paid';
+      updateData.paymentConfirmedAt = sql`COALESCE(${orders.paymentConfirmedAt}, NOW())`;
+    } else if (['confirmed', 'processing'].includes(status)) {
       updateData.paymentConfirmedAt = sql`COALESCE(${orders.paymentConfirmedAt}, NOW())`;
     } else if (status === 'shipped') {
       updateData.shippedAt = sql`COALESCE(${orders.shippedAt}, NOW())`;
     } else if (status === 'delivered') {
       updateData.deliveredAt = sql`COALESCE(${orders.deliveredAt}, NOW())`;
+      updateData.paymentStatus = 'paid';
+      updateData.paymentConfirmedAt = sql`COALESCE(${orders.paymentConfirmedAt}, NOW())`;
     }
 
     await tx.update(orders).set(updateData).where(eq(orders.orderNumber, orderNumber));
@@ -906,13 +935,14 @@ export async function cancelOrder(orderNumber: string, force: boolean = false) {
  * within the specified time window.
  */
 export async function cleanupExpiredOrders(minutes: number = 30) {
-  // 1. Find expired orders
+  // 1. Find expired online-payment orders (EXCLUDE COD orders from 30-min auto-cancellation!)
   const expiredOrders = await db
     .select({ orderNumber: orders.orderNumber })
     .from(orders)
     .where(
       and(
         eq(orders.status, 'pending'),
+        ne(orders.paymentMethod, 'cod'),
         lt(orders.placedAt, sql`DATE_SUB(NOW(), INTERVAL ${minutes} MINUTE)`)
       )
     );
@@ -943,8 +973,11 @@ export async function getOrderStatusForChat(orderNumber: string, phone: string) 
       id: orders.id,
       orderNumber: orders.orderNumber,
       status: orders.status,
+      paymentStatus: orders.paymentStatus,
+      paymentMethod: orders.paymentMethod,
       total: orders.total,
       placedAt: orders.placedAt,
+      createdAt: orders.createdAt,
       shippingAddressSnapshot: orders.shippingAddressSnapshot,
     })
     .from(orders)
@@ -953,10 +986,10 @@ export async function getOrderStatusForChat(orderNumber: string, phone: string) 
 
   if (!order) return null;
 
-  // 2. Verify phone number
+  // Verify phone number against encrypted snapshot
   let orderPhone = '';
 
-  if (!orderPhone && order.shippingAddressSnapshot) {
+  if (order.shippingAddressSnapshot) {
     try {
       const snapshot =
         typeof order.shippingAddressSnapshot === 'string'
@@ -965,7 +998,9 @@ export async function getOrderStatusForChat(orderNumber: string, phone: string) 
       if (snapshot.phone) {
         orderPhone = decrypt(snapshot.phone);
       }
-    } catch (e) {}
+    } catch (e) {
+      console.error('[Chat] Failed to decrypt order phone for lookup:', e);
+    }
   }
 
   // Normalize and compare (only numbers)
@@ -981,17 +1016,27 @@ export async function getOrderStatusForChat(orderNumber: string, phone: string) 
     .select({
       name: orderItems.productName,
       size: orderItems.size,
+      color: sql<string>`COALESCE(${orderItems.color}, (SELECT pc.color_name FROM product_colors pc JOIN product_variants pv ON pc.id = pv.color_id WHERE pv.id = ${orderItems.productVariantId} LIMIT 1))`,
       quantity: orderItems.quantity,
       price: orderItems.unitPrice,
     })
     .from(orderItems)
     .where(eq(orderItems.orderId, order.id));
 
+  const finalDate = order.placedAt || order.createdAt;
+
   return {
+    id: order.id,
     orderNumber: order.orderNumber,
+    order_number: order.orderNumber,
     status: order.status,
+    paymentStatus: order.paymentStatus || 'confirmed',
+    payment_status: order.paymentStatus || 'confirmed',
+    paymentMethod: order.paymentMethod || 'Thanh toán trực tuyến',
+    payment_method: order.paymentMethod || 'Thanh toán trực tuyến',
     total: order.total,
-    placedAt: order.placedAt,
+    placedAt: finalDate,
+    placed_at: finalDate,
     items: items.map((item) => ({
       name: item.name,
       size: item.size,

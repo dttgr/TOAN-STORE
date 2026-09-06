@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
 import { coupons as couponsTable, couponUsage } from '@/lib/db/schema';
 import { eq, and, sql, desc, count, isNull, or, lte, gte, lt, gt } from 'drizzle-orm';
@@ -7,6 +8,49 @@ import { requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { parseVietnamDateTime } from '@/lib/utils/date-utils';
+
+const AdminCreateCouponSchema = z
+  .object({
+    code: z
+      .string()
+      .min(3, 'Mã giảm giá phải từ 3 ký tự')
+      .max(50)
+      .transform((v) => v.toUpperCase()),
+    description: z.string().max(500).optional().default(''),
+    discount_type: z.enum(['fixed', 'percent'], {
+      message: 'Loại giảm giá không hợp lệ (fixed hoặc percent)',
+    }),
+    discount_value: z.coerce.number().positive('Giá trị giảm giá phải lớn hơn 0'),
+    min_order_amount: z.coerce.number().min(0).optional().nullable(),
+    max_discount_amount: z.coerce.number().min(0).optional().nullable(),
+    starts_at: z.string().optional().nullable(),
+    ends_at: z.string().optional().nullable(),
+    usage_limit: z.coerce.number().int().positive().optional().nullable(),
+    usage_limit_per_user: z.coerce.number().int().positive().optional().nullable(),
+    applicable_tier: z.enum(['bronze', 'silver', 'gold', 'platinum']).optional().nullable(),
+  })
+  .refine(
+    (data) => {
+      if (data.discount_type === 'percent' && data.discount_value > 100) {
+        return false;
+      }
+      return true;
+    },
+    { message: 'Phần trăm giảm giá không được vượt quá 100%', path: ['discount_value'] }
+  )
+  .refine(
+    (data) => {
+      if (data.starts_at && data.ends_at) {
+        const start = parseVietnamDateTime(data.starts_at);
+        const end = parseVietnamDateTime(data.ends_at);
+        if (start && end && end < start) {
+          return false;
+        }
+      }
+      return true;
+    },
+    { message: 'Thời gian kết thúc phải sau hoặc bằng thời gian bắt đầu', path: ['ends_at'] }
+  );
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +165,14 @@ export async function POST(request: NextRequest) {
     } catch {
       return ResponseWrapper.badRequest('JSON body không hợp lệ');
     }
+    const parsed = AdminCreateCouponSchema.safeParse(body);
+    if (!parsed.success) {
+      return ResponseWrapper.error(
+        parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
+        400
+      );
+    }
+
     const {
       code,
       description,
@@ -133,22 +185,7 @@ export async function POST(request: NextRequest) {
       usage_limit,
       usage_limit_per_user,
       applicable_tier,
-    } = body;
-
-    if (!code || !discount_type || !discount_value) {
-      return ResponseWrapper.error(
-        'Thiếu thông tin bắt buộc (code, discount_type, discount_value)',
-        400
-      );
-    }
-
-    if (!['fixed', 'percent'].includes(discount_type)) {
-      return ResponseWrapper.error('Loại giảm giá không hợp lệ (fixed hoặc percent)', 400);
-    }
-
-    if (discount_type === 'percent' && (discount_value < 0 || discount_value > 100)) {
-      return ResponseWrapper.error('Phần trăm giảm giá phải từ 0-100', 400);
-    }
+    } = parsed.data;
 
     const [existing] = await db
       .select({ id: couponsTable.id })

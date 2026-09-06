@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { CreditCard, Building2, Wallet } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
 interface PaymentTabProps {
   currentLang?: string;
@@ -25,7 +26,7 @@ export default function PaymentTab({ currentLang = 'vi' }: PaymentTabProps) {
           <div className="space-y-2">
             <div
               onClick={() =>
-                alert(
+                toast(
                   isEn
                     ? 'Credit card integration is coming soon.'
                     : 'Chức năng thêm thẻ tín dụng đang được phát triển.'
@@ -50,7 +51,7 @@ export default function PaymentTab({ currentLang = 'vi' }: PaymentTabProps) {
             </div>
             <div
               onClick={() =>
-                alert(
+                toast(
                   isEn
                     ? 'Bank linking integration is coming soon.'
                     : 'Chức năng liên kết ngân hàng đang được phát triển.'
@@ -77,7 +78,7 @@ export default function PaymentTab({ currentLang = 'vi' }: PaymentTabProps) {
             </div>
             <div
               onClick={() =>
-                alert(
+                toast(
                   isEn
                     ? 'E-wallet integration is coming soon.'
                     : 'Chức năng liên kết ví điện tử đang được phát triển.'

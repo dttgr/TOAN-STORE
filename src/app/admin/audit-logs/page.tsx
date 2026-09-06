@@ -362,10 +362,25 @@ const STATUS_VI: Record<string, string> = {
   refunded: 'Đã hoàn tiền',
   returned: 'Đã trả hàng',
 
-  // Đơn nhập kho PO
+  // Đơn nhập kho PO & Vận chuyển
   draft: 'Đơn nháp',
+  sent: 'Đã gửi cho nhà cung cấp',
   ordered: 'Đã đặt hàng',
-  received: 'Đã nhập kho',
+  received: 'Đã nhập kho thành công',
+  order_fulfilled: 'Hoàn tất xuất kho giao hàng',
+  restock: 'Nhập hàng thêm vào kho',
+  damage: 'Hàng hỏng / Lỗi kỹ thuật',
+  inventory_audit: 'Kiểm kê tồn kho',
+  audit: 'Kiểm kê kho',
+
+  // Điểm thưởng & Thẻ quà tặng
+  earn: 'Tích điểm thưởng',
+  redeem: 'Đổi điểm thưởng',
+  expire: 'Hết hạn điểm',
+  refund: 'Hoàn tiền / Hoàn điểm',
+  adjust: 'Điều chỉnh số dư',
+  adjustment: 'Điều chỉnh số dư',
+  purchase: 'Mua thẻ quà tặng',
 
   // Thanh toán
   paid: 'Đã thanh toán',
@@ -389,15 +404,67 @@ const STATUS_VI: Record<string, string> = {
   rejected: 'Từ chối',
 
   // Boolean
-  true: 'Có / Bật',
-  false: 'Không / Tắt',
-  '1': 'Có / Bật',
-  '0': 'Không / Tắt',
+  true: 'Bật (Hoạt động)',
+  false: 'Tắt (Tạm ngưng)',
+  '1': 'Bật (Hoạt động)',
+  '0': 'Tắt (Tạm ngưng)',
 
   // Flash sale
   upcoming: 'Sắp diễn ra',
   ongoing: 'Đang diễn ra',
   ended: 'Đã kết thúc',
+};
+
+const STATUS_EN: Record<string, string> = {
+  pending: 'Pending',
+  pending_payment_confirmation: 'Pending Payment Confirmation',
+  payment_received: 'Payment Received',
+  confirmed: 'Confirmed',
+  processing: 'Processing',
+  shipping: 'Shipping',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
+  returned: 'Returned',
+  draft: 'Draft',
+  sent: 'Sent to Supplier',
+  ordered: 'Ordered',
+  received: 'Received into Warehouse',
+  order_fulfilled: 'Order Fulfilled',
+  restock: 'Restock Inventory',
+  damage: 'Damaged Goods',
+  inventory_audit: 'Inventory Audit',
+  audit: 'Audit',
+  earn: 'Earn Points',
+  redeem: 'Redeem Points',
+  expire: 'Points Expired',
+  refund: 'Refund',
+  adjust: 'Adjustment',
+  adjustment: 'Balance Adjustment',
+  purchase: 'Purchase Gift Card',
+  paid: 'Paid',
+  unpaid: 'Unpaid',
+  failed: 'Failed',
+  pending_payment: 'Pending Payment',
+  cod: 'Cash on Delivery (COD)',
+  active: 'Active',
+  inactive: 'Inactive',
+  closed: 'Closed',
+  published: 'Published',
+  hidden: 'Hidden',
+  pending_application: 'Pending Application',
+  reviewed: 'Reviewed',
+  interviewed: 'Interviewed',
+  accepted: 'Accepted',
+  rejected: 'Rejected',
+  true: 'Enabled (On)',
+  false: 'Disabled (Off)',
+  '1': 'Enabled (On)',
+  '0': 'Disabled (Off)',
+  upcoming: 'Upcoming',
+  ongoing: 'Ongoing',
+  ended: 'Ended',
 };
 
 function getFieldLabel(key: string, isEn: boolean): string {
@@ -505,10 +572,15 @@ function getModuleLabel(moduleName: string, isEn: boolean): string {
 }
 
 function translateValue(key: string, val: any, isEn: boolean = false): string {
-  if (val === null || val === undefined) return '—';
-  if (typeof val === 'boolean') {
-    if (isEn) return val ? 'Yes / Enabled' : 'No / Disabled';
-    return val ? 'Có / Bật' : 'Không / Tắt';
+  if (val === null || val === undefined) return isEn ? '—' : '—';
+  if (typeof val === 'boolean' || val === 0 || val === 1 || val === '0' || val === '1') {
+    const isTrue = val === true || val === 1 || val === '1';
+    if (['isBanned', 'is_banned', 'banned'].includes(key)) {
+      if (isEn) return isTrue ? 'Banned' : 'Active';
+      return isTrue ? 'Đã khóa' : 'Bình thường';
+    }
+    if (isEn) return isTrue ? 'Enabled (On)' : 'Disabled (Off)';
+    return isTrue ? 'Bật (Hoạt động)' : 'Tắt (Tạm ngưng)';
   }
   if (Array.isArray(val)) {
     if (isEn)
@@ -516,61 +588,12 @@ function translateValue(key: string, val: any, isEn: boolean = false): string {
     return `${val.length} mục (${val.slice(0, 3).join(', ')}${val.length > 3 ? '...' : ''})`;
   }
 
-  const strVal = String(val);
+  const strVal = String(val).toLowerCase();
 
-  const statusFields = [
-    'status',
-    'oldStatus',
-    'paymentStatus',
-    'newStatus',
-    'isActive',
-    'is_published',
-    'is_active',
-    'isBanned',
-  ];
-  if (statusFields.includes(key) || strVal in STATUS_VI) {
-    if (isEn) {
-      const STATUS_EN: Record<string, string> = {
-        pending: 'Pending',
-        pending_payment_confirmation: 'Pending Payment Confirmation',
-        payment_received: 'Payment Received',
-        confirmed: 'Confirmed',
-        processing: 'Processing',
-        shipping: 'Shipping',
-        shipped: 'Shipped',
-        delivered: 'Delivered',
-        cancelled: 'Cancelled',
-        refunded: 'Refunded',
-        returned: 'Returned',
-        draft: 'Draft',
-        ordered: 'Ordered',
-        received: 'Received',
-        paid: 'Paid',
-        unpaid: 'Unpaid',
-        failed: 'Failed',
-        pending_payment: 'Pending Payment',
-        cod: 'Cash on Delivery (COD)',
-        active: 'Active',
-        inactive: 'Inactive',
-        closed: 'Closed',
-        published: 'Published',
-        hidden: 'Hidden',
-        pending_application: 'Pending Application',
-        reviewed: 'Reviewed',
-        interviewed: 'Interviewed',
-        accepted: 'Accepted',
-        rejected: 'Rejected',
-        true: 'Yes / On',
-        false: 'No / Off',
-        '1': 'Yes / On',
-        '0': 'No / Off',
-        upcoming: 'Upcoming',
-        ongoing: 'Ongoing',
-        ended: 'Ended',
-      };
-      return STATUS_EN[strVal] ?? strVal;
-    }
-    return STATUS_VI[strVal] ?? strVal;
+  if (isEn) {
+    if (strVal in STATUS_EN) return STATUS_EN[strVal];
+  } else {
+    if (strVal in STATUS_VI) return STATUS_VI[strVal];
   }
 
   // Nếu là object lồng → flatten ra từng cặp key-value
@@ -580,7 +603,7 @@ function translateValue(key: string, val: any, isEn: boolean = false): string {
       .join(' | ');
   }
 
-  return strVal;
+  return String(val);
 }
 
 function buildDiffRows(

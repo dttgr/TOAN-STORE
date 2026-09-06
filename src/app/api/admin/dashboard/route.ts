@@ -16,6 +16,7 @@ import { requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { getSettings } from '@/lib/db/settings';
 import { getCache, setCache } from '@/lib/redis/cache';
+import { decrypt } from '@/lib/security/encryption';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,8 +72,10 @@ export async function GET(request: NextRequest) {
       db
         .select({
           totalUsers: sql<number>`(SELECT COUNT(*) FROM ${users})`,
+          // Tổng số đơn hàng hợp lệ (không tính đơn hủy)
+          totalOrders: sql<number>`(SELECT COUNT(*) FROM ${ordersTable} WHERE ${ordersTable.status} != 'cancelled')`,
           // Đơn hàng CẦN XỬ LÝ: pending, pending_payment_confirmation, confirmed, processing
-          totalOrders: sql<number>`(SELECT COUNT(*) FROM ${ordersTable} WHERE ${ordersTable.status} IN ('pending', 'pending_payment_confirmation', 'confirmed', 'processing'))`,
+          pendingOrdersCount: sql<number>`(SELECT COUNT(*) FROM ${ordersTable} WHERE ${ordersTable.status} IN ('pending', 'pending_payment_confirmation', 'confirmed', 'processing'))`,
           totalProducts: sql<number>`(SELECT COUNT(*) FROM ${products} WHERE ${products.isActive} = 1)`,
           totalRevenue: sql<number>`(SELECT COALESCE(SUM(${ordersTable.total}), 0) FROM ${ordersTable} WHERE ${ordersTable.status} IN ('payment_received', 'confirmed', 'processing', 'shipped', 'delivered'))`,
           averageOrderValue: sql<number>`(SELECT COALESCE(AVG(${ordersTable.total}), 0) FROM ${ordersTable} WHERE ${ordersTable.status} = 'delivered')`,
@@ -149,7 +152,7 @@ export async function GET(request: NextRequest) {
         .innerJoin(products, eq(productVariants.productId, products.id))
         .where(
           and(
-            gt(sql`${inventory.quantity} - ${inventory.reserved}`, 0),
+            gte(sql`${inventory.quantity} - ${inventory.reserved}`, 0),
             sql`(${inventory.quantity} - ${inventory.reserved}) <= ${lowStockThreshold}`
           )
         )
@@ -175,6 +178,8 @@ export async function GET(request: NextRequest) {
         .select({
           id: users.id,
           email: users.email,
+          emailEncrypted: users.emailEncrypted,
+          isEncrypted: users.isEncrypted,
           membershipTier: users.membershipTier,
           fullName: sql<string>`CONCAT(${users.firstName}, ' ', ${users.lastName})`,
           totalSpent: sum(ordersTable.total),
@@ -193,6 +198,8 @@ export async function GET(request: NextRequest) {
           order: ordersTable,
           customerName: sql<string>`CONCAT(${users.firstName}, ' ', ${users.lastName})`,
           customerEmail: users.email,
+          customerEmailEncrypted: users.emailEncrypted,
+          customerIsEncrypted: users.isEncrypted,
         })
         .from(ordersTable)
         .leftJoin(users, eq(ordersTable.userId, users.id))
@@ -243,10 +250,62 @@ export async function GET(request: NextRequest) {
     const fin = financialStats[0];
     const inv = inventorySummary[0];
 
+    // Build continuous daily timeline for the requested 'days' period
+    const metricMap = new Map<
+      string,
+      {
+        revenue: number;
+        profit: number;
+        orderCount: number;
+        pageviews: number;
+        visitors: number;
+      }
+    >();
+
+    for (const r of revenueTrend) {
+      const dateVal = r.date as unknown as string | Date;
+      const dateKey =
+        typeof dateVal === 'string'
+          ? dateVal.split('T')[0]
+          : new Date(dateVal).toISOString().split('T')[0];
+      metricMap.set(dateKey, {
+        revenue: Number(r.revenue) || 0,
+        profit: Number(r.profit) || 0,
+        orderCount: Number(r.orderCount) || 0,
+        pageviews: Number(r.pageviewsCount) || 0,
+        visitors: Number(r.visitorsCount) || 0,
+      });
+    }
+
+    const continuousTrend = [];
+    const today = new Date();
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dateKey = d.toISOString().split('T')[0];
+      const existing = metricMap.get(dateKey);
+      if (existing) {
+        continuousTrend.push({
+          date: dateKey,
+          ...existing,
+        });
+      } else {
+        continuousTrend.push({
+          date: dateKey,
+          revenue: 0,
+          profit: 0,
+          orderCount: 0,
+          pageviews: 0,
+          visitors: 0,
+        });
+      }
+    }
+
     const result = {
       // Basic stats
       totalRevenue: Number(stats.totalRevenue) || 0,
       totalOrders: Number(stats.totalOrders) || 0,
+      pendingOrdersCount: Number(stats.pendingOrdersCount) || 0,
       totalProducts: Number(stats.totalProducts) || 0,
       totalUsers: Number(stats.totalUsers) || 0,
       averageOrderValue: Number(stats.averageOrderValue) || 0,
@@ -259,15 +318,8 @@ export async function GET(request: NextRequest) {
         revenue: Number(r.revenue) || 0,
       })),
 
-      // Revenue trend
-      revenueTrend: revenueTrend.map((r) => ({
-        date: r.date,
-        revenue: Number(r.revenue) || 0,
-        profit: Number(r.profit) || 0,
-        orderCount: Number(r.orderCount),
-        pageviews: Number(r.pageviewsCount) || 0,
-        visitors: Number(r.visitorsCount) || 0,
-      })),
+      // Continuous Revenue & Traffic trend
+      revenueTrend: continuousTrend,
 
       // Financial metrics
       totalVAT: Number(fin.totalVat) || 0,
@@ -296,7 +348,7 @@ export async function GET(request: NextRequest) {
       returningCustomers: Number(returningCustomersCount[0].count) || 0,
       topCustomers: topCustomers.map((c) => ({
         id: c.id,
-        email: c.email,
+        email: c.isEncrypted && c.emailEncrypted ? decrypt(c.emailEncrypted) : c.email,
         name: c.fullName,
         membershipTier: c.membershipTier,
         totalSpent: Number(c.totalSpent) || 0,
@@ -308,12 +360,29 @@ export async function GET(request: NextRequest) {
       yesterdayRevenue: Number(yesterdayRevenue[0]?.revenue) || 0,
 
       // Existing data
-      recentOrders: recentOrders.map((r) => ({
-        ...r.order,
-        order_number: r.order.orderNumber,
-        customer_name: r.customerName,
-        customer_email: r.customerEmail,
-      })),
+      recentOrders: recentOrders.map((r) => {
+        let resolvedEmail =
+          r.customerIsEncrypted && r.customerEmailEncrypted
+            ? decrypt(r.customerEmailEncrypted)
+            : r.customerEmail && r.customerEmail !== '***'
+              ? r.customerEmail
+              : null;
+        if (!resolvedEmail && r.order.shippingAddressSnapshot) {
+          try {
+            const snap =
+              typeof r.order.shippingAddressSnapshot === 'string'
+                ? JSON.parse(r.order.shippingAddressSnapshot)
+                : r.order.shippingAddressSnapshot;
+            if (snap?.email) resolvedEmail = decrypt(snap.email);
+          } catch {}
+        }
+        return {
+          ...r.order,
+          order_number: r.order.orderNumber,
+          customer_name: r.customerName,
+          customer_email: resolvedEmail || r.order.email,
+        };
+      }),
       topProducts: topProducts.map((p) => ({ ...p, sold: Number(p.sold) })),
     };
 

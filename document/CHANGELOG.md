@@ -4,6 +4,39 @@ Tất cả thay đổi quan trọng được ghi nhận tại đây theo format 
 
 ---
 
+## [2.25.0] - 2026-08-07
+
+### 🗑️ System-Wide Soft Delete & Admin Trash Bin Expansion (20 Core Entities)
+
+- **Soft Delete Standard**: Standardized all business entity DELETE actions to Soft Delete (`deletedAt = NOW()`).
+- **Recycle Bin Studio (`/admin/trash` & `/api/admin/trash`)**: Expanded Admin Trash Bin to support all 20 core business entities:
+  Products, Categories, Users, Staff, Promo Codes, Personal Vouchers, Flash Sales, Gift Cards, News, Reviews, Banners, Combos, FAQs, Suppliers, Purchase Orders (PO), Careers, Stores, Warehouses, Brands, Static Pages.
+- **Restore & Purge**: Restores items back to active state or permanently deletes them with audit logs.
+
+### 🗄️ Database Backup & Automated Daily 00:00 Retention Manager
+
+- **Static Timestamps & Downloads**: Built `/api/admin/backup/download` endpoint for `.sql` / `.json` downloads with static `fs.stat` timestamps.
+- **30-Day Auto Cleanup**: Built 00:00 midnight daily backup cron `/api/cron/backup` with automated 30-day file retention policy.
+- **Audit Logs Table**: Integrated backup action history table and permission guards (`write:settings`, `delete:settings`) into `/admin/backup`.
+
+### 📩 Customer Email Notification & Reply Studio
+
+- **GDPR Data Requests (`/admin/data-requests`)**: Integrated automated email notifications when resolving/rejecting user data privacy requests. Added explicit `✉️ Gửi Email` button.
+- **Contact Message Replies (`/admin/contact`)**: Added `✉️ Trả lời qua Email` card in Admin Contact page allowing CSKH staff to type and send branded email responses directly to customer inboxes.
+
+### 🎨 Dynamic Email Template Engine & Template Studio (`/admin/settings/emails`)
+
+- **Dynamic Template Engine**: Built `getDynamicEmailContent(slug, defaultSubject, defaultBody, replacements)` to dynamically load custom edited HTML templates from MySQL `email_templates` table.
+- **Expanded Template Studio**: Added 4 new default templates (`data_request_update`, `contact_reply`, `support_chat_reply`, `db_backup_report`) with live preview, visual HTML editor, and dynamic variable dropdowns.
+- **Reset Defaults Endpoint**: Updated `POST /api/admin/settings/emails` to overwrite and reset all 17 default templates back to brand defaults with audit logging (`RESET_EMAIL_TEMPLATES`).
+
+### 📜 Full Audit Logging & System Inspection (65 Pages / 137 API Routes)
+
+- Audited all 65 Admin pages and 137 Admin API routes. Verified 100% permission checks (`requirePermission`) and audit logging (`logAdminAction`).
+- Rebuilt Docker image and recreated containers (`toan-store-app`, `toan-store-db`, `toan-store-redis`, `toan-store-meilisearch`) — all running healthy.
+
+---
+
 ## [Unreleased] - 2026-07-04
 
 ### What's New — update 53

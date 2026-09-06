@@ -1,6 +1,6 @@
-﻿# TOAN Store — Admin API Reference
+# TOAN Store — Admin API Reference
 
-> **Version**: 2.24.0  
+> **Version**: 2.25.0  
 > **Base URL**: `https://your-domain.com`  
 > **Auth**: HTTP-Only Cookie (`toan_admin_session`) — set automatically after `/api/auth/login-admin`  
 > **Permission model**: RBAC — each endpoint may require a specific permission string (e.g. `write:products`).

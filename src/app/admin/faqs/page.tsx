@@ -15,6 +15,7 @@ import {
   ToggleRight,
   Globe,
   RefreshCw,
+  FolderTree,
 } from 'lucide-react';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 
@@ -106,7 +107,7 @@ export default function AdminFAQsPage() {
     e.preventDefault();
 
     if (!formData.question.trim() || !formData.answer.trim()) {
-      alert('Vui lòng điền đầy đủ thông tin');
+      toast.error(isEn ? 'Please fill in all fields' : 'Vui lòng điền đầy đủ thông tin');
       return;
     }
 
@@ -124,7 +125,15 @@ export default function AdminFAQsPage() {
       const data = await response.json();
 
       if (data.success) {
-        alert(editingId ? 'Cập nhật thành công' : 'Tạo thành công');
+        toast.success(
+          editingId
+            ? isEn
+              ? 'Updated successfully'
+              : 'Cập nhật thành công'
+            : isEn
+              ? 'Created successfully'
+              : 'Tạo thành công'
+        );
         setFormData({ question: '', answer: '', categoryId: 1, position: 0, isActive: true });
         setEditingId(null);
         setShowForm(false);
@@ -132,7 +141,7 @@ export default function AdminFAQsPage() {
       }
     } catch (error) {
       console.error('Error saving FAQ:', error);
-      alert('Lỗi khi lưu');
+      toast.error(isEn ? 'Error saving FAQ' : 'Lỗi khi lưu');
     }
   };
 
@@ -159,12 +168,12 @@ export default function AdminFAQsPage() {
       const data = await response.json();
 
       if (data.success) {
-        alert('Xóa thành công');
+        toast.success(isEn ? 'Deleted successfully' : 'Xóa thành công');
         fetchFAQs();
       }
     } catch (error) {
       console.error('Error deleting FAQ:', error);
-      alert('Lỗi khi xóa');
+      toast.error(isEn ? 'Error deleting FAQ' : 'Lỗi khi xóa');
     }
   };
 
@@ -263,7 +272,8 @@ export default function AdminFAQsPage() {
               href="/admin/faqs/categories"
               className="px-5 py-2.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl hover:bg-gray-50 transition-all font-bold text-sm shadow-sm flex items-center gap-2"
             >
-              ⚙️ Quản lý danh mục
+              <FolderTree className="w-4 h-4 text-zinc-500" />
+              Quản lý danh mục
             </a>
             <button
               onClick={() => setShowForm(true)}

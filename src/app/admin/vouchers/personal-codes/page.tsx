@@ -7,6 +7,8 @@ import { HasPermission } from '@/contexts/AdminAuthContext';
 import AuditLogModal from '@/components/admin/AuditLogModal';
 import { History, Eye, Edit, Trash2, Plus, X } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'react-hot-toast';
+import AlertModal from '@/components/ui/AlertModal';
 
 interface Voucher {
   id: number;
@@ -88,7 +90,7 @@ export default function AdminVouchersPage() {
     e.preventDefault();
 
     if (!formData.code.trim() || !formData.value) {
-      alert(t.alertRequired);
+      toast.error(t.alertRequired);
       return;
     }
 
@@ -110,15 +112,15 @@ export default function AdminVouchersPage() {
       const data = await response.json();
 
       if (data.success) {
-        alert(editingId ? t.alertUpdateSuccess : t.alertCreateSuccess);
+        toast.success(editingId ? t.alertUpdateSuccess : t.alertCreateSuccess);
         resetForm();
         fetchVouchers();
       } else {
-        alert(data.message || t.alertSaveFail);
+        toast.error(data.message || t.alertSaveFail);
       }
     } catch (error) {
       console.error('Error saving voucher:', error);
-      alert(t.alertSaveFail);
+      toast.error(t.alertSaveFail);
     }
   };
 
@@ -138,23 +140,31 @@ export default function AdminVouchersPage() {
     setShowForm(true);
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm(t.alertDeleteConfirm)) return;
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+
+  const handleDelete = (id: number) => {
+    setDeleteId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteId) return;
 
     try {
-      const response = await fetch(`/api/admin/vouchers?id=${id}`, {
+      const response = await fetch(`/api/admin/vouchers?id=${deleteId}`, {
         method: 'DELETE',
       });
 
       const data = await response.json();
 
       if (data.success) {
-        alert(t.alertDeleteSuccess);
+        toast.success(t.alertDeleteSuccess);
         fetchVouchers();
       }
     } catch (error) {
       console.error('Error deleting voucher:', error);
-      alert(t.alertDeleteFail);
+      toast.error(t.alertDeleteFail);
+    } finally {
+      setDeleteId(null);
     }
   };
 
@@ -194,28 +204,41 @@ export default function AdminVouchersPage() {
         </div>
 
         {showForm && (
-          <div className="bg-white rounded-lg shadow-sm border p-6">
-            <h2 className="text-xl font-helvetica-medium mb-6">
-              {editingId ? t.formTitleEdit : t.formTitleCreate}
-            </h2>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white rounded-3xl p-6 md:p-8 border border-zinc-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-300">
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-zinc-100">
+              <h2 className="text-xl font-black uppercase tracking-tight text-zinc-900">
+                {editingId ? t.formTitleEdit : t.formTitleCreate}
+              </h2>
+              <button
+                type="button"
+                onClick={resetForm}
+                className="p-2 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-700 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">{t.labelCode}</label>
+                  <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+                    {t.labelCode}
+                  </label>
                   <input
                     type="text"
                     value={formData.code}
                     onChange={(e) =>
                       setFormData({ ...formData, code: e.target.value.toUpperCase() })
                     }
-                    className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                    className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-mono text-sm font-bold tracking-widest text-zinc-900 transition-all shadow-2xs outline-none disabled:opacity-60"
                     placeholder={t.placeholderCode}
                     disabled={!!editingId}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">{t.labelType}</label>
+                  <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+                    {t.labelType}
+                  </label>
                   <select
                     value={formData.discount_type}
                     onChange={(e) =>
@@ -224,7 +247,7 @@ export default function AdminVouchersPage() {
                         discount_type: e.target.value as 'fixed' | 'percent',
                       })
                     }
-                    className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                    className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-medium text-sm text-zinc-900 transition-all shadow-2xs outline-none"
                   >
                     <option value="fixed">{t.typeFixed}</option>
                     <option value="percent">{t.typePercent}</option>
@@ -232,14 +255,16 @@ export default function AdminVouchersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">{t.labelValue}</label>
+                  <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+                    {t.labelValue}
+                  </label>
                   <input
                     type="number"
                     value={formData.value}
                     onChange={(e) =>
                       setFormData({ ...formData, value: parseFloat(e.target.value) || 0 })
                     }
-                    className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                    className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-bold text-sm text-zinc-900 transition-all shadow-2xs outline-none"
                     placeholder={
                       formData.discount_type === 'percent'
                         ? t.placeholderValuePercent
@@ -249,23 +274,23 @@ export default function AdminVouchersPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">
+                  <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
                     {t.labelRecipientEmail}
                   </label>
                   <input
                     type="email"
                     value={formData.recipient_email}
                     onChange={(e) => setFormData({ ...formData, recipient_email: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                    className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-medium text-sm text-zinc-900 transition-all shadow-2xs outline-none"
                     placeholder={t.placeholderEmail}
                   />
-                  <p className="mt-1 text-xs text-zinc-500">{t.hintEmail}</p>
+                  <p className="mt-1.5 text-[11px] text-zinc-500 font-medium">{t.hintEmail}</p>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">
+                  <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
                     {t.labelMinOrder}
                   </label>
                   <input
@@ -274,29 +299,33 @@ export default function AdminVouchersPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, min_order_value: parseFloat(e.target.value) || 0 })
                     }
-                    className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                    className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-medium text-sm text-zinc-900 transition-all shadow-2xs outline-none"
                     placeholder="0"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">{t.labelExpiry}</label>
+                  <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+                    {t.labelExpiry}
+                  </label>
                   <input
                     type="date"
                     value={formData.valid_until}
                     onChange={(e) => setFormData({ ...formData, valid_until: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                    className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-medium text-sm text-zinc-900 transition-all shadow-2xs outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">{t.labelTier}</label>
+                  <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+                    {t.labelTier}
+                  </label>
                   <select
                     value={formData.applicable_tier}
                     onChange={(e) => setFormData({ ...formData, applicable_tier: e.target.value })}
-                    className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                    className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-medium text-sm text-zinc-900 transition-all shadow-2xs outline-none"
                   >
                     <option value="bronze">{t.tierBronze}</option>
                     <option value="silver">{t.tierSilver}</option>
@@ -306,11 +335,13 @@ export default function AdminVouchersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-zinc-700">{t.labelStatus}</label>
+                  <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+                    {t.labelStatus}
+                  </label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
-                    className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                    className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-medium text-sm text-zinc-900 transition-all shadow-2xs outline-none"
                   >
                     <option value="active">{t.statusActive}</option>
                     <option value="inactive">{t.statusInactive}</option>
@@ -319,27 +350,29 @@ export default function AdminVouchersPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-700">{t.labelDesc}</label>
+                <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+                  {t.labelDesc}
+                </label>
                 <input
                   type="text"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="mt-1 block w-full px-3 py-2 border rounded-md focus:ring-black focus:border-black"
+                  className="w-full px-4 py-3 bg-zinc-50 border border-zinc-200 rounded-xl focus:bg-white focus:border-zinc-900 font-medium text-sm text-zinc-900 transition-all shadow-2xs outline-none"
                   placeholder={t.placeholderDesc}
                 />
               </div>
 
-              <div className="flex gap-3 pt-2">
+              <div className="flex items-center gap-3 pt-4 border-t border-zinc-100">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-black text-white font-bold rounded-xl hover:bg-zinc-800 transition-all shadow-sm"
+                  className="px-6 py-3 bg-zinc-900 hover:bg-black text-white font-black uppercase text-xs tracking-wider rounded-xl transition-all shadow-md active:scale-95"
                 >
                   {editingId ? t.btnUpdate : t.btnCreate}
                 </button>
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="px-6 py-2.5 bg-white border border-zinc-200 text-zinc-700 font-bold rounded-xl hover:bg-zinc-50 hover:border-zinc-900 transition-all shadow-2xs"
+                  className="px-6 py-3 bg-white border border-zinc-200 text-zinc-700 font-black uppercase text-xs tracking-wider rounded-xl hover:bg-zinc-50 hover:border-zinc-900 transition-all shadow-2xs active:scale-95"
                 >
                   {t.btnCancel}
                 </button>
@@ -652,6 +685,17 @@ export default function AdminVouchersPage() {
         entityType="vouchers"
         entityId={logModal.voucherId || ''}
         title={t.logModalTitle.replace('{code}', logModal.voucherCode)}
+      />
+
+      <AlertModal
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
+        title="Xác nhận xóa Voucher"
+        message={t.alertDeleteConfirm}
+        confirmText="Xác nhận xóa"
+        cancelText="Hủy bỏ"
+        onConfirm={confirmDelete}
+        type="error"
       />
     </AdminLayout>
   );

@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { z } from 'zod';
 import { db } from '@/lib/db/drizzle';
 import { orders as ordersTable, refundRequests } from '@/lib/db/schema';
 import { eq, and, inArray } from 'drizzle-orm';
@@ -11,6 +12,14 @@ import {
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
 import { isSafePublicUrl, stripHtmlTags } from '@/lib/security/sanitize';
+import { notifyRMARequest } from '@/lib/utils/telegram';
+
+const RefundCreateSchema = z.object({
+  orderId: z.coerce.number().int().positive(),
+  amount: z.number().positive('Số tiền hoàn phải lớn hơn 0'),
+  reason: z.string().min(10, 'Lý do phải có ít nhất 10 ký tự').max(1000),
+  images: z.array(z.string().url().max(2000)).max(5).optional(),
+});
 
 const REFUND_REASON_MAX_LENGTH = 1000;
 const REFUND_IMAGES_MAX_COUNT = 5;
@@ -40,30 +49,25 @@ async function createRefundHandler(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { orderId, amount, reason, images } = body;
-    const numericOrderId = Number(orderId);
-    const numericAmount = Number(amount);
-    const cleanReason = stripHtmlTags(reason || '');
-
-    if (!Number.isInteger(numericOrderId) || numericOrderId <= 0 || !cleanReason || !amount) {
-      return ResponseWrapper.error('Missing required fields', 400);
-    }
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
-      return ResponseWrapper.error('Số tiền hoàn không hợp lệ', 400);
-    }
-    if (cleanReason.length > REFUND_REASON_MAX_LENGTH) {
+    const parsed = RefundCreateSchema.safeParse(body);
+    if (!parsed.success) {
       return ResponseWrapper.error(
-        `Lý do hoàn tiền không được vượt quá ${REFUND_REASON_MAX_LENGTH} ký tự`,
+        parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
         400
       );
     }
+    const {
+      orderId: numericOrderId,
+      amount: numericAmount,
+      reason,
+      images: rawImages,
+    } = parsed.data;
+    const cleanReason = stripHtmlTags(reason);
+
+    // Validate image URLs via domain allowlist
     const parsedImages: string[] = [];
-    if (images !== undefined) {
-      if (!Array.isArray(images) || images.length > REFUND_IMAGES_MAX_COUNT) {
-        return ResponseWrapper.error('Danh sách ảnh hoàn tiền không hợp lệ', 400);
-      }
-      for (const img of images) {
-        const url = typeof img === 'string' ? img : img?.url || '';
+    if (rawImages) {
+      for (const url of rawImages) {
         if (!isSafePublicUrl(url)) {
           return ResponseWrapper.error('Danh sách ảnh hoàn tiền chứa liên kết không hợp lệ', 400);
         }
@@ -132,6 +136,14 @@ async function createRefundHandler(request: NextRequest) {
 
       return result.insertId;
     });
+
+    // Notify Telegram Admin Bot asynchronously
+    notifyRMARequest({
+      requestCode: String(refundId),
+      type: 'Hoàn tiền',
+      customerName: auth.email || `User #${auth.userId}`,
+      reason: cleanReason,
+    }).catch((err) => console.error('[Refund API] Telegram notify error:', err));
 
     return ResponseWrapper.success({ refundId }, 'Gửi yêu cầu hoàn tiền thành công!');
   } catch (error: any) {

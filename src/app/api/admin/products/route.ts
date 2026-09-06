@@ -1,23 +1,45 @@
 import { NextRequest } from 'next/server';
+import { z } from 'zod';
 import { requirePermission } from '@/lib/auth/auth';
-import { invalidateCache, invalidateCachePattern } from '@/lib/redis/cache';
-import { syncProductToMeilisearch, deleteProductFromMeilisearch } from '@/lib/search/meilisearch';
+import { invalidateCachePattern } from '@/lib/redis/cache';
+import { syncProductToMeilisearch } from '@/lib/search/meilisearch';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { db } from '@/lib/db/drizzle';
-import { products, productImages, categories } from '@/lib/db/schema';
+import { products, productImages, productColors, categories } from '@/lib/db/schema';
 import { eq, and, like, or, sql, desc } from 'drizzle-orm';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logger } from '@/lib/utils/logger';
 
+const AdminCreateProductSchema = z.object({
+  sku: z.string().max(50).optional(),
+  name: z.string().min(1, 'Tên sản phẩm không được để trống').max(500),
+  slug: z.string().max(500).optional(),
+  price_cache: z.coerce.number().min(0, 'Giá phải lớn hơn hoặc bằng 0').default(0),
+  msrp_price: z.coerce.number().min(0).optional().nullable(),
+  description: z.string().max(10000).optional().default(''),
+  short_description: z.string().max(1000).optional().default(''),
+  brand_id: z.coerce.number().int().positive().optional().nullable(),
+  category_id: z.coerce.number().int().positive().optional().nullable(),
+  collection_id: z.coerce.number().int().positive().optional().nullable(),
+  is_active: z.coerce.number().int().min(0).max(1).default(1),
+  image_url: z.string().max(2000).optional().nullable(),
+  gallery_images: z.array(z.union([z.string(), z.object({ url: z.string() })])).optional(),
+  main_media_type: z.enum(['image', 'video']).optional(),
+  is_new_arrival: z.boolean().optional().default(false),
+  colors: z
+    .array(
+      z.object({
+        colorName: z.string().min(1),
+        colorCode: z.string().max(50).optional(),
+        imageUrl: z.string().max(2000).optional(),
+      })
+    )
+    .optional(),
+});
+
 export const dynamic = 'force-dynamic';
 
 // GET - Lấy danh sách sản phẩm (Admin)
-/**
- * API Lấy danh sách sản phẩm phục vụ trang Quản lý (Admin).
- * Khác với API Public, Endpoint này dùng thư viện Drizzle ORM để query
- * và bắt buộc phải qua lớp xác thực `checkAdminAuth`.
- * Hỗ trợ các filter: Tìm theo tên/SKU, lọc theo Trạng thái (Active/Inactive).
- */
 export async function GET(request: NextRequest) {
   try {
     const admin = await requirePermission('read:products');
@@ -25,14 +47,11 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
-    const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100); // M2: Cap limit
+    const limit = Math.min(parseInt(searchParams.get('limit') || '20'), 100);
     const search = searchParams.get('search');
     const status = searchParams.get('status');
     const offset = (page - 1) * limit;
 
-    // Building query with Drizzle
-    const whereClause = eq(products.isActive, status === 'active' ? 1 : 0);
-    // Note: Drizzle handles Soft Delete better but for now we follow the existing pattern
     const filters = [sql`${products.deletedAt} IS NULL`];
 
     if (search) {
@@ -68,7 +87,6 @@ export async function GET(request: NextRequest) {
       .limit(limit)
       .offset(offset);
 
-    // Get total count
     const [countResult] = await db
       .select({ count: sql<number>`count(*)` })
       .from(products)
@@ -82,28 +100,27 @@ export async function GET(request: NextRequest) {
       total,
       totalPages: Math.ceil(total / limit),
     });
-  } catch (error) {
+  } catch (error: any) {
     logger.error(error, 'Error fetching products:');
     return ResponseWrapper.serverError('Internal server error', error);
   }
 }
 
-// POST - Tạo sản phẩm mới (Admin)
-/**
- * API Tạo mới sản phẩm (Admin).
- * Quy trình xử lý phức tạp:
- * 1. Insert bảng products (Dữ liệu chính).
- * 2. Insert bảng product_images (Ảnh chính).
- * 3. Invalidate Cache: Xóa các bản cache "products:list:*" để UI cập nhật ngay lập tức.
- * 4. Sync Meilisearch: Đẩy sản phẩm mới lên bộ máy tìm kiếm RAM.
- * 5. Audit Log: Ghi lại log xem admin nào đã thực hiện hành động này.
- */
+// POST - Tạo sản phẩm mới kèm Color Swatches
 export async function POST(request: NextRequest) {
   try {
     const admin = await requirePermission('write:products');
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền tạo sản phẩm');
 
     const body = await request.json();
+    const parsed = AdminCreateProductSchema.safeParse(body);
+    if (!parsed.success) {
+      return ResponseWrapper.error(
+        parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
+        400
+      );
+    }
+
     const {
       sku,
       name,
@@ -118,12 +135,9 @@ export async function POST(request: NextRequest) {
       is_active,
       image_url,
       gallery_images,
-      main_media_type,
       is_new_arrival,
-    } = body;
-
-    // Validate using ResponseWrapper
-    if (!name?.trim()) return ResponseWrapper.error('Invalid product name', 400);
+      colors,
+    } = parsed.data;
 
     const productId = await db.transaction(async (tx) => {
       const [result] = await tx.insert(products).values({
@@ -143,7 +157,7 @@ export async function POST(request: NextRequest) {
 
       const newId = result.insertId;
 
-      // Insert main image
+      // 1. Insert main image
       if (image_url) {
         await tx.insert(productImages).values({
           productId: newId,
@@ -153,7 +167,36 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      // Audit Logging (within transaction to ensure record existence)
+      // 2. Insert gallery images
+      if (gallery_images && gallery_images.length > 0) {
+        for (const item of gallery_images) {
+          const url = typeof item === 'string' ? item : item.url;
+          if (url) {
+            await tx.insert(productImages).values({
+              productId: newId,
+              url,
+              isMain: 0,
+              altText: name,
+            });
+          }
+        }
+      }
+
+      // 3. Insert Product Colors
+      if (colors && colors.length > 0) {
+        for (let i = 0; i < colors.length; i++) {
+          const c = colors[i];
+          await tx.insert(productColors).values({
+            productId: newId,
+            colorName: c.colorName,
+            colorCode: c.colorCode || '#000000',
+            imageUrl: c.imageUrl || null,
+            position: i,
+          });
+        }
+      }
+
+      // 4. Audit Logging
       await logAdminAction(
         admin.userId,
         'CREATE_PRODUCT',
@@ -167,164 +210,16 @@ export async function POST(request: NextRequest) {
       return newId;
     });
 
-    // Invalidate & Sync (Outside transaction to avoid holding DB locks during external API calls)
     await invalidateCachePattern('products:list:*');
     await invalidateCachePattern('search:query:*');
     await syncProductToMeilisearch(productId);
 
-    return ResponseWrapper.success({ id: productId }, 'Product created successfully', 201);
+    return ResponseWrapper.success({ id: productId }, 'Tạo sản phẩm thành công', 201);
   } catch (error: any) {
     logger.error(error, 'Error creating product:');
-
-    // Xử lý lỗi trùng lặp (Duplicate Entry)
     if (error.code === 'ER_DUP_ENTRY' || error.message?.includes('Duplicate entry')) {
       return ResponseWrapper.error('Tên sản phẩm hoặc mã Slug này đã tồn tại trong hệ thống', 400);
     }
-
-    return ResponseWrapper.serverError('Internal server error', error);
-  }
-}
-
-// PUT and DELETE follow similar pattern, but keep them for full conversion
-export async function PUT(request: NextRequest) {
-  try {
-    const admin = await requirePermission('write:products');
-    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền chỉnh sửa sản phẩm');
-
-    const body = await request.json();
-    const { id, ...updates } = body;
-
-    if (!id) return ResponseWrapper.error('Product ID required', 400);
-
-    // FIX M1: Whitelist — only allow safe fields to be updated
-    const allowedFields = [
-      'name',
-      'slug',
-      'sku',
-      'price_cache',
-      'priceCache',
-      'msrp_price',
-      'msrpPrice',
-      'cost_price',
-      'costPrice',
-      'description',
-      'short_description',
-      'shortDescription',
-      'category_id',
-      'categoryId',
-      'brand_id',
-      'brandId',
-      'collection_id',
-      'collectionId',
-      'is_active',
-      'isActive',
-      'is_new_arrival',
-      'isNewArrival',
-      'gender',
-    ];
-    const filteredUpdates: any = {};
-    Object.keys(updates).forEach((key) => {
-      if (allowedFields.includes(key)) {
-        // Map snake_case to camelCase for Drizzle if needed
-        const mapping: any = {
-          price_cache: 'priceCache',
-          msrp_price: 'msrpPrice',
-          cost_price: 'costPrice',
-          short_description: 'shortDescription',
-          category_id: 'categoryId',
-          brand_id: 'brandId',
-          collection_id: 'collectionId',
-          is_active: 'isActive',
-          is_new_arrival: 'isNewArrival',
-        };
-        const targetKey = mapping[key] || key;
-        filteredUpdates[targetKey] = updates[key];
-      }
-    });
-
-    if (Object.keys(filteredUpdates).length === 0) {
-      return ResponseWrapper.error('No valid fields to update', 400);
-    }
-
-    // Transition logic: simplified for this proof of concept
-    const [current] = await db.select().from(products).where(eq(products.id, id)).limit(1);
-    if (!current) return ResponseWrapper.notFound('Product not found');
-
-    await db
-      .update(products)
-      .set({
-        ...filteredUpdates,
-        updatedAt: sql`CURRENT_TIMESTAMP`,
-      })
-      .where(eq(products.id, id));
-
-    // Audit Logging
-    await logAdminAction(
-      admin.userId,
-      'UPDATE_PRODUCT',
-      'products',
-      id,
-      current, // Old values
-      filteredUpdates, // New values
-      request
-    );
-
-    await invalidateCache(`product:detail:${id}`);
-    await invalidateCachePattern('products:list:*');
-    await invalidateCachePattern('search:query:*');
-    await syncProductToMeilisearch(id);
-
-    return ResponseWrapper.success(null, 'Product updated successfully');
-  } catch (error) {
-    logger.error(error, 'Error updating product:');
-    return ResponseWrapper.serverError('Internal server error', error);
-  }
-}
-
-export async function DELETE(request: NextRequest) {
-  try {
-    const admin = await requirePermission('write:products');
-    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xóa sản phẩm');
-
-    const { searchParams } = new URL(request.url);
-    const id = searchParams.get('id');
-    if (!id) return ResponseWrapper.error('Product ID required', 400);
-
-    // Get product for logging
-    const [product] = await db
-      .select()
-      .from(products)
-      .where(eq(products.id, Number(id)))
-      .limit(1);
-
-    await db
-      .update(products)
-      .set({
-        isActive: 0,
-        deletedAt: sql`CURRENT_TIMESTAMP`,
-        updatedAt: sql`CURRENT_TIMESTAMP`,
-      })
-      .where(eq(products.id, Number(id)));
-
-    // Audit Logging
-    await logAdminAction(
-      admin.userId,
-      'DELETE_PRODUCT',
-      'products',
-      id,
-      product || null,
-      { status: 'deleted' },
-      request
-    );
-
-    await invalidateCache(`product:detail:${id}`);
-    await invalidateCachePattern('products:list:*');
-    await invalidateCachePattern('search:query:*');
-    await deleteProductFromMeilisearch(id);
-
-    return ResponseWrapper.success(null, 'Product deleted successfully');
-  } catch (error) {
-    logger.error(error, 'Error deleting product:');
     return ResponseWrapper.serverError('Internal server error', error);
   }
 }

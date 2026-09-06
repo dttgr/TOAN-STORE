@@ -2,12 +2,15 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Gift, Copy, Share2, Check, Users, Sparkles, Award } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import Link from 'next/link';
 
 export default function ReferralPage() {
   const { user } = useAuth();
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [copied, setCopied] = useState(false);
 
   const refCode = user
@@ -21,7 +24,7 @@ export default function ReferralPage() {
   const handleCopy = () => {
     navigator.clipboard.writeText(refLink);
     setCopied(true);
-    toast.success('Đã sao chép link giới thiệu!');
+    toast.success(isEn ? 'Referral link copied!' : 'Đã sao chép link giới thiệu!');
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -33,7 +36,7 @@ export default function ReferralPage() {
           href="/account"
           className="text-sm font-semibold text-zinc-500 hover:text-black transition-colors"
         >
-          ← Quay lại tài khoản
+          {isEn ? '← Back to Account' : '← Quay lại tài khoản'}
         </Link>
 
         {/* Hero Card */}
@@ -42,22 +45,22 @@ export default function ReferralPage() {
 
           <div className="flex items-center gap-2 text-amber-400 font-extrabold text-xs tracking-wider uppercase mb-3">
             <Sparkles className="w-4 h-4 animate-spin" />
-            <span>Chương Trình Giới Thiệu Bạn Bè</span>
+            <span>{isEn ? 'Referral Program' : 'Chương Trình Giới Thiệu Bạn Bè'}</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white mb-3">
-            Mời Bạn Bè — Nhận Voucher 50.000 ₫
+            {isEn ? 'Invite Friends — Earn 50,000 ₫ Voucher' : 'Mời Bạn Bè — Nhận Voucher 50.000 ₫'}
           </h1>
           <p className="text-zinc-300 text-sm sm:text-base max-w-2xl leading-relaxed">
-            Chia sẻ mã giới thiệu của bạn cho bạn bè. Khi người bạn đầu tiên hoàn tất đơn hàng thành
-            công, <strong className="text-amber-400">cả 2 đều nhận ngay Voucher 50.000 ₫</strong>{' '}
-            vào ví!
+            {isEn
+              ? 'Share your referral link with friends. When your friend completes their first order, both of you will receive a 50,000 ₫ Voucher in your wallet!'
+              : 'Chia sẻ mã giới thiệu của bạn cho bạn bè. Khi người bạn đầu tiên hoàn tất đơn hàng thành công, cả 2 đều nhận ngay Voucher 50.000 ₫ vào ví!'}
           </p>
 
           {/* Referral Code Box */}
           <div className="mt-8 bg-zinc-800/90 border border-zinc-700/80 rounded-2xl p-4 sm:p-6 space-y-4 max-w-xl">
             <span className="text-xs text-zinc-400 font-bold uppercase tracking-wider block">
-              Mã & Đường Link Giới Thiệu Của Bạn
+              {isEn ? 'Your Referral Code & Link' : 'Mã & Đường Link Giới Thiệu Của Bạn'}
             </span>
 
             <div className="flex flex-col sm:flex-row items-center gap-3">
@@ -70,7 +73,7 @@ export default function ReferralPage() {
                 className="w-full sm:w-auto px-6 py-3 bg-amber-400 hover:bg-amber-500 text-black font-extrabold rounded-xl transition-all shadow-md flex items-center justify-center gap-2 whitespace-nowrap text-sm active:scale-95"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {copied ? 'Đã chép' : 'Sao chép link'}
+                {copied ? (isEn ? 'Copied' : 'Đã chép') : isEn ? 'Copy link' : 'Sao chép link'}
               </button>
             </div>
           </div>
@@ -79,7 +82,8 @@ export default function ReferralPage() {
         {/* How it works */}
         <div className="bg-white rounded-3xl border border-zinc-100 p-8 shadow-sm space-y-6">
           <h2 className="text-xl font-black text-zinc-900 flex items-center gap-2">
-            <Gift className="w-5 h-5 text-amber-500" />3 Bước Đơn Giản Nhận Quà
+            <Gift className="w-5 h-5 text-amber-500" />
+            {isEn ? '3 Simple Steps to Earn Rewards' : '3 Bước Đơn Giản Nhận Quà'}
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -87,9 +91,13 @@ export default function ReferralPage() {
               <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 font-black text-base flex items-center justify-center">
                 1
               </div>
-              <h3 className="font-bold text-zinc-900 text-sm">Gửi Link Cho Bạn Bè</h3>
+              <h3 className="font-bold text-zinc-900 text-sm">
+                {isEn ? 'Share Link with Friends' : 'Gửi Link Cho Bạn Bè'}
+              </h3>
               <p className="text-xs text-zinc-500 leading-relaxed">
-                Gửi mã hoặc đường link giới thiệu cá nhân qua Zalo, Messenger hoặc Facebook.
+                {isEn
+                  ? 'Send your personal referral link via Zalo, Messenger, WhatsApp, or Facebook.'
+                  : 'Gửi mã hoặc đường link giới thiệu cá nhân qua Zalo, Messenger hoặc Facebook.'}
               </p>
             </div>
 
@@ -97,9 +105,13 @@ export default function ReferralPage() {
               <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 font-black text-base flex items-center justify-center">
                 2
               </div>
-              <h3 className="font-bold text-zinc-900 text-sm">Bạn Bè Tạo Tài Khoản</h3>
+              <h3 className="font-bold text-zinc-900 text-sm">
+                {isEn ? 'Friend Creates Account' : 'Bạn Bè Tạo Tài Khoản'}
+              </h3>
               <p className="text-xs text-zinc-500 leading-relaxed">
-                Bạn bè đăng ký tài khoản qua đường link và mua đơn hàng đầu tiên tại TOAN Store.
+                {isEn
+                  ? 'Your friend signs up using your link and places their first order at TOAN Store.'
+                  : 'Bạn bè đăng ký tài khoản qua đường link và mua đơn hàng đầu tiên tại TOAN Store.'}
               </p>
             </div>
 
@@ -107,10 +119,13 @@ export default function ReferralPage() {
               <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-800 font-black text-base flex items-center justify-center">
                 3
               </div>
-              <h3 className="font-bold text-zinc-900 text-sm">Nhận Voucher 50.000 ₫</h3>
+              <h3 className="font-bold text-zinc-900 text-sm">
+                {isEn ? 'Receive 50,000 ₫ Voucher' : 'Nhận Voucher 50.000 ₫'}
+              </h3>
               <p className="text-xs text-zinc-500 leading-relaxed">
-                Hệ thống tự động cộng Voucher 50K vào kho Voucher của cả 2 bạn ngay khi đơn giao
-                xong.
+                {isEn
+                  ? 'The system automatically adds 50K vouchers to both wallets upon delivery completion.'
+                  : 'Hệ thống tự động cộng Voucher 50K vào kho Voucher của cả 2 bạn ngay khi đơn giao xong.'}
               </p>
             </div>
           </div>
@@ -123,8 +138,12 @@ export default function ReferralPage() {
               <Users className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs text-zinc-400 font-bold uppercase">Bạn Bè Đã Giới Thiệu</p>
-              <h3 className="text-2xl font-black text-zinc-900 mt-0.5">0 Người</h3>
+              <p className="text-xs text-zinc-400 font-bold uppercase">
+                {isEn ? 'Friends Referred' : 'Bạn Bè Đã Giới Thiệu'}
+              </p>
+              <h3 className="text-2xl font-black text-zinc-900 mt-0.5">
+                0 {isEn ? 'Friends' : 'Người'}
+              </h3>
             </div>
           </div>
 
@@ -133,7 +152,9 @@ export default function ReferralPage() {
               <Award className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs text-zinc-400 font-bold uppercase">Tổng Thưởng Đã Nhận</p>
+              <p className="text-xs text-zinc-400 font-bold uppercase">
+                {isEn ? 'Total Rewards Earned' : 'Tổng Thưởng Đã Nhận'}
+              </p>
               <h3 className="text-2xl font-black text-zinc-900 mt-0.5">0 ₫</h3>
             </div>
           </div>

@@ -125,6 +125,9 @@ export async function PUT(request: NextRequest) {
       }
     }
 
+    // Invalidate global settings cache so storefront and checkout update immediately
+    await invalidateCache('settings:all').catch(() => undefined);
+
     return ResponseWrapper.success(null, 'Updated all settings successfully');
   } catch (error) {
     console.error('Error saving site settings:', error);

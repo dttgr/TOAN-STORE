@@ -29,6 +29,75 @@ interface OrderDetails {
 }
 
 /**
+ * Generate order confirmation HTML without sending.
+ * Used by eventWorker to enqueue email via emailQueue for independent retry.
+ */
+export async function generateOrderConfirmationHtml(details: OrderDetails): Promise<string> {
+  const {
+    orderNumber,
+    customerName,
+    items,
+    subtotal,
+    shipping,
+    tax,
+    total,
+    shippingAddress,
+    estimatedDelivery,
+  } = details;
+
+  const formatPrice = (price: number) =>
+    new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
+
+  const itemsHtml = items
+    .map(
+      (item) => `
+    <tr>
+      <td style="width:58%;padding:12px;border-bottom:1px solid #eee;overflow-wrap:anywhere;word-break:break-word;">
+        <div style="font-weight:500;">${item.name}</div>
+        ${item.size ? `<div style="font-size:12px;color:#3f3f46;">Size: ${item.size}</div>` : ''}
+        ${item.color ? `<div style="font-size:12px;color:#3f3f46;">Màu: ${item.color}</div>` : ''}
+      </td>
+      <td style="width:14%;padding:12px;border-bottom:1px solid #eee;text-align:center;">${item.quantity}</td>
+      <td style="width:28%;padding:12px;border-bottom:1px solid #eee;text-align:right;">${formatPrice(item.price)}</td>
+    </tr>`
+    )
+    .join('');
+
+  const body = `
+    <p>Xin chào&nbsp;<strong>${customerName},</strong></p>
+    <p>Đơn hàng <strong>#${orderNumber}</strong> của bạn đã được xác nhận thành công.</p>
+    ${estimatedDelivery ? `<div class="box"><p style="font-size:14px;color:#18181b;margin:0;"><strong>Dự kiến giao hàng:</strong> ${estimatedDelivery}</p></div>` : ''}
+    <h3 style="color:#111;margin-top:30px;">Chi tiết đơn hàng</h3>
+    <table style="width:100%;border-collapse:collapse;margin:20px 0;table-layout:fixed;">
+      <thead><tr style="background-color:#f5f5f5;">
+        <th style="width:58%;padding:12px;text-align:left;font-weight:600;">Sản phẩm</th>
+        <th style="width:14%;padding:12px;text-align:center;font-weight:600;">SL</th>
+        <th style="width:28%;padding:12px;text-align:right;font-weight:600;">Giá</th>
+      </tr></thead>
+      <tbody>${itemsHtml}</tbody>
+    </table>
+    <div style="border-top:2px solid #111;padding-top:20px;margin-top:20px;">
+      <table style="width:100%;margin-bottom:10px;">
+        <tr><td style="padding:8px 0;color:#3f3f46;">Tạm tính:</td><td style="padding:8px 0;text-align:right;">${formatPrice(subtotal)}</td></tr>
+        <tr><td style="padding:8px 0;color:#3f3f46;">Phí vận chuyển:</td><td style="padding:8px 0;text-align:right;">${formatPrice(shipping)}</td></tr>
+        ${tax > 0 ? `<tr><td style="padding:8px 0;color:#3f3f46;">Thuế:</td><td style="padding:8px 0;text-align:right;">${formatPrice(tax)}</td></tr>` : ''}
+        <tr style="border-top:1px solid #eee;"><td style="padding:12px 0;font-size:18px;font-weight:600;">Tổng cộng:</td><td style="padding:12px 0;text-align:right;font-size:18px;font-weight:600;color:#111;">${formatPrice(total)}</td></tr>
+      </table>
+    </div>
+    <h3 style="color:#111;margin-top:30px;">Địa chỉ giao hàng</h3>
+    <div class="box" style="text-align:left;">
+      <p style="font-size:16px;font-weight:bold;color:#111;margin:0 0 5px 0;">${shippingAddress.fullName}</p>
+      <p style="margin:5px 0;color:#3f3f46;">${shippingAddress.phone}</p>
+      <p style="margin:5px 0;color:#3f3f46;">${[shippingAddress.address, shippingAddress.ward, shippingAddress.district, shippingAddress.city].filter(Boolean).join(', ') || 'Chưa cập nhật'}</p>
+    </div>
+    <div class="btn-container">
+      <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/orders/${orderNumber}" class="btn">Xem đơn hàng</a>
+    </div>`;
+
+  return wrapEmailHtml('Cảm ơn bạn đã đặt hàng', 'check', body);
+}
+
+/**
  * Send order confirmation email with full order details
  */
 export async function sendOrderConfirmationEmail(details: OrderDetails) {
@@ -55,8 +124,8 @@ export async function sendOrderConfirmationEmail(details: OrderDetails) {
     <tr>
       <td class="order-product-cell break-word" style="width: 58%; padding: 12px; border-bottom: 1px solid #eee; overflow-wrap: anywhere; word-break: break-word;">
         <div style="font-weight: 500; overflow-wrap: anywhere; word-break: break-word;">${item.name}</div>
-        ${item.size ? `<div style="font-size: 12px; color: #666;">Size: ${item.size}</div>` : ''}
-        ${item.color ? `<div style="font-size: 12px; color: #666;">Màu: ${item.color}</div>` : ''}
+        ${item.size ? `<div style="font-size: 12px; color: #3f3f46;">Size: ${item.size}</div>` : ''}
+        ${item.color ? `<div style="font-size: 12px; color: #3f3f46;">Màu: ${item.color}</div>` : ''}
       </td>
       <td class="order-qty-cell" style="width: 14%; padding: 12px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
       <td class="order-price-cell" style="width: 28%; padding: 12px; border-bottom: 1px solid #eee; text-align: right; white-space: normal;">${formatPrice(item.price)}</td>
@@ -73,7 +142,7 @@ export async function sendOrderConfirmationEmail(details: OrderDetails) {
             estimatedDelivery
               ? `
             <div class="box" style="text-align: left;">
-              <p style="text-transform: none; font-size: 14px; color: #333; margin: 0;">
+              <p style="text-transform: none; font-size: 14px; color: #18181b; margin: 0;">
                 <strong>Dự kiến giao hàng:</strong> ${estimatedDelivery}
               </p>
             </div>
@@ -100,18 +169,18 @@ export async function sendOrderConfirmationEmail(details: OrderDetails) {
           <div style="border-top: 2px solid #111; padding-top: 20px; margin-top: 20px;">
             <table style="width: 100%; margin-bottom: 10px;">
               <tr>
-                <td style="padding: 8px 0; color: #666;">Tạm tính:</td>
+                <td style="padding: 8px 0; color: #3f3f46;">Tạm tính:</td>
                 <td style="padding: 8px 0; text-align: right;">${formatPrice(subtotal)}</td>
               </tr>
               <tr>
-                <td style="padding: 8px 0; color: #666;">Phí vận chuyển:</td>
+                <td style="padding: 8px 0; color: #3f3f46;">Phí vận chuyển:</td>
                 <td style="padding: 8px 0; text-align: right;">${formatPrice(shipping)}</td>
               </tr>
               ${
                 tax > 0
                   ? `
                 <tr>
-                  <td style="padding: 8px 0; color: #666;">Thuế:</td>
+                  <td style="padding: 8px 0; color: #3f3f46;">Thuế:</td>
                   <td style="padding: 8px 0; text-align: right;">${formatPrice(tax)}</td>
                 </tr>
               `
@@ -128,11 +197,11 @@ export async function sendOrderConfirmationEmail(details: OrderDetails) {
 
           <!-- Shipping Address -->
           <h3 style="color: #111; margin-top: 30px;">Địa chỉ giao hàng</h3>
-          <div class="note-box">
-            <p style="margin: 5px 0; color: #111;"><strong>${shippingAddress.fullName}</strong></p>
-            <p style="margin: 5px 0; color: #666;">${shippingAddress.phone}</p>
-            <p style="margin: 5px 0; color: #666;">
-              ${shippingAddress.address}, ${shippingAddress.ward}, ${shippingAddress.district}, ${shippingAddress.city}
+          <div class="box" style="text-align: left;">
+            <p style="text-transform: none; font-size: 16px; font-weight: bold; color: #111; margin: 0 0 5px 0;">${shippingAddress.fullName}</p>
+            <p style="margin: 5px 0; color: #3f3f46;">${shippingAddress.phone}</p>
+            <p style="margin: 5px 0; color: #3f3f46;">
+              ${[shippingAddress.address, shippingAddress.ward, shippingAddress.district, shippingAddress.city].filter(Boolean).join(', ') || 'Chưa cập nhật'}
             </p>
           </div>
 
@@ -157,15 +226,23 @@ export async function sendShippingNotificationEmail(
   customerName: string,
   orderNumber: string,
   trackingNumber: string,
-  carrier: string
+  carrier: string,
+  estimatedDelivery?: string
 ) {
   const body = `
     <p>Xin chào&nbsp;<strong class="text-highlight">${customerName},</strong></p>
     <p>Đơn hàng <strong class="text-highlight">#${orderNumber}</strong> của bạn đã được giao cho đơn vị vận chuyển.</p>
 
     <div class="box" style="text-align: left;">
-      <p style="text-transform: none; font-size: 14px; color: #333; margin: 5px 0;"><strong>Đơn vị vận chuyển:</strong> ${carrier}</p>
-      <p style="text-transform: none; font-size: 14px; color: #333; margin: 5px 0;"><strong>Mã vận đơn:</strong> ${trackingNumber}</p>
+      <p style="text-transform: none; font-size: 14px; color: #18181b; margin: 5px 0;"><strong>Đơn vị vận chuyển:</strong> ${carrier}</p>
+      <p style="text-transform: none; font-size: 14px; color: #18181b; margin: 5px 0;"><strong>Mã vận đơn:</strong> ${trackingNumber}</p>
+      ${
+        estimatedDelivery
+          ? `
+        <p style="text-transform: none; font-size: 14px; color: #18181b; margin: 5px 0;"><strong>Dự kiến giao hàng:</strong> ${estimatedDelivery}</p>
+      `
+          : ''
+      }
     </div>
 
     <div class="btn-container">
@@ -252,7 +329,7 @@ export async function sendWishlistSaleEmail(
     <div class="box" style="border: 1px dashed #f04e40;">
       <h2 style="font-size: 20px; color: #09090b;">${productName}</h2>
       <p style="text-transform: none; font-size: 18px; margin-top: 10px;">
-        <span style="text-decoration: line-through; color: #999;">${formatPrice(oldPrice)}</span>
+        <span style="text-decoration: line-through; color: #71717a;">${formatPrice(oldPrice)}</span>
         <strong style="color: #f04e40; margin-left: 10px;">${formatPrice(newPrice)}</strong>
       </p>
     </div>
@@ -356,10 +433,10 @@ export async function sendNewLoginEmail(
     <p>Chúng tôi phát hiện một phiên đăng nhập mới vào tài khoản của bạn tại TOAN Store.</p>
 
     <div class="note-box" style="border-left: 4px solid #18181b; width: 100%; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; word-break: break-word;">
-      <p style="margin: 5px 0; color: #333; overflow-wrap: anywhere; word-break: break-word;"><strong>Thời gian:</strong> ${time}</p>
-      <p style="margin: 5px 0; color: #333; overflow-wrap: anywhere; word-break: break-word;"><strong>Địa chỉ IP:</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-all;">${ipAddress}</span></p>
-      <p style="margin: 5px 0; color: #333; overflow-wrap: anywhere; word-break: break-word;"><strong>Vị trí (Dự đoán):</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-word;">${location}</span></p>
-      <p style="margin: 5px 0; color: #333; overflow-wrap: anywhere; word-break: break-word;"><strong>Thiết bị/Trình duyệt:</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-all;">${device}</span></p>
+      <p style="margin: 5px 0; color: #18181b; overflow-wrap: anywhere; word-break: break-word;"><strong>Thời gian:</strong> ${time}</p>
+      <p style="margin: 5px 0; color: #18181b; overflow-wrap: anywhere; word-break: break-word;"><strong>Địa chỉ IP:</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-all;">${ipAddress}</span></p>
+      <p style="margin: 5px 0; color: #18181b; overflow-wrap: anywhere; word-break: break-word;"><strong>Vị trí (Dự đoán):</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-word;">${location}</span></p>
+      <p style="margin: 5px 0; color: #18181b; overflow-wrap: anywhere; word-break: break-word;"><strong>Thiết bị/Trình duyệt:</strong> <span class="long-value" style="overflow-wrap: anywhere; word-break: break-all;">${device}</span></p>
     </div>
 
     <p style="font-size: 14px;">Nếu đây là bạn, bạn không cần làm gì cả và có thể bỏ qua email này.</p>
@@ -467,15 +544,15 @@ export async function sendCustomerSurveyEmail(
       <table class="fluid-table" style="width: 100%; margin-top: 20px; border-collapse: collapse;">
         <tr>
           <td class="mobile-stack" style="width: 50%; padding: 4px;">
-            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Không hài lòng</a>
+            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #d4d4d8; border-radius: 4px; color: #27272a; font-size: 12px; font-weight: 500;">Không hài lòng</a>
           </td>
           <td class="mobile-stack" style="width: 50%; padding: 4px;">
-            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Bình thường</a>
+            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #d4d4d8; border-radius: 4px; color: #27272a; font-size: 12px; font-weight: 500;">Bình thường</a>
           </td>
         </tr>
         <tr>
           <td class="mobile-stack" style="width: 50%; padding: 4px;">
-            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #ddd; border-radius: 4px; color: #666; font-size: 12px;">Hài lòng</a>
+            <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #d4d4d8; border-radius: 4px; color: #27272a; font-size: 12px; font-weight: 500;">Hài lòng</a>
           </td>
           <td class="mobile-stack" style="width: 50%; padding: 4px;">
             <a href="#" style="display: block; text-align: center; text-decoration: none; padding: 9px 10px; border: 1px solid #000; border-radius: 4px; color: #000; font-size: 12px; font-weight: bold;">Rất hài lòng</a>
@@ -488,7 +565,7 @@ export async function sendCustomerSurveyEmail(
       <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/account/orders" class="btn">Để lại đánh giá chi tiết</a>
     </div>
 
-    <p style="font-size: 12px; color: #999; margin-top: 30px; text-align: center;">
+    <p style="font-size: 12px; color: #52525b; margin-top: 30px; text-align: center;">
       Ý kiến của bạn giúp chúng tôi cải thiện chất lượng dịch vụ mỗi ngày.
     </p>
   `;

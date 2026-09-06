@@ -7,6 +7,7 @@ import AuditLogModal from '@/components/admin/AuditLogModal';
 import TableSkeleton from '@/components/admin/TableSkeleton';
 import { History, Eye, Edit, Trash2, Plus, ToggleLeft, ToggleRight, RefreshCw } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { formatDate } from '@/lib/utils/date-utils';
 
 interface Page {
   id: number;
@@ -150,7 +151,7 @@ export default function AdminPagesManager() {
             <p className="mt-1 text-sm text-zinc-500">
               {isEn
                 ? 'Manage Policies, FAQ, and other CMS pages'
-                : 'Quản lý Chính sách, Giới thiệu, và các trang CMS khác'}
+                : 'Quản lý các trang Chính sách, Giới thiệu, và các trang nội dung CMS khác.'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -297,9 +298,7 @@ export default function AdminPagesManager() {
                         {p.isActive === 1 ? 'Hoạt động' : 'Đã ẩn'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-sm text-zinc-500">
-                      {new Date(p.createdAt).toLocaleDateString('vi-VN')}
-                    </td>
+                    <td className="px-6 py-4 text-sm text-zinc-500">{formatDate(p.createdAt)}</td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex flex-col items-end gap-2">
                         {/* Row 1: Status, History, Add */}

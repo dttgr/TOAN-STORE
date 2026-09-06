@@ -20,9 +20,11 @@ import {
   Gift,
   Tag,
   Clock,
+  Ticket,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils/date-utils';
 import toast from 'react-hot-toast';
+import VoucherSelectorModal from '@/components/voucher/VoucherSelectorModal';
 
 type CartItemSnapshot = {
   productId: number;
@@ -51,7 +53,8 @@ type AppliedGiftCard = {
 };
 
 export default function CartPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isEn = language === 'en';
   const { cartItems, loading, addToCart, updateQuantity, removeItem, clearCart } = useCart();
   const { addToWishlist } = useWishlist();
   const { showAlert } = useModal();
@@ -67,6 +70,7 @@ export default function CartPage() {
   const [appliedGiftCard, setAppliedGiftCard] = useState<AppliedGiftCard | null>(null);
   const [giftWrapping, setGiftWrapping] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
 
   const savedForLaterKey = user ? `toan_store_save_for_later_${user.id}` : null;
 
@@ -128,19 +132,17 @@ export default function CartPage() {
     if (newQuantity > item.stock) return;
 
     // Kiểm tra giới hạn tổng giỏ hàng
-    const otherItemsTotal = totalCartItems - item.quantity;
-    if (otherItemsTotal + newQuantity > MAX_CART_TOTAL) {
-      toast.error(`Giỏ hàng chỉ cho phép tối đa ${MAX_CART_TOTAL} sản phẩm.`);
-      return;
-    }
+    const updatingKey = `qty-${itemId}`;
+    setUpdating(updatingKey);
     await updateQuantity(itemId, newQuantity);
+    setUpdating(null);
   };
 
   const handleRemoveItem = async (itemId: number) => {
-    setUpdating(itemId);
+    const updatingKey = `remove-${itemId}`;
+    setUpdating(updatingKey);
     const success = await removeItem(itemId);
     setUpdating(null);
-
     if (!success) {
       // Error được handle trong context
     }
@@ -178,7 +180,7 @@ export default function CartPage() {
     });
     if (added) {
       handleRemoveSavedItem(item);
-      toast.success('Đã thêm vào danh sách yêu thích');
+      toast.success(isEn ? 'Added to wishlist' : 'Đã thêm vào danh sách yêu thích');
     }
   };
 
@@ -211,7 +213,7 @@ export default function CartPage() {
         ...savedForLater.filter((savedItem) => keyOf(savedItem) !== keyOf(snapshot)),
       ];
       persistSavedForLater(nextItems);
-      toast.success('Đã lưu sản phẩm để mua sau');
+      toast.success(isEn ? 'Product saved for later' : 'Đã lưu sản phẩm để mua sau');
     }
 
     setUpdating(null);
@@ -232,7 +234,7 @@ export default function CartPage() {
             )
         )
       );
-      toast.success('Đã chuyển lại vào giỏ hàng');
+      toast.success(isEn ? 'Moved back to shopping cart' : 'Đã chuyển lại vào giỏ hàng');
     }
     setUpdating(null);
   };
@@ -285,8 +287,8 @@ export default function CartPage() {
     0
   );
 
-  const handleApplyPromo = async () => {
-    const code = promoCode.trim().toUpperCase();
+  const handleApplyPromo = async (overrideCode?: string) => {
+    const code = (overrideCode || promoCode).trim().toUpperCase();
     if (!code) {
       toast.error('Vui lòng nhập mã giảm giá');
       return;
@@ -412,7 +414,7 @@ export default function CartPage() {
                   <span
                     className={`text-xs font-semibold px-2 py-0.5 rounded-full ${totalCartItems >= MAX_CART_TOTAL ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-500'}`}
                   >
-                    {totalCartItems}/{MAX_CART_TOTAL} sản phẩm
+                    {totalCartItems}/{MAX_CART_TOTAL} {isEn ? 'items' : 'sản phẩm'}
                   </span>
                 )}
               </p>
@@ -452,21 +454,21 @@ export default function CartPage() {
                   <Truck className="w-5 h-5 animate-bounce text-emerald-600" />
                   {freeShippingRemaining > 0 ? (
                     <span>
-                      Mua thêm{' '}
+                      {isEn ? 'Add ' : 'Mua thêm '}
                       <strong className="text-emerald-800 font-bold">
                         {formatCurrency(freeShippingRemaining)}
                       </strong>{' '}
-                      để được{' '}
+                      {isEn ? 'more to get ' : 'để được '}
                       <span className="bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full text-xs font-extrabold uppercase">
-                        MIỄN PHÍ VẬN CHUYỂN
+                        {isEn ? 'FREE SHIPPING' : 'MIỄN PHÍ VẬN CHUYỂN'}
                       </span>
                       !
                     </span>
                   ) : (
                     <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
-                      Bạn đã đạt đủ điều kiện{' '}
+                      {isEn ? "You've unlocked " : 'Bạn đã đạt đủ điều kiện '}
                       <span className="bg-emerald-600 text-white px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase shadow-sm">
-                        MIỄN PHÍ VẬN CHUYỂN
+                        {isEn ? 'FREE SHIPPING' : 'MIỄN PHÍ VẬN CHUYỂN'}
                       </span>
                       !
                     </span>
@@ -492,10 +494,12 @@ export default function CartPage() {
                 </div>
                 <div>
                   <span className="bg-yellow-400 text-black text-[10px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider">
-                    ƯU ĐÃI ĐẶC BIỆT DÀNH RIÊNG CHO BẠN
+                    {isEn ? 'SPECIAL EXCLUSIVE OFFER' : 'ƯU ĐÃI ĐẶC BIỆT DÀNH RIÊNG CHO BẠN'}
                   </span>
                   <h3 className="font-extrabold text-sm sm:text-base mt-0.5">
-                    Hoàn tất thanh toán trong 15 phút tới để được GIẢM THÊM 5% ĐƠN HÀNG!
+                    {isEn
+                      ? 'Complete checkout within 15 minutes to get EXTRA 5% OFF YOUR ORDER!'
+                      : 'Hoàn tất thanh toán trong 15 phút tới để được GIẢM THÊM 5% ĐƠN HÀNG!'}
                   </h3>
                 </div>
               </div>
@@ -658,13 +662,17 @@ export default function CartPage() {
                   <div className="px-6 py-4 bg-gray-50 border-b flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Bookmark className="w-5 h-5 text-gray-700" />
-                      <h2 className="text-base font-bold text-gray-900">Lưu mua sau</h2>
+                      <h2 className="text-base font-bold text-gray-900">
+                        {isEn ? 'Saved For Later' : 'Lưu mua sau'}
+                      </h2>
                       <span className="bg-gray-200 text-gray-700 text-xs font-bold px-2 py-0.5 rounded-full">
                         {savedForLater.length}
                       </span>
                     </div>
                     <p className="text-xs text-gray-400 hidden sm:block">
-                      Lưu trên thiết bị này · Chuyển vào giỏ khi sẵn sàng
+                      {isEn
+                        ? 'Saved on this device · Move to bag when ready'
+                        : 'Lưu trên thiết bị này · Chuyển vào giỏ khi sẵn sàng'}
                     </p>
                   </div>
 
@@ -687,12 +695,20 @@ export default function CartPage() {
                       const savedDays = Math.floor(savedHours / 24);
                       const savedLabel =
                         savedDays > 0
-                          ? `${savedDays} ngày trước`
+                          ? isEn
+                            ? `${savedDays}d ago`
+                            : `${savedDays} ngày trước`
                           : savedHours > 0
-                            ? `${savedHours} giờ trước`
+                            ? isEn
+                              ? `${savedHours}h ago`
+                              : `${savedHours} giờ trước`
                             : savedMins > 0
-                              ? `${savedMins} phút trước`
-                              : 'Vừa lưu';
+                              ? isEn
+                                ? `${savedMins}m ago`
+                                : `${savedMins} phút trước`
+                              : isEn
+                                ? 'Just now'
+                                : 'Vừa lưu';
 
                       return (
                         <div
@@ -747,7 +763,7 @@ export default function CartPage() {
                                   )}
                                   {item.color && (
                                     <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded">
-                                      Màu:{' '}
+                                      {isEn ? 'Color:' : 'Màu:'}{' '}
                                       <span className="font-semibold text-gray-700">
                                         {item.color}
                                       </span>
@@ -762,19 +778,23 @@ export default function CartPage() {
                                   {formatCurrency(effectivePrice)}
                                 </span>
                                 {hasDiscount && (
-                                  <span className="text-xs text-gray-400 line-through">
+                                  <span className="text-xs text-gray-500 line-through">
                                     {formatCurrency(item.price)}
                                   </span>
                                 )}
                               </div>
 
                               {/* Số lượng & thời gian */}
-                              <div className="mt-1 flex items-center gap-3 text-xs text-gray-400">
+                              <div className="mt-1 flex items-center gap-3 text-xs text-gray-500 dark:text-zinc-400">
                                 <span className="flex items-center gap-1">
                                   <Clock className="w-3 h-3" />
                                   {savedLabel}
                                 </span>
-                                {item.quantity > 1 && <span>Số lượng: {item.quantity}</span>}
+                                {item.quantity > 1 && (
+                                  <span>
+                                    {isEn ? 'Qty:' : 'Số lượng:'} {item.quantity}
+                                  </span>
+                                )}
                               </div>
 
                               {/* Nút hành động */}
@@ -789,7 +809,7 @@ export default function CartPage() {
                                   <ShoppingCart className="w-3.5 h-3.5" />
                                   {updating === updatingKey
                                     ? t.common.loading
-                                    : t.common.add_to_bag || 'Thêm vào giỏ'}
+                                    : t.common.add_to_bag || (isEn ? 'Add to bag' : 'Thêm vào giỏ')}
                                 </Button>
                                 <span className="text-gray-200">|</span>
                                 <Button
@@ -870,8 +890,9 @@ export default function CartPage() {
                       <div className="flex items-center">
                         <Lightbulb className="w-4 h-4 mr-2" />
                         <span>
-                          Mua thêm {formatCurrency(freeShippingRemaining)} để được miễn phí vận
-                          chuyển.
+                          {isEn
+                            ? `Add ${formatCurrency(freeShippingRemaining)} more to get free shipping.`
+                            : `Mua thêm ${formatCurrency(freeShippingRemaining)} để được miễn phí vận chuyển.`}
                         </span>
                       </div>
                       <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
@@ -893,7 +914,11 @@ export default function CartPage() {
                         className="w-4 h-4 accent-pink-600 rounded"
                       />
                       <Gift className="w-4 h-4 text-pink-600" />
-                      <span>Gói quà tặng & Thiệp chúc mừng (+30.000 ₫)</span>
+                      <span>
+                        {isEn
+                          ? 'Gift Wrapping & Greeting Card (+30,000 ₫)'
+                          : 'Gói quà tặng & Thiệp chúc mừng (+30.000 ₫)'}
+                      </span>
                     </label>
 
                     {giftWrapping && (
@@ -901,13 +926,17 @@ export default function CartPage() {
                         <textarea
                           value={giftMessage}
                           onChange={(e) => setGiftMessage(e.target.value)}
-                          placeholder="Nhập lời chúc muốn in lên thiệp tặng người thân..."
+                          placeholder={
+                            isEn
+                              ? 'Enter your greeting message for your loved ones...'
+                              : 'Nhập lời chúc muốn in lên thiệp tặng người thân...'
+                          }
                           rows={2}
                           maxLength={200}
                           className="w-full text-xs p-2.5 rounded-lg border border-pink-200 focus:ring-1 focus:ring-pink-500 focus:outline-none bg-white"
                         />
                         <p className="text-[10px] text-pink-600 text-right">
-                          {giftMessage.length}/200 ký tự
+                          {giftMessage.length}/200 {isEn ? 'chars' : 'ký tự'}
                         </p>
                       </div>
                     )}
@@ -929,13 +958,25 @@ export default function CartPage() {
                         <Button
                           type="button"
                           variant="outline"
-                          onClick={handleApplyPromo}
+                          onClick={() => handleApplyPromo()}
                           disabled={promoLoading || subtotal <= 0}
                           className="shrink-0"
                         >
                           {promoLoading ? t.common.loading : t.cart.apply}
                         </Button>
                       </div>
+
+                      {/* Voucher Wallet Selector Trigger */}
+                      <button
+                        type="button"
+                        onClick={() => setShowVoucherModal(true)}
+                        className="mt-2.5 text-xs font-bold text-zinc-900 hover:text-zinc-600 flex items-center gap-1.5 underline decoration-zinc-300 underline-offset-4 transition-colors"
+                      >
+                        <Ticket className="w-4 h-4 text-black" />
+                        <span>
+                          {isEn ? 'Select from your Voucher Wallet' : 'Chọn từ Ví Voucher của bạn'}
+                        </span>
+                      </button>
                       {appliedPromo && (
                         <div className="mt-2 flex items-center justify-between gap-3 rounded bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">
                           <span>
@@ -948,7 +989,7 @@ export default function CartPage() {
                             onClick={handleRemovePromo}
                             className="font-medium underline text-emerald-700 hover:text-emerald-800"
                           >
-                            Gỡ
+                            {isEn ? 'Remove' : 'Gỡ'}
                           </button>
                         </div>
                       )}
@@ -990,7 +1031,7 @@ export default function CartPage() {
                       {appliedGiftCard && (
                         <div className="mt-2 flex items-center justify-between gap-3 rounded bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800">
                           <span>
-                            Số dư:{' '}
+                            {isEn ? 'Balance:' : 'Số dư:'}{' '}
                             <span className="text-emerald-700 font-semibold">
                               {formatCurrency(appliedGiftCard.balance)}
                             </span>
@@ -999,7 +1040,7 @@ export default function CartPage() {
                             onClick={handleRemoveGiftCard}
                             className="font-medium underline text-emerald-700 hover:text-emerald-800"
                           >
-                            Gỡ
+                            {isEn ? 'Remove' : 'Gỡ'}
                           </button>
                         </div>
                       )}
@@ -1008,14 +1049,14 @@ export default function CartPage() {
 
                   {promoDiscount > 0 && (
                     <div className="flex justify-between text-emerald-600 font-semibold">
-                      <span>Giảm giá:</span>
+                      <span>{isEn ? 'Discount:' : 'Giảm giá:'}</span>
                       <span>-{formatCurrency(promoDiscount)}</span>
                     </div>
                   )}
 
                   {giftCardDiscount > 0 && (
                     <div className="flex justify-between text-emerald-600 font-semibold">
-                      <span>Thẻ quà tặng:</span>
+                      <span>{isEn ? 'Gift Card:' : 'Thẻ quà tặng:'}</span>
                       <span>-{formatCurrency(giftCardDiscount)}</span>
                     </div>
                   )}
@@ -1068,6 +1109,15 @@ export default function CartPage() {
           </div>
         )}
       </div>
+
+      {/* Voucher Selector Modal */}
+      <VoucherSelectorModal
+        isOpen={showVoucherModal}
+        onClose={() => setShowVoucherModal(false)}
+        onSelectVoucher={(code) => handleApplyPromo(code)}
+        currentSubtotal={subtotal}
+        appliedCode={appliedPromo?.code}
+      />
     </div>
   );
 }

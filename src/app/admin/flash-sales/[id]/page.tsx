@@ -4,6 +4,7 @@ import { useEffect, useState, use } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { ArrowLeft, Save, Plus, Trash2, Search } from 'lucide-react';
 import Link from 'next/link';
+import { toast } from 'react-hot-toast';
 
 interface Product {
   id: number;
@@ -100,7 +101,7 @@ export default function FlashSaleDetailPage({ params }: { params: Promise<{ id: 
       });
 
       if (response.ok) {
-        alert('Cập nhật thành công');
+        toast.success('Cập nhật thành công');
       }
     } catch (error) {
       console.error('Error updating flash sale:', error);

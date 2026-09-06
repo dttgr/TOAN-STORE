@@ -250,8 +250,8 @@ export default function WarehousesPage() {
         {loading ? (
           <div>Đang tải...</div>
         ) : (
-          <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-hidden">
-            <table className="w-full">
+          <div className="bg-white rounded-3xl shadow-sm border border-zinc-100 overflow-x-auto">
+            <table className="w-full min-w-[700px]">
               <thead className="bg-zinc-50/50">
                 <tr>
                   <th className="w-12 px-6 py-4">

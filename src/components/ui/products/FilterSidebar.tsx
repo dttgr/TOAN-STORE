@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 
 interface FilterOption {
@@ -21,9 +21,13 @@ interface FilterSidebarProps {
 }
 
 export default function FilterSidebar({ onFilterChange, activeFilters }: FilterSidebarProps) {
-  const [expandedSections, setExpandedSections] = useState<string[]>(['price', 'category']);
-
-  const filterSections: FilterSection[] = [
+  const [expandedSections, setExpandedSections] = useState<string[]>([
+    'price',
+    'category',
+    'color',
+    'size',
+  ]);
+  const [filterSections, setFilterSections] = useState<FilterSection[]>([
     {
       title: 'Giá',
       key: 'price',
@@ -40,31 +44,76 @@ export default function FilterSidebar({ onFilterChange, activeFilters }: FilterS
       title: 'Danh mục',
       key: 'category',
       type: 'checkbox',
-      options: [
-        { label: 'Running', value: 'running' },
-        { label: 'Basketball', value: 'basketball' },
-        { label: 'Training', value: 'training' },
-        { label: 'Lifestyle', value: 'lifestyle' },
-        { label: 'Jordan', value: 'jordan' },
-        { label: 'Football', value: 'football' },
-      ],
+      options: [],
+    },
+    {
+      title: 'Màu sắc',
+      key: 'color',
+      type: 'checkbox',
+      options: [],
     },
     {
       title: 'Kích cỡ',
       key: 'size',
       type: 'checkbox',
-      options: [
-        { label: '38', value: '38' },
-        { label: '39', value: '39' },
-        { label: '40', value: '40' },
-        { label: '41', value: '41' },
-        { label: '42', value: '42' },
-        { label: '43', value: '43' },
-        { label: '44', value: '44' },
-        { label: '45', value: '45' },
-      ],
+      options: [],
     },
-  ];
+  ]);
+
+  // Fetch real filter options from CSDL MySQL
+  useEffect(() => {
+    async function loadFilters() {
+      try {
+        const res = await fetch('/api/products/filters');
+        const json = await res.json();
+        if (res.ok && json.success && json.data) {
+          const data = json.data;
+          const dynamicSections: FilterSection[] = [
+            {
+              title: 'Giá',
+              key: 'price',
+              type: 'radio',
+              options: [
+                { label: 'Dưới 1 triệu', value: '0-1000000' },
+                { label: '1 - 2 triệu', value: '1000000-2000000' },
+                { label: '2 - 3 triệu', value: '2000000-3000000' },
+                { label: '3 - 5 triệu', value: '3000000-5000000' },
+                { label: 'Trên 5 triệu', value: '5000000-999999999' },
+              ],
+            },
+            {
+              title: 'Danh mục (CSDL)',
+              key: 'category',
+              type: 'checkbox',
+              options: Array.isArray(data.categories)
+                ? data.categories.map((c: any) => ({ label: c.name, value: c.slug }))
+                : [],
+            },
+            {
+              title: 'Màu sắc (CSDL)',
+              key: 'color',
+              type: 'checkbox',
+              options: Array.isArray(data.colors)
+                ? data.colors.map((c: any) => ({ label: c.label, value: c.value }))
+                : [],
+            },
+            {
+              title: 'Kích cỡ (CSDL)',
+              key: 'size',
+              type: 'checkbox',
+              options: Array.isArray(data.sizes?.all)
+                ? data.sizes.all.map((s: string) => ({ label: s, value: s }))
+                : [],
+            },
+          ];
+          setFilterSections(dynamicSections);
+        }
+      } catch (e) {
+        console.warn('Failed to load filter sections from CSDL:', e);
+      }
+    }
+    loadFilters();
+  }, []);
 
   const toggleSection = (key: string) => {
     setExpandedSections((prev) =>
@@ -76,10 +125,8 @@ export default function FilterSidebar({ onFilterChange, activeFilters }: FilterS
     const currentFilters = { ...activeFilters };
 
     if (type === 'radio') {
-      // Radio: only one value per section
       currentFilters[sectionKey] = [value];
     } else {
-      // Checkbox: multiple values
       if (!currentFilters[sectionKey]) {
         currentFilters[sectionKey] = [];
       }
@@ -101,99 +148,63 @@ export default function FilterSidebar({ onFilterChange, activeFilters }: FilterS
     onFilterChange({});
   };
 
-  const clearFilter = (sectionKey: string, value?: string) => {
-    const currentFilters = { ...activeFilters };
-    if (value) {
-      currentFilters[sectionKey] = currentFilters[sectionKey].filter((v) => v !== value);
-      if (currentFilters[sectionKey].length === 0) {
-        delete currentFilters[sectionKey];
-      }
-    } else {
-      delete currentFilters[sectionKey];
-    }
-    onFilterChange(currentFilters);
-  };
-
-  const totalActiveFilters = Object.values(activeFilters).reduce((sum, arr) => sum + arr.length, 0);
+  const hasActiveFilters = Object.keys(activeFilters).length > 0;
 
   return (
-    <div className="w-full">
-      {/* Active Filters */}
-      {totalActiveFilters > 0 && (
-        <div className="mb-6 pb-6 border-b">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-semibold text-sm">Bộ lọc đang áp dụng ({totalActiveFilters})</h3>
-            <button
-              onClick={clearAllFilters}
-              className="text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 underline"
-            >
-              Xóa tất cả
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {Object.entries(activeFilters).map(([key, values]) =>
-              values.map((value) => {
-                const section = filterSections.find((s) => s.key === key);
-                const option = section?.options.find((o) => o.value === value);
-                return (
-                  <button
-                    key={`${key}-${value}`}
-                    onClick={() => clearFilter(key, value)}
-                    className="flex items-center gap-1 px-3 py-1 bg-black dark:bg-white text-white dark:text-black text-xs rounded-full hover:bg-gray-800 dark:hover:bg-gray-200 transition-colors"
-                  >
-                    <span>{option?.label || value}</span>
-                    <X size={14} />
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Filter Sections */}
-      {filterSections.map((section) => (
-        <div key={section.key} className="border-b pb-4 mb-4">
+    <div className="bg-white rounded-lg shadow-sm border p-6">
+      <div className="flex items-center justify-between mb-6 pb-4 border-b">
+        <h3 className="font-helvetica-medium text-lg">Bộ lọc</h3>
+        {hasActiveFilters && (
           <button
-            onClick={() => toggleSection(section.key)}
-            className="flex items-center justify-between w-full py-2 text-left font-semibold hover:text-gray-600 transition-colors"
+            onClick={clearAllFilters}
+            className="text-sm text-red-600 hover:text-red-700 flex items-center gap-1"
           >
-            <span>{section.title}</span>
-            {expandedSections.includes(section.key) ? (
-              <ChevronUp size={20} />
-            ) : (
-              <ChevronDown size={20} />
-            )}
+            <X className="w-4 h-4" />
+            Xóa tất cả
           </button>
+        )}
+      </div>
 
-          {expandedSections.includes(section.key) && (
-            <div className="mt-3 space-y-2">
-              {section.options.map((option) => {
-                const isActive = activeFilters[section.key]?.includes(option.value);
-                return (
+      <div className="space-y-6">
+        {filterSections.map((section) => (
+          <div key={section.key} className="border-b pb-4 last:border-b-0">
+            <button
+              onClick={() => toggleSection(section.key)}
+              className="flex items-center justify-between w-full text-left font-medium py-2 hover:text-gray-600 transition-colors"
+            >
+              <span>{section.title}</span>
+              {expandedSections.includes(section.key) ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </button>
+
+            {expandedSections.includes(section.key) && (
+              <div className="mt-3 space-y-2 max-h-60 overflow-y-auto pr-1">
+                {section.options.map((option) => (
                   <label
                     key={option.value}
-                    className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800 p-2 rounded transition-colors"
+                    className="flex items-center space-x-3 text-sm cursor-pointer hover:bg-gray-50 p-1.5 rounded"
                   >
                     <input
                       type={section.type}
                       name={section.key}
-                      value={option.value}
-                      checked={isActive}
+                      checked={activeFilters[section.key]?.includes(option.value) || false}
                       onChange={() => handleFilterChange(section.key, option.value, section.type)}
-                      className="w-4 h-4 accent-black dark:accent-white cursor-pointer"
+                      className="rounded border-gray-300 text-black focus:ring-black"
                     />
-                    <span className="text-sm flex-1">{option.label}</span>
+                    <span className="flex-1">{option.label}</span>
                     {option.count !== undefined && (
-                      <span className="text-xs text-gray-500">({option.count})</span>
+                      <span className="text-xs text-gray-400">({option.count})</span>
                     )}
                   </label>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ))}
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

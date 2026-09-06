@@ -11,7 +11,8 @@ import toast from 'react-hot-toast';
 import PaymentQRCode from '@/components/checkout/PaymentQRCode';
 import { Button } from '@/components/ui/Button';
 import { formatDate, formatCurrency } from '@/lib/utils/date-utils';
-import { Lock, Gift, MapPin, CreditCard, Eye, Check, ChevronRight } from 'lucide-react';
+import { Lock, Gift, MapPin, CreditCard, Eye, Check, ChevronRight, Ticket } from 'lucide-react';
+import VoucherSelectorModal from '@/components/voucher/VoucherSelectorModal';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -131,6 +132,7 @@ export default function CheckoutPage() {
   // Gift Wrapping
   const [giftWrapping, setGiftWrapping] = useState(false);
   const [giftWrapFee, setGiftWrapFee] = useState(25000);
+  const [showVoucherModal, setShowVoucherModal] = useState(false);
 
   // Payment State
   const [showQR, setShowQR] = useState(false);
@@ -1535,7 +1537,7 @@ export default function CheckoutPage() {
                                 {formatCurrency(item.price * item.quantity)}
                               </p>
                               {item.quantity > 1 && (
-                                <p className="text-xs text-zinc-400 mt-0.5">
+                                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                                   {formatCurrency(item.price)} / {isVi ? 'sản phẩm' : 'item'}
                                 </p>
                               )}
@@ -1588,6 +1590,18 @@ export default function CheckoutPage() {
                       {t.cart.apply || 'Áp dụng'}
                     </Button>
                   </div>
+
+                  {/* Voucher Wallet Selector Trigger */}
+                  <button
+                    type="button"
+                    onClick={() => setShowVoucherModal(true)}
+                    className="mt-2.5 text-xs font-bold text-zinc-900 hover:text-zinc-600 flex items-center gap-1.5 underline decoration-zinc-300 underline-offset-4 transition-colors"
+                  >
+                    <Ticket className="w-4 h-4 text-black" />
+                    <span>
+                      {isVi ? 'Chọn từ Ví Voucher của bạn' : 'Select from your Voucher Wallet'}
+                    </span>
+                  </button>
                   {appliedVoucher && (
                     <div className="mt-2 p-2 bg-emerald-50 border border-emerald-200 rounded text-sm text-emerald-800">
                       <div className="flex justify-between items-center mb-1 font-semibold text-emerald-700">
@@ -1817,6 +1831,15 @@ export default function CheckoutPage() {
           }}
         />
       )}
+
+      {/* Voucher Selector Modal */}
+      <VoucherSelectorModal
+        isOpen={showVoucherModal}
+        onClose={() => setShowVoucherModal(false)}
+        onSelectVoucher={(code) => handleApplyVoucher(code)}
+        currentSubtotal={subtotal}
+        appliedCode={appliedVoucher?.code}
+      />
     </div>
   );
 }

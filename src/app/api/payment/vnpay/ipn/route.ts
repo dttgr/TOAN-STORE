@@ -126,6 +126,19 @@ async function vnpayIpnHandler(request: NextRequest) {
           .update(ordersTable)
           .set({ paymentStatus: 'paid' })
           .where(eq(ordersTable.id, orderId));
+
+        // Notify Telegram (Non-blocking)
+        import('@/lib/utils/telegram')
+          .then(({ notifyPaymentReceived }) => {
+            notifyPaymentReceived({
+              orderNumber: order.orderNumber,
+              amount: paidAmount,
+              gateway: 'VNPAY Gateway',
+              transactionId: String(verify.transactionNo || query.vnp_TransactionNo || ''),
+              content: String(query.vnp_OrderInfo || ''),
+            }).catch(() => {});
+          })
+          .catch(() => {});
       } else {
         await tx
           .update(transactionsTable)
@@ -144,6 +157,12 @@ async function vnpayIpnHandler(request: NextRequest) {
           .update(ordersTable)
           .set({ paymentStatus: 'failed' })
           .where(eq(ordersTable.id, orderId));
+
+        // [PERF-FIX] Immediately cancel order and release stock reservation
+        // instead of waiting 30 min for the cron cleanup job.
+        if (order && ['pending', 'pending_payment_confirmation'].includes(order.status || '')) {
+          await updateOrderStatus(order.orderNumber, 'cancelled', tx);
+        }
       }
 
       return NextResponse.json({ RspCode: '00', Message: 'Confirm Success' });

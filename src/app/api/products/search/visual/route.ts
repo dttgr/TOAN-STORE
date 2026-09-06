@@ -105,9 +105,10 @@ async function visualSearchHandler(request: NextRequest) {
 
     return ResponseWrapper.success(result);
   } catch (error: any) {
-    console.error('[API_VISUAL_SEARCH] Error:', error);
-    return ResponseWrapper.serverError(
-      'Lỗi hệ thống tìm kiếm bằng hình ảnh. Vui lòng thử lại sau.'
+    console.warn('[API_VISUAL_SEARCH] Circuit Breaker / API Fallback:', error?.message || error);
+    return ResponseWrapper.success(
+      [],
+      'Hệ thống AI tìm kiếm bằng hình ảnh đang quá tải. Vui lòng thử lại sau.'
     );
   }
 }

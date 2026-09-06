@@ -231,8 +231,10 @@ export async function DELETE(req: NextRequest) {
     const id = searchParams.get('id');
     if (!id) return ResponseWrapper.error('ID là bắt buộc', 400);
 
-    await db.delete(purchaseOrderItems).where(eq(purchaseOrderItems.purchaseOrderId, Number(id)));
-    await db.delete(purchaseOrders).where(eq(purchaseOrders.id, Number(id)));
+    await db
+      .update(purchaseOrders)
+      .set({ deletedAt: new Date(), status: 'cancelled' })
+      .where(eq(purchaseOrders.id, Number(id)));
 
     await logAdminAction(
       auth.userId,

@@ -705,8 +705,8 @@ export default function AccountSettings() {
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm border p-4 lg:sticky lg:top-4">
-              <nav className="space-y-1">
+            <div className="bg-white rounded-2xl shadow-sm border border-zinc-200/80 p-2 lg:p-3 lg:sticky lg:top-4 overflow-x-auto scrollbar-none">
+              <nav className="flex lg:flex-col gap-1.5 min-w-max lg:min-w-0">
                 {menuItems.map((item) => {
                   const IconComponent = {
                     star: Star,
@@ -732,12 +732,16 @@ export default function AccountSettings() {
                           setActiveTab(item.id);
                         }
                       }}
-                      className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-colors ${
-                        activeTab === item.id ? 'bg-black text-white' : 'hover:bg-gray-100'
+                      className={`whitespace-nowrap text-left px-3.5 py-2.5 lg:py-3 rounded-xl flex items-center gap-2.5 transition-all text-xs lg:text-sm font-semibold ${
+                        activeTab === item.id
+                          ? 'bg-zinc-900 text-white shadow-sm'
+                          : 'bg-zinc-50 lg:bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
                       }`}
                     >
-                      {IconComponent && <IconComponent className="w-5 h-5" />}
-                      <span className="text-sm font-medium">{item.label}</span>
+                      {IconComponent && (
+                        <IconComponent className="w-4 h-4 lg:w-4.5 lg:h-4.5 flex-shrink-0" />
+                      )}
+                      <span>{item.label}</span>
                     </button>
                   );
                 })}
@@ -746,7 +750,7 @@ export default function AccountSettings() {
           </div>
 
           <div className="lg:col-span-3">
-            <div className="bg-white rounded-lg shadow-sm border p-8">
+            <div className="bg-white rounded-2xl shadow-sm border border-zinc-200/80 p-4 sm:p-6 lg:p-8">
               {message && (
                 <div
                   className={`mb-6 p-4 rounded-lg ${message.includes('thành công') || message.includes('tải xuống') ? 'bg-zinc-50 text-zinc-800 border border-zinc-200' : 'bg-zinc-50 text-zinc-800 border border-zinc-200'}`}
