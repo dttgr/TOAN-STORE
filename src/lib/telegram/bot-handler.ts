@@ -54,6 +54,10 @@ import {
   hasStaffPermission,
   logBotOperation,
   BotStaffSession,
+  hasPendingStaff2FA,
+  verifyStaff2FA,
+  clearPendingStaff2FA,
+  BotStaffLoginResult,
 } from '@/lib/telegram/bot-auth';
 import {
   callTelegramApi,
@@ -410,10 +414,11 @@ Chào mừng bạn đến với <b>Trung tâm Điều hành Doanh nghiệp TOAN 
 🔒 <b>TRẠNG THÁI: CHƯA ĐĂNG NHẬP</b>
 Để bảo vệ an toàn thông tin kinh doanh, các tính năng quan trọng và nguy hiểm (doanh thu, duyệt đơn, kho hàng, khách hàng) yêu cầu xác thực tài khoản nhân viên quản trị.
 
-👉 <b>Đăng nhập ngay bằng cú pháp:</b>
-<code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>
+👉 <b>Bạn có thể đăng nhập theo 2 cách linh hoạt:</b>
+• <b>Cách 1:</b> <code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>
+• <b>Cách 2:</b> <code>&lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code> (gõ thẳng)
 
-<i>Ví dụ: <code>/login admin MatKhau@123</code></i>
+<i>Ví dụ mẫu: <code>admin MatKhau@123</code> hoặc <code>/login email@domain.com MatKhau@123</code></i>
     `.trim();
 
     await sendTelegramResponse(chatId, text, replyKb);
@@ -445,17 +450,31 @@ Hệ thống hỗ trợ <b>toàn bộ 47 phân hệ nghiệp vụ Web Admin</b> 
 }
 
 /**
- * 2. Xử lý Đăng Nhập (/login <user> <pass>)
+ * 2. Xử lý Đăng Nhập (/login <user> <pass> hoặc gõ thẳng <user> <pass>)
  */
 async function handleLoginCommand(chatId: number | string, messageId: number, rawText: string) {
   const currentSession = await getStaffSession(chatId);
   const trimmed = rawText.trim();
 
-  // Kiểm tra xem người dùng có gõ lệnh đăng nhập kèm tham số (/login <user> <pass>) hay chỉ bấm nút menu "🔐 Đăng Nhập Nhân Viên"
+  // Bóc tách chuỗi thông tin đăng nhập
+  let afterCommand = trimmed;
   if (
-    !trimmed.toLowerCase().startsWith('/login ') &&
-    !trimmed.toLowerCase().startsWith('/dangnhap ')
+    trimmed.toLowerCase().startsWith('/login ') ||
+    trimmed.toLowerCase().startsWith('/dangnhap ')
   ) {
+    afterCommand = trimmed.replace(/^\/(login|dangnhap)\s+/i, '').trim();
+  } else if (
+    trimmed.toLowerCase() === '/login' ||
+    trimmed.toLowerCase() === '/dangnhap' ||
+    trimmed.includes('Đăng Nhập')
+  ) {
+    afterCommand = '';
+  }
+
+  const firstSpaceIndex = afterCommand.search(/\s/);
+
+  // Nếu không có mật khẩu (chỉ gõ /login hoặc bấm nút menu hoặc gõ 1 từ đơn lẻ)
+  if (firstSpaceIndex === -1 || !afterCommand) {
     if (currentSession) {
       await sendTelegramResponse(
         chatId,
@@ -463,10 +482,11 @@ async function handleLoginCommand(chatId: number | string, messageId: number, ra
           `────────────────\n` +
           `👤 <b>Nhân viên:</b> ${escapeHtml(currentSession.fullName)}\n` +
           `📧 <b>Email:</b> <code>${escapeHtml(currentSession.email)}</code>\n` +
-          `🔰 <b>Vai trò:</b> <b>${currentSession.roleName.toUpperCase()}</b>\n` +
+          `🔰 <b>Vai trò:</b> <b>${escapeHtml(currentSession.roleName.toUpperCase())}</b>\n` +
           `────────────────\n` +
-          `<i>👉 Nếu bạn muốn đổi sang tài khoản khác, hãy gõ:</i>\n` +
+          `<i>👉 Nếu bạn muốn đổi sang tài khoản khác, bạn có thể gõ:</i>\n` +
           `<code>/login &lt;tài_khoản_mới&gt; &lt;mật_khẩu&gt;</code>\n` +
+          `<i>hoặc gõ thẳng:</i> <code>&lt;tài_khoản_mới&gt; &lt;mật_khẩu&gt;</code>\n` +
           `<i>hoặc gõ <code>/logout</code> để đăng xuất phiên hiện tại trước.</i>`
       );
       return;
@@ -476,26 +496,15 @@ async function handleLoginCommand(chatId: number | string, messageId: number, ra
       chatId,
       `🔐 <b>HƯỚNG DẪN ĐĂNG NHẬP NHÂN VIÊN:</b>\n` +
         `────────────────\n` +
-        `Để đăng nhập vào hệ thống điều hành TOAN Store, vui lòng gửi tin nhắn theo cú pháp:\n\n` +
-        `<code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>\n\n` +
+        `Để đăng nhập vào hệ thống điều hành TOAN Store, bạn có thể gửi tin nhắn theo 2 cách linh hoạt:\n\n` +
+        `• <b>Cách 1:</b> <code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>\n` +
+        `• <b>Cách 2:</b> <code>&lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code> (gõ thẳng)\n\n` +
         `<i>Ví dụ mẫu:</i>\n` +
-        `<code>/login toan_admin ToanStore@2026</code>\n` +
+        `<code>admin MatKhau@123</code>\n` +
         `<i>hoặc:</i>\n` +
-        `<code>/login thanhtoan06092004@gmail.com MatKhau@123</code>\n` +
+        `<code>/login email@domain.com MatKhau@123</code>\n` +
         `────────────────\n` +
-        `🔒 <i>Lưu ý: Tin nhắn chứa mật khẩu sẽ được hệ thống tự động xóa ngay sau khi xác thực để bảo mật an toàn.</i>`
-    );
-    return;
-  }
-
-  // Bóc tách tham số tài khoản và mật khẩu
-  const afterCommand = trimmed.replace(/^\/(login|dangnhap)\s+/i, '').trim();
-  const firstSpaceIndex = afterCommand.search(/\s/);
-
-  if (firstSpaceIndex === -1 || !afterCommand) {
-    await sendTelegramResponse(
-      chatId,
-      `⚠️ <b>Thiếu mật khẩu!</b>\nVui lòng nhập cả tên đăng nhập và mật khẩu theo cú pháp:\n<code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>\n\n<i>Ví dụ: <code>/login toan_admin MatKhau@123</code></i>`
+        `🔒 <i>Lưu ý: Tin nhắn chứa mật khẩu sẽ được hệ thống tự động xóa ngay sau khi nhận để bảo vệ an toàn.</i>`
     );
     return;
   }
@@ -506,10 +515,35 @@ async function handleLoginCommand(chatId: number | string, messageId: number, ra
   // Xóa tin nhắn nhạy cảm của người dùng ngay lập tức
   await deleteTelegramMessage(chatId, messageId);
 
-  const result = await loginStaff(chatId, identifier, password);
+  const result: BotStaffLoginResult = await loginStaff(chatId, identifier, password);
 
   if (!result.success) {
     await sendTelegramResponse(chatId, `❌ <b>Đăng nhập thất bại:</b>\n${result.message}`);
+    return;
+  }
+
+  // Nếu tài khoản kích hoạt bảo mật 2 bước (2FA)
+  if (result.requires2FA) {
+    const isTotp = result.twoFactorType === 'totp';
+    const methodDesc = isTotp
+      ? '📱 <b>Ứng dụng Google Authenticator (TOTP)</b>'
+      : `📧 <b>Hộp thư Email:</b> <code>${escapeHtml(result.email || '')}</code>`;
+
+    const text = `
+🔐 <b>YÊU CẦU XÁC MINH 2 BƯỚC (2FA)</b>
+────────────────
+👤 <b>Quản trị viên:</b> ${escapeHtml(result.fullName || identifier)}
+🔒 <b>Phương thức:</b> ${methodDesc}
+⏱️ <b>Hiệu lực:</b> 5 phút
+
+👉 <b>Vui lòng gửi mã xác thực 6 số theo 2 cách gọn gàng:</b>
+• <b>Cách 1:</b> Gõ <code>/otp &lt;mã_6_số&gt;</code> (ví dụ: <code>/otp 458921</code>)
+• <b>Cách 2:</b> Gõ thẳng 6 số: <code>458921</code>
+────────────────
+🔒 <i>Lưu ý: Tin nhắn chứa mã OTP sẽ được tự động xóa ngay lập tức để bảo vệ an toàn.</i>
+    `.trim();
+
+    await sendTelegramResponse(chatId, text);
     return;
   }
 
@@ -518,19 +552,67 @@ async function handleLoginCommand(chatId: number | string, messageId: number, ra
 
   const isSwitchingAccount = currentSession && currentSession.adminId !== session.adminId;
   const switchNotice = isSwitchingAccount
-    ? `\n🔄 <i>Đã kết thúc phiên của <b>${currentSession.fullName}</b> (${currentSession.roleName.toUpperCase()}) và chuyển sang tài khoản mới.</i>\n`
+    ? `\n🔄 <i>Đã kết thúc phiên của <b>${escapeHtml(currentSession.fullName)}</b> (${escapeHtml(currentSession.roleName.toUpperCase())}) và chuyển sang tài khoản mới.</i>\n`
     : '';
 
   const text = `
 🎉 <b>ĐĂNG NHẬP NHÂN VIÊN THÀNH CÔNG!</b>
 ────────────────
-👤 <b>Nhân viên:</b> ${session.fullName}
-📧 <b>Tài khoản:</b> <code>${session.username}</code> (${session.email})
-🔰 <b>Vai trò:</b> <b>${session.roleName.toUpperCase()}</b>
+👤 <b>Nhân viên:</b> ${escapeHtml(session.fullName)}
+📧 <b>Tài khoản:</b> <code>${escapeHtml(session.username)}</code> (${escapeHtml(session.email)})
+🔰 <b>Vai trò:</b> <b>${escapeHtml(session.roleName.toUpperCase())}</b>
 🔑 <b>Phân quyền:</b> ${session.permissions.includes('*') ? '⭐ <b>Toàn quyền Quản trị tối cao (Super Admin)</b>' : `${session.permissions.length} quyền nghiệp vụ`}
 ⏱️ <b>Thời hạn phiên:</b> 24 giờ
 ────────────────${switchNotice}
 <i>✅ Bàn phím điều hành và các chức năng đã được mở khóa theo đúng quyền hạn của bạn!</i>
+  `.trim();
+
+  await sendTelegramResponse(chatId, text, replyKb);
+  await sendTelegramResponse(
+    chatId,
+    '👇 <b>Chọn phân hệ điều hành:</b>',
+    getEnterpriseMenuKeyboard(session)
+  );
+}
+
+/**
+ * 2.1 Xử lý Xác thực 2 bước OTP (/otp <mã> hoặc gõ thẳng 6 số 458921)
+ */
+async function handleOtpCommand(chatId: number | string, messageId: number, rawOtp: string) {
+  // Xóa tin nhắn chứa OTP ngay lập tức để bảo mật
+  await deleteTelegramMessage(chatId, messageId);
+
+  const trimmed = rawOtp.trim();
+  const cleanOtp = trimmed.replace(/^\/otp\s*/i, '').trim();
+
+  if (!/^\d{6}$/.test(cleanOtp)) {
+    await sendTelegramResponse(
+      chatId,
+      `⚠️ <b>Mã OTP không đúng định dạng!</b>\nMã xác thực 2FA phải gồm 6 chữ số.\n\n<i>Ví dụ:</i> Gõ <code>/otp 458921</code> hoặc gõ thẳng <code>458921</code>`
+    );
+    return;
+  }
+
+  const result = await verifyStaff2FA(chatId, cleanOtp);
+
+  if (!result.success) {
+    await sendTelegramResponse(chatId, `❌ <b>Xác thực 2 bước thất bại:</b>\n${result.message}`);
+    return;
+  }
+
+  const session = result.session!;
+  const replyKb = await getDynamicReplyKeyboard(session);
+
+  const text = `
+🎉 <b>XÁC THỰC 2 BƯỚC & ĐĂNG NHẬP THÀNH CÔNG!</b>
+────────────────
+👤 <b>Nhân viên:</b> ${escapeHtml(session.fullName)}
+📧 <b>Tài khoản:</b> <code>${escapeHtml(session.username)}</code> (${escapeHtml(session.email)})
+🔰 <b>Vai trò:</b> <b>${escapeHtml(session.roleName.toUpperCase())}</b>
+🔑 <b>Phân quyền:</b> ${session.permissions.includes('*') ? '⭐ <b>Toàn quyền Quản trị tối cao (Super Admin)</b>' : `${session.permissions.length} quyền nghiệp vụ`}
+⏱️ <b>Thời hạn phiên:</b> 24 giờ
+────────────────
+<i>✅ Bạn đã xác minh danh tính 2FA thành công và mở khóa toàn bộ quyền điều hành!</i>
   `.trim();
 
   await sendTelegramResponse(chatId, text, replyKb);
@@ -6080,12 +6162,13 @@ Bạn đang truy cập tính năng nhạy cảm:
 
 Để đảm bảo an toàn tuyệt đối cho hệ thống, bạn cần đăng nhập tài khoản nhân viên được cấp quyền.
 
-👉 <b>Cú pháp đăng nhập:</b>
-<code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>
+👉 <b>Bạn có thể gửi tin nhắn đăng nhập theo 2 cách:</b>
+• <b>Cách 1:</b> <code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>
+• <b>Cách 2:</b> <code>&lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code> (gõ thẳng)
 
-<i>Ví dụ: <code>/login admin MatKhau@123</code></i>
+<i>Ví dụ mẫu: <code>admin MatKhau@123</code> hoặc <code>/login email@domain.com MatKhau@123</code></i>
 ────────────────
-<i>💡 Sau khi gửi, bạn hãy xóa tin nhắn chứa mật khẩu để đảm bảo bảo mật.</i>
+🔒 <i>Lưu ý: Hệ thống sẽ tự động xóa tin nhắn chứa mật khẩu ngay lập tức để bảo vệ thông tin an toàn tuyệt đối.</i>
   `.trim();
 
   await sendTelegramResponse(chatId, text, {
@@ -6843,6 +6926,17 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
     sendChatAction(chatId, 'typing');
 
     // ─────────────────────────────────────────────────────────────────────────
+    // 0. ƯU TIÊN HÀNG ĐẦU: XÁC MINH OTP 2FA (/otp 458921 hoặc gõ thẳng 458921)
+    // ─────────────────────────────────────────────────────────────────────────
+    if (lowerText.startsWith('/otp') || /^\d{6}$/.test(text)) {
+      const isPending = await hasPendingStaff2FA(chatId);
+      if (isPending || lowerText.startsWith('/otp')) {
+        await handleOtpCommand(chatId, msg.message_id, text);
+        return;
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // TÍNH NĂNG ĐỈNH CAO: TỰ ĐỘNG XỬ LÝ QUẸT TRẢ LỜI TIN NHẮN (SWIPE-TO-REPLY)
     // ─────────────────────────────────────────────────────────────────────────
     const replyTo = msg.reply_to_message;
@@ -6896,10 +6990,54 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
       }
     }
 
-    // Lệnh Đăng Nhập
-    if (lowerText.startsWith('/login') || text.includes('Đăng Nhập')) {
+    // Lệnh Đăng Nhập (/login, /dangnhap, nút menu)
+    if (
+      lowerText.startsWith('/login') ||
+      lowerText.startsWith('/dangnhap') ||
+      text.includes('Đăng Nhập')
+    ) {
       await handleLoginCommand(chatId, msg.message_id, text);
       return;
+    }
+
+    // Đăng nhập tự do dạng 2 từ: <username|email> <password> (không cần gõ /login)
+    if (!text.startsWith('/')) {
+      const words = text.trim().split(/\s+/);
+      if (words.length === 2) {
+        const [idCandidate, passCandidate] = words;
+        const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(idCandidate);
+        const isUsername = /^[a-zA-Z0-9_.@-]{2,50}$/.test(idCandidate);
+        const isPassLikely = passCandidate.length >= 6;
+
+        const isMenuPhrase = [
+          'hệ thống',
+          'doanh thu',
+          'báo cáo',
+          'khách vip',
+          'bán chạy',
+          'đơn mới',
+          'chờ duyệt',
+          'đổi trả',
+          'kho hàng',
+          'thùng rác',
+          'nhật ký',
+          'bảo mật',
+          'hồ sơ',
+          'đăng xuất',
+          'hướng dẫn',
+          'chi nhánh',
+          'cửa hàng',
+          'phát broadcast',
+        ].includes(text.toLowerCase());
+
+        if ((isEmail || isUsername) && isPassLikely && !isMenuPhrase) {
+          const currentStaff = await getStaffSession(chatId);
+          if (!currentStaff) {
+            await handleLoginCommand(chatId, msg.message_id, text);
+            return;
+          }
+        }
+      }
     }
 
     // Lệnh Đăng Xuất
@@ -7451,14 +7589,14 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
       return;
     }
 
-    // Tra cứu nhanh mã đơn TS-... hoặc NK...
-    if (/^#?(TS|NK)[\w-]+/i.test(text)) {
+    // Tra cứu nhanh mã đơn TS-..., NK..., ORD..., ORDER... hoặc #123456
+    if (/^#?(TS|NK|ORD|ORDER)[\w-]+/i.test(text) || /^#\d{4,}$/.test(text)) {
       await handleDonHang(chatId, text);
       return;
     }
 
     // Tự động nhận diện Số điện thoại (10-11 số) hoặc Email để tra cứu khách hàng
-    if (/^(0|\+84)\d{9,10}$/.test(text) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+    if (/^(?:0|\+84)\d{9,10}$/.test(text) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
       await handleUserLookup(chatId, text);
       return;
     }

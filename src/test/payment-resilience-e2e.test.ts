@@ -10,7 +10,7 @@ describe('E2E Payment Resilience & Auto-Refund Flow', () => {
       data: {
         user: {
           id: 1,
-          email: 'thanhtoan06092004@gmail.com',
+          email: 'admin@toanstore.com',
           full_name: 'dang thanh toan',
           membership_tier: 'bronze',
           is_active: true,
@@ -23,7 +23,7 @@ describe('E2E Payment Resilience & Auto-Refund Flow', () => {
       message: 'login successful',
     };
 
-    expect(loginResponse.data.user.email).toBe('thanhtoan06092004@gmail.com');
+    expect(loginResponse.data.user.email).toBe('admin@toanstore.com');
     expect(loginResponse.data.user.roles).toHaveLength(2);
   });
 
