@@ -267,8 +267,9 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // C. Malicious Query Payload Filter (SQLi & Path Traversal Edge Filter)
+  // C. Malicious Request Payload Filter (SQLi & Path Traversal Edge Filter)
   const queryString = req.nextUrl.search.toLowerCase();
+  const pathString = req.nextUrl.pathname.toLowerCase();
   if (
     queryString.includes('union+select') ||
     queryString.includes('union%20select') ||
@@ -278,7 +279,10 @@ export async function middleware(req: NextRequest) {
     queryString.includes('sleep(') ||
     queryString.includes('../') ||
     queryString.includes('..\\') ||
-    queryString.includes('%2e%2e')
+    queryString.includes('%2e%2e') ||
+    pathString.includes('../') ||
+    pathString.includes('..\\') ||
+    pathString.includes('%2e%2e')
   ) {
     return new NextResponse(
       JSON.stringify({

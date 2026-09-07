@@ -2,15 +2,15 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { jobApplications } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { eq, desc } from 'drizzle-orm';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 
 export async function GET(req: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
+    const admin = await requirePermission(['read:users', 'read:careers', 'manage:careers']);
     if (!admin) {
-      return ResponseWrapper.unauthorized('Bạn không có quyền truy cập');
+      return ResponseWrapper.forbidden('Bạn không có quyền truy cập hồ sơ ứng viên');
     }
 
     const { searchParams } = new URL(req.url);

@@ -67,9 +67,6 @@ services:
       - TELEGRAM_WEBHOOK_SECRET=${TELEGRAM_WEBHOOK_SECRET}
       - TELEGRAM_WEBHOOK_URL=${TELEGRAM_WEBHOOK_URL}
       - TELEGRAM_ADMIN_CHAT_ID=${TELEGRAM_ADMIN_CHAT_ID}
-      - TELEGRAM_WEBHOOK_SECRET=${TELEGRAM_WEBHOOK_SECRET}
-      - TELEGRAM_WEBHOOK_URL=${TELEGRAM_WEBHOOK_URL}
-      - TELEGRAM_ADMIN_CHAT_ID=${TELEGRAM_ADMIN_CHAT_ID}
       # Tắt in-process workers vì đã có container worker riêng
       - DISABLE_WORKERS=true
     depends_on:
@@ -148,7 +145,7 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database.sql:/docker-entrypoint-initdb.d/001-database.sql:ro
-    command: "mysqld --log-bin-trust-function-creators=1"
+    command: "mysqld --log-bin-trust-function-creators=1 --innodb-buffer-pool-size=1G --max-connections=200"
     healthcheck:
       test: ['CMD-SHELL', 'mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent']
       interval: 10s
@@ -164,8 +161,8 @@ services:
     container_name: toan-store-redis
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
-    # [C-03 FIX] Yêu cầu mật khẩu Redis
-    command: sh -c 'if [ -z "$$REDIS_PASSWORD" ]; then echo "REDIS_PASSWORD is required" >&2; exit 1; fi; redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes'
+    # [C-03 FIX] Yêu cầu mật khẩu Redis và cấu hình maxmemory policy an toàn cho Queue
+    command: sh -c 'if [ -z "$$REDIS_PASSWORD" ]; then echo "REDIS_PASSWORD is required" >&2; exit 1; fi; redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction'
     # [C-03 FIX] Không expose port Redis ra ngoài host
     # Cho phép truy cập từ localhost để phát triển/kiểm thử local
     ports:

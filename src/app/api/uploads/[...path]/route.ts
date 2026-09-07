@@ -9,7 +9,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
     const filePathArr = resolvedParams.path || [];
     const relativePath = filePathArr.join('/');
 
-    const fullPath = path.join(process.cwd(), 'public', 'uploads', relativePath);
+    const uploadsBase = path.resolve(process.cwd(), 'public', 'uploads');
+    const fullPath = path.resolve(uploadsBase, relativePath);
+
+    // Chống tấn công Path Traversal / Lỗi đọc tệp tùy ý
+    if (!fullPath.startsWith(uploadsBase)) {
+      return new NextResponse('Forbidden: Invalid file path', { status: 403 });
+    }
 
     if (!existsSync(fullPath)) {
       return new NextResponse('File Not Found', { status: 404 });

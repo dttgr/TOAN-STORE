@@ -8,15 +8,15 @@ import {
   products,
 } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { eq } from 'drizzle-orm';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const auth = await checkAdminAuth();
-    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
+    const auth = await requirePermission(['read:inventory', 'manage:inventory']);
+    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập đơn nhập hàng');
 
     const { id: idStr } = await params;
     const id = parseInt(idStr);

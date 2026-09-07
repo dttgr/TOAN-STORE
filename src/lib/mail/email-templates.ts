@@ -219,16 +219,15 @@ export async function sendOrderConfirmationEmail(details: OrderDetails) {
 }
 
 /**
- * Send shipping notification email
+ * Generate shipping notification email HTML
  */
-export async function sendShippingNotificationEmail(
-  customerEmail: string,
+export function generateShippingNotificationHtml(
   customerName: string,
   orderNumber: string,
   trackingNumber: string,
   carrier: string,
   estimatedDelivery?: string
-) {
+): { subject: string; html: string } {
   const body = `
     <p>Xin chào&nbsp;<strong class="text-highlight">${customerName},</strong></p>
     <p>Đơn hàng <strong class="text-highlight">#${orderNumber}</strong> của bạn đã được giao cho đơn vị vận chuyển.</p>
@@ -250,21 +249,46 @@ export async function sendShippingNotificationEmail(
     </div>
   `;
 
-  return sendEmail({
-    to: customerEmail,
+  return {
     subject: `Đơn hàng #${orderNumber} đang được giao - TOAN Store`,
     html: wrapEmailHtml('Đơn hàng đang được giao', 'truck', body),
+  };
+}
+
+/**
+ * Send shipping notification email
+ */
+export async function sendShippingNotificationEmail(
+  customerEmail: string,
+  customerName: string,
+  orderNumber: string,
+  trackingNumber: string,
+  carrier: string,
+  estimatedDelivery?: string
+) {
+  const { subject, html } = generateShippingNotificationHtml(
+    customerName,
+    orderNumber,
+    trackingNumber,
+    carrier,
+    estimatedDelivery
+  );
+
+  return sendEmail({
+    to: customerEmail,
+    subject,
+    html,
   });
 }
 
 /**
- * Send order delivered notification
+/**
+ * Generate delivery confirmation email HTML
  */
-export async function sendDeliveryConfirmationEmail(
-  customerEmail: string,
+export function generateDeliveryConfirmationHtml(
   customerName: string,
   orderNumber: string
-) {
+): { subject: string; html: string } {
   const body = `
     <p>Xin chào&nbsp;<strong class="text-highlight">${customerName},</strong></p>
     <p>Đơn hàng <strong class="text-highlight">#${orderNumber}</strong> đã được giao thành công!</p>
@@ -275,21 +299,36 @@ export async function sendDeliveryConfirmationEmail(
     </div>
   `;
 
-  return sendEmail({
-    to: customerEmail,
+  return {
     subject: `Đơn hàng #${orderNumber} đã giao thành công - TOAN Store`,
     html: wrapEmailHtml('Giao hàng thành công', 'check', body),
-  });
+  };
 }
 
 /**
- * Send order cancelled notification
+ * Send order delivered notification
  */
-export async function sendOrderCancelledEmail(
+export async function sendDeliveryConfirmationEmail(
   customerEmail: string,
   customerName: string,
   orderNumber: string
 ) {
+  const { subject, html } = generateDeliveryConfirmationHtml(customerName, orderNumber);
+
+  return sendEmail({
+    to: customerEmail,
+    subject,
+    html,
+  });
+}
+
+/**
+ * Generate order cancelled email HTML
+ */
+export function generateOrderCancelledHtml(
+  customerName: string,
+  orderNumber: string
+): { subject: string; html: string } {
   const body = `
     <p>Xin chào&nbsp;<strong class="text-highlight">${customerName},</strong></p>
     <p>Đơn hàng <strong class="text-highlight">#${orderNumber}</strong> của bạn đã được hủy thành công theo yêu cầu.</p>
@@ -300,10 +339,26 @@ export async function sendOrderCancelledEmail(
     </div>
   `;
 
-  return sendEmail({
-    to: customerEmail,
+  return {
     subject: `Xác nhận hủy đơn hàng #${orderNumber} - TOAN Store`,
     html: wrapEmailHtml('Đơn hàng đã hủy', 'cancel', body),
+  };
+}
+
+/**
+ * Send order cancelled notification
+ */
+export async function sendOrderCancelledEmail(
+  customerEmail: string,
+  customerName: string,
+  orderNumber: string
+) {
+  const { subject, html } = generateOrderCancelledHtml(customerName, orderNumber);
+
+  return sendEmail({
+    to: customerEmail,
+    subject,
+    html,
   });
 }
 
@@ -418,16 +473,15 @@ export async function sendAbandonedCartEmail(
 }
 
 /**
- * Send new login security alert email
+ * Generate new login security alert email HTML
  */
-export async function sendNewLoginEmail(
-  customerEmail: string,
+export function generateNewLoginHtml(
   customerName: string,
   time: string,
   ipAddress: string,
   location: string,
   device: string
-) {
+): { subject: string; html: string } {
   const body = `
     <p>Xin chào&nbsp;<strong class="text-highlight">${customerName},</strong></p>
     <p>Chúng tôi phát hiện một phiên đăng nhập mới vào tài khoản của bạn tại TOAN Store.</p>
@@ -447,10 +501,29 @@ export async function sendNewLoginEmail(
     </div>
   `;
 
-  return sendEmail({
-    to: customerEmail,
+  return {
     subject: `Cảnh báo: Đăng nhập mới vào tài khoản TOAN Store`,
     html: wrapEmailHtml('Cảnh báo Đăng nhập Mới', 'alert', body),
+  };
+}
+
+/**
+ * Send new login security alert email
+ */
+export async function sendNewLoginEmail(
+  customerEmail: string,
+  customerName: string,
+  time: string,
+  ipAddress: string,
+  location: string,
+  device: string
+) {
+  const { subject, html } = generateNewLoginHtml(customerName, time, ipAddress, location, device);
+
+  return sendEmail({
+    to: customerEmail,
+    subject,
+    html,
   });
 }
 

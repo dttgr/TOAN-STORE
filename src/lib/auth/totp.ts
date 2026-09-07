@@ -5,9 +5,7 @@ import QRCode from 'qrcode';
  * Generate a new TOTP secret for a user
  */
 export function generateTOTPSecret() {
-  const secret = generateSecret();
-  console.log('[TOTP] Generated secret');
-  return secret;
+  return generateSecret();
 }
 
 /**
@@ -22,13 +20,11 @@ export function generateTOTPURI(
   issuer: string = 'TOAN Store Admin'
 ) {
   try {
-    const uri = generateURI({
+    return generateURI({
       label: email,
       issuer,
       secret,
     });
-    console.log('[TOTP] Generated URI successfully');
-    return uri;
   } catch (err) {
     console.error('[TOTP] Error generating URI:', err);
     throw err;
@@ -41,10 +37,7 @@ export function generateTOTPURI(
  */
 export async function generateQRCodeDataURL(uri: string) {
   try {
-    console.log('[TOTP] Generating QR Code');
-    const dataUrl = await QRCode.toDataURL(uri);
-    console.log('[TOTP] Generated QR Code Data URL successfully');
-    return dataUrl;
+    return await QRCode.toDataURL(uri);
   } catch (err) {
     console.error('[TOTP] Error generating QR code:', err);
     throw err;

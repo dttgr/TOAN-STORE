@@ -10,51 +10,16 @@ import {
   inventoryLogs,
 } from '@/lib/db/schema';
 import { ResponseWrapper } from '@/lib/api/api-response';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { logAdminAction } from '@/lib/db/repositories/audit';
 import { eq, desc, sql, and } from 'drizzle-orm';
 
 export const dynamic = 'force-dynamic';
 
-async function ensureTablesExist() {
-  try {
-    await db.execute(sql`
-      CREATE TABLE IF NOT EXISTS \`purchase_orders\` (
-        \`id\` INT AUTO_INCREMENT PRIMARY KEY,
-        \`po_number\` VARCHAR(100) NOT NULL UNIQUE,
-        \`supplier_id\` INT NOT NULL,
-        \`status\` ENUM('draft', 'sent', 'shipping', 'received', 'cancelled') NOT NULL DEFAULT 'draft',
-        \`total_amount\` DECIMAL(15,2) NOT NULL DEFAULT '0.00',
-        \`expected_delivery\` TIMESTAMP NULL,
-        \`received_at\` TIMESTAMP NULL,
-        \`notes\` TEXT,
-        \`created_by_admin_id\` INT,
-        \`created_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        \`updated_at\` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-
-    await db.execute(sql`
-      CREATE TABLE IF NOT EXISTS \`purchase_order_items\` (
-        \`id\` INT AUTO_INCREMENT PRIMARY KEY,
-        \`purchase_order_id\` INT NOT NULL,
-        \`product_variant_id\` INT NOT NULL,
-        \`quantity\` INT NOT NULL,
-        \`unit_cost\` DECIMAL(12,2) NOT NULL,
-        \`received_quantity\` INT NOT NULL DEFAULT 0
-      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-    `);
-  } catch (err) {
-    console.error('Lỗi tạo bảng purchase_orders:', err);
-  }
-}
-
 export async function GET(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
-    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
-
-    await ensureTablesExist();
+    const auth = await requirePermission(['read:inventory', 'manage:inventory']);
+    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền xem đơn nhập hàng');
 
     const list = await db
       .select({
@@ -81,10 +46,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await checkAdminAuth();
-    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền truy cập');
+    const auth = await requirePermission(['write:inventory', 'manage:inventory']);
+    if (!auth) return ResponseWrapper.forbidden('Bạn không có quyền tạo/cập nhật đơn nhập hàng');
 
-    await ensureTablesExist();
     const body = await req.json();
     const { id, supplierId, status, items, expectedDelivery, notes } = body;
 

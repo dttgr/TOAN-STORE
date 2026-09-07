@@ -3,11 +3,12 @@
  * Khớp địa chỉ nhận hàng của khách hàng với Kho hàng gần nhất để tối ưu thời gian & phí ship.
  */
 
-interface WarehouseOption {
+export interface WarehouseOption {
   id: number;
   name: string;
   location: string;
   is_active: number;
+  availableStock?: number;
 }
 
 const NORTH_PROVINCES = [
@@ -47,12 +48,18 @@ export function findBestWarehouse(
   const activeWarehouses = warehouses.filter((w) => w.is_active === 1);
   if (activeWarehouses.length === 0) return null;
 
+  // Nếu có thông tin tồn kho, ưu tiên tuyệt đối các kho CÒN HÀNG (availableStock > 0)
+  const stockedWarehouses = activeWarehouses.filter(
+    (w) => w.availableStock === undefined || w.availableStock > 0
+  );
+  const candidateWarehouses = stockedWarehouses.length > 0 ? stockedWarehouses : activeWarehouses;
+
   const addressClean = (cityOrProvince || '').toLowerCase().trim();
 
   // 1. Kiểm tra nếu khách hàng ở Miền Bắc -> Chọn Kho Miền Bắc / Hà Nội nếu có
   const isNorth = NORTH_PROVINCES.some((p) => addressClean.includes(p.toLowerCase()));
   if (isNorth) {
-    const northWarehouse = activeWarehouses.find(
+    const northWarehouse = candidateWarehouses.find(
       (w) =>
         w.name.toLowerCase().includes('bắc') ||
         w.name.toLowerCase().includes('hà nội') ||
@@ -64,7 +71,7 @@ export function findBestWarehouse(
   // 2. Kiểm tra nếu khách hàng ở Miền Trung -> Chọn Kho Miền Trung / Đà Nẵng nếu có
   const isCentral = CENTRAL_PROVINCES.some((p) => addressClean.includes(p.toLowerCase()));
   if (isCentral) {
-    const centralWarehouse = activeWarehouses.find(
+    const centralWarehouse = candidateWarehouses.find(
       (w) =>
         w.name.toLowerCase().includes('trung') ||
         w.name.toLowerCase().includes('đà nẵng') ||
@@ -74,7 +81,7 @@ export function findBestWarehouse(
   }
 
   // 3. Khách ở Miền Nam hoặc mặc định -> Chọn Kho Miền Nam / TP.HCM / Kho Tổng
-  const southWarehouse = activeWarehouses.find(
+  const southWarehouse = candidateWarehouses.find(
     (w) =>
       w.name.toLowerCase().includes('nam') ||
       w.name.toLowerCase().includes('hồ chí minh') ||
@@ -83,5 +90,5 @@ export function findBestWarehouse(
       w.location.toLowerCase().includes('hồ chí minh')
   );
 
-  return southWarehouse || activeWarehouses[0];
+  return southWarehouse || candidateWarehouses[0];
 }

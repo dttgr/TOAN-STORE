@@ -440,11 +440,17 @@ async function createOrderHandler(request: NextRequest) {
       }
 
       if (coupon) {
+        // [PROMO-CAP FIX] Sản phẩm Flash Sale không cộng dồn thêm voucher phần trăm
+        const nonFlashSubtotal = validatedItems.reduce((sum: number, item: ValidatedOrderItem) => {
+          return sum + (item.flashSaleItemId ? 0 : item.price * item.quantity);
+        }, 0);
+
+        const discountBase = coupon.discountType === 'percent' ? nonFlashSubtotal : subtotal;
         const minOrder = Number(coupon.minOrderAmount || coupon.minOrderValue || 0);
-        if (subtotal >= minOrder) {
+        if (subtotal >= minOrder && discountBase > 0) {
           const val = Number(coupon.discountValue || coupon.value);
           const type = coupon.discountType;
-          let vDiscount = type === 'percent' ? Math.round((subtotal * val) / 100) : val;
+          let vDiscount = type === 'percent' ? Math.round((discountBase * val) / 100) : val;
 
           // Apply max discount amount cap if applicable (for coupons)
           const maxDiscountCap = Number(coupon.maxDiscountAmount || 0);
@@ -452,7 +458,7 @@ async function createOrderHandler(request: NextRequest) {
             vDiscount = maxDiscountCap;
           }
 
-          vDiscount = Math.min(vDiscount, subtotal);
+          vDiscount = Math.min(vDiscount, discountBase);
           appliedVoucherCode = coupon.code;
           appliedVoucherDiscount = vDiscount;
           finalDiscount += vDiscount;
@@ -460,7 +466,12 @@ async function createOrderHandler(request: NextRequest) {
       }
     }
 
-    if (finalDiscount > subtotal) finalDiscount = subtotal;
+    // [PROMO-CAP FIX] Giới hạn trần tổng giảm giá (Flash sale + Membership + Voucher) không vượt quá 70% subtotal
+    const MAX_DISCOUNT_PERCENT = 0.7; // Tối đa 70%
+    const maxDiscountAllowed = Math.round(subtotal * MAX_DISCOUNT_PERCENT);
+    if (finalDiscount > maxDiscountAllowed) {
+      finalDiscount = maxDiscountAllowed;
+    }
 
     // Automatic 10% VAT calculation - forced server-side to prevent price manipulation
     const calculatedTax = Math.round(subtotal * 0.1);

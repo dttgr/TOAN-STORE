@@ -468,21 +468,31 @@ export const stockReservationItems = mysqlTable('stock_reservation_items', {
   quantity: int('quantity').notNull().default(1),
 });
 
-export const inventory = mysqlTable('inventory', {
-  id: serial('id').primaryKey(),
-  productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true })
-    .notNull()
-    .references(() => productVariants.id),
-  warehouseId: bigint('warehouse_id', { mode: 'number', unsigned: true }).references(
-    () => warehouses.id
-  ),
-  quantity: int('quantity').notNull().default(0),
-  reserved: int('reserved').notNull().default(0),
-  lowStockThreshold: int('low_stock_threshold').default(10),
-  allowBackorder: tinyint('allow_backorder').default(0),
-  expectedRestockDate: timestamp('expected_restock_date'),
-  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+export const inventory = mysqlTable(
+  'inventory',
+  {
+    id: serial('id').primaryKey(),
+    productVariantId: bigint('product_variant_id', { mode: 'number', unsigned: true })
+      .notNull()
+      .references(() => productVariants.id),
+    warehouseId: bigint('warehouse_id', { mode: 'number', unsigned: true }).references(
+      () => warehouses.id
+    ),
+    quantity: int('quantity').notNull().default(0),
+    reserved: int('reserved').notNull().default(0),
+    lowStockThreshold: int('low_stock_threshold').default(10),
+    allowBackorder: tinyint('allow_backorder').default(0),
+    expectedRestockDate: timestamp('expected_restock_date'),
+    updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
+  },
+  (table) => ({
+    variantIdx: index('idx_inventory_variant').on(table.productVariantId),
+    variantWarehouseIdx: index('idx_inv_variant_warehouse').on(
+      table.productVariantId,
+      table.warehouseId
+    ),
+  })
+);
 
 export const warehouses = mysqlTable('warehouses', {
   id: serial('id').primaryKey(),
@@ -601,6 +611,7 @@ export const orders = mysqlTable(
     orderNumberUnq: unique('order_number').on(table.orderNumber),
     userIdIdx: index('user_id').on(table.userId),
     statusIdx: index('status').on(table.status),
+    statusPlacedAtIdx: index('idx_orders_status_placed').on(table.status, table.placedAt),
     emailHashIdx: index('idx_email_hash').on(table.emailHash),
     placedAtIdx: index('idx_placed_at').on(table.placedAt),
     deletedAtIdx: index('idx_orders_deleted_at').on(table.deletedAt),

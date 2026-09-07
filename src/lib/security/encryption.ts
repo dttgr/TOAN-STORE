@@ -117,30 +117,39 @@ export function decrypt(encryptedText: string): string {
 }
 /**
  * Hàm Băm Email (Blind Index).
- * Sử dụng SHA-256 để tạo mã băm cố định từ email.
+ * Hỗ trợ HMAC-SHA256 với Secret Pepper để chống tấn công Rainbow Tables nếu DB bị rò rỉ.
+ * Tự động fallback sang SHA-256 nếu chưa cấu hình BLIND_INDEX_PEPPER (Tương thích ngược).
  * Đã tự động chống double-hashing (Idempotent).
  */
-export function hashEmail(email: string): string {
+export function hashEmail(email: string, pepper?: string): string {
   if (!email) return '';
   const normalized = email.toLowerCase().trim();
   // Chống double-hashing: Nếu chuỗi đã là mã băm SHA-256 (64 ký tự hex), trả về trực tiếp
   if (/^[a-f0-9]{64}$/i.test(normalized)) {
     return normalized;
   }
+  const secret = pepper || process.env.BLIND_INDEX_PEPPER;
+  if (secret) {
+    return crypto.createHmac('sha256', secret).update(normalized).digest('hex');
+  }
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }
 
 /**
  * Hàm Băm Số Thẻ Quà Tặng (Blind Index).
- * Dùng SHA-256 để tra cứu thẻ mà không cần lưu số thẻ gốc.
+ * Hỗ trợ HMAC-SHA256 với Secret Pepper.
  * Đã tự động chống double-hashing (Idempotent).
  */
-export function hashGiftCard(cardNumber: string): string {
+export function hashGiftCard(cardNumber: string, pepper?: string): string {
   if (!cardNumber) return '';
   const normalized = cardNumber.replace(/\s/g, '');
   // Chống double-hashing: Nếu đã là mã băm SHA-256 (64 ký tự hex), trả về trực tiếp
   if (/^[a-f0-9]{64}$/i.test(normalized)) {
     return normalized;
+  }
+  const secret = pepper || process.env.BLIND_INDEX_PEPPER;
+  if (secret) {
+    return crypto.createHmac('sha256', secret).update(normalized).digest('hex');
   }
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }

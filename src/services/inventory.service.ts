@@ -60,9 +60,32 @@ export class InventoryService {
   }
 
   /**
-   * Hoàn lại tồn kho khi đơn hàng bị hủy hoặc giao hàng thất bại (Boom hàng)
+   * Hoàn lại tồn kho vật lý khi đơn hàng bị hủy sau thanh toán hoặc giao hàng thất bại (Boom hàng)
    */
   static async restoreStock(items: ReserveStockItem[], tx?: any): Promise<boolean> {
+    const runner = tx || db;
+
+    return await runner.transaction(async (innerTx: any) => {
+      for (const item of items) {
+        await innerTx
+          .update(inventory)
+          .set({
+            quantity: sql`${inventory.quantity} + ${item.quantity}`,
+          })
+          .where(eq(inventory.productVariantId, item.variantId));
+
+        logger.info(
+          `[InventoryService] Restored ${item.quantity} units to physical quantity for Variant #${item.variantId}`
+        );
+      }
+      return true;
+    });
+  }
+
+  /**
+   * Giải phóng lượng giữ hàng khi đơn hàng chưa thanh toán bị hủy
+   */
+  static async releaseReservation(items: ReserveStockItem[], tx?: any): Promise<boolean> {
     const runner = tx || db;
 
     return await runner.transaction(async (innerTx: any) => {
@@ -75,7 +98,7 @@ export class InventoryService {
           .where(eq(inventory.productVariantId, item.variantId));
 
         logger.info(
-          `[InventoryService] Restored ${item.quantity} units for Variant #${item.variantId}`
+          `[InventoryService] Released ${item.quantity} reserved units for Variant #${item.variantId}`
         );
       }
       return true;

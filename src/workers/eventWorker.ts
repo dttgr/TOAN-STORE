@@ -245,40 +245,65 @@ async function handleOrderUpdated(payload: OrderUpdatedPayload) {
 
   const customerName = order.customer_name || 'bạn';
 
+  const { emailQueue } = await import('@/lib/queues/queue');
+
   if (newStatus === 'shipped') {
-    const { sendShippingNotificationEmail } = await import('@/lib/mail/email-templates');
-    await sendShippingNotificationEmail(
-      decryptedEmail,
+    const { generateShippingNotificationHtml } = await import('@/lib/mail/email-templates');
+    const { subject, html } = generateShippingNotificationHtml(
       customerName,
       orderNumber,
       order.tracking_number || 'Đang cập nhật',
       order.carrier || 'Giao hàng Tiêu chuẩn'
     );
+    await emailQueue.add(
+      'order-shipped',
+      { to: decryptedEmail, subject, html },
+      { attempts: 5, backoff: { type: 'exponential', delay: 3000 } }
+    );
     console.log(
-      `✅ [OrderShipped] Shipping Email sent to ${decryptedEmail} for order ${orderNumber}`
+      `✅ [OrderShipped] Shipping Email queued for ${decryptedEmail} (order #${orderNumber})`
     );
   } else if (newStatus === 'delivered') {
-    const { sendDeliveryConfirmationEmail } = await import('@/lib/mail/email-templates');
-    await sendDeliveryConfirmationEmail(decryptedEmail, customerName, orderNumber);
+    const { generateDeliveryConfirmationHtml } = await import('@/lib/mail/email-templates');
+    const { subject, html } = generateDeliveryConfirmationHtml(customerName, orderNumber);
+    await emailQueue.add(
+      'order-delivered',
+      { to: decryptedEmail, subject, html },
+      { attempts: 5, backoff: { type: 'exponential', delay: 3000 } }
+    );
     console.log(
-      `✅ [OrderDelivered] Delivery Email sent to ${decryptedEmail} for order ${orderNumber}`
+      `✅ [OrderDelivered] Delivery Email queued for ${decryptedEmail} (order #${orderNumber})`
     );
   } else if (newStatus === 'cancelled') {
-    const { sendOrderCancelledEmail } = await import('@/lib/mail/email-templates');
-    await sendOrderCancelledEmail(decryptedEmail, customerName, orderNumber);
+    const { generateOrderCancelledHtml } = await import('@/lib/mail/email-templates');
+    const { subject, html } = generateOrderCancelledHtml(customerName, orderNumber);
+    await emailQueue.add(
+      'order-cancelled',
+      { to: decryptedEmail, subject, html },
+      { attempts: 5, backoff: { type: 'exponential', delay: 3000 } }
+    );
     console.log(
-      `✅ [OrderCancelled] Cancellation Email sent to ${decryptedEmail} for order ${orderNumber}`
+      `✅ [OrderCancelled] Cancellation Email queued for ${decryptedEmail} (order #${orderNumber})`
     );
   } else if (newStatus === 'payment_received') {
-    const { sendPaymentReceivedEmail } = await import('@/lib/mail/mail');
-    await sendPaymentReceivedEmail(
-      decryptedEmail,
-      customerName,
-      orderNumber,
-      parseFloat(order.total || '0')
+    await emailQueue.add(
+      'order-paid',
+      {
+        to: decryptedEmail,
+        subject: `Xác nhận thanh toán đơn hàng #${orderNumber} thành công — TOAN Store`,
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; line-height: 1.6; color: #333;">
+            <h2 style="color: #10b981;">Thanh toán thành công!</h2>
+            <p>Xin chào <strong>${customerName}</strong>,</p>
+            <p>Chúng tôi đã nhận được số tiền thanh toán <strong>${parseFloat(order.total || '0').toLocaleString('vi-VN')}₫</strong> cho đơn hàng <strong>#${orderNumber}</strong>.</p>
+            <p>Đơn hàng của bạn đang được đóng gói và sẽ được giao sớm nhất có thể.</p>
+          </div>
+        `,
+      },
+      { attempts: 5, backoff: { type: 'exponential', delay: 3000 } }
     );
     console.log(
-      `✅ [OrderPaid] Payment Received Email sent to ${decryptedEmail} for order ${orderNumber}`
+      `✅ [OrderPaid] Payment Received Email queued for ${decryptedEmail} (order #${orderNumber})`
     );
   }
 }
@@ -288,12 +313,27 @@ async function handleTierUpgraded(payload: TierUpgradedPayload) {
   console.log(`⭐ Processing Tier Upgrade for User ${userId}: ${oldTier} -> ${newTier}`);
 
   if (email && fullName) {
-    const { sendTierUpgradeEmail } = await import('@/lib/mail/mail');
-    await sendTierUpgradeEmail(email, fullName, newTier, oldTier, totalPoints);
-    console.log(`✅ [TierUpgraded] Email sent to ${email} for new tier ${newTier}`);
+    const { emailQueue } = await import('@/lib/queues/queue');
+    await emailQueue.add(
+      'tier-upgraded',
+      {
+        to: email,
+        subject: `Chúc mừng bạn đã thăng hạng thành viên ${newTier.toUpperCase()}! — TOAN Store`,
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; line-height: 1.6; color: #333;">
+            <h2 style="color: #6366f1;">Chúc mừng thăng hạng thành viên!</h2>
+            <p>Xin chào <strong>${fullName}</strong>,</p>
+            <p>Chúc mừng bạn đã chính thức đạt hạng thành viên <strong>${newTier.toUpperCase()}</strong> tại TOAN Store với tổng tích lũy <strong>${(totalPoints || 0).toLocaleString()} điểm</strong>.</p>
+            <p>Hãy khám phá ngay các đặc quyền và ưu đãi độc quyền dành riêng cho hạng của bạn.</p>
+          </div>
+        `,
+      },
+      { attempts: 5, backoff: { type: 'exponential', delay: 3000 } }
+    );
+    console.log(`✅ [TierUpgraded] Email queued for ${email} for new tier ${newTier}`);
   } else {
     console.warn(
-      `⚠️ Could not send Tier Upgrade email. Missing email or fullName for User ${userId}`
+      `⚠️ Could not queue Tier Upgrade email. Missing email or fullName for User ${userId}`
     );
   }
 }

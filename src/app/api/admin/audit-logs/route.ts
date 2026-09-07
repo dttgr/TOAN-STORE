@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { db } from '@/lib/db/drizzle';
 import { adminActivityLogs, adminUsers } from '@/lib/db/schema';
 import { eq, desc, and, like, or, sql } from 'drizzle-orm';
-import { checkAdminAuth } from '@/lib/auth/auth';
+import { checkAdminAuth, requirePermission } from '@/lib/auth/auth';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 export const dynamic = 'force-dynamic';
@@ -13,31 +13,9 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(request: NextRequest) {
   try {
-    const admin = await checkAdminAuth();
-    if (!admin) return ResponseWrapper.unauthorized();
-
-    const isSuperOrManager =
-      admin.roleId === 1 ||
-      admin.roleId === 2 ||
-      (admin.role &&
-        (admin.role.toLowerCase().includes('super') ||
-          admin.role.toLowerCase().includes('manager') ||
-          admin.role.toLowerCase().includes('quản lý'))) ||
-      admin.role === 'admin' ||
-      admin.role === 'manager' ||
-      admin.role === 'super_admin';
-
-    if (!isSuperOrManager) {
-      const { hasPermission } = await import('@/lib/auth/auth');
-      const allowed = await hasPermission(admin as any, [
-        'view:audit_logs',
-        'read:audit_logs',
-        'all',
-        '*',
-      ]);
-      if (!allowed) {
-        return ResponseWrapper.forbidden('Bạn không có quyền xem nhật ký hệ thống');
-      }
+    const admin = await requirePermission(['view:audit_logs', 'read:audit_logs', 'manage:system']);
+    if (!admin) {
+      return ResponseWrapper.forbidden('Bạn không có quyền xem nhật ký hệ thống');
     }
 
     const { searchParams } = new URL(request.url);
