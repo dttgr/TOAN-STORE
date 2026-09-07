@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGenAI } from '@/lib/ai/gemini';
+import { getGenAI, DEFAULT_GEMINI_MODEL } from '@/lib/ai/gemini';
 import { getSystemSetting } from '@/lib/config-helper';
 import {
   searchProductsForChat,
@@ -306,11 +306,12 @@ async function chatHandler(req: NextRequest) {
     // -------------------------------------------------------------------
 
     const modelNames = [
+      DEFAULT_GEMINI_MODEL,
+      'gemini-3.6-flash',
       'gemini-2.0-flash',
       'gemini-2.0-flash-lite',
       'gemini-flash-latest',
       'gemini-pro-latest',
-      'gemini-2.5-flash', // fallback cuối: model stable và được xác nhận tồn tại
     ];
     let finalResponseText = '';
     let toolData = null;

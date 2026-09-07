@@ -38,12 +38,69 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      // Thu thập danh sách Chat ID để bắn tin nhắn Ping thực tế về Telegram
+      const { getActiveStaffChatIds } = await import('@/lib/telegram/bot-auth');
+      const staffChatIds = await getActiveStaffChatIds();
+      const bodyChatIds = Array.isArray(body.chatIds)
+        ? body.chatIds
+        : body.chatId
+          ? [body.chatId]
+          : [];
+      const targetChatIds = Array.from(
+        new Set([
+          ...bodyChatIds.map(String).map((s: string) => s.trim()),
+          ...(config.authorizedChatIds || []).map(String).map((s: string) => s.trim()),
+          ...(staffChatIds || []).map(String).map((s: string) => s.trim()),
+        ])
+      ).filter(Boolean);
+
+      const pingMsg = `
+⚡ <b>[ TEST KẾT NỐI BOT - TOAN STORE ]</b>
+────────────────
+<b>Bot:</b> @${data.result.username} (${data.result.first_name})
+<b>Trạng thái:</b> 🟢 <b>Đang trực tuyến & phản hồi tốt</b>
+<b>Thời gian:</b> ${new Date().toLocaleString('vi-VN')}
+<b>Người kích hoạt:</b> ${admin.email || String(admin.userId)}
+────────────────
+<i>✅ Tín hiệu kết nối 2 chiều giữa Web Admin và Telegram Bot hoạt động hoàn hảo!</i>
+      `.trim();
+
+      const pingResults = [];
+      for (const cid of targetChatIds) {
+        try {
+          const sendRes = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: cid,
+              text: pingMsg,
+              parse_mode: 'HTML',
+            }),
+          });
+          const sendData = await sendRes.json();
+          pingResults.push({ chatId: cid, ok: sendData.ok, description: sendData.description });
+        } catch (err: any) {
+          pingResults.push({ chatId: cid, ok: false, error: err.message });
+        }
+      }
+
+      const pingSuccessCount = pingResults.filter((r) => r.ok).length;
+
       return ResponseWrapper.success(
         {
           connected: true,
           bot: data.result,
+          pingResults,
+          sentTo: pingResults.filter((r) => r.ok).map((r) => r.chatId),
         },
-        `Kết nối thành công tới bot @${data.result.username} (${data.result.first_name})`
+        pingSuccessCount > 0
+          ? `Kết nối thành công tới bot @${data.result.username} và đã gửi thông báo Ping tới ${pingSuccessCount} Chat ID (${pingResults
+              .filter((r) => r.ok)
+              .map((r) => r.chatId)
+              .join(', ')})!`
+          : targetChatIds.length === 0
+            ? `Kết nối thành công tới bot @${data.result.username} (Bot trực tuyến. Lưu ý: Chưa có Chat ID nào được cấu hình để nhận thông báo về điện thoại).`
+            : `Kết nối thành công tới bot @${data.result.username} (Cảnh báo: Không thể gửi tin nhắn Ping tới Chat ID: ${pingResults.map((r) => `${r.chatId} (${r.description || r.error})`).join(', ')}. Hãy chat /start với bot trước).`
       );
     }
 
@@ -57,7 +114,7 @@ export async function POST(request: NextRequest) {
 👋 <b>[ XÁC THỰC KẾT NỐI TOAN STORE ]</b>
 ────────────────
 <b>Thời gian:</b> ${new Date().toLocaleString('vi-VN')}
-<b>Người kích hoạt:</b> ${admin.email || admin.userId}
+<b>Người kích hoạt:</b> ${admin.email || String(admin.userId)}
 <b>Chat ID của bạn:</b> <code>${targetChatId}</code>
 ────────────────
 <i>✅ Chat ID của bạn đã được liên kết thành công với Hệ Thống Quản Trị TOAN STORE.</i>
@@ -91,9 +148,26 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'send_test') {
-      const chatIds = config.authorizedChatIds;
-      if (chatIds.length === 0) {
-        return ResponseWrapper.error('Chưa có Chat ID nào được ủy quyền trong cấu hình', 400);
+      const { getActiveStaffChatIds } = await import('@/lib/telegram/bot-auth');
+      const staffChatIds = await getActiveStaffChatIds();
+      const bodyChatIds = Array.isArray(body.chatIds)
+        ? body.chatIds
+        : body.chatId
+          ? [body.chatId]
+          : [];
+      const allChatIds = Array.from(
+        new Set([
+          ...bodyChatIds.map(String).map((s: string) => s.trim()),
+          ...(config.authorizedChatIds || []).map(String).map((s: string) => s.trim()),
+          ...(staffChatIds || []).map(String).map((s: string) => s.trim()),
+        ])
+      ).filter(Boolean);
+
+      if (allChatIds.length === 0) {
+        return ResponseWrapper.error(
+          'Chưa có Chat ID nào được ủy quyền hoặc đăng nhập. Vui lòng thêm Chat ID ở Tab Kết Nối & Phân Quyền hoặc gửi lệnh /login trên bot Telegram!',
+          400
+        );
       }
 
       const results = [];
@@ -101,13 +175,13 @@ export async function POST(request: NextRequest) {
 🔔 <b>[ TEST THÔNG BÁO TỪ TOAN STORE ADMIN ]</b>
 ────────────────
 <b>Thời gian:</b> ${new Date().toLocaleString('vi-VN')}
-<b>Người kích hoạt:</b> ${admin.email || admin.userId}
+<b>Người kích hoạt:</b> ${admin.email || String(admin.userId)}
 <b>Trạng thái hệ thống:</b> 🟢 <b>Hoạt động ổn định</b>
 ────────────────
 <i>Đây là tin nhắn kiểm thử cấu hình bot từ trang Quản trị Admin Web TOAN STORE.</i>
       `.trim();
 
-      for (const chatId of chatIds) {
+      for (const chatId of allChatIds) {
         try {
           const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
             method: 'POST',
@@ -126,11 +200,25 @@ export async function POST(request: NextRequest) {
       }
 
       const successCount = results.filter((r) => r.ok).length;
+      if (successCount === 0) {
+        const errorDetails = results
+          .map((r) => `Chat ${r.chatId}: ${r.description || r.error || 'Thất bại'}`)
+          .join('; ');
+        return ResponseWrapper.error(
+          `Gửi tin nhắn test thất bại tới ${allChatIds.length} Chat ID (${errorDetails}). Hãy đảm bảo người nhận đã mở Telegram và bấm /start với bot trước!`,
+          400
+        );
+      }
+
       return ResponseWrapper.success(
         {
           results,
+          sentTo: results.filter((r) => r.ok).map((r) => r.chatId),
         },
-        `Đã gửi tin nhắn test tới ${successCount}/${chatIds.length} Chat ID.`
+        `Đã gửi tin nhắn test thành công tới ${successCount}/${allChatIds.length} Chat ID (${results
+          .filter((r) => r.ok)
+          .map((r) => r.chatId)
+          .join(', ')})!`
       );
     }
 

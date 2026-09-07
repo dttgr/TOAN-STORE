@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { getGenAI } from '@/lib/ai/gemini';
+import { getGenAI, DEFAULT_GEMINI_MODEL } from '@/lib/ai/gemini';
 import { ResponseWrapper } from '@/lib/api/api-response';
 
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     }
 
     const genAI = await getGenAI();
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const model = genAI.getGenerativeModel({ model: DEFAULT_GEMINI_MODEL || 'gemini-3.6-flash' });
 
     const targetLangName = targetLang === 'vi' ? 'Vietnamese' : 'English';
 

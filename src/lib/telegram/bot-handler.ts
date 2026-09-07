@@ -1,4 +1,3 @@
-import { maskPhone, maskEmail, maskAddress } from '@/lib/security/pii-mask';
 import { db } from '@/lib/db/drizzle';
 import {
   orders,
@@ -2849,9 +2848,9 @@ async function handleDonHang(chatId: number | string, orderParam?: string) {
 🛒 <b>[ CHI TIẾT ĐƠN HÀNG #${escapeHtml(order.orderNumber)} ]</b>
 ────────────────
 <b>Khách hàng:</b> ${escapeHtml(customerName)} (#${order.userId || 'Vãng lai'})
-<b>Số điện thoại:</b> <code>${escapeHtml(maskPhone(phoneDec))}</code>
-<b>Email:</b> ${escapeHtml(maskEmail(emailDec))}
-<b>Địa chỉ giao:</b> ${escapeHtml(maskAddress(addrStr))}
+<b>Số điện thoại:</b> <code>${escapeHtml(phoneDec)}</code>
+<b>Email:</b> ${escapeHtml(emailDec)}
+<b>Địa chỉ giao:</b> ${escapeHtml(addrStr)}
 <b>Thời gian đặt:</b> ${escapeHtml(orderTime)}
 <b>Phương thức TT:</b> ${escapeHtml(pmText)} (${paymentFormatted})
 <b>Trạng thái:</b> <b>${statusMap[order.status || ''] || escapeHtml(order.status?.toUpperCase() || '')}</b>
@@ -3055,8 +3054,8 @@ async function handleUserLookup(chatId: number | string, keyword: string) {
       responseText +=
         `👤 <b>${escapeHtml(u.name)}</b> (ID: <code>#${u.id}</code>)\n` +
         `• Hạng: <b>${escapeHtml(tierName)}</b> | Điểm: <b>${u.availablePoints || 0} pts</b> (${statusIcon})\n` +
-        `• SĐT: <code>${escapeHtml(maskPhone(u.phoneDec))}</code>\n` +
-        `• Email: <code>${escapeHtml(maskEmail(u.emailDec))}</code>\n` +
+        `• SĐT: <code>${escapeHtml(u.phoneDec)}</code>\n` +
+        `• Email: <code>${escapeHtml(u.emailDec)}</code>\n` +
         `• Ngày tạo: ${createdDate}\n────────────────\n`;
 
       if (u.id > 0) {
@@ -3144,9 +3143,9 @@ async function handleUserView(chatId: number | string, userId: number) {
 <b>Họ và tên:</b> <b>${escapeHtml(name)}</b>
 <b>Hạng thành viên:</b> <b>${escapeHtml(tierText)}</b>
 <b>Điểm khả dụng:</b> <b>${u.availablePoints || 0} pts</b> (Tích lũy: ${u.lifetimePoints || 0} pts)
-<b>Số điện thoại:</b> <code>${escapeHtml(maskPhone(phoneDec))}</code>
-<b>Email:</b> <code>${escapeHtml(maskEmail(emailDec))}</code>
-<b>Địa chỉ gần nhất:</b> ${escapeHtml(maskAddress(addrStr))}
+<b>Số điện thoại:</b> <code>${escapeHtml(phoneDec)}</code>
+<b>Email:</b> <code>${escapeHtml(emailDec)}</code>
+<b>Địa chỉ gần nhất:</b> ${escapeHtml(addrStr)}
 <b>Trạng thái tài khoản:</b> ${u.isBanned ? '🔴 <b>BỊ KHÓA</b>' : '🟢 <b>HOẠT ĐỘNG</b>'}
 ────────────────
 💰 <b>Tổng chi tiêu:</b> <b>${spentFormatted}₫</b> (${orderStats?.orderCount || 0} đơn hàng thành công)
@@ -6725,9 +6724,9 @@ YÊU CẦU TRẢ LỜI:
 - Tuyệt đối không bịa đặt các lệnh không có trong danh sách trên.
 `.trim();
 
-    const { getGenAI } = await import('@/lib/ai/gemini');
+    const { getGenAI, DEFAULT_GEMINI_MODEL } = await import('@/lib/ai/gemini');
     const genAI = await getGenAI();
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = genAI.getGenerativeModel({ model: DEFAULT_GEMINI_MODEL || 'gemini-3.6-flash' });
 
     const result = await Promise.race([
       model.generateContent([
@@ -6764,8 +6763,8 @@ YÊU CẦU TRẢ LỜI:
       );
       return;
     }
-  } catch (err) {
-    console.warn('[Telegram Bot] AI Copilot fallback to Menu:', err);
+  } catch (err: any) {
+    console.warn('[Telegram Bot] AI Copilot fallback to Menu:', err?.message || err);
   }
 
   // Fallback về Menu mặc định nếu AI không khả dụng hoặc lỗi

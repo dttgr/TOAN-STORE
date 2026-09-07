@@ -1,6 +1,8 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getSystemSetting } from '@/lib/config-helper';
 
+export const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
+
 let currentKeyIndex = 0;
 
 // Circuit Breaker State Management for High Availability
@@ -94,7 +96,7 @@ export async function generateProductDescription(
   keywords?: string[]
 ) {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const prompt = `
       Bạn là một chuyên gia Copywriter chuyên nghiệp cho thương hiệu thời trang TOAN Store (Nike Authorized Dealer).
@@ -143,7 +145,7 @@ export async function summarizeReviews(
   };
 
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     // Sắp xếp: đánh giá tiêu cực lên đầu để AI chú ý hơn
     const sorted = [...reviews].sort((a, b) => a.rating - b.rating);
@@ -211,7 +213,7 @@ export async function generateNewsletterContent(
   discountInfo?: string
 ): Promise<{ subject: string; title: string; message: string }> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const prompt = `
       Bạn là chuyên gia Email Marketing của thương hiệu TOAN Store (Nike Authorized Dealer).
@@ -280,7 +282,7 @@ export async function generateReviewReply(
   customerName: string = ''
 ): Promise<string> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const productContext = productName ? `\n      - Sản phẩm được đánh giá: "${productName}"` : '';
     const customerContext = customerName
@@ -350,7 +352,7 @@ export async function assessOrderRisk(orderData: {
   const isHighValue = orderData.totalAmount > 3000000;
 
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const fullAddressParts = [
       orderData.deliveryAddress,
@@ -448,7 +450,7 @@ export async function recommendShoeSize(
   advice: string;
 }> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const isEn = language === 'en';
     const prompt = isEn
@@ -584,7 +586,7 @@ export async function searchProductsByImage(
   mimeTypeHint?: string
 ): Promise<Array<{ productId: number; matchScore: number; reason: string }>> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     // Tự động phát hiện MIME type từ header của base64 (nếu client gửi kèm data URI)
     // Hỗ trợ: image/jpeg, image/png, image/webp, image/gif
@@ -678,7 +680,7 @@ export async function forecastInventory(
   }>
 > {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const prompt = `
       Bạn là chuyên gia Quản trị chuỗi cung ứng và kho hàng E-commerce.
@@ -766,7 +768,7 @@ export async function suggestDynamicPricing(
   campaignIdea: string;
 }> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const prompt = `
       Bạn là chuyên gia Định giá và Chiến lược Doanh thu (Revenue Management) cho thương hiệu Nike.
@@ -866,7 +868,7 @@ export async function analyzeCustomerSegments(
   }>
 > {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const prompt = `
       Bạn là chuyên gia phân tích dữ liệu khách hàng (CRM Data Analyst).
@@ -960,7 +962,7 @@ export async function recommendSizeAndStyle(
   outfitSuggestions: Array<{ item: string; reason: string }>;
 }> {
   try {
-    const model = (await getGenAI()).getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = (await getGenAI()).getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
 
     const isEn = language === 'en';
     const prompt = isEn

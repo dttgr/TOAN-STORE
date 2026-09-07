@@ -1,6 +1,5 @@
 import { getTelegramConfig } from '@/lib/telegram/config';
 import { callTelegramApi } from '@/lib/telegram/telegram-client';
-import { maskPhone, maskEmail, maskAddress, maskFullName } from '@/lib/security/pii-mask';
 import { telegramQueue, TelegramJobData } from '@/lib/queues/queue';
 
 /**
@@ -236,7 +235,7 @@ export async function notifyNewOrder(data: {
 <b>Mã đơn hàng:</b> <code>#${escapeHtml(data.orderNumber)}</code>
 <b>Tổng thanh toán:</b> <b>${formattedTotal}₫</b>
 <b>Phương thức:</b> ${escapeHtml(methodName)}
-${data.customerName ? `<b>Khách hàng:</b> ${escapeHtml(maskFullName(data.customerName))}\n` : ''}${data.phone ? `<b>Số điện thoại:</b> <code>${escapeHtml(maskPhone(data.phone))}</code>\n` : ''}${data.itemCount ? `<b>Số lượng:</b> ${data.itemCount} sản phẩm\n` : ''}${data.shippingAddress ? `<b>Địa chỉ:</b> ${escapeHtml(maskAddress(data.shippingAddress))}\n` : ''}<b>Thời gian:</b> ${formatVietnamDateTime()}
+${data.customerName ? `<b>Khách hàng:</b> ${escapeHtml(data.customerName)}\n` : ''}${data.phone ? `<b>Số điện thoại:</b> <code>${escapeHtml(data.phone)}</code>\n` : ''}${data.itemCount ? `<b>Số lượng:</b> ${data.itemCount} sản phẩm\n` : ''}${data.shippingAddress ? `<b>Địa chỉ:</b> ${escapeHtml(data.shippingAddress)}\n` : ''}<b>Thời gian:</b> ${formatVietnamDateTime()}
 ────────────────
 <i>👉 Bạn có thể bấm nút bên dưới để duyệt đơn nhanh hoặc kiểm tra chi tiết.</i>
   `.trim();
@@ -383,8 +382,8 @@ export async function notifyNewSupportMessage(data: {
   const message = `
 💬 <b>[ TIN NHẮN MỚI TỪ KHÁCH HÀNG (LIVE CHAT) ]</b>
 ────────────────
-👤 <b>Khách hàng:</b> <b>${escapeHtml(data.customerName ? maskFullName(data.customerName) : 'Khách vãng lai')}</b>
-${data.phone ? `📞 <b>SĐT:</b> <code>${escapeHtml(maskPhone(data.phone))}</code>\n` : ''}${data.email ? `📧 <b>Email:</b> <code>${escapeHtml(maskEmail(data.email))}</code>\n` : ''}💬 <b>Nội dung:</b>
+👤 <b>Khách hàng:</b> <b>${escapeHtml(data.customerName || 'Khách vãng lai')}</b>
+${data.phone ? `📞 <b>SĐT:</b> <code>${escapeHtml(data.phone)}</code>\n` : ''}${data.email ? `📧 <b>Email:</b> <code>${escapeHtml(data.email)}</code>\n` : ''}💬 <b>Nội dung:</b>
 <i>"${escapeHtml(data.message)}"</i>
 ────────────────
 <i>👉 Bạn có thể trả lời trực tiếp cho khách ngay tại đây:</i>

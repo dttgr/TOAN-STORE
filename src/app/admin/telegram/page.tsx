@@ -95,6 +95,7 @@ export default function TelegramAdminPage() {
   const [newChatId, setNewChatId] = useState('');
   const [autoNotifyNewChatId, setAutoNotifyNewChatId] = useState(true);
   const [botStatus, setBotStatus] = useState<any>(null);
+  const [quickDiagChatId, setQuickDiagChatId] = useState('');
 
   // Quick Button Modal State (Thêm / Sửa nút)
   const [isButtonModalOpen, setIsButtonModalOpen] = useState(false);
@@ -451,7 +452,7 @@ export default function TelegramAdminPage() {
       const res = await fetch('/api/admin/telegram/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, chatIds: config.authorizedChatIds }),
       });
 
       if (res.status === 401) {
@@ -1420,12 +1421,12 @@ export default function TelegramAdminPage() {
                     <Zap className="w-5 h-5" />
                   </div>
                   <h4 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">
-                    {isVi ? '1. Kiểm Tra Kết Nối Bot' : 'Ping Telegram API'}
+                    {isVi ? '1. Kiểm Tra Kết Nối & Ping' : 'Ping & Handshake'}
                   </h4>
                   <p className="text-xs text-zinc-500 mt-1">
                     {isVi
-                      ? 'Kiểm tra Token có hợp lệ và bot có đang trực tuyến không'
-                      : 'Check token validity and getMe response'}
+                      ? 'Kiểm tra Bot Token hợp lệ và bắn tín hiệu Ping test trực tiếp về điện thoại Telegram'
+                      : 'Verify token validity and dispatch live Ping alert to Telegram'}
                   </p>
                 </div>
                 <button
@@ -1436,11 +1437,11 @@ export default function TelegramAdminPage() {
                 >
                   {testing
                     ? isVi
-                      ? 'Đang kiểm tra...'
+                      ? 'Đang kiểm tra & ping...'
                       : 'Testing...'
                     : isVi
-                      ? 'Kiểm Tra Ngay'
-                      : 'Run Ping'}
+                      ? 'Kiểm Tra & Bắn Ping'
+                      : 'Ping Now'}
                 </button>
               </div>
 
@@ -1455,9 +1456,20 @@ export default function TelegramAdminPage() {
                   </h4>
                   <p className="text-xs text-zinc-500 mt-1">
                     {isVi
-                      ? 'Bắn 1 tin nhắn test tới toàn bộ Chat ID quản trị viên đã cấu hình'
+                      ? 'Bắn tin nhắn mẫu kiểm thử tới toàn bộ Chat ID quản trị viên & nhân viên'
                       : 'Dispatch mock alert to all authorized Chat IDs'}
                   </p>
+                  <div
+                    className="mt-2 text-[11px] font-mono px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 truncate"
+                    title={config.authorizedChatIds.join(', ')}
+                  >
+                    🎯 {isVi ? 'ID nhận:' : 'Target:'}{' '}
+                    {config.authorizedChatIds.length > 0
+                      ? config.authorizedChatIds.join(', ')
+                      : isVi
+                        ? 'Nhân viên đang đăng nhập'
+                        : 'Active staff'}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -1503,6 +1515,56 @@ export default function TelegramAdminPage() {
                     : isVi
                       ? 'Đồng Bộ Lệnh'
                       : 'Sync Commands'}
+                </button>
+              </div>
+            </div>
+
+            {/* Hộp kiểm tra nhanh gửi tin trực tiếp tới 1 Chat ID */}
+            <div className="p-4 rounded-xl border border-blue-200/80 dark:border-blue-900/50 bg-blue-50/40 dark:bg-blue-950/20 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
+                  <Send className="w-4 h-4" />
+                </div>
+                <div>
+                  <h5 className="font-bold text-xs text-zinc-900 dark:text-zinc-100">
+                    {isVi
+                      ? '⚡ Bắn Tin Nhắn Thử Nghiệm Tới 1 Chat ID Bất Kỳ'
+                      : '⚡ Quick Test to Specific Chat ID'}
+                  </h5>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {isVi
+                      ? 'Nhập ID cá nhân để nhận tin nhắn kiểm tra tức thì về điện thoại mà không cần lưu cấu hình'
+                      : 'Test single ID instantly without saving'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="VD: 1360461317"
+                  value={quickDiagChatId}
+                  onChange={(e) => setQuickDiagChatId(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && quickDiagChatId.trim()) {
+                      e.preventDefault();
+                      handleTestSingleChatId(quickDiagChatId.trim());
+                    }
+                  }}
+                  className="w-44 px-3 py-1.5 text-xs font-mono rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                />
+                <button
+                  type="button"
+                  disabled={!quickDiagChatId.trim() || testingChatId === quickDiagChatId.trim()}
+                  onClick={() => handleTestSingleChatId(quickDiagChatId.trim())}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-50"
+                >
+                  {testingChatId === quickDiagChatId.trim()
+                    ? isVi
+                      ? 'Đang bắn...'
+                      : 'Sending...'
+                    : isVi
+                      ? 'Bắn Thử Ngay'
+                      : 'Test Now'}
                 </button>
               </div>
             </div>
