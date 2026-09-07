@@ -7,11 +7,18 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await requirePermission('write:settings');
-    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền thực hiện hành động này');
-
     const body = await request.json().catch(() => ({}));
     const action = body.action || 'ping'; // 'ping' | 'send_test' | 'sync_commands'
+
+    const requiredPerm = action === 'ping' ? 'read:settings' : 'write:settings';
+    const admin = await requirePermission(requiredPerm);
+    if (!admin) {
+      return ResponseWrapper.forbidden(
+        action === 'ping'
+          ? 'Bạn không có quyền thực hiện kiểm tra bot (Yêu cầu quyền read:settings)'
+          : 'Bạn không có quyền thực hiện hành động này (Yêu cầu quyền write:settings)'
+      );
+    }
 
     const config = await getTelegramConfig();
     const token = config.botToken;
@@ -31,11 +38,13 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      return ResponseWrapper.success({
-        connected: true,
-        bot: data.result,
-        message: `Kết nối thành công tới bot @${data.result.username} (${data.result.first_name})`,
-      });
+      return ResponseWrapper.success(
+        {
+          connected: true,
+          bot: data.result,
+        },
+        `Kết nối thành công tới bot @${data.result.username} (${data.result.first_name})`
+      );
     }
 
     if (action === 'send_test') {
@@ -74,10 +83,12 @@ export async function POST(request: NextRequest) {
       }
 
       const successCount = results.filter((r) => r.ok).length;
-      return ResponseWrapper.success({
-        results,
-        message: `Đã gửi tin nhắn test tới ${successCount}/${chatIds.length} Chat ID.`,
-      });
+      return ResponseWrapper.success(
+        {
+          results,
+        },
+        `Đã gửi tin nhắn test tới ${successCount}/${chatIds.length} Chat ID.`
+      );
     }
 
     if (action === 'sync_commands') {
@@ -105,10 +116,12 @@ export async function POST(request: NextRequest) {
         return ResponseWrapper.error(`Lỗi đồng bộ lệnh: ${data.description}`, 400);
       }
 
-      return ResponseWrapper.success({
-        commands,
-        message: 'Đã đồng bộ 10 lệnh điều hành chính thức lên nút [Menu] Telegram thành công!',
-      });
+      return ResponseWrapper.success(
+        {
+          commands,
+        },
+        'Đã đồng bộ 10 lệnh điều hành chính thức lên nút [Menu] Telegram thành công!'
+      );
     }
 
     return ResponseWrapper.error('Action không hợp lệ', 400);

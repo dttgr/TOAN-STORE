@@ -98,15 +98,43 @@ export default function TelegramAdminPage() {
     try {
       setLoading(true);
       const res = await fetch('/api/admin/telegram/settings');
-      const data = await res.json();
+      if (res.status === 401) {
+        toast.error(
+          isVi
+            ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại'
+            : 'Session expired, please login again'
+        );
+        return;
+      }
+      if (res.status === 403) {
+        toast.error(
+          isVi
+            ? 'Bạn không có quyền xem cấu hình Telegram (Cần quyền read:settings)'
+            : 'Forbidden: missing read:settings'
+        );
+        return;
+      }
+      if (res.status === 404) {
+        toast.error(
+          isVi
+            ? 'API endpoint chưa sẵn sàng (Vui lòng kiểm tra Docker build hoặc restart server)'
+            : 'API endpoint not found (404)'
+        );
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
       if (data.success) {
         setConfig(data.data);
       } else {
-        toast.error(data.message || 'Không thể tải cấu hình Telegram');
+        toast.error(
+          data.message ||
+            data.error ||
+            (isVi ? 'Không thể tải cấu hình Telegram' : 'Failed to load Telegram config')
+        );
       }
     } catch (err) {
       console.error('Fetch telegram config error:', err);
-      toast.error('Lỗi khi kết nối máy chủ');
+      toast.error(isVi ? 'Lỗi khi kết nối máy chủ' : 'Network error');
     } finally {
       setLoading(false);
     }
@@ -136,7 +164,22 @@ export default function TelegramAdminPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      if (res.status === 401) {
+        toast.error(
+          isVi ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại' : 'Session expired'
+        );
+        return;
+      }
+      if (res.status === 403) {
+        toast.error(
+          isVi
+            ? 'Bạn không có quyền sửa cấu hình (Cần quyền write:settings)'
+            : 'Forbidden: missing write:settings'
+        );
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
       if (data.success) {
         setConfig(data.data);
         setNewToken('');
@@ -144,11 +187,13 @@ export default function TelegramAdminPage() {
           isVi ? 'Đã lưu cấu hình Telegram thành công!' : 'Saved Telegram settings successfully!'
         );
       } else {
-        toast.error(data.message || 'Lỗi khi lưu cấu hình');
+        toast.error(
+          data.message || data.error || (isVi ? 'Lỗi khi lưu cấu hình' : 'Failed to save config')
+        );
       }
     } catch (err) {
       console.error('Save telegram config error:', err);
-      toast.error('Lỗi kết nối máy chủ');
+      toast.error(isVi ? 'Lỗi kết nối máy chủ' : 'Network error');
     } finally {
       setSaving(false);
     }
@@ -195,21 +240,53 @@ export default function TelegramAdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       });
-      const data = await res.json();
+
+      if (res.status === 401) {
+        toast.error(
+          isVi ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại' : 'Session expired'
+        );
+        return;
+      }
+      if (res.status === 403) {
+        toast.error(
+          isVi
+            ? 'Bạn không có quyền thực hiện kiểm thử (Cần quyền write:settings)'
+            : 'Forbidden: missing write:settings'
+        );
+        return;
+      }
+      if (res.status === 404) {
+        toast.error(
+          isVi
+            ? 'Endpoint kiểm thử không tồn tại (Vui lòng kiểm tra Docker build)'
+            : 'Test endpoint not found (404)'
+        );
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
 
       if (data.success) {
         if (action === 'ping') {
-          setBotStatus(data.data.bot);
-          toast.success(data.data.message);
+          setBotStatus(data.data?.bot);
+          toast.success(
+            data.data?.message || data.message || (isVi ? 'Kết nối Bot thành công!' : 'Connected!')
+          );
         } else {
-          toast.success(data.message || 'Thao tác thành công!');
+          toast.success(
+            data.data?.message ||
+              data.message ||
+              (isVi ? 'Thao tác thành công!' : 'Action completed!')
+          );
         }
       } else {
-        toast.error(data.message || 'Thao tác thất bại');
+        toast.error(
+          data.message || data.error || (isVi ? 'Thao tác thất bại' : 'Operation failed')
+        );
       }
     } catch (err) {
       console.error('Diagnostic action error:', err);
-      toast.error('Lỗi khi thực hiện kiểm thử');
+      toast.error(isVi ? 'Lỗi khi thực hiện kiểm thử' : 'Error executing test');
     } finally {
       setTesting(false);
     }

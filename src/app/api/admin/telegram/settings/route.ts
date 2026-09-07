@@ -17,7 +17,10 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   try {
     const admin = await requirePermission('read:settings');
-    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem cài đặt hệ thống');
+    if (!admin)
+      return ResponseWrapper.forbidden(
+        'Bạn không có quyền xem cấu hình Telegram (Yêu cầu quyền read:settings)'
+      );
 
     const config = await getTelegramConfig();
     const { botToken: _rawToken, ...safeConfig } = config;
@@ -39,7 +42,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const admin = await requirePermission('write:settings');
-    if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền sửa đổi cài đặt hệ thống');
+    if (!admin)
+      return ResponseWrapper.forbidden(
+        'Bạn không có quyền sửa đổi cấu hình Telegram (Yêu cầu quyền write:settings)'
+      );
 
     const body = await request.json();
     const current = await getTelegramConfig();
@@ -81,12 +87,14 @@ export async function POST(request: NextRequest) {
 
     const { botToken: _rawUpdatedToken, ...safeUpdated } = updated;
 
-    return ResponseWrapper.success({
-      ...safeUpdated,
-      botTokenMasked: maskToken(updated.botToken),
-      hasToken: Boolean(updated.botToken),
-      message: 'Cập nhật cấu hình Telegram Bot thành công!',
-    });
+    return ResponseWrapper.success(
+      {
+        ...safeUpdated,
+        botTokenMasked: maskToken(updated.botToken),
+        hasToken: Boolean(updated.botToken),
+      },
+      'Cập nhật cấu hình Telegram Bot thành công!'
+    );
   } catch (error) {
     console.error('[API Telegram Settings POST] Error:', error);
     return ResponseWrapper.serverError('Internal server error');

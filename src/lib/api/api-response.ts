@@ -36,6 +36,7 @@ export class ResponseWrapper {
       {
         success: false,
         error,
+        message: error,
         details,
         timestamp: new Date().toISOString(),
       },

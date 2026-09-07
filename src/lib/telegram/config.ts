@@ -85,7 +85,21 @@ export async function getTelegramConfig(): Promise<TelegramBotConfig> {
       .limit(1);
 
     if (row && row.value) {
-      const parsed = typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
+      let parsed: any = row.value;
+      if (typeof parsed === 'string') {
+        try {
+          parsed = JSON.parse(parsed);
+          if (typeof parsed === 'string') {
+            parsed = JSON.parse(parsed);
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (typeof parsed !== 'object' || parsed === null) {
+        parsed = {};
+      }
+
       const merged: TelegramBotConfig = {
         ...DEFAULT_TELEGRAM_CONFIG,
         ...parsed,
@@ -134,8 +148,6 @@ export async function saveTelegramConfig(
     quickButtons: config.quickButtons || current.quickButtons,
   };
 
-  const jsonValue = JSON.stringify(updated);
-
   const [existing] = await db
     .select()
     .from(siteSettings)
@@ -146,14 +158,16 @@ export async function saveTelegramConfig(
     await db
       .update(siteSettings)
       .set({
-        value: jsonValue,
+        value: updated as any,
+        valueType: 'json',
         description: 'Cấu hình tích hợp và điều hành Telegram Bot',
+        updatedAt: new Date(),
       })
       .where(eq(siteSettings.key, SETTING_KEY));
   } else {
     await db.insert(siteSettings).values({
       key: SETTING_KEY,
-      value: jsonValue,
+      value: updated as any,
       valueType: 'json',
       description: 'Cấu hình tích hợp và điều hành Telegram Bot',
     });
