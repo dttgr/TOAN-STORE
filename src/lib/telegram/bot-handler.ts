@@ -411,13 +411,10 @@ async function handleMenu(chatId: number | string, senderName?: string) {
 👋 <b>Xin chào ${senderName ? `<b>${escapeHtml(senderName)}</b>` : 'Quý khách / Quản trị viên'}!</b>
 Chào mừng bạn đến với <b>Hệ thống Trợ lý Tự Động TOAN STORE</b> (Nike Store Vietnam).
 
-Bot hỗ trợ 2 phân hệ hoạt động chính:
-• 🔍 <b>Tra cứu công khai:</b> Tra cứu đơn hàng, tra cứu SĐT/Email khách hàng, xem danh sách showroom (<code>/stores</code>), bảng size chuẩn (<code>/size</code>), hỏi đáp (<code>/faq</code>).
-• 💼 <b>Điều hành quản trị:</b> Dành cho nhân viên kiểm soát doanh thu, duyệt đơn, kho bãi, CSKH, phát thông báo broadcast.
-
-👇 <b>Chạm vào bàn phím nhanh bên dưới để bắt đầu:</b>
+👇 <b>Chạm vào phím nhanh bên dưới để bắt đầu:</b>
 • Bấm <b>🔐 Đăng Nhập Nhân Viên</b> để đăng nhập hệ thống.
 • Bấm <b>ℹ️ Hướng Dẫn</b> để xem cẩm nang hướng dẫn sử dụng bot chi tiết.
+• Gõ <code>/id</code> để xem mã Telegram Chat ID của bạn.
     `.trim();
 
     const inlineKb = {
@@ -426,19 +423,11 @@ Bot hỗ trợ 2 phân hệ hoạt động chính:
           { text: '🔐 Đăng Nhập Nhân Viên', callback_data: 'cmd_prompt_login' },
           { text: 'ℹ️ Hướng Dẫn Chi Tiết', callback_data: 'cmd_help' },
         ],
-        [
-          { text: '🏪 Chuỗi Showroom', callback_data: 'view_page_stores' },
-          { text: '📏 Bảng Chọn Size', callback_data: 'view_page_size_charts' },
-        ],
       ],
     };
 
     await sendTelegramResponse(chatId, text, replyKb);
-    await sendTelegramResponse(
-      chatId,
-      '👇 <b>Lựa chọn nhanh các tính năng công khai:</b>',
-      inlineKb
-    );
+    await sendTelegramResponse(chatId, '👇 <b>Thao tác nhanh:</b>', inlineKb);
     return;
   }
 
