@@ -34,11 +34,18 @@ export async function sendTelegramMessage(
 
   // Lấy danh sách Chat ID của nhân viên ĐÃ ĐĂNG NHẬP và ĐƯỢC CẤP QUYỀN phù hợp
   const { getActiveStaffChatIds } = await import('@/lib/telegram/bot-auth');
-  const chatIds = await getActiveStaffChatIds(requiredPermissions);
+  const staffChatIds = await getActiveStaffChatIds(requiredPermissions);
+
+  // Gộp danh sách Chat ID:
+  // 1. Quản trị viên được ủy quyền cấu hình trong Web Admin (authorizedChatIds)
+  // 2. Nhân viên đang đăng nhập hợp lệ và có quyền tương ứng (staffChatIds)
+  const chatIds = Array.from(
+    new Set([...(config.authorizedChatIds || []).map(String), ...(staffChatIds || []).map(String)])
+  ).filter(Boolean);
 
   if (!chatIds || chatIds.length === 0) {
     console.warn(
-      `[Telegram Notification] Bỏ qua gửi tin nhắn: Không có tài khoản nhân viên nào đang đăng nhập hoặc có quyền [${
+      `[Telegram Notification] Bỏ qua gửi tin nhắn: Không có Chat ID quản trị viên nào trong cấu hình hoặc nhân viên đăng nhập có quyền [${
         Array.isArray(requiredPermissions)
           ? requiredPermissions.join(', ')
           : requiredPermissions || 'all'
@@ -104,7 +111,11 @@ export async function queueTelegramMessage(
   if (!config.enabled) return false;
 
   const { getActiveStaffChatIds } = await import('@/lib/telegram/bot-auth');
-  const chatIds = await getActiveStaffChatIds(requiredPermissions);
+  const staffChatIds = await getActiveStaffChatIds(requiredPermissions);
+
+  const chatIds = Array.from(
+    new Set([...(config.authorizedChatIds || []).map(String), ...(staffChatIds || []).map(String)])
+  ).filter(Boolean);
 
   if (!chatIds || chatIds.length === 0) {
     return false;

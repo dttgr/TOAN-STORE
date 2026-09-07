@@ -47,6 +47,49 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (action === 'test_chat_id') {
+      const targetChatId = String(body.chatId || '').trim();
+      if (!targetChatId) {
+        return ResponseWrapper.error('Vui lòng cung cấp Chat ID cần kiểm tra', 400);
+      }
+
+      const testMsg = `
+👋 <b>[ XÁC THỰC KẾT NỐI TOAN STORE ]</b>
+────────────────
+<b>Thời gian:</b> ${new Date().toLocaleString('vi-VN')}
+<b>Người kích hoạt:</b> ${admin.email || admin.userId}
+<b>Chat ID của bạn:</b> <code>${targetChatId}</code>
+────────────────
+<i>✅ Chat ID của bạn đã được liên kết thành công với Hệ Thống Quản Trị TOAN STORE.</i>
+      `.trim();
+
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: targetChatId,
+            text: testMsg,
+            parse_mode: 'HTML',
+          }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          return ResponseWrapper.error(
+            `Lỗi Telegram: ${data.description || 'Không thể gửi tin nhắn. Hãy chắc chắn bạn đã chat /start với Bot.'}`,
+            400
+          );
+        }
+
+        return ResponseWrapper.success(
+          { ok: true, result: data.result },
+          `Đã bắn tin nhắn kiểm tra thành công tới Chat ID ${targetChatId}!`
+        );
+      } catch (err: any) {
+        return ResponseWrapper.error(`Lỗi gửi tin: ${err.message}`, 500);
+      }
+    }
+
     if (action === 'send_test') {
       const chatIds = config.authorizedChatIds;
       if (chatIds.length === 0) {
