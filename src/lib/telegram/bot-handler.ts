@@ -408,20 +408,37 @@ async function handleMenu(chatId: number | string, senderName?: string) {
 
   if (!session) {
     const text = `
-👋 <b>Xin chào ${senderName || 'Bạn'}!</b>
-Chào mừng bạn đến với <b>Trung tâm Điều hành Doanh nghiệp TOAN STORE</b>.
+👋 <b>Xin chào ${senderName ? `<b>${escapeHtml(senderName)}</b>` : 'Quý khách / Quản trị viên'}!</b>
+Chào mừng bạn đến với <b>Hệ thống Trợ lý Tự Động TOAN STORE</b> (Nike Store Vietnam).
 
-🔒 <b>TRẠNG THÁI: CHƯA ĐĂNG NHẬP</b>
-Để bảo vệ an toàn thông tin kinh doanh, các tính năng quan trọng và nguy hiểm (doanh thu, duyệt đơn, kho hàng, khách hàng) yêu cầu xác thực tài khoản nhân viên quản trị.
+Bot hỗ trợ 2 phân hệ hoạt động chính:
+• 🔍 <b>Tra cứu công khai:</b> Tra cứu đơn hàng, tra cứu SĐT/Email khách hàng, xem danh sách showroom (<code>/stores</code>), bảng size chuẩn (<code>/size</code>), hỏi đáp (<code>/faq</code>).
+• 💼 <b>Điều hành quản trị:</b> Dành cho nhân viên kiểm soát doanh thu, duyệt đơn, kho bãi, CSKH, phát thông báo broadcast.
 
-👉 <b>Bạn có thể đăng nhập theo 2 cách linh hoạt:</b>
-• <b>Cách 1:</b> <code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>
-• <b>Cách 2:</b> <code>&lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code> (gõ thẳng)
-
-<i>Ví dụ mẫu: <code>admin MatKhau@123</code> hoặc <code>/login email@domain.com MatKhau@123</code></i>
+👇 <b>Chạm vào bàn phím nhanh bên dưới để bắt đầu:</b>
+• Bấm <b>🔐 Đăng Nhập Nhân Viên</b> để đăng nhập hệ thống.
+• Bấm <b>ℹ️ Hướng Dẫn</b> để xem cẩm nang hướng dẫn sử dụng bot chi tiết.
     `.trim();
 
+    const inlineKb = {
+      inline_keyboard: [
+        [
+          { text: '🔐 Đăng Nhập Nhân Viên', callback_data: 'cmd_prompt_login' },
+          { text: 'ℹ️ Hướng Dẫn Chi Tiết', callback_data: 'cmd_help' },
+        ],
+        [
+          { text: '🏪 Chuỗi Showroom', callback_data: 'view_page_stores' },
+          { text: '📏 Bảng Chọn Size', callback_data: 'view_page_size_charts' },
+        ],
+      ],
+    };
+
     await sendTelegramResponse(chatId, text, replyKb);
+    await sendTelegramResponse(
+      chatId,
+      '👇 <b>Lựa chọn nhanh các tính năng công khai:</b>',
+      inlineKb
+    );
     return;
   }
 
@@ -447,6 +464,96 @@ Hệ thống hỗ trợ <b>toàn bộ 47 phân hệ nghiệp vụ Web Admin</b> 
     '👇 <b>Bảng điều khiển các phân hệ được cấp quyền:</b>',
     getEnterpriseMenuKeyboard(session)
   );
+}
+
+/**
+ * 1.1 Xử lý Lệnh Hướng Dẫn (/help, /huongdan, nút 'ℹ️ Hướng Dẫn', callback 'cmd_help')
+ */
+async function handleHelp(chatId: number | string, senderName?: string) {
+  const session = await getStaffSession(chatId);
+  const replyKb = await getDynamicReplyKeyboard(session);
+
+  const text = `
+📖 <b>CẨM NANG HƯỚNG DẪN SỬ DỤNG BOT TOAN STORE</b>
+────────────────
+Chào mừng ${senderName ? `<b>${escapeHtml(senderName)}</b>` : 'bạn'} đến với Trợ lý Điều Hành & Tra Cứu Tự Động của Hệ Thống <b>TOAN STORE</b>.
+
+🔍 <b>1. TÍNH NĂNG CÔNG KHAI (KHÔNG CẦN ĐĂNG NHẬP):</b>
+<i>Dành cho tất cả khách hàng và người dùng tra cứu nhanh chóng:</i>
+• 📦 <b>Tra cứu đơn hàng:</b> Gửi trực tiếp mã đơn hàng vào khung chat.
+  <i>Ví dụ:</i> <code>#TS-260907-001</code>, <code>TS-123456</code>, <code>ORD-1002</code>, <code>#8888</code>
+• 👤 <b>Tra cứu thông tin khách hàng:</b> Gửi số điện thoại hoặc email.
+  <i>Ví dụ:</i> <code>0912345678</code> hoặc <code>khachhang@gmail.com</code>
+• 🏪 <b>Chuỗi cửa hàng & Showroom:</b> Gõ <code>/stores</code> hoặc <code>/cuahang</code> để xem danh sách chi nhánh, giờ mở cửa và địa chỉ Google Maps.
+• 📏 <b>Bảng size giày chuẩn Nike:</b> Gõ <code>/size</code> hoặc <code>/bangsize</code> để xem hướng dẫn chọn cỡ giày nam, nữ, trẻ em chuẩn US/UK/EU.
+• ❓ <b>Hỏi đáp & Chính sách (FAQs):</b> Gõ <code>/faq</code> hoặc <code>/hoidap</code> để tra cứu chính sách đổi trả, bảo hành, vận chuyển.
+
+🔐 <b>2. TÍNH NĂNG QUẢN TRỊ (DÀNH CHO NHÂN VIÊN & QUẢN LÝ):</b>
+<i>Yêu cầu đăng nhập tài khoản nhân viên được cấp quyền:</i>
+• 🔑 <b>Đăng nhập:</b> Bấm <b>🔐 Đăng Nhập Nhân Viên</b> hoặc gõ:
+  <code>admin MatKhau@123</code> (hoặc <code>/login email@domain.com MatKhau@123</code>)
+• 🛡️ <b>Xác thực 2 bước (2FA):</b> Gõ <code>/otp &lt;mã_6_số&gt;</code> hoặc gõ thẳng 6 số (VD: <code>458921</code>).
+• 📊 <b>Báo cáo doanh thu & KPIs:</b> <code>/baocao</code> (hôm nay), <code>/baocao tuan</code> (tuần này), <code>/baocao thang</code> (tháng này).
+• 🛒 <b>Xử lý đơn hàng:</b>
+  - <code>/order pending</code> hoặc bấm <b>⏳ Chờ Duyệt</b>: Xem các đơn chờ duyệt.
+  - <code>/order confirm &lt;mã_đơn&gt;</code>: Duyệt đơn hàng tức thì.
+  - <code>/donmoi</code> hoặc bấm <b>🛒 5 Đơn Mới</b>: Xem các đơn mới nhất.
+• 📦 <b>Kho hàng & Tồn kho:</b>
+  - <code>/kho</code> hoặc bấm <b>📦 Kho Hàng</b>: Cảnh báo sản phẩm sắp hết tồn kho.
+  - <code>/banchay</code> hoặc bấm <b>🔥 Bán Chạy</b>: Top sản phẩm bán chạy nhất.
+• 🔄 <b>Đổi trả hàng (RMA):</b> <code>/rma</code> hoặc bấm <b>🔄 Đổi Trả RMA</b>: Xem và phê duyệt hoàn hàng/hoàn tiền.
+• 🎟️ <b>Mã giảm giá & Thẻ quà tặng:</b>
+  - <code>/voucher</code> hoặc bấm <b>🎟️ Voucher</b>: Quản lý danh sách voucher khuyến mãi.
+  - <code>/giftcard</code>: Quản lý và tạo thẻ quà tặng điện tử.
+• 💬 <b>Hỗ trợ Live Chat CSKH:</b>
+  - <code>/support</code> hoặc bấm <b>💬 Live Chat CSKH</b>: Xem các phiên khách cần hỗ trợ.
+  - <code>/reply &lt;id_phiên&gt; &lt;nội_dung&gt;</code>: Trả lời tin nhắn của khách trực tiếp từ bot.
+• 📢 <b>Phát thông báo Broadcast:</b>
+  - <code>/broadcast &lt;tiêu đề&gt; | &lt;nội dung&gt;</code>: Bắn thông báo nổi bật lên toàn bộ website.
+• 🌐 <b>Toàn bộ 47 phân hệ Web Admin:</b>
+  - <code>/pages</code> hoặc <code>/47</code>: Mở bản đồ 47 trang quản trị phân loại theo 7 cụm nghiệp vụ.
+  - <code>/admin &lt;tên_phân_hệ&gt;</code>: Mở nhanh trang quản trị cụ thể (VD: <code>/admin stores</code>, <code>/admin seo</code>).
+• 👤 <b>Hồ sơ tài khoản:</b> <code>/whoami</code>: Kiểm tra vai trò & danh sách quyền hạn RBAC.
+• 🚪 <b>Đăng xuất an toàn:</b> <code>/logout</code>.
+
+🤖 <b>3. TRỢ LÝ AI COPILOT (GEMINI AI):</b>
+Sau khi đăng nhập, bạn có thể trò chuyện với Bot bằng ngôn ngữ tự nhiên:
+<i>Ví dụ: "Hôm nay doanh thu thế nào?", "Có đơn hàng nào đang chờ duyệt?", "Sản phẩm nào sắp hết kho?"</i>
+────────────────
+💡 <i>Gõ <code>/menu</code> bất cứ lúc nào để mở bảng điều khiển chính!</i>
+  `.trim();
+
+  let inlineKb;
+  if (!session) {
+    inlineKb = {
+      inline_keyboard: [
+        [
+          { text: '🔐 Đăng Nhập Nhân Viên Ngay', callback_data: 'cmd_prompt_login' },
+          { text: '🏪 Danh Sách Showroom', callback_data: 'view_page_stores' },
+        ],
+        [
+          { text: '📏 Bảng Chọn Size Giày', callback_data: 'view_page_size_charts' },
+          { text: '❓ Bộ Câu Hỏi FAQs', callback_data: 'view_page_faqs' },
+        ],
+      ],
+    };
+  } else {
+    inlineKb = {
+      inline_keyboard: [
+        [
+          { text: '🎛️ Mở Menu Điều Hành', callback_data: 'cmd_menu' },
+          { text: '📚 Bản Đồ 47 Phân Hệ', callback_data: 'cmd_omni_47' },
+        ],
+        [
+          { text: '📊 Báo Cáo Doanh Thu', callback_data: 'cmd_baocao' },
+          { text: '🛒 Đơn Hàng Chờ Duyệt', callback_data: 'cmd_orders_pending' },
+        ],
+      ],
+    };
+  }
+
+  await sendTelegramResponse(chatId, text, replyKb);
+  await sendTelegramResponse(chatId, '👇 <b>Các thao tác phím tắt nhanh:</b>', inlineKb);
 }
 
 /**
@@ -487,24 +594,40 @@ async function handleLoginCommand(chatId: number | string, messageId: number, ra
           `<i>👉 Nếu bạn muốn đổi sang tài khoản khác, bạn có thể gõ:</i>\n` +
           `<code>/login &lt;tài_khoản_mới&gt; &lt;mật_khẩu&gt;</code>\n` +
           `<i>hoặc gõ thẳng:</i> <code>&lt;tài_khoản_mới&gt; &lt;mật_khẩu&gt;</code>\n` +
-          `<i>hoặc gõ <code>/logout</code> để đăng xuất phiên hiện tại trước.</i>`
+          `<i>hoặc gõ <code>/logout</code> để đăng xuất phiên hiện tại trước.</i>`,
+        {
+          inline_keyboard: [
+            [{ text: '👤 Xem Phân Quyền Hồ Sơ', callback_data: 'cmd_whoami' }],
+            [{ text: '🚪 Đăng Xuất Tài Khoản', callback_data: 'cmd_logout' }],
+          ],
+        }
       );
       return;
     }
 
     await sendTelegramResponse(
       chatId,
-      `🔐 <b>HƯỚNG DẪN ĐĂNG NHẬP NHÂN VIÊN:</b>\n` +
+      `🔐 <b>CỔNG ĐĂNG NHẬP NHÂN VIÊN & QUẢN TRỊ VIÊN</b>\n` +
         `────────────────\n` +
-        `Để đăng nhập vào hệ thống điều hành TOAN Store, bạn có thể gửi tin nhắn theo 2 cách linh hoạt:\n\n` +
-        `• <b>Cách 1:</b> <code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>\n` +
-        `• <b>Cách 2:</b> <code>&lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code> (gõ thẳng)\n\n` +
-        `<i>Ví dụ mẫu:</i>\n` +
-        `<code>admin MatKhau@123</code>\n` +
-        `<i>hoặc:</i>\n` +
-        `<code>/login email@domain.com MatKhau@123</code>\n` +
+        `Hệ thống TOAN STORE hỗ trợ đăng nhập trực tiếp nhanh gọn, tự động bảo mật mật khẩu.\n\n` +
+        `👉 <b>Vui lòng gửi tài khoản & mật khẩu theo 2 cách:</b>\n\n` +
+        `• <b>Cách 1 (Nhanh nhất - Gõ thẳng):</b>\n` +
+        `<code>&lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>\n` +
+        `<i>Ví dụ:</i> <code>admin MatKhau@123</code>\n` +
+        `<i>hoặc:</i> <code>thanhtoan06092004@gmail.com MatKhau@123</code>\n\n` +
+        `• <b>Cách 2 (Lệnh chuẩn):</b>\n` +
+        `<code>/login &lt;tài_khoản_hoặc_email&gt; &lt;mật_khẩu&gt;</code>\n` +
+        `<i>Ví dụ:</i> <code>/login admin MatKhau@123</code>\n` +
         `────────────────\n` +
-        `🔒 <i>Lưu ý: Tin nhắn chứa mật khẩu sẽ được hệ thống tự động xóa ngay sau khi nhận để bảo vệ an toàn.</i>`
+        `🛡️ <b>Cơ chế an toàn & bảo mật:</b>\n` +
+        `• <b>Tự động xóa mật khẩu:</b> Tin nhắn nhạy cảm chứa mật khẩu sẽ được hệ thống xóa ngay lập tức.\n` +
+        `• <b>Bảo vệ 2 lớp (2FA):</b> Nếu tài khoản đã bật 2FA, bot sẽ yêu cầu nhập mã OTP (Google Authenticator hoặc Email).\n` +
+        `• <b>Phân quyền RBAC:</b> Sau khi đăng nhập, bàn phím điều hành sẽ tự động mở khóa theo quyền hạn thực tế.`,
+      {
+        inline_keyboard: [
+          [{ text: 'ℹ️ Xem Cẩm Nang Hướng Dẫn Sử Dụng Bot', callback_data: 'cmd_help' }],
+        ],
+      }
     );
     return;
   }
@@ -6172,7 +6295,7 @@ Bạn đang truy cập tính năng nhạy cảm:
   `.trim();
 
   await sendTelegramResponse(chatId, text, {
-    inline_keyboard: [[{ text: 'ℹ️ Xem Hướng Dẫn', callback_data: 'cmd_menu' }]],
+    inline_keyboard: [[{ text: 'ℹ️ Xem Hướng Dẫn', callback_data: 'cmd_help' }]],
   });
 }
 
@@ -6698,6 +6821,8 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
       await handleSEOMonitor(chatId);
     } else if (data === 'cmd_prompt_login') {
       await promptLoginRequired(chatId, 'Đăng nhập hệ thống điều hành');
+    } else if (data === 'cmd_help' || data === 'cmd_huongdan') {
+      await handleHelp(chatId, cb.from.first_name);
     } else if (data === 'cmd_logout') {
       await handleLogoutCommand(chatId);
     } else if (data === 'cmd_whoami') {
@@ -7211,12 +7336,22 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
       return;
     }
 
-    // Lệnh Menu / Start / Help
+    // Lệnh Hướng Dẫn (/help, /huongdan, /guide, nút bàn phím "ℹ️ Hướng Dẫn")
+    if (
+      lowerText.startsWith('/help') ||
+      lowerText.startsWith('/huongdan') ||
+      lowerText.startsWith('/guide') ||
+      text.includes('Hướng Dẫn')
+    ) {
+      await handleHelp(chatId, msg.from?.first_name);
+      return;
+    }
+
+    // Lệnh Menu / Start
     if (
       text.includes('Menu Lệnh') ||
       lowerText.startsWith('/start') ||
-      lowerText.startsWith('/menu') ||
-      lowerText.startsWith('/help')
+      lowerText.startsWith('/menu')
     ) {
       await handleMenu(chatId, msg.from?.first_name);
       return;
