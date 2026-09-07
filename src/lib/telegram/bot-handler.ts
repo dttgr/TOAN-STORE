@@ -33,6 +33,7 @@ import {
 import { eq, and, sql, desc, gte, or, like, isNull, isNotNull } from 'drizzle-orm';
 import { updateOrderStatus, cancelOrder } from '@/lib/db/repositories/order';
 import { updateRefundStatus } from '@/lib/db/repositories/refund';
+import { IpBlocklistRepository } from '@/lib/db/repositories/ip-blocklist';
 import {
   createSupportMessage,
   getSupportChat,
@@ -441,7 +442,7 @@ Bot hỗ trợ 2 phân hệ hoạt động chính:
     return;
   }
 
-  const roleBadge = session.roleName.toUpperCase();
+  const roleBadge = (session.roleName || 'STAFF').toUpperCase();
   const text = `
 👋 <b>Xin chào ${session.fullName}!</b>
 Vai trò: <b>${roleBadge}</b> | Trạng thái: 🟢 <b>ĐÃ XÁC THỰC</b>
@@ -588,7 +589,7 @@ async function handleLoginCommand(chatId: number | string, messageId: number, ra
           `────────────────\n` +
           `👤 <b>Nhân viên:</b> ${escapeHtml(currentSession.fullName)}\n` +
           `📧 <b>Email:</b> <code>${escapeHtml(currentSession.email)}</code>\n` +
-          `🔰 <b>Vai trò:</b> <b>${escapeHtml(currentSession.roleName.toUpperCase())}</b>\n` +
+          `🔰 <b>Vai trò:</b> <b>${escapeHtml((currentSession.roleName || 'STAFF').toUpperCase())}</b>\n` +
           `────────────────\n` +
           `<i>👉 Nếu bạn muốn đổi sang tài khoản khác, bạn có thể gõ:</i>\n` +
           `<code>/login &lt;tài_khoản_mới&gt; &lt;mật_khẩu&gt;</code>\n` +
@@ -674,7 +675,7 @@ async function handleLoginCommand(chatId: number | string, messageId: number, ra
 
   const isSwitchingAccount = currentSession && currentSession.adminId !== session.adminId;
   const switchNotice = isSwitchingAccount
-    ? `\n🔄 <i>Đã kết thúc phiên của <b>${escapeHtml(currentSession.fullName)}</b> (${escapeHtml(currentSession.roleName.toUpperCase())}) và chuyển sang tài khoản mới.</i>\n`
+    ? `\n🔄 <i>Đã kết thúc phiên của <b>${escapeHtml(currentSession.fullName)}</b> (${escapeHtml((currentSession.roleName || 'STAFF').toUpperCase())}) và chuyển sang tài khoản mới.</i>\n`
     : '';
 
   const text = `
@@ -682,7 +683,7 @@ async function handleLoginCommand(chatId: number | string, messageId: number, ra
 ────────────────
 👤 <b>Nhân viên:</b> ${escapeHtml(session.fullName)}
 📧 <b>Tài khoản:</b> <code>${escapeHtml(session.username)}</code> (${escapeHtml(session.email)})
-🔰 <b>Vai trò:</b> <b>${escapeHtml(session.roleName.toUpperCase())}</b>
+🔰 <b>Vai trò:</b> <b>${escapeHtml((session.roleName || 'STAFF').toUpperCase())}</b>
 🔑 <b>Phân quyền:</b> ${session.permissions.includes('*') ? '⭐ <b>Toàn quyền Quản trị tối cao (Super Admin)</b>' : `${session.permissions.length} quyền nghiệp vụ`}
 ⏱️ <b>Thời hạn phiên:</b> 24 giờ
 ────────────────${switchNotice}
@@ -730,7 +731,7 @@ async function handleOtpCommand(chatId: number | string, messageId: number, rawO
 ────────────────
 👤 <b>Nhân viên:</b> ${escapeHtml(session.fullName)}
 📧 <b>Tài khoản:</b> <code>${escapeHtml(session.username)}</code> (${escapeHtml(session.email)})
-🔰 <b>Vai trò:</b> <b>${escapeHtml(session.roleName.toUpperCase())}</b>
+🔰 <b>Vai trò:</b> <b>${escapeHtml((session.roleName || 'STAFF').toUpperCase())}</b>
 🔑 <b>Phân quyền:</b> ${session.permissions.includes('*') ? '⭐ <b>Toàn quyền Quản trị tối cao (Super Admin)</b>' : `${session.permissions.length} quyền nghiệp vụ`}
 ⏱️ <b>Thời hạn phiên:</b> 24 giờ
 ────────────────
@@ -802,7 +803,7 @@ async function handleWhoAmI(chatId: number | string) {
 <b>Họ và tên:</b> ${session.fullName}
 <b>Tên đăng nhập:</b> <code>${session.username}</code>
 <b>Email:</b> <code>${session.email}</code>
-<b>Vai trò:</b> <b>${session.roleName.toUpperCase()}</b>
+<b>Vai trò:</b> <b>${(session.roleName || 'STAFF').toUpperCase()}</b>
 <b>Thời hạn phiên còn:</b> <b>${hoursLeft} giờ</b>
 ────────────────
 <b>Danh sách quyền được cấp:</b>
@@ -2015,7 +2016,7 @@ async function handleSystemHealth(chatId: number | string) {
 /**
  * Top khách VIP (Yêu cầu: read:users)
  */
-async function handleUsersTop(chatId: number | string) {
+async function handleUsersTop(chatId: number | string, limitCount: number = 5) {
   const session = await getStaffSession(chatId);
   if (!session) {
     await promptLoginRequired(chatId, 'Xem danh sách khách hàng VIP');
@@ -2028,6 +2029,7 @@ async function handleUsersTop(chatId: number | string) {
   }
 
   try {
+    const limitNum = Math.min(Math.max(Number(limitCount) || 5, 1), 20);
     const sumSpent = sql<number>`SUM(CAST(${orders.total} AS DECIMAL(15,2)))`;
     const topUsers = await db
       .select({
@@ -2046,7 +2048,7 @@ async function handleUsersTop(chatId: number | string) {
       )
       .groupBy(orders.userId)
       .orderBy(desc(sumSpent))
-      .limit(5);
+      .limit(limitNum);
 
     if (topUsers.length === 0) {
       await sendTelegramResponse(
@@ -2162,10 +2164,11 @@ async function handleUsersTop(chatId: number | string) {
     vipButtons.push([{ text: '🔙 Menu Chính', callback_data: 'cmd_menu' }]);
 
     const text = `
-👥 <b>[ TOP 5 KHÁCH HÀNG VIP CHI TIÊU CAO NHẤT ]</b>
+👥 <b>[ TOP ${topUsers.length} KHÁCH HÀNG VIP CHI TIÊU CAO NHẤT ]</b>
 ────────────────
 ${listText}────────────────
-<i>👉 Bấm vào các nút bên dưới để tra cứu hồ sơ hoặc lịch sử đơn hàng của khách.</i>
+<i>👉 Bấm vào các nút bên dưới để tra cứu hồ sơ hoặc lịch sử đơn hàng của khách.
+💡 Gõ <code>/vip 10</code> hoặc <code>/user top 10</code> để xem danh sách nhiều hơn (tối đa 20 khách).</i>
     `.trim();
 
     await sendTelegramResponse(chatId, text, { inline_keyboard: vipButtons });
@@ -4891,16 +4894,27 @@ async function handleLoyalty(chatId: number | string) {
     };
 
     let listText = '';
+    let totalMembers = 0;
+    let totalPoints = 0;
+
     tierCounts.forEach((t) => {
       const name = tierMapVi[(t.tier || 'bronze').toLowerCase()] || t.tier;
-      listText += `• <b>${name}</b>: <b>${t.count}</b> khách (${Number(t.totalPoints).toLocaleString('vi-VN')} pts)\n`;
+      const countNum = Number(t.count) || 0;
+      const pointsNum = Number(t.totalPoints) || 0;
+      totalMembers += countNum;
+      totalPoints += pointsNum;
+      listText += `• <b>${name}</b>: <b>${countNum.toLocaleString('vi-VN')}</b> khách (${pointsNum.toLocaleString('vi-VN')} pts)\n`;
     });
 
     const text = `
 🏅 <b>[ THỐNG KÊ CHƯƠNG TRÌNH KHÁCH HÀNG THÂN THIẾT ]</b>
 ────────────────
-${listText || 'Chưa có dữ liệu phân hạng.'}────────────────
-<i>👉 Gõ /user top hoặc /vip để xem 5 khách hàng chi tiêu lớn nhất.</i>
+👥 <b>Tổng thành viên:</b> <b>${totalMembers.toLocaleString('vi-VN')}</b> khách hàng
+🪙 <b>Tổng điểm tích lũy:</b> <b>${totalPoints.toLocaleString('vi-VN')}</b> pts
+────────────────
+${listText || 'Chưa có dữ liệu phân hạng.\n'}────────────────
+<i>👉 Gõ /user top hoặc /vip để xem danh sách khách hàng chi tiêu lớn nhất.
+💡 Có thể gõ <code>/vip 10</code> để xem Top 10 khách hàng lớn nhất.</i>
     `.trim();
 
     await sendTelegramResponse(chatId, text, {
@@ -5952,8 +5966,11 @@ async function handleSecurity(chatId: number | string) {
 
     let listText = '';
     const unblockButtons: any[] = [];
+    let tipText = '';
+
     if (blocked.length === 0) {
       listText = '✅ <b>Không có IP nào bị chặn!</b> Hệ thống hoạt động an toàn.\n';
+      tipText = `<i>💡 Để chủ động chặn 1 IP nghi vấn tấn công:\n• Gõ: <code>/blockip &lt;địa_chỉ_ip&gt; [lý do]</code>\n  Ví dụ: <code>/blockip 113.161.45.22 Spam login</code>\n• Để gỡ chặn: <code>/unblockip &lt;địa_chỉ_ip&gt;</code></i>`;
     } else {
       blocked.forEach((b, idx) => {
         const time = formatVietnamDateTime(b.createdAt);
@@ -5965,13 +5982,14 @@ async function handleSecurity(chatId: number | string) {
           },
         ]);
       });
+      tipText = `<i>👉 Chạm vào nút bên dưới để gỡ chặn IP tức thì.\n💡 Hoặc gõ: <code>/blockip &lt;ip&gt;</code> hoặc <code>/unblockip &lt;ip&gt;</code></i>`;
     }
 
     const text = `
 🛡️ <b>[ TƯỜNG LỬA BẢO MẬT &amp; IP BLOCKLIST ]</b>
 ────────────────
 ${listText}────────────────
-<i>👉 Chạm vào nút bên dưới để gỡ chặn IP tức thì:</i>
+${tipText}
     `.trim();
 
     unblockButtons.push([
@@ -5985,8 +6003,9 @@ ${listText}────────────────
     await sendTelegramResponse(chatId, '❌ Lỗi khi tải thông tin bảo mật.');
   }
 }
+
 /**
- * Gỡ chặn địa chỉ IP
+ * Gỡ chặn địa chỉ IP theo ID
  */
 async function handleIPUnblock(chatId: number | string, ipId: number) {
   const session = await getStaffSession(chatId);
@@ -6027,6 +6046,106 @@ async function handleIPUnblock(chatId: number | string, ipId: number) {
     );
   } catch (err: any) {
     console.error('[Telegram Bot] Error in handleIPUnblock:', err);
+    await sendTelegramResponse(chatId, `❌ Lỗi khi gỡ chặn IP: ${err?.message || 'Có lỗi xảy ra'}`);
+  }
+}
+
+/**
+ * Chặn IP thủ công qua lệnh /blockip <ip> [lý do]
+ */
+async function handleBlockIPCommand(chatId: number | string, input: string) {
+  const session = await getStaffSession(chatId);
+  if (!session) {
+    await promptLoginRequired(chatId, 'Chặn địa chỉ IP');
+    return;
+  }
+  if (!hasStaffPermission(session, ['manage_security', 'manage_settings', 'all'])) {
+    await promptPermissionDenied(chatId, session, 'manage_security');
+    return;
+  }
+
+  const parts = input.trim().split(/\s+/);
+  const ip = parts[0]?.trim();
+  const reason = parts.slice(1).join(' ').trim() || 'Chặn thủ công qua Telegram Bot';
+
+  const ipv4Regex =
+    /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+  const ipv6Regex = /^([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$/;
+  if (!ip || (!ipv4Regex.test(ip) && !ipv6Regex.test(ip))) {
+    await sendTelegramResponse(
+      chatId,
+      `⚠️ <b>Định dạng địa chỉ IP không hợp lệ!</b>\n\n👉 Cú pháp đúng: <code>/blockip &lt;địa_chỉ_ip&gt; [lý do]</code>\nVí dụ: <code>/blockip 113.161.45.22 Quét cổng tấn công</code>`
+    );
+    return;
+  }
+
+  try {
+    await IpBlocklistRepository.blockIp(ip, reason, 1440); // Mặc định chặn 24 giờ (1440 phút)
+
+    await logBotOperation(session, 'BLOCK_IP_TELEGRAM', 'ip_blocklist', 0, {
+      ipAddress: ip,
+      reason,
+      durationMinutes: 1440,
+    });
+
+    await sendTelegramResponse(
+      chatId,
+      `🛡️ <b>ĐÃ THÊM VÀO DANH SÁCH CHẶN IP THÀNH CÔNG!</b>\n────────────────\n• Địa chỉ IP: <code>${escapeHtml(ip)}</code>\n• Lý do: <i>${escapeHtml(reason)}</i>\n• Thời hạn: <b>24 giờ</b>\n• Thực hiện bởi: <b>${escapeHtml(session.fullName)}</b>`,
+      {
+        inline_keyboard: [
+          [{ text: '🛡️ Xem Danh Sách IP Bị Chặn', callback_data: 'cmd_security' }],
+          [{ text: '🔙 Menu Chính', callback_data: 'cmd_menu' }],
+        ],
+      }
+    );
+  } catch (err: any) {
+    console.error('[Telegram Bot] Error in handleBlockIPCommand:', err);
+    await sendTelegramResponse(chatId, `❌ Lỗi khi chặn IP: ${err?.message || 'Có lỗi xảy ra'}`);
+  }
+}
+
+/**
+ * Gỡ chặn IP bằng địa chỉ qua lệnh /unblockip <ip>
+ */
+async function handleUnblockIPByAddress(chatId: number | string, input: string) {
+  const session = await getStaffSession(chatId);
+  if (!session) {
+    await promptLoginRequired(chatId, 'Gỡ chặn IP');
+    return;
+  }
+  if (!hasStaffPermission(session, ['manage_security', 'manage_settings', 'all'])) {
+    await promptPermissionDenied(chatId, session, 'manage_security');
+    return;
+  }
+
+  const ip = input.trim().split(/\s+/)[0]?.trim();
+  if (!ip) {
+    await sendTelegramResponse(
+      chatId,
+      `⚠️ <b>Vui lòng cung cấp địa chỉ IP cần gỡ chặn!</b>\n\n👉 Cú pháp: <code>/unblockip &lt;địa_chỉ_ip&gt;</code>\nVí dụ: <code>/unblockip 113.161.45.22</code>`
+    );
+    return;
+  }
+
+  try {
+    await IpBlocklistRepository.unblockIp(ip);
+
+    await logBotOperation(session, 'UNBLOCK_IP_TELEGRAM', 'ip_blocklist', 0, {
+      ipAddress: ip,
+    });
+
+    await sendTelegramResponse(
+      chatId,
+      `✅ <b>ĐÃ GỠ CHẶN THÀNH CÔNG ĐỊA CHỈ IP: <code>${escapeHtml(ip)}</code>!</b>\nThao tác bởi: <b>${escapeHtml(session.fullName)}</b>`,
+      {
+        inline_keyboard: [
+          [{ text: '🛡️ Xem Danh Sách IP', callback_data: 'cmd_security' }],
+          [{ text: '🔙 Menu Chính', callback_data: 'cmd_menu' }],
+        ],
+      }
+    );
+  } catch (err: any) {
+    console.error('[Telegram Bot] Error in handleUnblockIPByAddress:', err);
     await sendTelegramResponse(chatId, `❌ Lỗi khi gỡ chặn IP: ${err?.message || 'Có lỗi xảy ra'}`);
   }
 }
@@ -6307,7 +6426,7 @@ export async function promptPermissionDenied(
 ⛔ <b>TỪ CHỐI TRUY CẬP (KHÔNG ĐỦ QUYỀN)</b>
 ────────────────
 👤 <b>Tài khoản:</b> ${session.fullName} (<code>${session.username}</code>)
-🔰 <b>Vai trò hiện tại:</b> <b>${session.roleName.toUpperCase()}</b>
+🔰 <b>Vai trò hiện tại:</b> <b>${(session.roleName || 'STAFF').toUpperCase()}</b>
 🔑 <b>Quyền hạn yêu cầu:</b> <code>${requiredPerm}</code>
 ────────────────
 <i>❌ Bạn không có quyền truy cập hoặc thực hiện thao tác này.
@@ -6682,7 +6801,7 @@ async function handleAICopilotOrMenu(
 
     const systemContext = `
 Bạn là Trợ lý AI Điều hành Doanh nghiệp TOAN Store (Nike Authorized Dealer) trực tiếp trên Telegram.
-Người đang trò chuyện là Quản lý/Nhân viên: ${session.fullName} (Vai trò: ${session.roleName.toUpperCase()}).
+Người đang trò chuyện là Quản lý/Nhân viên: ${session.fullName} (Vai trò: ${(session.roleName || 'STAFF').toUpperCase()}).
 
 DỮ LIỆU THỜI GIAN THỰC CỦA CỬA HÀNG HÔM NAY (${formatVietnamDateTime()}):
 - Doanh thu hôm nay: ${revFormatted}₫ (${orderCount} đơn hàng thành công)
@@ -6790,7 +6909,9 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
     if (config.authorizedChatIds.length > 0 && !config.authorizedChatIds.includes(String(chatId))) {
       await sendTelegramResponse(
         chatId,
-        '⛔ <b>Từ chối truy cập!</b>\nChat ID của bạn không nằm trong danh sách được cấp phép điều hành.'
+        `⛔ <b>Từ chối truy cập!</b>\n` +
+          `Chat ID <code>${chatId}</code> của bạn không nằm trong danh sách được cấp phép điều hành.\n\n` +
+          `<i>👉 Vui lòng sao chép mã Chat ID trên và gửi cho Quản trị viên để được phê duyệt.</i>`
       );
       return;
     }
@@ -7037,16 +7158,50 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
     const chatId = msg.chat.id;
     const text = update.message.text.trim();
 
-    // Kiểm tra danh sách Chat ID cho phép (nếu có cấu hình)
-    if (config.authorizedChatIds.length > 0 && !config.authorizedChatIds.includes(String(chatId))) {
+    const lowerText = text.toLowerCase();
+
+    // Cho phép tra cứu nhanh Chat ID công khai (/id, /myid, /chatid, id,...) để nhân viên mới lấy Chat ID gửi cho Admin
+    const cleanCmd = lowerText.split('@')[0].trim();
+    if (
+      cleanCmd === '/id' ||
+      cleanCmd === '/myid' ||
+      cleanCmd === '/chatid' ||
+      cleanCmd === 'id' ||
+      cleanCmd === 'myid' ||
+      cleanCmd === 'chatid' ||
+      cleanCmd === 'lấy id' ||
+      cleanCmd === 'xem id' ||
+      cleanCmd === 'chat id' ||
+      cleanCmd === 'my id'
+    ) {
+      const session = await getStaffSession(chatId);
+      let staffInfo = '';
+      if (session) {
+        staffInfo = `\n👤 <b>Tài khoản liên kết:</b> ${escapeHtml(session.fullName)} (<code>${escapeHtml(session.email)}</code>)\n🛡️ <b>Vai trò:</b> <b>${escapeHtml(session.roleName.toUpperCase())}</b>`;
+      }
       await sendTelegramResponse(
         chatId,
-        '⛔ <b>Từ chối truy cập!</b>\nChat ID của bạn không nằm trong danh sách được cấp phép.'
+        `🆔 <b>TELEGRAM CHAT ID CỦA BẠN:</b>\n` +
+          `────────────────\n` +
+          `👉 Mã Chat ID: <code>${chatId}</code> <i>(Chạm vào số để sao chép)</i>\n` +
+          `👤 <b>Tên Telegram:</b> ${escapeHtml(msg.from?.first_name || 'Người dùng')}${staffInfo}\n` +
+          `────────────────\n` +
+          `<i>👉 Vui lòng sao chép mã Chat ID trên và gửi cho Quản trị viên để được phê duyệt quyền truy cập hệ thống.</i>`
       );
       return;
     }
 
-    const lowerText = text.toLowerCase();
+    // Kiểm tra danh sách Chat ID cho phép (nếu có cấu hình)
+    if (config.authorizedChatIds.length > 0 && !config.authorizedChatIds.includes(String(chatId))) {
+      await sendTelegramResponse(
+        chatId,
+        `⛔ <b>Từ chối truy cập!</b>\n` +
+          `────────────────\n` +
+          `Telegram Chat ID của bạn: <code>${chatId}</code> <i>(Chưa được cấp phép)</i>\n\n` +
+          `<i>👉 Vui lòng sao chép mã Chat ID trên và gửi cho Quản trị viên để được thêm vào danh sách điều hành.</i>`
+      );
+      return;
+    }
     sendChatAction(chatId, 'typing');
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -7685,6 +7840,30 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
       return;
     }
 
+    // Lệnh Tường lửa & Chặn / Gỡ chặn IP
+    if (lowerText.startsWith('/blockip') || lowerText.startsWith('/chanip')) {
+      const sub = text.replace(/^\/(blockip|chanip)/i, '').trim();
+      await handleBlockIPCommand(chatId, sub);
+      return;
+    }
+    if (lowerText.startsWith('/unblockip') || lowerText.startsWith('/gochanip')) {
+      const sub = text.replace(/^\/(unblockip|gochanip)/i, '').trim();
+      await handleUnblockIPByAddress(chatId, sub);
+      return;
+    }
+    if (lowerText === '/security' || lowerText === '/firewall' || lowerText === '/tuonglua') {
+      await handleSecurity(chatId);
+      return;
+    }
+
+    // Lệnh Top VIP
+    if (lowerText.startsWith('/vip') || lowerText.startsWith('/topvip')) {
+      const sub = text.replace(/^\/(vip|topvip)/i, '').trim();
+      const limitNum = sub && /^\d+$/.test(sub) ? parseInt(sub, 10) : 5;
+      await handleUsersTop(chatId, limitNum);
+      return;
+    }
+
     // Lệnh /order <params>
     if (lowerText.startsWith('/order') || lowerText.startsWith('/donhang')) {
       const sub = text.replace(/^\/(order|donhang)/i, '').trim();
@@ -7704,8 +7883,10 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
     // Lệnh /user <params>
     if (lowerText.startsWith('/user') || lowerText.startsWith('/khachhang')) {
       const sub = text.replace(/^\/(user|khachhang)/i, '').trim();
-      if (!sub || sub === 'top' || sub === 'vip') {
-        await handleUsersTop(chatId);
+      if (!sub || sub.startsWith('top') || sub.startsWith('vip')) {
+        const numPart = sub.replace(/^(top|vip)/i, '').trim();
+        const limitNum = numPart && /^\d+$/.test(numPart) ? parseInt(numPart, 10) : 5;
+        await handleUsersTop(chatId, limitNum);
       } else {
         await handleUserLookup(chatId, sub);
       }
