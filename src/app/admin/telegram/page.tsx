@@ -884,14 +884,14 @@ export default function TelegramAdminPage() {
                       1
                     </span>
                     <p>
-                      Mở Telegram và tìm bot{' '}
+                      Mở bot Telegram của cửa hàng:{' '}
                       <a
-                        href="https://t.me/userinfobot"
+                        href="https://t.me/TOANSTORE_BOT"
                         target="_blank"
                         rel="noreferrer"
                         className="text-blue-600 font-bold underline inline-flex items-center gap-0.5"
                       >
-                        @userinfobot <ExternalLink className="w-3 h-3" />
+                        @TOANSTORE_BOT <ExternalLink className="w-3 h-3" />
                       </a>
                     </p>
                   </div>
@@ -900,7 +900,8 @@ export default function TelegramAdminPage() {
                       2
                     </span>
                     <p>
-                      Bấm <b>/start</b>, bot sẽ trả về số <b>Id: 1360461317</b> của bạn.
+                      Gõ lệnh <b>/id</b> (hoặc gõ chữ <b>id</b>). Bot sẽ gửi ngay mã <b>Chat ID</b>{' '}
+                      gồm các chữ số của bạn.
                     </p>
                   </div>
                   <div className="flex items-start gap-2">
@@ -908,16 +909,8 @@ export default function TelegramAdminPage() {
                       3
                     </span>
                     <p>
-                      Mở bot của cửa hàng:{' '}
-                      <a
-                        href="https://t.me/TOANSTORE_BOT"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-blue-600 font-bold underline inline-flex items-center gap-0.5"
-                      >
-                        @TOANSTORE_BOT <ExternalLink className="w-3 h-3" />
-                      </a>{' '}
-                      và ấn <b>/start</b> ít nhất một lần để cấp phép bot nhắn tin.
+                      Chạm vào mã số để sao chép, sau đó dán vào ô bên trái, bấm <b>Thêm ID</b> rồi
+                      bấm <b>Lưu Cấu Hình</b>.
                     </p>
                   </div>
                   <div className="flex items-start gap-2">
@@ -925,7 +918,16 @@ export default function TelegramAdminPage() {
                       4
                     </span>
                     <p>
-                      Dán mã số đó vào ô bên trái, bấm <b>Thêm ID</b> rồi bấm <b>Lưu Cấu Hình</b>.
+                      <i>(Cách phụ):</i> Bạn cũng có thể mở bot{' '}
+                      <a
+                        href="https://t.me/userinfobot"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-blue-600 font-bold underline inline-flex items-center gap-0.5"
+                      >
+                        @userinfobot <ExternalLink className="w-3 h-3" />
+                      </a>{' '}
+                      và bấm <b>/start</b> để tra cứu Chat ID.
                     </p>
                   </div>
                 </div>
