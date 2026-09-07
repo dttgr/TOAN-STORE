@@ -17,6 +17,7 @@ import { ResponseWrapper } from '@/lib/api/api-response';
 import { getSettings } from '@/lib/db/settings';
 import { getCache, setCache } from '@/lib/redis/cache';
 import { decrypt } from '@/lib/security/encryption';
+import { maskEmail } from '@/lib/security/pii-mask';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,8 @@ export async function GET(request: NextRequest) {
       return ResponseWrapper.forbidden('Bạn không có quyền xem dashboard');
     }
     const searchParams = new URL(request.url).searchParams;
-    const days = parseInt(searchParams.get('days') || '7');
+    const rawDays = parseInt(searchParams.get('days') || '7', 10);
+    const days = Math.min(Math.max(isNaN(rawDays) ? 7 : rawDays, 1), 365);
 
     const cacheKey = `admin:dashboard:${days}`;
     const cachedData = await getCache<any>(cacheKey);
@@ -346,14 +348,17 @@ export async function GET(request: NextRequest) {
       // Customer insights
       newCustomersMonth: Number(newCustomersMonth[0].count) || 0,
       returningCustomers: Number(returningCustomersCount[0].count) || 0,
-      topCustomers: topCustomers.map((c) => ({
-        id: c.id,
-        email: c.isEncrypted && c.emailEncrypted ? decrypt(c.emailEncrypted) : c.email,
-        name: c.fullName,
-        membershipTier: c.membershipTier,
-        totalSpent: Number(c.totalSpent) || 0,
-        orderCount: Number(c.orderCount),
-      })),
+      topCustomers: topCustomers.map((c) => {
+        const rawEmail = c.isEncrypted && c.emailEncrypted ? decrypt(c.emailEncrypted) : c.email;
+        return {
+          id: c.id,
+          email: rawEmail ? maskEmail(rawEmail) : '',
+          name: c.fullName,
+          membershipTier: c.membershipTier,
+          totalSpent: Number(c.totalSpent) || 0,
+          orderCount: Number(c.orderCount),
+        };
+      }),
 
       // Today vs Yesterday
       todayRevenue: Number(todayRevenue[0]?.revenue) || 0,
@@ -376,11 +381,12 @@ export async function GET(request: NextRequest) {
             if (snap?.email) resolvedEmail = decrypt(snap.email);
           } catch {}
         }
+        const finalEmail = resolvedEmail || r.order.email;
         return {
           ...r.order,
           order_number: r.order.orderNumber,
           customer_name: r.customerName,
-          customer_email: resolvedEmail || r.order.email,
+          customer_email: finalEmail ? maskEmail(finalEmail) : '',
         };
       }),
       topProducts: topProducts.map((p) => ({ ...p, sold: Number(p.sold) })),

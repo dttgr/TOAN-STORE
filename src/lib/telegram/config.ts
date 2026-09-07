@@ -47,7 +47,7 @@ export const DEFAULT_QUICK_BUTTONS: TelegramQuickButton[] = [
 export const DEFAULT_TELEGRAM_CONFIG: TelegramBotConfig = {
   enabled: true,
   botToken: process.env.TELEGRAM_BOT_TOKEN || '',
-  authorizedChatIds: [process.env.TELEGRAM_CHAT_ID || '1360461317'].filter(Boolean),
+  authorizedChatIds: [process.env.TELEGRAM_CHAT_ID || ''].filter(Boolean),
   notifications: {
     newOrder: true,
     minOrderValueAlert: 0,
@@ -93,7 +93,7 @@ export async function getTelegramConfig(): Promise<TelegramBotConfig> {
         authorizedChatIds:
           Array.isArray(parsed.authorizedChatIds) && parsed.authorizedChatIds.length > 0
             ? parsed.authorizedChatIds
-            : [process.env.TELEGRAM_CHAT_ID || '1360461317'].filter(Boolean),
+            : [process.env.TELEGRAM_CHAT_ID || ''].filter(Boolean),
         notifications: {
           ...DEFAULT_TELEGRAM_CONFIG.notifications,
           ...(parsed.notifications || {}),

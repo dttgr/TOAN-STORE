@@ -45,9 +45,7 @@ if (!globalForPool.mysqlPool) {
   );
 }
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForPool.mysqlPool = pool;
-}
+globalForPool.mysqlPool = pool;
 
 /**
  * Kiểm tra kết nối nhanh để hiển thị log hoặc xem db có hoạt động không

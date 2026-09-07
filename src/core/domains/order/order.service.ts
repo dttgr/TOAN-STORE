@@ -1,6 +1,6 @@
 import { db } from '@/lib/db/drizzle';
 import { orders, orderItems, productVariants, inventory } from '@/lib/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql, and } from 'drizzle-orm';
 import { withLock } from '@/lib/redis/lock';
 import { eventBus } from '@/lib/events/eventBus';
 import { logger } from '@/lib/utils/logger';
@@ -135,18 +135,32 @@ export class OrderDomainService {
           const [stockItem] = await tx
             .select({ id: inventory.id })
             .from(inventory)
-            .where(eq(inventory.productVariantId, li.variantId))
+            .where(
+              and(
+                eq(inventory.productVariantId, li.variantId),
+                sql`(${inventory.quantity} - ${inventory.reserved}) >= ${li.quantity}`
+              )
+            )
             .for('update');
 
-          if (stockItem) {
-            await tx
-              .update(inventory)
-              .set({
-                reserved: sql`${inventory.reserved} + ${li.quantity}`,
-                updatedAt: new Date(),
-              })
-              .where(eq(inventory.id, stockItem.id));
+          if (!stockItem) {
+            throw new Error(
+              `Sản phẩm ${li.productName} (size ${li.size}) không đủ số lượng tồn kho`
+            );
           }
+
+          await tx
+            .update(inventory)
+            .set({
+              reserved: sql`${inventory.reserved} + ${li.quantity}`,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(inventory.id, stockItem.id),
+                sql`(${inventory.quantity} - ${inventory.reserved}) >= ${li.quantity}`
+              )
+            );
         }
 
         return newId;

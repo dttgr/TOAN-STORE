@@ -164,11 +164,22 @@ async function loginHandler(req: Request) {
         }).catch(console.error);
       }
 
+      const preAuthTicket = jwt.sign(
+        {
+          adminId: user.id,
+          email,
+          purpose: '2fa_admin_login',
+        },
+        getJwtSecret(),
+        { expiresIn: '5m', issuer: 'toan-store', audience: '2fa_admin' }
+      );
+
       const mfaState = {
         requires2FA: true,
         twoFactorType: user.twoFactorType === 'totp' ? 'totp' : 'email',
         adminId: user.id,
         email: email,
+        ticket: preAuthTicket,
       };
 
       return ResponseWrapper.success(mfaState, 'Yêu cầu xác thực 2 bước');

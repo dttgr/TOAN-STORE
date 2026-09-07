@@ -20,9 +20,10 @@ export async function GET(request: NextRequest) {
     if (!admin) return ResponseWrapper.forbidden('Bạn không có quyền xem cài đặt hệ thống');
 
     const config = await getTelegramConfig();
+    const { botToken: _rawToken, ...safeConfig } = config;
 
     return ResponseWrapper.success({
-      ...config,
+      ...safeConfig,
       botTokenMasked: maskToken(config.botToken),
       hasToken: Boolean(config.botToken),
     });
@@ -78,8 +79,10 @@ export async function POST(request: NextRequest) {
       request
     );
 
+    const { botToken: _rawUpdatedToken, ...safeUpdated } = updated;
+
     return ResponseWrapper.success({
-      ...updated,
+      ...safeUpdated,
       botTokenMasked: maskToken(updated.botToken),
       hasToken: Boolean(updated.botToken),
       message: 'Cập nhật cấu hình Telegram Bot thành công!',

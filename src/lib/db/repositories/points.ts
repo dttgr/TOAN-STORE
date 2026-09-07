@@ -65,6 +65,22 @@ export async function cleanupExpiredPoints() {
               createdAt: now,
             });
 
+            // Đánh dấu các giao dịch earn đã hết hạn về points = 0 để chống trừ lặp lại vô tận ở các lần chạy sau
+            await tx
+              .update(pointTransactions)
+              .set({
+                points: 0,
+                description: sql`CONCAT(COALESCE(${pointTransactions.description}, ''), ' [EXPIRED]')`,
+              })
+              .where(
+                and(
+                  eq(pointTransactions.userId, userId),
+                  eq(pointTransactions.type, 'earn'),
+                  lt(pointTransactions.expiresAt, now),
+                  sql`${pointTransactions.points} > 0`
+                )
+              );
+
             count++;
           }
         }

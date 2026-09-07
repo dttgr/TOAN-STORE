@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { executeQuery } from '@/lib/db/mysql';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { cookies } from 'next/headers';
+import jwt from 'jsonwebtoken';
 import {
   AUTH_TOKEN,
   REFRESH_TOKEN,
@@ -42,10 +43,28 @@ interface User2FARow {
  */
 async function verifyUser2FAHandler(request: NextRequest) {
   try {
-    const { email, otp } = await request.json();
+    const { email, otp, ticket } = await request.json();
 
     if (!email || !otp) {
       return ResponseWrapper.error('Email and OTP are required', 400);
+    }
+
+    if (!ticket) {
+      return ResponseWrapper.unauthorized('Yêu cầu pre-auth ticket hợp lệ trước khi xác thực OTP');
+    }
+
+    // Verify ticket
+    let decodedTicket: any;
+    try {
+      decodedTicket = jwt.verify(
+        ticket,
+        process.env.JWT_SECRET || 'dev_fallback_secret_32_chars_long_!',
+        { issuer: 'toan-store', audience: '2fa' }
+      );
+    } catch {
+      return ResponseWrapper.unauthorized(
+        'Phiên xác thực 2FA đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.'
+      );
     }
 
     // Find user (Sử dụng Blind Index bằng email_hash)
@@ -60,6 +79,10 @@ async function verifyUser2FAHandler(request: NextRequest) {
     }
 
     const user = users[0];
+
+    if (decodedTicket.userId !== user.id || decodedTicket.purpose !== '2fa_login') {
+      return ResponseWrapper.unauthorized('Ticket xác thực không khớp với tài khoản');
+    }
     const ip = await getClientIp(request);
 
     // Verify OTP from Redis

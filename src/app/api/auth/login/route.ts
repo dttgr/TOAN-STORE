@@ -232,10 +232,21 @@ async function loginHandler(req: Request): Promise<NextResponse> {
     userAny.two_factor_enabled === true;
 
   if (is2FAEnabled) {
+    const preAuthTicket = jwt.sign(
+      {
+        userId: user.id,
+        email: realEmail,
+        purpose: '2fa_login',
+      },
+      process.env.JWT_SECRET || 'dev_fallback_secret_32_chars_long_!',
+      { expiresIn: '5m', issuer: 'toan-store', audience: '2fa' }
+    );
+
     return ResponseWrapper.success(
       {
         requires2FA: true,
         email: realEmail,
+        ticket: preAuthTicket,
       },
       'Vui lòng xác thực 2 bước'
     );

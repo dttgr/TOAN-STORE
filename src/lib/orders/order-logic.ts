@@ -23,7 +23,7 @@ export const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
     'cancelled',
   ],
   pending_payment_confirmation: ['payment_received', 'confirmed', 'cancelled'],
-  payment_received: ['confirmed', 'processing', 'cancelled', 'refunded'],
+  payment_received: ['confirmed', 'processing', 'refunded'],
   confirmed: ['processing', 'shipped', 'cancelled', 'refunded'],
   processing: ['shipped', 'cancelled', 'refunded'],
   shipped: ['delivered', 'cancelled', 'refunded'], // Can still cancel if delivery fails or refused

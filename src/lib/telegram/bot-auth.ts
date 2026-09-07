@@ -62,6 +62,36 @@ async function deleteSessionFromDb(key: string): Promise<void> {
   }
 }
 
+// Track last active verification timestamp to optimize DB queries (60s cache)
+const lastVerifiedMap = new Map<number, number>();
+
+async function isAdminUserActive(adminId: number): Promise<boolean> {
+  const now = Date.now();
+  const lastVerified = lastVerifiedMap.get(adminId) || 0;
+  if (now - lastVerified < 60 * 1000) {
+    return true; // Verified within 60s
+  }
+
+  try {
+    const [admin] = await db
+      .select({ isActive: adminUsers.isActive, deletedAt: adminUsers.deletedAt })
+      .from(adminUsers)
+      .where(eq(adminUsers.id, adminId))
+      .limit(1);
+
+    if (!admin || admin.isActive !== 1 || admin.deletedAt !== null) {
+      lastVerifiedMap.delete(adminId);
+      return false;
+    }
+
+    lastVerifiedMap.set(adminId, now);
+    return true;
+  } catch (err) {
+    console.error('[Bot Auth] Failed to verify admin user active status:', err);
+    return true;
+  }
+}
+
 /**
  * Lấy phiên đăng nhập hiện tại của Chat ID (RAM cache + CSDL fallback)
  */
@@ -76,6 +106,15 @@ export async function getStaffSession(chatId: string | number): Promise<BotStaff
       await deleteSessionFromDb(key);
       return null;
     }
+
+    // Kiểm tra trạng thái kích hoạt của tài khoản trong CSDL
+    const active = await isAdminUserActive(cached.adminId);
+    if (!active) {
+      sessionMap.delete(key);
+      await deleteSessionFromDb(key);
+      return null;
+    }
+
     return cached;
   }
 
@@ -93,6 +132,12 @@ export async function getStaffSession(chatId: string | number): Promise<BotStaff
         typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
 
       if (session && session.expiresAt && Date.now() < session.expiresAt) {
+        const active = await isAdminUserActive(session.adminId);
+        if (!active) {
+          await deleteSessionFromDb(key);
+          return null;
+        }
+
         sessionMap.set(key, session);
         return session;
       } else {

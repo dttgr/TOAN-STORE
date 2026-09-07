@@ -3,7 +3,13 @@ import { cookies } from 'next/headers';
 import { db } from '@/lib/db/drizzle';
 import { users, adminUsers } from '@/lib/db/schema';
 import { eq, sql } from 'drizzle-orm';
-import { AUTH_TOKEN, ADMIN_TOKEN, REFRESH_TOKEN, verifyAuth } from '@/lib/auth/auth';
+import {
+  AUTH_TOKEN,
+  ADMIN_TOKEN,
+  REFRESH_TOKEN,
+  verifyAuth,
+  checkAdminAuth,
+} from '@/lib/auth/auth';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { logSecurityEvent } from '@/lib/db/repositories/audit';
@@ -16,23 +22,37 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const targetType = body.type || 'user'; // 'user' or 'admin'
 
-    const auth = await verifyAuth();
-    if (!auth || !auth.userId) {
-      return ResponseWrapper.unauthorized('Bạn cần đăng nhập để thực hiện thao tác này');
-    }
-
-    const userId = auth.userId;
-
     if (targetType === 'admin') {
+      const adminAuth = await checkAdminAuth();
+      if (!adminAuth || !adminAuth.userId) {
+        return ResponseWrapper.forbidden('Chỉ quản trị viên mới có thể thu hồi phiên quản trị');
+      }
+
+      const adminId = adminAuth.userId;
+
       // Revoke all admin sessions by incrementing tokenVersion
       await db
         .update(adminUsers)
         .set({ tokenVersion: sql`${adminUsers.tokenVersion} + 1` })
-        .where(eq(adminUsers.id, Number(userId)));
+        .where(eq(adminUsers.id, Number(adminId)));
+
+      try {
+        const redis = getRedisConnection();
+        await redis.del(`admin_auth:${adminId}`);
+      } catch (e) {
+        console.warn('Redis cleanup failed on revoke all admin sessions:', e);
+      }
 
       cookieStore.delete(ADMIN_TOKEN);
-      await logSecurityEvent('admin_revoke_all_sessions', ip, Number(userId), { targetType });
+      await logSecurityEvent('admin_revoke_all_sessions', ip, Number(adminId), { targetType });
     } else {
+      const auth = await verifyAuth();
+      if (!auth || !auth.userId) {
+        return ResponseWrapper.unauthorized('Bạn cần đăng nhập để thực hiện thao tác này');
+      }
+
+      const userId = auth.userId;
+
       // Revoke all user sessions by incrementing tokenVersion & deleting Redis keys
       await db
         .update(users)
@@ -43,6 +63,7 @@ export async function POST(req: NextRequest) {
         const redis = getRedisConnection();
         await redis.del(`refresh_token:${userId}`);
         await redis.del(`sessions:${userId}`);
+        await redis.del(`user_auth:${userId}`);
       } catch (e) {
         console.warn('Redis cleanup failed on revoke all sessions:', e);
       }

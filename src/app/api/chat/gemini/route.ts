@@ -18,6 +18,7 @@ import { buildRAGContext } from '@/lib/ai/rag-context';
 import { logger } from '@/lib/utils/logger';
 import { verifyAuth } from '@/lib/auth/auth';
 import { getRedisConnection } from '@/lib/redis/redis';
+import { getClientIp } from '@/lib/security/ip-utils';
 
 const MAX_CHAT_MESSAGE_LENGTH = 1000;
 const MAX_CHAT_HISTORY_ITEMS = 10;
@@ -161,10 +162,20 @@ async function chatHandler(req: NextRequest) {
       );
     }
 
+    // AI Security: Thực hiện Guardrails trước cả Fast-Path để ngăn chặn Prompt Injection
+    const guardrail = validateAndSanitizeAIPrompt(cleanMessage, MAX_CHAT_MESSAGE_LENGTH);
+    if (!guardrail.isSafe) {
+      return ResponseWrapper.error(
+        'Tin nhắn chứa nội dung không được hỗ trợ. Vui lòng thử lại với câu hỏi khác.',
+        400
+      );
+    }
+    const sanitizedMessage = guardrail.sanitizedPrompt;
+
     // [AI-COST-01 FIX] Hạn mức tin nhắn AI theo ngày để bảo vệ ngân sách Gemini API
     const session = await verifyAuth();
     const redis = getRedisConnection();
-    const clientIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anon';
+    const clientIp = await getClientIp(req);
     const quotaId = session?.userId ? `user:${session.userId}` : `ip:${clientIp}`;
     const quotaKey = `ai:daily_quota:${quotaId}`;
     const maxDaily = session?.userId ? 60 : 25;
@@ -185,7 +196,7 @@ async function chatHandler(req: NextRequest) {
     }
 
     // --- FAST PATH: Rule-based Intent Detection (Bypass AI for speed) ---
-    const lowerMsg = cleanMessage.toLowerCase();
+    const lowerMsg = sanitizedMessage.toLowerCase();
     // CACHE ONLY FOR FAST PATH PRODUCT SEARCHES
     const messageHash = crypto.createHash('sha256').update(lowerMsg).digest('hex');
     const cacheKey = `chat:fastpath:products:${messageHash}`;
@@ -304,16 +315,6 @@ async function chatHandler(req: NextRequest) {
     let finalResponseText = '';
     let toolData = null;
     let toolDataType = 'products';
-
-    // AI Security: Use centralized guardrails module (validateAndSanitizeAIPrompt)
-    const guardrail = validateAndSanitizeAIPrompt(cleanMessage, MAX_CHAT_MESSAGE_LENGTH);
-    if (!guardrail.isSafe) {
-      return ResponseWrapper.error(
-        'Tin nhắn chứa nội dung không được hỗ trợ. Vui lòng thử lại với câu hỏi khác.',
-        400
-      );
-    }
-    const sanitizedMessage = guardrail.sanitizedPrompt;
 
     // AI Security: Guardrails and limits
     const generationConfig = {

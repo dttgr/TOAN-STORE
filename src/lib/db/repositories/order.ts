@@ -169,6 +169,30 @@ async function refundOrderSideEffects(tx: any, orderNumber: string) {
       }
     }
   }
+
+  // 4. Restore Flash Sale item quantitySold
+  const fItems = await tx
+    .select({
+      flashSaleItemId: orderItems.flashSaleItemId,
+      quantity: orderItems.quantity,
+    })
+    .from(orderItems)
+    .where(eq(orderItems.orderId, orderId));
+
+  for (const fItem of fItems) {
+    if (fItem.flashSaleItemId) {
+      await tx
+        .update(flashSaleItems)
+        .set({
+          quantitySold: sql`GREATEST(0, ${flashSaleItems.quantitySold} - ${fItem.quantity})`,
+        })
+        .where(eq(flashSaleItems.id, fItem.flashSaleItemId));
+
+      logger.info(
+        `[FlashSale] Restored ${fItem.quantity} slots for flash_sale_item #${fItem.flashSaleItemId} due to cancellation/refund of order #${orderNumber}`
+      );
+    }
+  }
 }
 
 // Order functions
@@ -403,7 +427,12 @@ export async function createOrder(orderData: {
         .set({
           reserved: sql`${inventory.reserved} + ${item.quantity}`,
         })
-        .where(eq(inventory.id, stockItem.id));
+        .where(
+          and(
+            eq(inventory.id, stockItem.id),
+            sql`(${inventory.quantity} - ${inventory.reserved}) >= ${item.quantity}`
+          )
+        );
 
       // Broadcast Stock Update (Reserved stock reduces available stock)
       const [inv] = await tx

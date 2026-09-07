@@ -4,6 +4,7 @@ import { verifyAuth } from '@/lib/auth/auth';
 import { getRedisConnection } from '@/lib/redis/redis';
 import { sendEmail, wrapEmailHtml } from '@/lib/mail/mail';
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import { hashEmail } from '@/lib/security/encryption';
 import { ResponseWrapper } from '@/lib/api/api-response';
 import { withRateLimit } from '@/lib/api/with-rate-limit';
@@ -21,10 +22,34 @@ export const dynamic = 'force-dynamic';
 export const POST = withRateLimit(
   async function POST(request: NextRequest) {
     try {
-      const { email, purpose } = await request.json();
+      const { email, purpose, ticket } = await request.json();
 
       if (!email) {
         return ResponseWrapper.error('Email is required', 400);
+      }
+
+      const authSession = await verifyAuth();
+
+      // Nếu purpose là login thì bắt buộc phải có ticket hợp lệ sau bước xác thực password
+      if (purpose === 'login') {
+        if (!ticket) {
+          return ResponseWrapper.unauthorized('Yêu cầu ticket xác thực hợp lệ để gửi mã OTP');
+        }
+        try {
+          const decoded = jwt.verify(
+            ticket,
+            process.env.JWT_SECRET || 'dev_fallback_secret_32_chars_long_!',
+            { issuer: 'toan-store', audience: '2fa' }
+          ) as any;
+          if (decoded.email !== email || decoded.purpose !== '2fa_login') {
+            return ResponseWrapper.unauthorized('Ticket không hợp lệ');
+          }
+        } catch {
+          return ResponseWrapper.unauthorized('Phiên xác thực đã hết hạn hoặc không hợp lệ');
+        }
+      } else if (!authSession) {
+        // Mọi mục đích khác (như bật/tắt 2FA) bắt buộc phải đăng nhập
+        return ResponseWrapper.unauthorized('Bạn cần đăng nhập để thực hiện thao tác này');
       }
 
       // Verify user exists (Sử dụng Blind Index)

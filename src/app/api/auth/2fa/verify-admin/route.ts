@@ -23,10 +23,30 @@ export const dynamic = 'force-dynamic';
  */
 async function verifyAdmin2FAHandler(request: NextRequest) {
   try {
-    const { adminId, otp } = await request.json();
+    const { adminId, otp, ticket } = await request.json();
 
     if (!adminId || !otp) {
       return ResponseWrapper.error('Admin ID and OTP are required', 400);
+    }
+
+    if (!ticket) {
+      return ResponseWrapper.unauthorized('Yêu cầu pre-auth ticket hợp lệ trước khi xác thực OTP');
+    }
+
+    let decodedTicket: any;
+    try {
+      decodedTicket = jwt.verify(ticket, getJwtSecret(), {
+        issuer: 'toan-store',
+        audience: '2fa_admin',
+      });
+    } catch {
+      return ResponseWrapper.unauthorized(
+        'Phiên xác thực 2FA đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.'
+      );
+    }
+
+    if (decodedTicket.adminId !== Number(adminId) || decodedTicket.purpose !== '2fa_admin_login') {
+      return ResponseWrapper.unauthorized('Ticket xác thực không khớp với tài khoản quản trị');
     }
 
     // Find admin user
@@ -55,7 +75,18 @@ async function verifyAdmin2FAHandler(request: NextRequest) {
     if (user.twoFactorType === 'totp') {
       // 1. Verify TOTP (Authenticator App)
       if (user.twoFactorSecret) {
+        const redis = getRedisConnection();
+        const replayKey = `used_totp:${user.id}:${otp}`;
+        const isReplay = await redis.get(replayKey);
+        if (isReplay) {
+          return ResponseWrapper.unauthorized('Mã OTP này đã được sử dụng. Vui lòng chờ mã mới.');
+        }
+
         isTokenValid = verifyTOTPToken(otp, decrypt(user.twoFactorSecret));
+        if (isTokenValid) {
+          // Khóa chống Replay Attack trong 90 giây
+          await redis.set(replayKey, '1', 'EX', 90);
+        }
       }
     } else {
       // 2. Verify Email OTP (Redis)

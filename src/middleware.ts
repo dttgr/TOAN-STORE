@@ -26,6 +26,16 @@ function getJwtSecret(_isProd: boolean): string {
   return secret;
 }
 
+function getAdminJwtSecret(_isProd: boolean): string {
+  const secret = process.env.ADMIN_JWT_SECRET || process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error(
+      'FATAL: ADMIN_JWT_SECRET / JWT_SECRET is missing or too short (min 32 chars). Set it in your .env file.'
+    );
+  }
+  return secret;
+}
+
 function getRefreshTokenSecret(_isProd: boolean): string {
   const secret = process.env.REFRESH_TOKEN_SECRET;
   if (!secret || secret.length < 32) {
@@ -45,17 +55,12 @@ function normalizeOrigin(value: string): string | null {
 }
 
 function getRequestOrigin(req: NextRequest): string {
-  const forwardedHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-  const host = forwardedHost || req.headers.get('host') || req.nextUrl.host;
-  const safeHost = /^[a-z0-9.-]+(?::\d+)?$/i.test(host) ? host : req.nextUrl.host;
-
-  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
-  const protocol =
-    forwardedProto === 'http' || forwardedProto === 'https'
-      ? forwardedProto
-      : req.nextUrl.protocol.replace(':', '');
-
-  return `${protocol}://${safeHost}`;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (appUrl) {
+    const origin = normalizeOrigin(appUrl);
+    if (origin) return origin;
+  }
+  return req.nextUrl.origin;
 }
 
 function redirectUrl(req: NextRequest, pathname: string): URL {
@@ -392,12 +397,12 @@ export async function middleware(req: NextRequest) {
     if (mutatingMethods.includes(req.method) && !isCsrfExempt) {
       const origin = req.headers.get('origin') || req.headers.get('referer');
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-      const selfOrigin = normalizeOrigin(getRequestOrigin(req));
       const allowedOrigins = (process.env.CSRF_ALLOWED_ORIGINS || appUrl)
         .split(',')
-        .map((value) => normalizeOrigin(value))
+        .map((value) => normalizeOrigin(value.trim()))
         .filter(Boolean) as string[];
-      if (selfOrigin) {
+      const selfOrigin = normalizeOrigin(req.nextUrl.origin);
+      if (selfOrigin && !allowedOrigins.includes(selfOrigin)) {
         allowedOrigins.push(selfOrigin);
       }
       const normalizedOrigin = origin ? normalizeOrigin(origin) : null;
@@ -419,9 +424,30 @@ export async function middleware(req: NextRequest) {
   // --- 3. Admin Authentication Logic & Stealth 404 Mode ---
   // A. Protect Admin API routes (/api/admin/*) -> Return 404 Not Found
   if (pathname.startsWith('/api/admin')) {
+    const ipWhitelist = process.env.ADMIN_IP_WHITELIST;
+    if (ipWhitelist) {
+      const allowedIps = ipWhitelist.split(',').map((ip) => ip.trim());
+      if (!allowedIps.includes(clientIp)) {
+        return new NextResponse(
+          JSON.stringify({
+            success: false,
+            error: 'Not Found',
+            timestamp: new Date().toISOString(),
+          }),
+          {
+            status: 404,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Content-Type-Options': 'nosniff',
+            },
+          }
+        );
+      }
+    }
+
     const token = req.cookies.get(ADMIN_TOKEN)?.value;
     const isAdmin = token
-      ? await verifyJwt(token, getJwtSecret(isProd), {
+      ? await verifyJwt(token, getAdminJwtSecret(isProd), {
           issuer: 'toan-store',
           audience: 'admin',
           maxTokenAge: '7d',
@@ -461,7 +487,7 @@ export async function middleware(req: NextRequest) {
     const ipWhitelist = process.env.ADMIN_IP_WHITELIST;
     if (ipWhitelist) {
       const allowedIps = ipWhitelist.split(',').map((ip) => ip.trim());
-      if (!allowedIps.includes(clientIp) && clientIp !== '127.0.0.1' && clientIp !== '::1') {
+      if (!allowedIps.includes(clientIp)) {
         const notFoundUrl = redirectUrl(req, '/not-found');
         return NextResponse.rewrite(notFoundUrl, { status: 404 });
       }
@@ -469,7 +495,7 @@ export async function middleware(req: NextRequest) {
 
     // Verify the JWT rigidly with Issuers
     const isAdmin = token
-      ? await verifyJwt(token, getJwtSecret(isProd), {
+      ? await verifyJwt(token, getAdminJwtSecret(isProd), {
           issuer: 'toan-store',
           audience: 'admin',
           maxTokenAge: '7d',
