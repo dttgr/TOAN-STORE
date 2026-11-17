@@ -2,11 +2,9 @@
 
 TOAN Store sử dụng **MySQL 8.0**
 
-- **Tổng số bảng:** 99 bảng MySQL
-- **Soft Delete:** 100% các bảng thực thể kinh doanh chính đã có cột `deleted_at DATETIME NULL`
-- **Trạng thái:** 🟢 PRODUCTION CERTIFIED (Đã vá lỗi PII, Tài chính, Kho hàng, Thùng rác & Audit Logs)
-- **Ngày kiểm tra cuối:** 07/08/2026
-  Schema tự khởi tạo qua `src/lib/db/init.ts` với **47 migrations** đã được thực thi thành công.
+- **Schema source:** `src/lib/db/schema.ts`, `src/lib/db/init.ts` và các migration được gọi bởi ứng dụng.
+- Số bảng, trigger, migration đã áp dụng và coverage của `deleted_at` cần được kiểm tra trực tiếp trên database đích; database không khả dụng trong audit ngày 17/11/2026.
+- Tài liệu này là bản tham khảo, không xác nhận trạng thái production hoặc trạng thái của volume hiện có.
 
 ---
 
@@ -328,3 +326,69 @@ Ghi nhận các sự kiện bảo mật (failed logins, rate limit hits).
 | is_active               | TINYINT(1)         | Trạng thái hoạt động (1: Active, 0: Inactive) |
 | created_at              | TIMESTAMP          | —                                             |
 | updated_at              | TIMESTAMP          | —                                             |
+
+### `combos`
+
+| Column         | Type                       | Description                |
+| -------------- | -------------------------- | -------------------------- |
+| id             | INT PK                     | Auto-increment             |
+| name           | VARCHAR(255)               | Tên combo ưu đãi           |
+| slug           | VARCHAR(255) UNIQUE        | Slug đường dẫn             |
+| description    | TEXT NULL                  | Mô tả combo                |
+| discount_type  | ENUM('percentage','fixed') | Loại giảm giá              |
+| discount_value | DECIMAL(10,2)              | Giá trị giảm (%, hoặc VNĐ) |
+| is_active      | TINYINT(1) DEFAULT 1       | Trạng thái hoạt động       |
+| created_at     | TIMESTAMP                  | —                          |
+| updated_at     | TIMESTAMP                  | —                          |
+| deleted_at     | TIMESTAMP NULL             | Soft Delete                |
+
+### `combo_items`
+
+| Column     | Type               | Description             |
+| ---------- | ------------------ | ----------------------- |
+| id         | INT PK             | Auto-increment          |
+| combo_id   | INT FK→combos      | ID combo                |
+| product_id | BIGINT FK→products | ID sản phẩm thuộc combo |
+
+### `return_exchange_requests`
+
+| Column        | Type                                              | Description                                           |
+| ------------- | ------------------------------------------------- | ----------------------------------------------------- |
+| id            | INT PK                                            | Auto-increment                                        |
+| request_code  | VARCHAR(100) UNIQUE                               | Mã yêu cầu RMA (ví dụ: RMA_20260907_AB12)             |
+| order_id      | BIGINT FK→orders                                  | ID đơn hàng yêu cầu đổi/trả                           |
+| user_id       | BIGINT FK→users                                   | ID khách hàng                                         |
+| type          | ENUM('return','exchange')                         | Loại yêu cầu (trả hàng hoàn tiền / đổi size sản phẩm) |
+| status        | ENUM('pending','approved','rejected','completed') | Trạng thái xử lý                                      |
+| reason        | VARCHAR(255)                                      | Lý do đổi/trả                                         |
+| description   | TEXT NULL                                         | Mô tả chi tiết từ khách hàng                          |
+| images        | JSON NULL                                         | Mảng URL hình ảnh bằng chứng                          |
+| admin_note    | TEXT NULL                                         | Ghi chú của quản trị viên                             |
+| refund_amount | DECIMAL(12,2) NULL                                | Số tiền hoàn lại thực tế                              |
+| created_at    | TIMESTAMP                                         | —                                                     |
+| updated_at    | TIMESTAMP                                         | —                                                     |
+
+### `site_settings`
+
+| Column      | Type              | Description                                                           |
+| ----------- | ----------------- | --------------------------------------------------------------------- |
+| key         | VARCHAR(100) PK   | Khóa cấu hình (ví dụ: `telegram_bot_config`, `telegram_bot_commands`) |
+| value       | LONGTEXT          | Dữ liệu JSON hoặc chuỗi cấu hình                                      |
+| description | VARCHAR(255) NULL | Mô tả mục đích cấu hình                                               |
+| updated_at  | TIMESTAMP         | Ngày cập nhật lần cuối                                                |
+
+### `admin_audit_logs`
+
+| Column      | Type                  | Description                                 |
+| ----------- | --------------------- | ------------------------------------------- |
+| id          | BIGINT PK             | Auto-increment                              |
+| admin_id    | BIGINT FK→admin_users | Quản trị viên thực hiện                     |
+| action      | VARCHAR(100)          | Mã hành động (UPPER_SNAKE_CASE)             |
+| entity_type | VARCHAR(50)           | Loại đối tượng tác động                     |
+| entity_id   | VARCHAR(255) NULL     | ID đối tượng (hỗ trợ số và chuỗi định danh) |
+| old_values  | JSON NULL             | Giá trị trước khi thay đổi                  |
+| new_values  | JSON NULL             | Giá trị sau khi thay đổi                    |
+| ip_address  | VARCHAR(45)           | Địa chỉ IP người thực hiện                  |
+| user_agent  | TEXT NULL             | Thông tin trình duyệt/thiết bị              |
+| signature   | VARCHAR(255) NULL     | Chữ ký số HMAC chống giả mạo nhật ký        |
+| created_at  | TIMESTAMP             | Thời điểm thực hiện                         |

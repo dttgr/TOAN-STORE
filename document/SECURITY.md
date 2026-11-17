@@ -1,6 +1,6 @@
 # Security Documentation
 
-Tài liệu bảo mật cho TOAN Store E-commerce. Dự án đã đạt chứng chỉ **Enterprise Grade (Level 3/3)** với điểm kiểm duyệt **10/10**.
+Tài liệu mô tả các cơ chế bảo mật trong codebase TOAN Store. Đây không phải chứng nhận độc lập hay đảm bảo an toàn production. Kết quả kiểm tra gần nhất và các giới hạn môi trường được ghi tại [Audit Status 17/11/2026](AUDIT-STATUS-2026-11-17.md).
 
 ---
 
@@ -94,6 +94,27 @@ Một số hành động đặc biệt nhạy cảm chỉ được thực hiện
 - **Quản lý nhân sự (Admins):** Thêm, sửa, xóa hoặc đổi trạng thái các tài khoản Admin khác.
 - **Truy cập Audit Logs:** Xem toàn bộ lịch sử thao tác của các nhân viên khác.
 - **Seed Permissions:** Khởi tạo danh sách quyền hạn mặc định cho hệ thống.
+- **Quản lý Telegram Bot Token & Webhook:** Thay đổi token bot hoặc cấu hình webhook URL.
+
+### 🤖 Telegram Bot Security & RBAC Engine
+
+Hệ thống Bot Telegram điều hành được thiết kế với kiến trúc bảo mật đa tầng:
+
+- **Timing-Safe Webhook Token**: Xác thực header `X-Telegram-Bot-Api-Secret-Token` bằng thuật toán so sánh an toàn `crypto.timingSafeEqual` để loại trừ hoàn toàn nguy cơ Timing Attack.
+- **Idempotency & Replay Protection**: Webhook dùng Redis `SET NX` với TTL 7 ngày để deduplicate `update_id`. Route fail-closed nếu Redis không khả dụng; đây là chống xử lý trùng, không phải bảo đảm chống mọi dạng replay.
+- **Dual-Layer Staff Authentication**:
+  - Tầng 1: In-Memory Map cho tốc độ phản hồi mili-giây.
+  - Tầng 2: MySQL persistence (`site_settings` key `telegram_session:<chatId>`) giúp duy trì phiên qua các đợt server restart.
+  - Tự động kiểm tra trạng thái hoạt động (`is_active`) của tài khoản nhân viên trong cơ sở dữ liệu trên mỗi request.
+  - Khóa tài khoản tạm thời (Lockout 15 phút) sau 5 lần nhập sai mật khẩu liên tiếp.
+- **Telegram 2FA OTP**: Tích hợp xác thực 2 bước (TOTP RFC 6238 + Email OTP) với thời gian hết hạn 5 phút (lưu trong cả RAM và Redis).
+- **5-Tier Dynamic RBAC Engine (`canExecuteCommand`)**:
+  1. **Disabled Check**: Lệnh có `isEnabled === false` bị chặn ngay lập tức với thông báo bảo trì.
+  2. **Public Bypass**: Lệnh cấu hình `allowedRoles: ['*']` cho phép tất cả người dùng trong whitelist truy cập.
+  3. **Primary Owner Bypass**: Chủ sở hữu bot (chat ID đầu tiên hoặc env `TELEGRAM_CHAT_ID`) được toàn quyền sử dụng mọi lệnh.
+  4. **Super Admin Bypass**: Tài khoản có role `super_admin` hoặc quyền wildcard `*` tự động vượt qua kiểm tra quyền.
+  5. **Role & Permission Check**: So khớp vai trò của nhân viên với `allowedRoles` và quyền hạn chi tiết trong bảng `role_permissions` với `requiredPermissions`.
+- **Security Audit Trigger**: Khi người dùng không có quyền cố tình gọi lệnh, hệ thống lập tức từ chối và ghi nhật ký kiểm toán với mã hành động `TELEGRAM_COMMAND_UNAUTHORIZED`.
 
 ---
 
@@ -103,9 +124,12 @@ Một số hành động đặc biệt nhạy cảm chỉ được thực hiện
 
 - **PII Encryption**: Các cột nhạy cảm (`email_encrypted`, `phone_encrypted`, `address_encrypted`) được mã hóa bằng **AES-256-GCM** ở tầng ứng dụng trước khi lưu vào DB.
 - **Gift Card Security**:
-  - PIN được băm bằng **Bcrypt**.
-  - Số thẻ (Card Number) chỉ lưu **Hash (SHA-256)** để tra cứu và **Last 4 digits** để hiển thị.
-  - **Policy**: Do không lưu số thẻ gốc, nếu người dùng quên số thẻ, hệ thống không thể khôi phục trực tiếp. Quản trị viên có quyền cấp lại thẻ mới hoặc hủy thẻ cũ dựa trên Proof of Purchase.
+  - Mã PIN được băm một chiều bằng **Bcrypt (salt rounds: 10)**, ngăn chặn việc rò rỉ hoặc đảo ngược mã PIN kể cả khi cơ sở dữ liệu bị lộ.
+  - Số thẻ (Card Number) lưu dưới 3 dạng:
+    - **Blind Index Hash (HMAC-SHA256)**: tra cứu thẻ an toàn khi khách hàng nhập thẻ ở checkout/verify.
+    - **Last 4 digits**: hiển thị công khai trên giao diện người dùng và quản trị.
+    - **Encrypted Card Number (AES-256-GCM)**: lưu trữ mã hóa riêng biệt, chỉ giải mã khi quản trị viên có quyền `read:gift_cards` tra cứu hỗ trợ và mọi thao tác đều ghi `admin_audit_logs`.
+  - **Policy**: Mã PIN là bí mật của khách hàng và không thể khôi phục trực tiếp. Quản trị viên chỉ có thể cấp lại thẻ mới hoặc hủy thẻ cũ dựa trên bằng chứng thanh toán hợp lệ (Proof of Purchase).
 
 ### Encryption at Rest
 
@@ -193,6 +217,7 @@ Toàn bộ hệ thống API sử dụng một lớp bao bọc duy nhất `Respon
 | Newsletter Subscribe    | 5 requests   | 1 minute |
 | Gift Card Check Balance | 10 requests  | 1 minute |
 | Cart Gift Card Check    | Rate limited | Per IP   |
+| Telegram Webhook        | 120 requests | 1 minute |
 
 Implementation: **100% Redis-backed sliding window**. Không còn phụ thuộc vào bảng `rate_limits` của MySQL để đạt tốc độ xử lý lớn nhất.
 
@@ -239,12 +264,28 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains; preload (prod on
 - **Idempotency**: Sử dụng `FOR UPDATE` (Pessimistic Locking) để kiểm tra `transactions.status` trước khi xử lý, ngăn chặn race condition.
 - **Amount Verification**: So sánh số tiền IPN với đơn hàng
 
-### Stock Integrity
+### Stock Integrity & Distributed Locking
 
-- **Pessimistic Locking**: `SELECT ... FOR UPDATE` cho stock operations
-- **Reservation System**: Stock reserved khi đặt hàng, finalized khi thanh toán
-- **Auto-release**: CRON job cleanup expired reservations
-- **Flash Sale Limits**: Per-user purchase limits enforced server-side
+- **Pessimistic Locking**: `SELECT ... FOR UPDATE` cho stock operations trong nội bộ single-instance.
+- **Distributed Redlock (Redis)**: Sử dụng thuật toán Redlock (`src/lib/inventory/redlock.ts`) với khóa phân tán Redis multi-instance, ngăn chặn triệt để tình trạng oversell khi chạy multi-replica/cluster trong các đợt Flash Sales lưu lượng cực cao.
+- **Reservation System**: Stock reserved khi đặt hàng, finalized khi thanh toán.
+- **Auto-release**: CRON job cleanup expired reservations định kỳ.
+- **Flash Sale Limits**: Per-user purchase limits enforced server-side.
+
+### Payment Webhook Security (VNPay, MoMo & SePay)
+
+- **VNPay**: Verify checksum bằng `vnp_SecureHash` SHA512.
+- **MoMo**: Verify signature bằng HMAC SHA256.
+- **SePay (VietQR / Bank Transfer)**: Xác thực API token secret qua Header `Authorization: Apikey ${SEPAY_API_KEY}`.
+- **Atomicity**: Toàn bộ IPN và Webhooks được bọc trong **Database Transaction**.
+- **Idempotency**: Sử dụng `FOR UPDATE` (Pessimistic Locking) và Redis NX key để kiểm tra duplicate transaction trước khi xử lý, loại bỏ race condition.
+- **Amount Verification**: So sánh số tiền nhận được từ webhook với giá trị đơn hàng thực tế trong database trước khi cập nhật `payment_received`.
+
+### Cryptographic Audit Integrity & Anti-Fraud
+
+- **HMAC Audit Signature**: Mỗi bản ghi trong `admin_audit_logs` được ký số HMAC SHA256 (`src/lib/security/audit-signature.ts`). Bất kỳ hành vi chỉnh sửa trực tiếp nhật ký từ CSDL đều sẽ bị phát hiện khi đối soát chữ ký.
+- **Device Fingerprinting**: Định danh thiết bị người dùng qua bộ utility an toàn (`src/lib/security/device-fingerprint.ts`), phát hiện hành vi spam mã giảm giá hoặc tạo nhiều tài khoản giả mạo từ cùng một thiết bị.
+- **PII Masking & Privacy Guard**: Tự động lọc và che thông tin nhạy cảm (SĐT, Email, CCCD, Token) trước khi đẩy vào hệ thống log tập trung (Pino/Sentry).
 
 ### Point Redemption Transaction Security
 
@@ -293,7 +334,56 @@ Mọi thay đổi tồn kho được ghi nhận:
 
 ---
 
+## 🛡️ Active Defense & Redis Auto-Ban Architecture
+
+Một số API validation và rate-limit path có cơ chế ghi nhận payload không hợp lệ và chặn IP qua Redis. Phạm vi phụ thuộc route/wrapper; không nên coi đây là bảo vệ toàn bộ API hoặc cam kết hiệu năng:
+
+```
+[ Request từ Client ]
+         │
+         ▼
+[ withErrorBoundary Wrapper ] ──> Kiểm tra ban/rate-limit qua Redis (nếu được áp dụng)
+         │                         ├── Bị cấm ──> HTTP 403 (IP_TEMPORARILY_BANNED)
+         │                         └── Hợp lệ
+         ▼
+[ Zod Schema .strict() ] ────────> Bắt các trường thừa (is_admin, role, points)
+         │                         ├── Phát hiện lạ ──> Ghi nhận `recordThreat(ip)`
+         │                                              - Đạt 5 lần / 10 phút:
+         │                                                Tự động BAN IP 30 phút trên Redis!
+         │                                              - Ghi Security Log vào MySQL
+         │                                              - Trả về HTTP 400 Bad Request
+         └── Payload hợp lệ
+         │
+         ▼
+[ Xử lý nghiệp vụ chính ]
+```
+
+### 1. Zod Schema Strict Mode
+
+- Mọi schema người dùng (`RegisterSchema`, `LoginSchema`, `UpdateProfileSchema`,...) đều được kích hoạt `.strict()`.
+- Ngăn chặn triệt để hành vi quét lỗ hổng (Scanning / Reconnaissance) và tấn công gán trường hàng loạt (Mass Assignment).
+
+### 2. Thuật toán Tích lũy Mối đe dọa (Threat Accumulation)
+
+- Khi phát hiện `unrecognized_keys`, hàm `handleApiError` tự động kích hoạt `RedisRateLimiter.recordThreat(ip)`.
+- Bộ đếm sử dụng Redis key `threat_count:{ip}` với TTL trượt 10 phút.
+- Ngưỡng kích hoạt: **5 lần vi phạm trong 10 phút** $\rightarrow$ Hệ thống lập tức tạo key `banned_ip:{ip}` với TTL **1,800 giây (30 phút)**.
+
+### 3. Chặn request
+
+- Các route được bọc trong wrapper tương ứng có thể kiểm tra trạng thái IP trước khi chạy nghiệp vụ.
+- Không có benchmark hiện hành chứng minh độ trễ `<1ms`; cần đo trên môi trường và tải mục tiêu.
+
+### 4. Phân tách Log Kiểm toán An toàn (Zero FK Conflict)
+
+- Do cột `admin_user_id` trong `admin_activity_logs` là `bigint unsigned` ràng buộc khóa ngoại tới `admin_users.id`, các log xâm nhập của khách vãng lai hoặc bot dò quét được phân tuyến riêng vào bảng `security_logs`.
+- Đảm bảo CSDL không bao giờ bị sập hoặc dính lỗi `ER_NO_REFERENCED_ROW_2`.
+
+---
+
 ## ⚠️ Known Limitations
+
+Các trạng thái trong bảng bên dưới là ghi chú lịch sử, không phải kết quả kiểm thử production hiện tại. Xem [Audit Status](AUDIT-STATUS-2026-11-17.md) để biết điều kiện xác minh và rủi ro còn mở.
 
 | Issue                    | Severity | Status   | Description                                              |
 | ------------------------ | -------- | -------- | -------------------------------------------------------- |

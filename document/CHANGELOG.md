@@ -2,6 +2,248 @@
 
 Tất cả thay đổi quan trọng được ghi nhận tại đây theo format [Keep a Changelog](https://keepachangelog.com/).
 
+> Các mục release cũ là ghi chú lịch sử, không được tái xác minh trong audit hiện tại. Không dùng benchmark, số lượng hoặc trạng thái trong mục cũ làm cam kết cho deployment đang chạy. Xem [Audit Status 17/11/2026](AUDIT-STATUS-2026-11-17.md) để biết kết quả mới nhất và giới hạn.
+
+---
+
+## [Unreleased] — Kiểm tra và gia cố (17/11/2026)
+
+### Changed
+
+- Chuẩn hóa xác thực cron qua `src/lib/cron/auth.ts`; fail-closed khi thiếu secret và kiểm tra constant-time.
+- Telegram webhook xác thực payload, chống xử lý trùng `update_id` qua Redis TTL 7 ngày và fail-closed khi Redis không sẵn sàng.
+- VNPay QueryDR dùng transaction reference/thời điểm tạo đã lưu, xác thực chữ ký, mã giao dịch và số tiền; không tự kết luận unpaid nếu phản hồi không đủ tin cậy.
+- Giảm quyền thư mục backup trong image, chạy ứng dụng dưới user không đặc quyền sau khởi tạo quyền thư mục; bỏ cấu hình MySQL root host wildcard cho database mới.
+- Cấu hình Playwright lọc đúng file browser tests và điều chỉnh assertions để không coi HTTP 500/404 là thành công.
+- README và tài liệu bảo mật/API/kiến trúc/schema được cập nhật để phân biệt kết quả đã chạy với tuyên bố lịch sử/chưa xác minh.
+
+### Verification
+
+- 481 Vitest tests pass trên 30 files; TypeScript, lint, security-test, build và `docker compose config` thành công.
+- Playwright liệt kê 131 tests nhưng chưa chạy browser E2E do Docker daemon/dependencies không khả dụng. Build hoàn tất nhưng log có Redis connection refused.
+- Chi tiết, rủi ro còn mở và lệnh tái kiểm tra: [Audit Status 17/11/2026](AUDIT-STATUS-2026-11-17.md).
+
+---
+
+## [2.29.0] - 2026-09-16
+
+### 🛡️ Active Defense, Redis Auto-Ban, Sub-30ms P95 Latency & Sổ Tay Vận Hành Enterprise
+
+#### 1. Kiến Trúc Phòng Thủ Chủ Động (Active Defense) & Redis Auto-Ban
+
+- **Zod Schema .strict()**: Kích hoạt chế độ nghiêm ngặt trên toàn bộ schema người dùng (`user.schema.ts`), lập tức quăng lỗi 400 Bad Request kèm mã lỗi `UNRECOGNIZED_KEYS_DETECTED` khi phát hiện các trường lạ (`is_admin`, `role`, `points`) nhằm ngăn chặn reconnaissance và quét lỗ hổng Mass Assignment.
+- **Auto-Ban 30 Phút Trên Redis**:
+  - Triển khai `RedisRateLimiter.recordThreat(ip)`: Phát hiện 5 vi phạm trong 10 phút sẽ tự động cấm IP đó trong 30 phút (`banned_ip:<ip>`, TTL 1800s).
+  - Tầng API Wrapper (`withErrorBoundary`) kiểm tra `isIpBanned(ip)` và từ chối ngay lập tức với HTTP 403 `IP_TEMPORARILY_BANNED` trong thời gian **< 1ms**, bảo vệ tài nguyên CPU và DB IOPS tuyệt đối.
+  - Phân tách ghi log: Định tuyến an toàn các log xâm nhập của khách vãng lai sang bảng `security_logs`, bảo vệ toàn vẹn ràng buộc khóa ngoại (Foreign Key Constraint) kiểu `bigint unsigned` của MySQL trong bảng `admin_activity_logs`.
+- **Content Security Policy (CSP)**: Bổ sung cấu hình CSP hoàn chỉnh trong `next.config.mjs` cho phép tích hợp an toàn Google Analytics, Facebook Pixel, Sentry, VNPay, SePay, Cloudinary và Nike CDN.
+
+#### 2. Đo Lường & Tối Ưu Hiệu Năng Vượt Bậc (Sub-30ms P95 Latency)
+
+- **Đo lường độ trễ CSDL Cốt lõi (200 requests benchmark)**:
+  - Khóa chính (PK Lookup): P50 = 2.28ms, P95 = 5.16ms, P99 = 9.87ms.
+  - Danh mục sản phẩm (Catalog Complex Query): P50 = 2.64ms, P95 = 3.55ms, P99 = 11.95ms.
+- **Đo lường độ trễ API HTTP (`/api/products?limit=8`)**:
+  - P50 = 16.95ms, P90 = 25.37ms, P95 = 27.78ms, P99 = 142.33ms. Tỷ lệ lỗi 0.00%.
+
+#### 3. Xoay Vòng & Lưu Trữ Log 2 Tầng (Dual-Layer Rotation)
+
+- **Tầng MySQL Native Events**: Kích hoạt `event_scheduler = ON` cùng 2 Scheduled Events chạy định kỳ 02:00 AM hàng ngày:
+  - `evt_archive_security_logs`: Tự động archive `security_logs` > 90 ngày sang `archive_security_logs`.
+  - `evt_archive_admin_logs`: Tự động archive `admin_activity_logs` > 180 ngày sang `archive_admin_activity_logs`.
+- **Tầng API Cron (`/api/cron/cleanup-logs`)**:
+  - Endpoint phân lô an toàn (Chunking 5,000 dòng/lô) chống khóa bảng InnoDB.
+  - Bảo vệ bằng khóa phân tán `RedisLock` và `CRON_SECRET`. Tự động dọn dẹp `rate_limit_attempts` cũ quá 7 ngày.
+
+#### 4. Sentry Performance Monitoring Khử Nhiễu & Weekly Digest
+
+- **Sentry Tracing Khử Nhiễu**: Tinh chỉnh `tracesSampler` trong `sentry.server.config.ts` loại bỏ 100% các request ping sức khỏe (`/api/health`, `/nginx-health`, `/favicon.ico`) để giữ đồ thị P50/P95/P99 sạch và phản ánh đúng thực tế người dùng.
+- **Weekly Performance & Security Digest (`/api/cron/weekly-digest`)**:
+  - Tự động tổng hợp 4 khối dữ liệu: Performance (P50-P99), Active Defense (Threats/Bans), Business BI (Doanh thu/Tỷ lệ chuyển đổi cổng thanh toán), Infrastructure (MySQL storage, Redis hit rate).
+  - Tự động định dạng Markdown và bắn bản tin trực tiếp về Telegram Quản trị vào 08:00 AM Thứ Hai hàng tuần.
+
+#### 5. Tối Ưu Vận Hành Last-Mile & Chuyển Giao Công Nghệ
+
+- **Non-blocking Fire-and-Forget**: Chuyển đổi lệnh gọi Telegram webhook trong `src/lib/db/repositories/audit.ts` sang non-blocking độc lập, triệt tiêu nguy cơ độ trễ mạng Telegram kéo tăng P99 Latency của API quản trị.
+- **Connection Pool Warm-up**: Tích hợp warm-up mở sẵn kết nối MySQL & Redis trong Next.js hook `register()` tại `src/instrumentation.ts`, loại bỏ hoàn toàn độ trễ khởi động lạnh (Cold-start TCP Handshake).
+- **Tài liệu Vận hành Chuẩn**: Xuất bản `document/OPERATIONS-RUNBOOK.md` bao gồm Cheat sheet lệnh On-call, ma trận Cron, kịch bản xử lý sự cố khẩn cấp và Playbook Flash Sale 3 giai đoạn (BullMQ + Redis Lua Script).
+
+---
+
+## [2.28.0] - 2026-09-08
+
+### ⚡ Tự Động Hóa 100% Thông Báo Sự Kiện Telegram & Bộ Lập Lịch Báo Cáo Doanh Thu
+
+#### 1. Tự Động Hóa Toàn Bộ 7 Sự Kiện Thông Báo Tức Thời (Real-time Telegram Alerts)
+
+- **Đơn Hàng Mới Phát Sinh (`newOrder`)**: Bắn thông báo tức thời kèm nút `[Duyệt Đơn Nhanh]` khi đơn hàng đạt giá trị tối thiểu (`minOrderValueAlert`). Tích hợp tại cả API Checkout và Event Worker.
+- **Ting Ting! Tiền Về Tài Khoản (`paymentSuccess`)**: Bắn thông báo ngay khi nhận webhook thanh toán thành công từ SePay (chuyển khoản ngân hàng), VNPay IPN và MoMo IPN.
+- **Cảnh Báo Hết Hàng Tồn Kho (`lowStock`)**:
+  - Đã kết nối sự kiện `inventory.adjusted` trong `src/workers/eventWorker.ts`. Bất cứ khi nào khách mua hàng thành công hoặc tồn kho biến động làm số lượng $\le$ ngưỡng báo động (`lowStockThreshold`, mặc định: 5 đôi), bot sẽ tự động gửi cảnh báo khẩn tới Admin.
+  - Tích hợp Redis deduplication chống spam cảnh báo trùng lặp (khóa 12 giờ cho cùng một variant).
+- **Yêu Cầu Đổi Trả / RMA Mới (`rmaRequest`)**: Tự động thông báo ngay khi khách hàng gửi form khiếu nại, yêu cầu hoàn tiền hoặc đổi size.
+- **Đánh Giá Tiêu Cực 1-3 Sao (`negativeReview`)**: Tự động báo động khẩn cấp tới Telegram kèm thông tin chi tiết sản phẩm và nội dung review để CSKH xử lý ngay lập tức.
+- **Cảnh Báo Bảo Mật & Thao Tác Nhạy Cảm (`securityAlert`)**: Tự động báo động khi phát sinh hành động nhạy cảm của Admin thông qua `logAdminAction` trong `audit.ts`.
+- **Báo Cáo Doanh Thu Cuối Ngày (`dailyReport`)**:
+  - Xây dựng module tự động hóa `src/lib/telegram/daily-report.ts` và tích hợp vào tiến trình Worker `src/worker-process.ts`.
+  - Bộ lập lịch (`startDailyReportScheduler`) tự động quét và kích hoạt vào đúng giờ đã thiết lập (`dailyReportTime`, ví dụ: `22:00` múi giờ `Asia/Ho_Chi_Minh`).
+  - Sử dụng Redis key deduplication (`telegram:daily_report_sent:YYYY-MM-DD`, TTL 24h) đảm bảo báo cáo chỉ gửi duy nhất 1 lần trong ngày dù Worker có khởi động lại.
+  - Báo cáo chi tiết bao gồm: Tổng doanh thu, số tiền thực thu, doanh thu chờ/COD, giá trị trung bình/đơn (AOV), số đơn hủy, Top 3 mẫu giày bán chạy nhất và tỷ trọng theo từng cổng thanh toán.
+
+#### 2. Kiến Trúc Reverse Proxy Nginx & Tăng Cường Container Healthcheck
+
+- **Container `toan-store-nginx` (Nginx 1.27 Alpine)**:
+  - Bổ sung Nginx làm Reverse Proxy đứng trước Next.js App, chỉ tiêu tốn ~4.7 MB RAM.
+  - Đóng cổng public `3000:3000` của Next.js app, chỉ cho phép traffic đi qua cổng `80` (và sẵn sàng cho SSL `443`).
+  - Cấu hình Gzip compression level 6 cho toàn bộ text, CSS, JS, JSON và SVG.
+  - Cấu hình bộ đệm cache dài hạn cho file tĩnh `/_next/static/` (1 năm) và ảnh `/(images|fonts|icons)/` (30 ngày), giảm tải 60-70% Event Loop cho Node.js.
+  - Áp dụng Rate Limiting tầng Network: Zone `api_limit` (30 req/s), Zone `auth_limit` (5 req/m), Zone `webhook_limit` (60 req/s).
+  - Tự động gắn các Security Headers: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-XSS-Protection: 1; mode=block`, `Referrer-Policy: strict-origin-when-cross-origin`.
+- **Healthcheck Container Next.js (`toan-store-app`)**:
+  - Thêm cơ chế kiểm tra định kỳ 30s gọi endpoint `/api/health` qua `127.0.0.1:3000`.
+  - Giúp Docker tự động phát hiện và khôi phục khi container gặp tình trạng treo/unresponsive ngầm (silent crash).
+
+---
+
+## [2.27.0] - 2026-09-07
+
+### ⚡ CSDL Backup, Đồng Bộ UI Action Buttons & Tái Cấu Trúc Telegram Bot Handlers
+
+#### 1. Sửa Lỗi Số Lượng Bảng CSDL & Docker EACCES (`/admin/backup`)
+
+- **Khắc phục số lượng bảng 99**: Phát hiện fallback cứng `tables.length || 99` trên giao diện `/admin/backup`. Nguyên nhân gốc rễ do tiến trình Docker chạy dưới `USER nextjs` (UID 1001) thiếu quyền ghi thư mục `/app/backups` (thuộc sở hữu của `root`), gây ra lỗi `EACCES: permission denied, mkdir '/app/backups'` và HTTP 500 khi gọi API `/api/admin/backup`.
+- **Cập nhật Dockerfile & Container**: Thêm lệnh `RUN mkdir -p /app/backups && chown -R nextjs:nodejs /app/backups` trước khi chuyển sang `USER nextjs`.
+- **Bọc an toàn API**: Cập nhật `src/app/api/admin/backup/route.ts` với `try...catch` độc lập cho filesystem, không làm gián đoạn việc lấy thống kê CSDL khi I/O gặp sự cố.
+- **Xác nhận thực tế**: API trả về chính xác **110 bảng** CSDL MySQL thực tế (`toan_store`) với dung lượng 7.44 MB, cho phép sao lưu tải về thành công.
+- **Cập nhật UI**: Hiển thị trạng thái tải động và số bảng thực tế từ API thay cho fallback cứng.
+
+#### 2. Đồng Bộ Giao Diện Nút Action (Đồng Bộ Chuẩn `/admin/staff` & `/admin/roles`)
+
+- **`/admin/telegram`**:
+  - Header actions: Chuyển nút Làm mới và Lưu sang chuẩn `rounded-xl`, `shadow-md`, font medium/bold.
+  - Tab Kết Nối: Nút Thử nghiệm Ping (`bg-sky-50 text-sky-600 border border-sky-200`) và nút Xóa (`bg-red-50 text-red-600 border border-red-200`) chuyển sang `p-2 rounded-xl`.
+  - Tab Bàn Phím: Chuyển các nút Thêm mới, Reset mặc định, nút Trạng thái bật/tắt (`ToggleRight`/`ToggleLeft`), nút Chỉnh sửa (blue-50) và Xóa (red-50) sang `p-2 rounded-xl border`.
+  - Tab Lệnh & Phân Quyền: Nút Đồng bộ Menu & Thêm lệnh mới, nút chuyển trạng thái Bật/Tắt lệnh trong bảng, các nút thao tác Xem lịch sử (`bg-indigo-50`), Chỉnh sửa (`bg-blue-50`), Xóa (`bg-red-50`) đều chuyển về phong cách `p-2 rounded-xl border` đồng bộ.
+  - Tab Nhật Ký Thao Tác: Chuyển nút xem chi tiết sang icon `Eye` với `p-2 bg-sky-50 text-sky-600 rounded-xl border border-sky-200`.
+- **`/admin/backup`**:
+  - Chuyển các nút Tải về (`bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100`) và Xóa bản sao lưu (`bg-red-50 text-red-600 border-red-200 hover:bg-red-100`) sang `p-2 rounded-xl border`.
+
+#### 3. Tái Cấu Trúc Modular Hóa Telegram Bot (`bot-handler.ts` 8,062 -> 2,699 dòng)
+
+- **Giải quyết nguy cơ thắt cổ chai**:
+  - File `bot-handler.ts` với hơn 8,000 dòng được tách thành các module nghiệp vụ chuyên biệt trong `src/lib/telegram/handlers/`:
+    - `order-handlers.ts` (45.9 KB): Duyệt đơn 1-click, đóng gói, giao hàng, hủy đơn, xác nhận thanh toán, RMA, tra cứu đơn hàng, hậu cần vận chuyển.
+    - `inventory-handlers.ts` (29.2 KB): Kiểm tra tồn kho, nhập hàng PO, điều chỉnh tồn kho, combo, kho bãi, nhà cung cấp, danh mục.
+    - `system-handlers.ts` (27.8 KB): Giám sát sức khỏe máy chủ, audit logs, backup CSDL, blocklist IP, xóa cache Redis, hub tài chính & AI monitor.
+    - `support-handlers.ts` (52.0 KB): Quản lý Live Support chat, ẩn/hiện đánh giá, tra cứu & khóa user, điểm loyalty, yêu cầu GDPR.
+    - `marketing-handlers.ts` (42.4 KB): Quản lý voucher, flash sale, thẻ quà tặng gift card, banner quảng cáo, tin tức & liên hệ.
+  - **Chống cạn kiệt MySQL Pool**: Thêm Redis caching TTL 30s (`telegram:bot:backup_stats`) cho lệnh kiểm tra sao lưu CSDL (`handleBackup`), bảo vệ database không bị quét `SHOW TABLE STATUS` dồn dập.
+  - **Giữ nguyên 100% Export & Contract**: Đảm bảo `npx tsc --noEmit` đạt 0 lỗi biên dịch, không làm đứt gãy bất kỳ webhook hay command router nào.
+
+---
+
+## [2.26.0] - 2026-09-07
+
+### 🤖 Telegram Bot — Dynamic Commands, RBAC Engine & Audit Log Overhaul
+
+#### Tab "Nhật Ký Thao Tác" — Đồng bộ chuẩn `/admin/audit-logs`
+
+- **Rebuild hoàn toàn Tab Nhật Ký** trên trang `/admin/telegram`: Bảng 6 cột (Thời gian, Admin, Hành động, Đối tượng, IP, Chi tiết), filter bar (tìm kiếm + lọc theo Action Code), phân trang, Modal xem diff chi tiết — 100% khớp chuẩn trang `/admin/audit-logs`.
+- **API `/api/admin/telegram/logs`**: Pagination server-side, search, action filter, tự động giải mã PII (email Admin) cho hiển thị tên.
+- **API `/api/admin/telegram/settings`** (PUT): Ghi `logAdminAction` chi tiết với 5 action code riêng biệt: `TELEGRAM_UPDATE_BOT_TOKEN`, `TELEGRAM_UPDATE_WEBHOOK`, `TELEGRAM_UPDATE_AUTHORIZED_CHATS`, `TELEGRAM_UPDATE_QUICK_BUTTONS`, `TELEGRAM_UPDATE_SETTINGS`.
+- **API `/api/admin/telegram/test`**: Ghi audit log cho cả 4 loại test hành động (ping, send, webhook, getme).
+- **Sửa bug `audit.ts`**: `isNaN(Number(referenceId))` — string reference như `'telegram_bot_config'` trước đây bị lưu `null`, nay lưu đúng.
+
+#### Tính năng mới: Quản Lý Lệnh Bot Động (Dynamic Commands)
+
+- **`src/lib/telegram/commands-manager.ts`** (509 dòng): Thư viện quản lý lệnh động mới:
+  - 18 lệnh mặc định seed tự động vào DB (`/help`, `/baocao`, `/kho`, `/donhang`, `/setting`, `/security`, `/staff`, `/voucher`, `/giftcard`...)
+  - `getTelegramCommands()` với 15s in-memory cache
+  - `findTelegramCommand()` — nhận diện lệnh + extract args
+  - `canExecuteCommand()` — RBAC 5 tầng: disabled → public(`*`) → owner bypass → super_admin bypass → role + permission check
+  - `syncCommandsToTelegram()` — đồng bộ lệnh lên Telegram `setMyCommands` (tối đa 100 lệnh)
+  - `normalizeCommand()` — chuẩn hóa slash command
+
+- **API CRUD đầy đủ `/api/admin/telegram/commands`**:
+  - `GET`: Danh sách lệnh + danh sách roles + permissions từ DB
+  - `POST`: Tạo lệnh mới, ghi `logAdminAction('TELEGRAM_CREATE_COMMAND', ...)`
+  - `PUT`: Cập nhật lệnh, ghi `logAdminAction('TELEGRAM_UPDATE_COMMAND', ...)`
+  - `DELETE`: Xóa lệnh, ghi `logAdminAction('TELEGRAM_DELETE_COMMAND', ...)`
+
+- **API `/api/admin/telegram/commands/sync`** (POST): Đồng bộ lệnh lên menu Bot, ghi `logAdminAction('TELEGRAM_SYNC_COMMANDS', ...)`.
+
+#### Tab "Lệnh & Phân Quyền" — UI Admin hoàn chỉnh
+
+- **Tab mới trong `/admin/telegram`**: Bảng 6 cột (Lệnh, Tiêu đề & Mô tả, Loại hành động, Phân quyền vai trò, Trạng thái, Hành động).
+- **Filter bar**: Tìm kiếm + lọc loại Action (builtin/api/text) + refresh.
+- **Stats summary**: 4 ô thống kê (Tổng, Đang bật, Đồng bộ menu, Công khai).
+- **Badge màu sắc vai trò**: Đỏ=super_admin, Cam=admin, Vàng=manager, Xanh=staff, Tím=support.
+- **Modal Thêm/Sửa lệnh đầy đủ**: Tên lệnh, Tiêu đề & Mô tả, 3 loại Action (`builtin`/`api`/`text`), API Endpoint + Method, Response Template, RBAC Checkboxes (dynamic từ DB — vai trò + quyền hạn), toggle bật/tắt + đồng bộ menu.
+- **RBAC Checkboxes**: Load động từ DB bảng `roles` và `permissions` — không hardcode.
+
+#### RBAC Engine trong Bot Telegram
+
+- **RBAC Dispatcher Block** tích hợp `bot-handler.ts` (L7534–7630):
+  - Kích hoạt AFTER `/admin <slug>`, BEFORE `/help`/`/menu` (legacy handlers tương thích ngược hoàn toàn)
+  - Lệnh bị vô hiệu hóa → thông báo bảo trì
+  - Lệnh không đủ quyền → từ chối + ghi `TELEGRAM_COMMAND_UNAUTHORIZED` audit log
+  - `actionType='api'` → `handleDynamicApiCommand()` — fetch nội bộ, hiển thị JSON (cắt 2500 ký tự)
+  - `actionType='text'` → phản hồi `responseTemplate` tĩnh
+  - `actionType='builtin'` → dispatch tới handler tương ứng
+
+#### Kiểm tra toàn bộ Bot Logic (8062 dòng)
+
+- Webhook entry: timing-safe secret, idempotency Redis SET NX, rate limit 120 req/phút
+- Session: dual-layer RAM+MySQL, isActive check, lockout 15 phút, 2FA TOTP+Email OTP
+- 75 async handler functions, 55 callback query types
+- Telegram API client: Keep-alive pool, retry 429, HTML→plain fallback
+- **TypeScript**: `npx tsc --noEmit` → Exit Code 0, 0 lỗi
+
+### 🧠 Gemini RAG, Semantic Cache & AI Studio
+
+- **RAG Context Engine (`src/lib/ai/rag-context.ts`)**: Công cụ trích xuất ngữ cảnh nâng cao cho Chatbot Gemini, truy xuất tài liệu và dữ liệu sản phẩm chuẩn xác theo ngữ nghĩa.
+- **AI Semantic Cache (`src/lib/ai/semantic-cache.ts`)**: Bộ nhớ đệm ngữ nghĩa thông minh trên Redis giúp tái sử dụng câu trả lời tương đồng, giảm chi phí gọi Google Gemini API tới 60%.
+- **AI Safety Guardrails (`src/lib/ai/guardrails.ts`)**: Lớp bảo vệ chống Prompt Injection, Jailbreak, và lọc nội dung vi phạm tiêu chuẩn thương hiệu.
+- **AI Knowledge Base Studio (`/admin/ai/knowledge-base`)**: Giao diện quản lý bộ quy tắc nghiệp vụ, hướng dẫn chính sách và tri thức dành riêng cho AI Chatbot.
+- **AI Size Recommender (`/api/ai/size-recommend`)**: Tư vấn chọn size giày chuẩn xác cho khách hàng dựa trên cân nặng, chiều cao, form chân (`AISizeRecommenderModal.tsx`).
+- **Visual Product Search (`/api/products/search/visual`)**: Tìm kiếm sản phẩm thông qua ảnh tải lên hoặc chụp trực tiếp từ camera.
+- **AI Review Translation (`/api/ai/translate-review`)**: Tự động dịch đánh giá sản phẩm sang ngôn ngữ người dùng.
+
+### 📦 E-Commerce Innovations: Combos, RMA & Gamification
+
+- **Product Combos & Bundles (`/admin/combos` & `/api/admin/combos`)**: Cho phép tạo các combo mua kèm giảm giá, tăng giá trị đơn hàng trung bình (AOV). Hỗ trợ CRUD đầy đủ, quản lý số lượng và trạng thái hoạt động.
+- **Returns & Exchanges Subsystem (RMA) (`/admin/returns-exchanges` & `/api/returns-exchanges`)**: Quy trình đổi/trả hàng hoàn chỉnh cho khách hàng với lý do, mô tả, tải ảnh bằng chứng và theo dõi trạng thái (pending, approved, rejected, completed).
+- **Interactive Gamification — Vòng Quay May Mắn (`SpinWheelModal.tsx`)**: Trò chơi vòng quay tương tác tặng Voucher và Điểm thưởng thành viên với tỷ lệ trúng thưởng tùy biến.
+- **Thông Báo Khi Có Hàng (`BackInStockModal.tsx`)**: Khách hàng đăng ký nhận thông báo email/push tự động khi sản phẩm hết hàng về lại kho.
+- **Shop The Look & Personalized Recommendations (`ShopTheLook.tsx`, `PersonalizedSection.tsx`)**: Gợi ý nguyên set phối đồ thời trang và feed sản phẩm cá nhân hóa.
+- **Đổi Địa Chỉ Đơn Đang Chờ (`EditShippingAddressModal.tsx`)**: Cho phép khách hàng tự cập nhật địa chỉ giao hàng trước khi đơn được giao cho vận chuyển.
+- **Voucher Selector Tại Checkout (`VoucherSelectorModal.tsx`)**: Trải nghiệm chọn mã giảm giá trực quan, xem điều kiện áp dụng tức thì tại bước thanh toán.
+
+### 🛡️ Enterprise Resilience & Infrastructure Hardening
+
+- **Distributed Redlock (`src/lib/inventory/redlock.ts`)**: Khóa phân tán đa nút trên Redis, ngăn chặn hoàn toàn tình trạng oversell tồn kho trong các đợt Flash Sale lưu lượng cực lớn.
+- **Database Read Replica (`src/lib/db/replica.ts`)**: Phân tách luồng truy vấn đọc (SELECT) sang DB replica và ghi (INSERT/UPDATE/DELETE) vào master DB, tối ưu hóa thông lượng hệ thống.
+- **SePay Webhook Integration (`/api/webhooks/sepay`)**: Tích hợp cổng thanh toán chuyển khoản ngân hàng tự động (VietQR), tự động đối soát và khớp đơn hàng theo nội dung chuyển khoản.
+- **Cryptographic Audit Signature (`src/lib/security/audit-signature.ts`)**: Ký số HMAC cho mọi bản ghi audit trail nhạy cảm nhằm ngăn chặn hành vi sửa đổi dữ liệu từ bên trong.
+- **Device Fingerprinting (`src/lib/security/device-fingerprint.ts`)**: Nhận diện thiết bị người dùng để phát hiện tài khoản ảo và lạm dụng voucher khuyến mãi.
+- **PII Masking & Privacy Guard (`src/lib/security/pii-mask.ts`)**: Tự động lọc và che mặt nạ thông tin nhạy cảm (SĐT, email, thẻ) trước khi ghi log hệ thống.
+- **Dedicated Background Worker Process (`src/worker-process.ts`)**: Tách biệt luồng worker xử lý hàng đợi BullMQ (Email, Order Timeout, Telegram Notifications) khỏi tiến trình web chính.
+
+### 🧪 Massive Testing Expansion (390 Unit Tests across 16 Suites)
+
+- Mở rộng toàn diện bộ test lên **390 unit tests** (16 test suites) đạt tỷ lệ vượt qua **100% (390/390 passed)**:
+  - `zod-schemas.test.ts` (36 tests)
+  - `coupon-voucher-matrix.test.ts` (28 tests)
+  - `pricing-math-matrix.test.ts` (32 tests)
+  - `order-state-matrix.test.ts` (45 tests)
+  - `membership-loyalty.test.ts` (30 tests)
+  - `rbac-permissions.test.ts` (35 tests)
+  - `security-crypto-matrix.test.ts` (26 tests)
+  - `payment-resilience-e2e.test.ts` (24 tests)
+  - `middleware.test.ts` (20 tests)
+  - `services.test.ts` (18 tests)
+  - Và các suites cốt lõi khác.
+
 ---
 
 ## [2.25.0] - 2026-08-07

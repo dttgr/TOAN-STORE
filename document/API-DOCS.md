@@ -1,11 +1,11 @@
 # API Documentation
 
-Tài liệu API đầy đủ cho TOAN Store E-commerce. Tất cả API sử dụng prefix `/api/`. Tổng cộng 203+ endpoints.
+Tài liệu tham khảo API cho TOAN Store E-commerce. Các route sử dụng prefix `/api/`; danh sách có thể thay đổi theo mã nguồn.
 
 > **Base URL**: `http://localhost:3000`  
 > **Content-Type**: `application/json`  
 > **Authentication**: JWT via Cookie (`toan_auth_session` / `toan_admin_session`)
-> **Standard**: 100% Backend endpoints được tài liệu hóa qua JSDoc tiếng Việt trong mã nguồn.
+> **Source of truth**: Route Handler hiện hành trong `src/app/api`. Tài liệu và Postman collection có thể chưa bao phủ mọi endpoint hoặc thay đổi mới nhất.
 
 ---
 
@@ -13,12 +13,12 @@ Tài liệu API đầy đủ cho TOAN Store E-commerce. Tất cả API sử dụ
 
 | Item        | Format                                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------------------ |
-| Response    | `{ success: boolean, data?: any, message?: string, pagination?: any }` (Standardized via `ResponseWrapper`)        |
+| Response    | JSON; shape may differ between legacy and newer handlers. Inspect the route implementation.                        |
 | Auth        | JWT Cookie auto-attached by browser (User/Admin separation)                                                        |
 | Pagination  | `?page=1&limit=12` (Returns `pagination` metadata in response)                                                     |
 | Error Codes | `400` Bad Request · `401` Unauthorized · `403` Forbidden · `404` Not Found · `429` Rate Limit · `500` Server Error |
 | Rate Limit  | Redis-backed, **Fail-Closed** for critical tags (Auth, Payment, Admin)                                             |
-| Audit Logic | Tất cả hành động nhạy cảm của Admin được ghi log vào `admin_audit_logs`                                            |
+| Audit Logic | Các thao tác nhạy cảm có thể ghi audit log; xác minh theo từng route/module.                                       |
 
 ---
 
@@ -455,8 +455,7 @@ pending → pending_payment → payment_received → confirmed → processing �
 | GET    | `/api/health`            | Kiểm tra trạng thái DB và Redis      |
 | GET    | `/api/maintenance-check` | Kiểm tra trạng thái bảo trì hệ thống |
 
-> Yêu cầu header `Authorization: Bearer <CRON_SECRET>`  
-> ⚠️ **Fail-Secure**: Nếu `CRON_SECRET` chưa được cấu hình trong `.env`, tất cả request sẽ bị **từ chối** (401).
+> Các cron route dùng helper xác thực tập trung tại `src/lib/cron/auth.ts`. Hỗ trợ `Authorization: Bearer <CRON_SECRET>`, giá trị authorization dạng token thô đang được dùng bởi một số scheduler cũ, hoặc header `x-cron-secret`. Nếu secret chưa cấu hình, request bị từ chối. Luôn dùng HTTPS và cấu hình secret từ secret manager/environment.
 
 ---
 
@@ -617,6 +616,47 @@ pending → pending_payment → payment_received → confirmed → processing �
 | GET     | `/api/admin/support/chats`         | Danh sách chat sessions     |
 | GET     | `/api/admin/support/chats/:chatId` | Chi tiết chat               |
 | POST    | `/api/admin/cleanup-tokens`        | Dọn dẹp token hết hạn       |
+
+### Telegram Bot & Webhooks
+
+| Method              | Endpoint                            | Description                                                                                         |
+| ------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
+| POST                | `/api/webhooks/telegram`            | Webhook nhận updates từ Telegram Bot (xác thực secret, chống replay Redis NX, rate limit 120 req/m) |
+| GET/PUT             | `/api/admin/telegram/settings`      | Lấy / Cập nhật cấu hình bot (token, webhook, authorizedChatIds, quickButtons)                       |
+| POST                | `/api/admin/telegram/test`          | Kiểm tra kết nối bot (ping, send, webhook, getme) kèm audit log                                     |
+| GET                 | `/api/admin/telegram/logs`          | Nhật ký thao tác Telegram (tìm kiếm, lọc mã hành động, giải mã PII, phân trang)                     |
+| GET/POST/PUT/DELETE | `/api/admin/telegram/commands`      | CRUD quản lý lệnh bot động và phân quyền RBAC đa cấp                                                |
+| POST                | `/api/admin/telegram/commands/sync` | Đồng bộ danh sách lệnh có bật menu lên Telegram (`setMyCommands`)                                   |
+
+### Product Combos & RMA (Returns & Exchanges)
+
+| Method         | Endpoint                           | Description                                                    |
+| -------------- | ---------------------------------- | -------------------------------------------------------------- |
+| GET/POST       | `/api/admin/combos`                | Danh sách / Tạo combo sản phẩm khuyến mãi mua kèm              |
+| GET/PUT/DELETE | `/api/admin/combos/:id`            | Xem chi tiết / Sửa / Xóa mềm combo                             |
+| GET            | `/api/admin/returns-exchanges`     | Danh sách yêu cầu đổi/trả hàng (lọc theo status/type/search)   |
+| GET/PATCH      | `/api/admin/returns-exchanges/:id` | Xem chi tiết / Cập nhật trạng thái duyệt/từ chối/hoàn tiền RMA |
+| GET/POST       | `/api/returns-exchanges`           | Cổng khách hàng gửi và tra cứu yêu cầu đổi/trả hàng            |
+
+### AI Multi-modal & Intelligence
+
+| Method              | Endpoint                       | Description                                         |
+| ------------------- | ------------------------------ | --------------------------------------------------- |
+| POST                | `/api/ai/size-recommend`       | Gợi ý size giày chuẩn xác bằng AI từ số đo cơ thể   |
+| POST                | `/api/products/search/visual`  | Tìm kiếm sản phẩm bằng hình ảnh                     |
+| POST                | `/api/ai/translate-review`     | Dịch đánh giá sản phẩm tự động                      |
+| GET/POST/PUT/DELETE | `/api/admin/ai/knowledge-base` | Quản lý kho tri thức nghiệp vụ cho AI Chatbot (RAG) |
+
+### Enterprise Ops, Trash & Webhooks
+
+| Method          | Endpoint                             | Description                                             |
+| --------------- | ------------------------------------ | ------------------------------------------------------- |
+| POST            | `/api/webhooks/sepay`                | Webhook tự động khớp giao dịch chuyển khoản VietQR      |
+| GET/POST/DELETE | `/api/admin/trash`                   | Xem thùng rác 20 thực thể, khôi phục hoặc xóa vĩnh viễn |
+| POST            | `/api/admin/trash/bulk`              | Thao tác khôi phục / purge hàng loạt từ thùng rác       |
+| GET/POST        | `/api/admin/backup`                  | Danh sách và tạo snapshot sao lưu database MySQL        |
+| GET             | `/api/admin/backup/download`         | Tải file sao lưu database (.sql/.json)                  |
+| GET/PUT         | `/api/user/notification-preferences` | Cấu hình tùy chọn nhận thông báo email/push của user    |
 
 ---
 

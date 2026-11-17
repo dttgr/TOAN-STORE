@@ -1,9 +1,11 @@
 # TOAN Store — Admin API Reference
 
-> **Version**: 2.25.0  
+> **Status**: Reference documentation; endpoint behavior and permissions must be verified against current Route Handlers.
 > **Base URL**: `https://your-domain.com`  
 > **Auth**: HTTP-Only Cookie (`toan_admin_session`) — set automatically after `/api/auth/login-admin`  
 > **Permission model**: RBAC — each endpoint may require a specific permission string (e.g. `write:products`).
+
+> This document can lag behind the code. It is not an authorization test or a guarantee that every listed route is enabled in the deployed environment.
 
 ---
 
@@ -31,23 +33,29 @@
 20. [Gift Cards](#20-gift-cards)
 21. [Marketing - Bulk Discounts](#21-marketing--bulk-discounts)
 22. [Banners](#22-banners)
-23. [News & Content](#23-news--content)
-24. [FAQs](#24-faqs)
-25. [Menus](#25-menus)
-26. [CMS Pages & Page Sections](#26-cms-pages--page-sections)
-27. [SEO Metadata](#27-seo-metadata)
-28. [Media Library](#28-media-library)
-29. [Careers & Job Applications](#29-careers--job-applications)
-30. [Customer Support (Chat)](#30-customer-support-chat)
-31. [Contact Messages](#31-contact-messages)
-32. [Stores](#32-stores)
-33. [Reviews](#33-reviews)
-34. [Settings](#34-settings)
-35. [Audit Logs](#35-audit-logs)
-36. [Reports](#36-reports)
-37. [Automation](#37-automation)
-38. [AI Endpoints](#38-ai-endpoints)
-39. [Data Models](#data-models)
+    23: [News & Content](#23-news--content)
+23. [FAQs](#24-faqs)
+24. [Menus](#25-menus)
+25. [CMS Pages & Page Sections](#26-cms-pages--page-sections)
+26. [SEO Metadata](#27-seo-metadata)
+27. [Media Library](#28-media-library)
+28. [Careers & Job Applications](#29-careers--job-applications)
+29. [Customer Support (Chat)](#30-customer-support-chat)
+30. [Contact Messages](#31-contact-messages)
+31. [Stores](#32-stores)
+32. [Reviews](#33-reviews)
+33. [Settings](#34-settings)
+34. [Audit Logs](#35-audit-logs)
+35. [Reports](#36-reports)
+36. [Automation](#37-automation)
+37. [AI Endpoints](#38-ai-endpoints)
+38. [Telegram Bot Management ⭐](#39-telegram-bot-management)
+39. [Product Combos & Bundles ⭐](#40-product-combos--bundles)
+40. [Returns & Exchanges (RMA) ⭐](#41-returns--exchanges-rma)
+41. [Recycle Bin & Trash Studio ⭐](#42-recycle-bin--trash-studio)
+42. [Database Backup & Retention ⭐](#43-database-backup--retention)
+43. [AI Knowledge Base Studio ⭐](#44-ai-knowledge-base-studio)
+44. [Data Models](#data-models)
 
 ---
 
@@ -713,7 +721,7 @@ Latest 100 point transactions across all customers.
       "orderId": 150,
       "points": 500,
       "type": "earn",
-      "description": "Points earned from order #ORD-2026-0150"
+      "description": "Points earned from order TS1786523877"
     }
   ]
 }
@@ -751,7 +759,7 @@ Manually adjust a customer's points. **Tier is auto-recalculated.**
   "userId": 42,
   "points": 200,
   "type": "bonus",
-  "description": "Compensation for delayed order #ORD-2026-0150"
+  "description": "Compensation for delayed order TS1786523877"
 }
 ```
 
@@ -1324,7 +1332,344 @@ All require admin session and consume Gemini API quota.
 
 ---
 
-## Data Models
+## 39. Telegram Bot Management ⭐
+
+Tất cả endpoints yêu cầu phiên đăng nhập Admin. Yêu cầu quyền `write:settings` hoặc `super_admin` cho các thao tác ghi. Mọi thao tác đều được ghi nhận vào `admin_audit_logs`.
+
+### GET `/api/admin/telegram/settings`
+
+Lấy cấu hình hiện tại của bot Telegram (token đã che mặt nạ `***`, webhook url, quick buttons, authorized chat IDs, notify settings).
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "botToken": "7123456789:AAH***masked***",
+    "botUsername": "toanstore_bot",
+    "webhookUrl": "https://toanstore.com/api/webhooks/telegram",
+    "authorizedChatIds": ["123456789", "987654321"],
+    "quickButtons": [
+      { "id": "1", "label": "📦 Tra cứu đơn", "command": "/donhang", "enabled": true }
+    ],
+    "notifyOnNewOrder": true,
+    "notifyOnLowStock": true,
+    "notifyOnRefund": true
+  }
+}
+```
+
+### PUT `/api/admin/telegram/settings`
+
+Cập nhật cấu hình Telegram Bot. Hệ thống tự động phân tách và dispatch hành động audit log chi tiết:
+
+- `TELEGRAM_UPDATE_BOT_TOKEN`
+- `TELEGRAM_UPDATE_WEBHOOK`
+- `TELEGRAM_UPDATE_AUTHORIZED_CHATS`
+- `TELEGRAM_UPDATE_QUICK_BUTTONS`
+- `TELEGRAM_UPDATE_SETTINGS`
+
+**Permission**: `write:settings`
+
+**Body:**
+
+```json
+{
+  "botToken": "7123456789:AAH...",
+  "botUsername": "toanstore_bot",
+  "webhookUrl": "https://toanstore.com/api/webhooks/telegram",
+  "authorizedChatIds": ["123456789"],
+  "quickButtons": [...],
+  "notifyOnNewOrder": true,
+  "notifyOnLowStock": true
+}
+```
+
+### POST `/api/admin/telegram/test`
+
+Kiểm tra kết nối và gửi tin nhắn chẩn đoán.
+
+**Permission**: `write:settings`
+
+**Body:**
+
+```json
+{
+  "action": "ping" | "send" | "webhook" | "getme",
+  "chatId": "123456789",
+  "message": "Test notification from TOAN Store Admin"
+}
+```
+
+Audit Action: `TELEGRAM_TEST_PING` | `TELEGRAM_TEST_SEND` | `TELEGRAM_TEST_WEBHOOK` | `TELEGRAM_TEST_GETME`.
+
+### GET `/api/admin/telegram/logs`
+
+Lấy danh sách nhật ký kiểm toán dành riêng cho hệ thống Telegram. Hỗ trợ tìm kiếm, lọc theo action code, phân trang server-side, và tự động giải mã PII (email/tên admin).
+
+**Query parameters:**
+
+- `page` (default: 1)
+- `limit` (default: 10, max: 100)
+- `search`: Chuỗi tìm kiếm theo admin name, action, IP, hoặc chi tiết
+- `action`: Lọc mã hành động (ví dụ: `TELEGRAM_UPDATE_SETTINGS`, `TELEGRAM_COMMAND_UNAUTHORIZED`)
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 105,
+      "action": "TELEGRAM_CREATE_COMMAND",
+      "entityType": "telegram_bot_command",
+      "entityId": "/setting",
+      "oldValues": null,
+      "newValues": { "command": "/setting", "actionType": "builtin" },
+      "ipAddress": "127.0.0.1",
+      "userAgent": "Mozilla/5.0...",
+      "createdAt": "2026-09-07T12:00:00.000Z",
+      "adminName": "Thanh Toan",
+      "adminEmail": "admin@toanstore.com"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 10, "total": 45, "totalPages": 5 }
+}
+```
+
+### GET `/api/admin/telegram/commands`
+
+Lấy danh sách toàn bộ lệnh động của bot kèm thông tin cấu hình RBAC, danh sách `roles` và `permissions` từ database.
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "commands": [
+      {
+        "id": "cmd_1",
+        "command": "/baocao",
+        "title": "Báo cáo tổng hợp",
+        "description": "Báo cáo doanh thu & đơn hàng nhanh",
+        "actionType": "builtin",
+        "allowedRoles": ["super_admin", "admin", "manager"],
+        "requiredPermissions": ["read:settings"],
+        "isEnabled": true,
+        "isMenuVisible": true,
+        "displayOrder": 1
+      }
+    ],
+    "roles": [
+      { "id": 1, "name": "super_admin", "displayName": "Super Admin" },
+      { "id": 2, "name": "admin", "displayName": "Admin" },
+      { "id": 3, "name": "manager", "displayName": "Quản lý" },
+      { "id": 4, "name": "staff", "displayName": "Nhân viên" }
+    ],
+    "permissions": [
+      { "id": 1, "code": "read:settings", "name": "Xem cài đặt" },
+      { "id": 2, "code": "write:orders", "name": "Sửa đơn hàng" }
+    ]
+  }
+}
+```
+
+### POST `/api/admin/telegram/commands`
+
+Tạo lệnh bot mới hoặc cấu hình endpoint API gọi tự động.
+
+**Permission**: `write:settings`
+**Audit Action**: `TELEGRAM_CREATE_COMMAND`
+
+**Body:**
+
+```json
+{
+  "command": "/setting",
+  "title": "Cài đặt hệ thống",
+  "description": "Xem trạng thái bảo trì & cấu hình",
+  "actionType": "api",
+  "apiEndpoint": "/api/admin/settings",
+  "apiMethod": "GET",
+  "responseTemplate": "Cấu hình hiện tại:\n{data}",
+  "allowedRoles": ["super_admin", "admin"],
+  "requiredPermissions": ["write:settings"],
+  "isEnabled": true,
+  "isMenuVisible": true
+}
+```
+
+### PUT `/api/admin/telegram/commands`
+
+Cập nhật thông tin lệnh bot hoặc thay đổi phân quyền RBAC.
+
+**Permission**: `write:settings`
+**Audit Action**: `TELEGRAM_UPDATE_COMMAND`
+
+**Body:** Tham số tương tự POST + `id`.
+
+### DELETE `/api/admin/telegram/commands`
+
+Xóa lệnh bot khỏi hệ thống.
+
+**Permission**: `delete:settings` hoặc `write:settings`
+**Audit Action**: `TELEGRAM_DELETE_COMMAND`
+
+**Query parameter**: `?id=cmd_1` hoặc Body `{ "id": "cmd_1" }`
+
+### POST `/api/admin/telegram/commands/sync`
+
+Đồng bộ toàn bộ danh sách lệnh có `isMenuVisible: true` và `isEnabled: true` trực tiếp lên API `setMyCommands` của Telegram Bot (tối đa 100 lệnh).
+
+**Permission**: `write:settings`
+**Audit Action**: `TELEGRAM_SYNC_COMMANDS`
+
+---
+
+## 40. Product Combos & Bundles ⭐
+
+Quản lý các gói combo sản phẩm bán kèm với chiết khấu.
+
+### GET `/api/admin/combos`
+
+- **Permission**: `read:combos`
+- **Query**: `page`, `limit`, `search`, `is_active`
+- **Response**: Danh sách combo kèm tổng số lượng, trạng thái, danh sách sản phẩm trong combo.
+
+### POST `/api/admin/combos`
+
+- **Permission**: `write:combos`
+- **Audit Action**: `CREATE_COMBO`
+- **Body**: `{ "name": "Combo Sneaker + Socks", "description": "...", "discountType": "percentage" | "fixed", "discountValue": 15, "productIds": [1, 5], "isActive": 1 }`
+
+### GET `/api/admin/combos/:id`
+
+- **Permission**: `read:combos`
+
+### PUT `/api/admin/combos/:id`
+
+- **Permission**: `write:combos`
+- **Audit Action**: `UPDATE_COMBO`
+
+### DELETE `/api/admin/combos/:id`
+
+- **Permission**: `delete:combos`
+- **Audit Action**: `DELETE_COMBO` (Soft-delete)
+
+---
+
+## 41. Returns & Exchanges (RMA) ⭐
+
+Trung tâm tiếp nhận và xử lý yêu cầu đổi size, trả hàng và hoàn tiền từ khách hàng.
+
+### GET `/api/admin/returns-exchanges`
+
+- **Permission**: `read:returns_exchanges`
+- **Query**: `page`, `limit`, `status` (`pending`, `approved`, `rejected`, `completed`), `type` (`return`, `exchange`), `search`
+- **Response**: Danh sách đơn RMA, thông tin khách hàng, đơn hàng gốc, mã RMA.
+
+### GET `/api/admin/returns-exchanges/:id`
+
+- **Permission**: `read:returns_exchanges`
+- **Response**: Chi tiết yêu cầu, danh sách sản phẩm cần đổi/trả, lý do, bằng chứng ảnh chụp, ghi chú nội bộ.
+
+### PATCH `/api/admin/returns-exchanges/:id`
+
+- **Permission**: `write:returns_exchanges`
+- **Audit Action**: `UPDATE_RETURN_EXCHANGE_STATUS`
+- **Body**: `{ "status": "approved" | "rejected" | "completed", "adminNote": "...", "refundAmount": 500000 }`
+
+---
+
+## 42. Recycle Bin & Trash Studio ⭐
+
+Thùng rác quản trị viên hỗ trợ xem, khôi phục hoặc xóa vĩnh viễn trên toàn bộ 20 thực thể kinh doanh cốt lõi (Products, Categories, Users, Vouchers, Flash Sales, Combos, Suppliers, PO, v.v.).
+
+### GET `/api/admin/trash`
+
+- **Permission**: `read:settings`
+- **Query**: `entity` (tên bảng), `page`, `limit`, `search`
+- **Response**: Danh sách bản ghi đã bị xóa mềm (`deleted_at IS NOT NULL`).
+
+### POST `/api/admin/trash/restore`
+
+- **Permission**: `write:settings`
+- **Audit Action**: `RESTORE_TRASH_ITEM`
+- **Body**: `{ "entity": "products", "id": 123 }`
+
+### DELETE `/api/admin/trash/purge`
+
+- **Permission**: `delete:settings` (Super Admin)
+- **Audit Action**: `PURGE_TRASH_ITEM`
+- **Body**: `{ "entity": "products", "id": 123 }` (Hard delete vĩnh viễn)
+
+### POST `/api/admin/trash/bulk`
+
+- **Permission**: `write:settings` / `delete:settings`
+- **Body**: `{ "action": "restore" | "purge", "entity": "products", "ids": [1, 2, 3] }`
+
+---
+
+## 43. Database Backup & Retention ⭐
+
+Sao lưu cơ sở dữ liệu MySQL và JSON snapshot theo yêu cầu hoặc tự động hàng ngày.
+
+### GET `/api/admin/backup`
+
+- **Permission**: `read:settings`
+- **Response**: Danh sách file sao lưu hiện có trong thư mục backups, dung lượng, ngày tạo.
+
+### POST `/api/admin/backup`
+
+- **Permission**: `write:settings`
+- **Audit Action**: `CREATE_DATABASE_BACKUP`
+- **Response**: Kích hoạt sao lưu tức thì (`.sql` / `.json`).
+
+### GET `/api/admin/backup/download`
+
+- **Permission**: `read:settings`
+- **Query**: `?filename=backup_2026-09-07.sql`
+- **Response**: Tải trực tiếp file sao lưu với Content-Disposition attachment.
+
+### GET `/api/cron/backup`
+
+- **Cron**: Chạy tự động 00:00 hàng ngày (bảo vệ bởi `CRON_SECRET`).
+- **Policy**: Tự động dọn dẹp các bản sao lưu cũ hơn 30 ngày.
+
+---
+
+## 44. AI Knowledge Base Studio ⭐
+
+Quản lý cơ sở tri thức nghiệp vụ cho AI Chatbot (Retrieval-Augmented Generation - RAG).
+
+### GET `/api/admin/ai/knowledge-base`
+
+- **Permission**: `read:settings`
+- **Query**: `page`, `limit`, `category`, `search`
+- **Response**: Danh sách bài viết kiến thức (tiêu đề, nội dung Markdown, từ khóa, mức ưu tiên).
+
+### POST `/api/admin/ai/knowledge-base`
+
+- **Permission**: `write:settings`
+- **Audit Action**: `CREATE_AI_KNOWLEDGE`
+- **Body**: `{ "title": "Chính sách đổi trả 30 ngày", "content": "...", "category": "policy", "keywords": ["đổi trả", "bảo hành"] }`
+
+### PUT `/api/admin/ai/knowledge-base/:id`
+
+- **Permission**: `write:settings`
+- **Audit Action**: `UPDATE_AI_KNOWLEDGE`
+
+### DELETE `/api/admin/ai/knowledge-base/:id`
+
+- **Permission**: `delete:settings`
+- **Audit Action**: `DELETE_AI_KNOWLEDGE`
+
+---
+
+## 45. Data Models
 
 ### SizeChart
 
@@ -1434,12 +1779,55 @@ interface AuditLog {
 }
 ```
 
+### TelegramCommand
+
+```typescript
+interface TelegramCommand {
+  id: string; // e.g. "cmd_baocao"
+  command: string; // "/baocao"
+  title: string; // "Báo cáo tổng hợp"
+  description: string; // "Báo cáo doanh thu & đơn hàng nhanh"
+  actionType: 'builtin' | 'api' | 'text';
+  apiEndpoint?: string; // "/api/admin/reports/financial"
+  apiMethod?: 'GET' | 'POST' | 'PUT';
+  responseTemplate?: string;
+  allowedRoles: string[]; // ["super_admin", "admin"] or ["*"] for public
+  requiredPermissions: string[]; // ["read:settings"]
+  isEnabled: boolean;
+  isMenuVisible: boolean;
+  displayOrder: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+```
+
+### TelegramBotConfig
+
+```typescript
+interface TelegramBotConfig {
+  botToken: string;
+  botUsername?: string;
+  webhookUrl?: string;
+  authorizedChatIds: string[];
+  quickButtons: Array<{
+    id: string;
+    label: string;
+    command: string;
+    enabled: boolean;
+  }>;
+  notifyOnNewOrder?: boolean;
+  notifyOnLowStock?: boolean;
+  notifyOnRefund?: boolean;
+}
+```
+
 ---
 
 ## Changelog
 
 | Version | Date       | Changes                                                                                                                                            |
 | ------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2.26.0  | 2026-09-07 | ⭐ Added Telegram Bot Management APIs (Settings, Test Diagnostics, Logs with PII Decrypt, Dynamic Commands CRUD & Telegram Sync, 5-tier RBAC)      |
 | 2.24.0  | 2026-07-20 | ⭐ Added: Size Charts, Suppliers, Purchase Orders, Loyalty, Shipping Carriers, Shipments APIs. Standardized all action strings to UPPER_SNAKE_CASE |
 | 2.13.0  | 2026-05-10 | Flash Sale items management, Bulk operations for all modules                                                                                       |
 | 2.0.0   | 2026-01-01 | Initial release                                                                                                                                    |
